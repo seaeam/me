@@ -8,10 +8,29 @@ export interface GitHubProjectProps {
   showIssues?: boolean
 }
 
+export const blogFigures = [
+  'templates',
+  'pipeline',
+  'architecture',
+  'runtime',
+  'page-slices',
+] as const
+
+export type BlogFigure = (typeof blogFigures)[number]
+
 export type MarkdownSection =
-  { html: string } | { project: GitHubProjectProps; snapshot?: IssuePage }
+  | { figure: BlogFigure }
+  | { html: string }
+  | { project: GitHubProjectProps; snapshot?: IssuePage }
+
+export interface BlogHeading {
+  id: string
+  text: string
+  level: number
+}
 
 export interface MarkdownContent {
+  headings?: BlogHeading[]
   sections: MarkdownSection[]
   source: string
 }

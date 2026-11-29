@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { vContentLinks } from '@/directives/content-links'
 import { site } from '@/lib/site'
-import { sections } from '@/router/sections'
+import { archivePath, sections } from '@/router/sections'
 import SiteSignature from './signature.vue'
 import ThemeToggle from './theme-toggle.vue'
 
@@ -19,6 +19,11 @@ const sectionIcons = {
           v-for="(item, key) in sections"
           :key="item.path"
           :to="item.path"
+          v-bind="
+            key === 'posts' && $route.matched[0]?.path === archivePath('en')
+              ? { 'aria-current': 'page' }
+              : {}
+          "
           :aria-label="item.label"
           :title="item.label"
           class="nav-link">

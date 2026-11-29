@@ -64,3 +64,17 @@ it('不带时区的 ISO 时间在构建机和读者浏览器中属于同一天',
   vi.stubEnv('TZ', 'America/Los_Angeles')
   expect(readPosts(files)[0].date).toBe('2026-01-01T00:30:00.000Z')
 })
+
+it('中文原文与 .en.md 译文共用 slug，并保留各自语言', () => {
+  const posts = readPosts(
+    compiledFiles({
+      'my.notes.md': { title: '笔记', date: '2026-03-01' },
+      'my.notes.en.md': { title: 'Notes', date: '2026-03-01' },
+    }),
+  )
+
+  expect(posts.map(({ slug, locale }) => [slug, locale])).toEqual([
+    ['my.notes', 'zh'],
+    ['my.notes', 'en'],
+  ])
+})

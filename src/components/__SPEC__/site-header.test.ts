@@ -1,9 +1,41 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import SiteHeader from '../site-header/index.vue'
 import ThemeToggle from '../site-header/theme-toggle.vue'
 
 enableAutoUnmount(afterEach)
+
+it('切换到英文博客列表后，主导航保留相同的当前页标记', async () => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['/posts', '/en/posts', '/projects'].map((path) => ({
+      path,
+      component: {},
+    })),
+  })
+
+  await router.push('/posts')
+
+  const header = mount(SiteHeader, {
+    global: {
+      plugins: [router],
+      stubs: { SiteSignature: true, ThemeToggle: true },
+    },
+  })
+
+  const blog = header.get('a[href="/posts"]')
+
+  expect(blog.attributes('aria-current')).toBe('page')
+  await router.push('/en/posts')
+  expect(blog.attributes('aria-current')).toBe('page')
+  await router.push('/projects')
+  expect(blog.attributes('aria-current')).toBeUndefined()
+  expect(header.get('a[href="/projects"]').attributes('aria-current')).toBe(
+    'page',
+  )
+})
 
 afterEach(() => {
   delete document.documentElement.dataset.theme

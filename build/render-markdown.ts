@@ -13,6 +13,8 @@ import type {
   GitHubProjectProps,
   MarkdownSection,
 } from '../src/lib/markdown-content'
+import { blogFigures } from '../src/lib/markdown-content'
+import { blogHeadings, highlightBlogCode } from './blog-markdown'
 
 const markdown = new MarkdownIt({
   html: true,
@@ -41,6 +43,7 @@ markdown.renderer.rules.link_open = (
 }
 
 interface IssueRenderOptions {
+  blog?: boolean
   liveIssues: boolean
   githubToken?: string
 }
@@ -105,12 +108,32 @@ export async function renderMarkdown(
   const sections: MarkdownSection[] = []
   let start = 0
 
+  const headings = options.blog ? blogHeadings(tokens) : undefined
+
+  if (options.blog) await highlightBlogCode(tokens)
+
   await renderIssueCards(tokens, options)
 
   for (const [index, token] of tokens.entries()) {
-    if (token.type !== 'github_project') continue
+    const figure =
+      options.blog && token.type === 'html_block' && token.level === 0
+        ? blogFigures.find(
+            (name) =>
+              token.content.trim() ===
+              `<figure data-blog-figure="${name}"></figure>`,
+          )
+        : undefined
+
+    if (!figure && token.type !== 'github_project') continue
 
     if (start < index) sections.push({ html: render(start, index) })
+
+    start = index + 1
+
+    if (figure) {
+      sections.push({ figure })
+      continue
+    }
 
     const project: GitHubProjectProps = token.meta
 
@@ -120,13 +143,12 @@ export async function renderMarkdown(
         ? await firstProjectSnapshot(project.repo, options.githubToken)
         : undefined,
     })
-    start = index + 1
   }
 
   if (start < tokens.length)
     sections.push({ html: render(start, tokens.length) })
 
-  return { sections }
+  return { sections, headings }
 }
 
 export function markdownContentPlugin(githubToken?: string): Plugin {
@@ -139,7 +161,10 @@ export function markdownContentPlugin(githubToken?: string): Plugin {
 
       const { attributes, body } = frontMatter<Record<string, unknown>>(source)
 
+      const sourcePath = relative(resolve('content'), id.split('?')[0])
+
       const content = await renderMarkdown(body, {
+        blog: sourcePath.startsWith('posts/'),
         liveIssues,
         githubToken,
       })
@@ -150,7 +175,7 @@ export function markdownContentPlugin(githubToken?: string): Plugin {
           JSON.stringify({
             ...attributes,
             ...content,
-            source: relative(resolve('content'), id.split('?')[0]),
+            source: sourcePath,
           }),
         map: null,
       }

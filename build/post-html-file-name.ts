@@ -1,7 +1,7 @@
 export function postHtmlFileName(filename: string) {
-  const slug = filename.match(/^posts\/([^/]+)\/index\.html$/)?.[1]
+  const match = filename.match(/^((?:en\/)?posts)\/([^/]+)\/index\.html$/)
 
-  if (!slug) return filename
+  if (!match) return filename
 
-  return 'posts/' + decodeURIComponent(slug) + '/index.html'
+  return match[1] + '/' + decodeURIComponent(match[2]) + '/index.html'
 }

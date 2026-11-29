@@ -1,14 +1,123 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import type { Article } from '@/features/posts'
+import { useBlogI18n } from '@/features/posts/i18n'
+import { archivePath } from '@/router/sections'
+import BlogLanguageLink from '@/components/blog-language-link/index.vue'
 import MarkdownBody from '@/components/markdown-body/index.vue'
+import ArticleContents from './components/article-contents/index.vue'
+import EngineDiagram from './components/engine-diagram/index.vue'
+import TemplateFigure from './components/template-figure/index.vue'
+import { vArticleImages } from '@/directives/article-images'
+import './article-images.css'
 
-defineProps<{ post: Article }>()
+const props = defineProps<{ post: Article; translationPath?: string }>()
+const { t, formatDate } = useBlogI18n(() => props.post.locale)
+const contents = ref<InstanceType<typeof ArticleContents>>()
+
+// 本地开发时由客户端插入正文，浏览器首次解析 URL 时还找不到标题。
+if (import.meta.env.DEV) {
+  const router = useRouter()
+
+  onMounted(async () => {
+    await router.isReady()
+
+    const id = router.currentRoute.value.hash.slice(1)
+
+    if (!id || !props.post.headings?.some((item) => item.id === id)) return
+
+    await document.fonts?.ready
+    requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'instant' })
+    })
+  })
+}
+
+function followHeading(event: MouseEvent) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey ||
+    !(event.target instanceof Element)
+  )
+    return
+
+  const link = event.target.closest<HTMLAnchorElement>(
+    '.article-contents a, .header-anchor',
+  )
+
+  const fragment = link?.getAttribute('href')
+
+  if (!fragment?.startsWith('#')) return
+
+  const heading = document.getElementById(fragment.slice(1))
+
+  if (!heading) return
+
+  event.preventDefault()
+  history.replaceState(history.state, '', fragment)
+
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  heading.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' })
+}
 </script>
 
 <template>
-  <article class="reading-column">
-    <h1>{{ post.title }}</h1>
-    <time :datetime="post.date">{{ post.date.slice(0, 10) }}</time>
-    <MarkdownBody :content="post" />
+  <article
+    class="reading-column blog-post"
+    :lang="post.locale === 'en' ? 'en' : 'zh-CN'"
+    @click="followHeading">
+    <header class="post-header">
+      <h1>{{ post.title }}</h1>
+      <div class="post-meta">
+        <time :datetime="post.date">{{
+          formatDate(post.date, 'article')
+        }}</time>
+        <span v-if="post.duration"> · {{ post.duration }}</span>
+        <template v-if="translationPath">
+          ·
+          <BlogLanguageLink
+            :locale="post.locale ?? 'zh'"
+            :translation-path="translationPath" />
+        </template>
+      </div>
+    </header>
+    <ArticleContents
+      v-if="post.headings?.length"
+      ref="contents"
+      :key="post.source"
+      :headings="post.headings"
+      :label="t('contents')" />
+    <div
+      v-article-images
+      class="post-body"
+      @pointerenter="contents?.preview($event)"
+      @pointerleave="contents?.endPreview()">
+      <MarkdownBody :content="post">
+        <template #figure="{ figure }">
+          <TemplateFigure
+            v-if="figure === 'templates' || figure === 'pipeline'"
+            :kind="figure"
+            :locale="post.locale ?? 'zh'" />
+          <EngineDiagram v-else :kind="figure" :locale="post.locale ?? 'zh'" />
+        </template>
+      </MarkdownBody>
+    </div>
+    <footer class="post-back">
+      <span aria-hidden="true">&gt; </span>
+      <RouterLink
+        :to="archivePath(post.locale)"
+        :aria-label="t('backToPosts')"
+        :title="t('backToPosts')"
+        >cd ..</RouterLink
+      >
+    </footer>
   </article>
 </template>
+
+<style src="./article.css"></style>

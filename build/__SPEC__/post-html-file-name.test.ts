@@ -17,3 +17,10 @@ it.each(['index.html', 'posts/index.html', 'projects/a%20b/index.html'])(
     expect(postHtmlFileName(filename)).toBe(filename)
   },
 )
+
+it('英文文章深链还原嵌套静态目录，保留字面百分号', () => {
+  const slug = '一 篇 100%25'
+  const filename = postPath(slug, 'en').slice(1) + '/index.html'
+
+  expect(postHtmlFileName(filename)).toBe('en/posts/' + slug + '/index.html')
+})

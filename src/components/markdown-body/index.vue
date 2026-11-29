@@ -2,7 +2,9 @@
 import GitHubProject from '../github-project/index.vue'
 import { vLiveIssues } from '@/directives/live-issues'
 import { vContentLinks } from '@/directives/content-links'
-import type { MarkdownContent } from '@/lib/markdown-content'
+import type { BlogFigure, MarkdownContent } from '@/lib/markdown-content'
+
+defineSlots<{ figure?(props: { figure: BlogFigure }): unknown }>()
 
 defineProps<{ content: MarkdownContent; liveIssues?: boolean }>()
 </script>
@@ -15,6 +17,10 @@ defineProps<{ content: MarkdownContent; liveIssues?: boolean }>()
       v-live-issues="liveIssues"
       class="prose markdown-section"
       v-html="section.html" />
+    <slot
+      v-else-if="'figure' in section"
+      name="figure"
+      :figure="section.figure" />
     <GitHubProject
       v-else
       v-bind="section.project"

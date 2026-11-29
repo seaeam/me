@@ -5,6 +5,7 @@ import './components/github-issue/style.css'
 import NProgress from 'nprogress'
 import { ViteSSG } from 'vite-ssg'
 import App from './App.vue'
+import { createBlogI18n } from './features/posts/i18n'
 import { routes } from './router/routes'
 
 export const createApp = ViteSSG(
@@ -19,7 +20,9 @@ export const createApp = ViteSSG(
       return target ? { el: target } : { top: 0 }
     },
   },
-  ({ router, isClient }) => {
+  ({ app, router, isClient }) => {
+    app.use(createBlogI18n())
+
     if (!isClient) return
 
     NProgress.configure({ showSpinner: false })

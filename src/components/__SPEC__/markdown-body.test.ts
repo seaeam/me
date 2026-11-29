@@ -51,3 +51,18 @@ it.each([
   expect(wrapper.get('a').text()).toContain(title)
   expect(request).toHaveBeenCalledTimes(requests)
 })
+
+it('文章可以在插图位置渲染自己的示意图', () => {
+  const page = mount(MarkdownBody, {
+    props: {
+      content: {
+        source: 'posts/diagram.md',
+        sections: [{ figure: 'pipeline' }],
+      },
+    },
+    slots: { figure: ({ figure }) => h('figure', figure) },
+  })
+
+  expect(page.find('figure').exists()).toBe(true)
+  expect(page.get('figure').text()).toBe('pipeline')
+})

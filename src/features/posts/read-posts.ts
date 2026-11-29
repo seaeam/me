@@ -1,10 +1,13 @@
 import { optionalText, requiredText } from '@/lib/content-fields'
 import type { MarkdownContent } from '@/lib/markdown-content'
 
+export type BlogLocale = 'zh' | 'en'
+
 export type Article = MarkdownContent & {
   title: string
   date: string
   slug: string
+  locale?: BlogLocale
   duration?: string
 }
 
@@ -34,12 +37,13 @@ function publicationDate(value: unknown, path: string) {
 
 export function readPosts(files: Record<string, CompiledPost>): Article[] {
   return Object.entries(files)
-    .map(([path, page]) => ({
+    .map(([path, page]): Article => ({
       ...page,
       title: requiredText(page.title, page.source + '.title'),
       date: publicationDate(page.date, page.source + '.date'),
       duration: optionalText(page.duration, page.source + '.duration'),
-      slug: path.slice(path.lastIndexOf('/') + 1, -3),
+      slug: path.slice(path.lastIndexOf('/') + 1).replace(/(?:\.en)?\.md$/, ''),
+      locale: path.endsWith('.en.md') ? 'en' : 'zh',
     }))
     .sort((left, right) => right.date.localeCompare(left.date))
 }

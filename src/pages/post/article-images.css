@@ -1,0 +1,38 @@
+.blog-post .article-image-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+.article-image-dialog::backdrop {
+  background: color-mix(in srgb, var(--paper) 75%, transparent);
+  backdrop-filter: blur(7px);
+}
+.article-image-dialog button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: zoom-out;
+}
+.article-image-dialog img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.article-image-dialog span {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  max-width: calc(100% - 2.5rem);
+  padding: 0.25rem 0.5rem;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  color: var(--prose);
+  font-size: 0.875rem;
+}
