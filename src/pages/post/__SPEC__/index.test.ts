@@ -407,3 +407,21 @@ it.each([
     expect(router.currentRoute.value.path).toBe(path)
   },
 )
+
+it('正文中的评论架构图解释版本与选区怎样汇合成线程', async () => {
+  const { page } = render({
+    ...post,
+    sections: [{ figure: 'comment-architecture' }],
+  })
+
+  const figure = page.get('figure')
+
+  const thread = figure
+    .findAll('button')
+    .find((node) => node.text().includes('版本内的线程'))
+
+  expect(thread).toBeDefined()
+  await thread!.trigger('click')
+  expect(figure.get('[aria-live]').text()).toContain('scopeId')
+  expect(figure.findAll('[data-highlighted="true"]')).toHaveLength(4)
+})

@@ -7,6 +7,7 @@ import { archivePath } from '@/router/sections'
 import BlogLanguageLink from '@/components/blog-language-link/index.vue'
 import MarkdownBody from '@/components/markdown-body/index.vue'
 import ArticleContents from './components/article-contents/index.vue'
+import CommentFigure from './components/comment-figure/index.vue'
 import CollaborationFigure from './components/collaboration-figure/index.vue'
 import EngineDiagram from './components/engine-diagram/index.vue'
 import TemplateFigure from './components/template-figure/index.vue'
@@ -112,6 +113,14 @@ function followHeading(event: MouseEvent) {
               figure === 'runtime' ||
               figure === 'print-sequence' ||
               figure === 'page-slices'
+            "
+            :kind="figure"
+            :locale="post.locale ?? 'zh'" />
+          <CommentFigure
+            v-else-if="
+              figure === 'comment-architecture' ||
+              figure === 'comment-relocation' ||
+              figure === 'comment-recovery'
             "
             :kind="figure"
             :locale="post.locale ?? 'zh'" />

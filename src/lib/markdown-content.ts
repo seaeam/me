@@ -11,6 +11,9 @@ export interface GitHubProjectProps {
 export const blogFigures = [
   'templates',
   'pipeline',
+  'comment-architecture',
+  'comment-relocation',
+  'comment-recovery',
   'architecture',
   'runtime',
   'page-slices',
