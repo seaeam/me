@@ -77,8 +77,13 @@ it('架构、运行时和分页图作为图解渲染入口进入正文', async (
   expect(sections).toEqual(kinds.map((figure) => ({ figure })))
 })
 
-it('协作文章的三幅演示图按行文顺序进入正文', async () => {
-  const kinds = ['concurrent-names', 'rich-text-mirror', 'rejoin-session']
+it('协作架构与三幅演示图按行文顺序进入正文', async () => {
+  const kinds = [
+    'collaboration-architecture',
+    'concurrent-names',
+    'rich-text-mirror',
+    'rejoin-session',
+  ]
 
   const { sections } = await renderMarkdown(
     kinds

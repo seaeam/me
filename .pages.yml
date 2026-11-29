@@ -12,7 +12,10 @@ content:
     label: 文章
     type: collection
     path: content/posts
-    filename: '{primary}.md'
+    subfolders: true
+    filename:
+      template: '{primary}/zh.md'
+      field: create
     fields:
       - { name: title, label: 标题, type: string, required: true }
       - { name: date, label: 发布日期, type: date, required: true }

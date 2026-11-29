@@ -26,22 +26,28 @@ describe('项目 issue 列表', () => {
     expect(fetchGitHub).not.toHaveBeenCalled()
   })
 
-  it('只读取指定文章中启用 issue 列表的项目', async () => {
-    vi.mocked(readFile).mockResolvedValue(
-      '<GitHubProject repo="example/site" :show-issues="false" />',
-    )
+  it.each(['zh', 'en'])(
+    '只读取指定文章 %s 版本中启用 issue 列表的项目',
+    async (locale) => {
+      vi.mocked(readFile).mockResolvedValue(
+        '<GitHubProject repo="example/site" :show-issues="false" />',
+      )
 
-    const params = new URLSearchParams({
-      repository: 'example/site',
-      source: 'posts/example.md',
-    })
+      const params = new URLSearchParams({
+        repository: 'example/site',
+        source: `posts/example/${locale}.md`,
+      })
 
-    const response = await githubIssuesResponse(params)
+      const response = await githubIssuesResponse(params)
 
-    expect(readFile).toHaveBeenCalledWith('content/posts/example.md', 'utf8')
-    expect(response.status).toBe(404)
-    expect(fetchGitHub).not.toHaveBeenCalled()
-  })
+      expect(readFile).toHaveBeenCalledWith(
+        `content/posts/example/${locale}.md`,
+        'utf8',
+      )
+      expect(response.status).toBe(404)
+      expect(fetchGitHub).not.toHaveBeenCalled()
+    },
+  )
 
   it('发布的项目可以分页，并缓存成功的空页', async () => {
     vi.mocked(readFile).mockResolvedValue(

@@ -5,7 +5,6 @@ export const figureCopy = {
     data: '模块键',
     sheet: '版式示意',
     name: '示例用户',
-    education: '教育经历',
     projects: '项目经历',
     skills: '技能特长',
     main: '所属区域 · main',
@@ -13,11 +12,10 @@ export const figureCopy = {
   },
   en: {
     templates: 'Routing the Skills Section',
-    layouts: ['Blue section bars', 'Navy sidebar'],
+    layouts: ['Blue Section Bars', 'Navy Sidebar'],
     data: 'Section key',
     sheet: 'Layout sketch',
-    name: 'Sample résumé',
-    education: 'Education',
+    name: 'Sample User',
     projects: 'Projects',
     skills: 'Skills',
     main: 'Region · main',
@@ -67,10 +65,10 @@ export const pipelineCopy = {
         from: 'project_experience',
         to: 'experience',
         detail:
-          'Comments use the original entryId and fieldKey to locate the field.',
+          'Each field keeps its entryId and fieldKey so a comment can point back to the right entry.',
       },
       {
-        name: 'Render nodes',
+        name: 'Interpret nodes',
         from: 'declarative-page@1',
         to: 'sidebar / main',
         detail:

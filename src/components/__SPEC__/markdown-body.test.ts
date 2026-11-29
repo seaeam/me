@@ -56,7 +56,7 @@ it('文章可以在插图位置渲染自己的示意图', () => {
   const page = mount(MarkdownBody, {
     props: {
       content: {
-        source: 'posts/diagram.md',
+        source: 'posts/diagram/zh.md',
         sections: [{ figure: 'pipeline' }],
       },
     },

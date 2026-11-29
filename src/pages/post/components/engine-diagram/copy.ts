@@ -1,6 +1,8 @@
 export const diagramCopy = {
   zh: {
-    architecture: '两路输入，一份分页结果',
+    'print-sequence': '浏览器打印前的副本校验',
+    architecture: '声明式模板引擎',
+    'collaboration-architecture': '表单与富文本的协作架构',
     runtime: '资源与分页的状态流转',
     lanes: [
       {
@@ -27,7 +29,9 @@ export const diagramCopy = {
     scale: '示意坐标。每页可用高度为 100，各栏从自己的起点计数。',
   },
   en: {
-    architecture: 'Two inputs, one pagination plan',
+    'print-sequence': 'Checking the copy before printing',
+    architecture: 'The declarative template engine',
+    'collaboration-architecture': 'Form and rich-text collaboration',
     runtime: 'Resource and pagination states',
     lanes: [
       {
@@ -41,9 +45,9 @@ export const diagramCopy = {
       {
         name: 'Paginator',
         entry: 'Wait for measurable DOM',
-        pass: 'Two matching frames',
+        pass: 'Signatures match on two consecutive frames',
         reset: 'Text or dimensions change',
-        fail: 'Measure fails or times out',
+        fail: 'Measurement fails or exceeds the sampling limit',
         retry: 'Fix and remeasure',
       },
     ],

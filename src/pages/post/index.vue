@@ -108,7 +108,9 @@ function followHeading(event: MouseEvent) {
           <EngineDiagram
             v-else-if="
               figure === 'architecture' ||
+              figure === 'collaboration-architecture' ||
               figure === 'runtime' ||
+              figure === 'print-sequence' ||
               figure === 'page-slices'
             "
             :kind="figure"

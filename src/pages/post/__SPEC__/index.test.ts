@@ -12,7 +12,7 @@ const post = {
   title: '一份笔记',
   date: '2026-06-01T21:00:00.000Z',
   slug: 'notes',
-  source: 'posts/notes.md',
+  source: 'posts/notes/zh.md',
   sections: [{ html: '<p>笔记正文</p>' }],
 }
 
@@ -69,6 +69,50 @@ it('正文保留图解在段落间的阅读顺序', () => {
     'P',
   ])
 })
+
+it.each([
+  ['zh', '项目介绍', '表单文档', '会话频道'],
+  ['en', 'Project description', 'Form document', 'Session channel'],
+] as const)(
+  '%s 架构图将加粗发往 Yjs，并将 HTML 镜像写回表单',
+  async (locale, editorTitle, formTitle, channelTitle) => {
+    const { page } = render({
+      ...post,
+      locale,
+      sections: [{ figure: 'collaboration-architecture' }],
+    })
+
+    const figure = page.get('figure')
+
+    const editor = figure
+      .findAll('button')
+      .find((button) => button.text().includes(editorTitle))
+
+    expect(editor).toBeDefined()
+
+    const overview = figure.get('[aria-live]').text()
+
+    await editor!.trigger('pointerenter', { pointerType: 'touch' })
+    expect(figure.get('[aria-live]').text()).toBe(overview)
+    await editor!.trigger('click')
+
+    const links = figure
+      .findAll('g[data-highlighted="true"] title')
+      .map((edge) => edge.text())
+
+    expect(links).toEqual([
+      editorTitle + ' → ' + formTitle + ' · HTML · 300 ms',
+      editorTitle + ' → Y.Doc',
+    ])
+    expect(figure.text()).toContain(channelTitle)
+    expect(figure.text()).toContain('automerge-sync')
+    expect(figure.text()).toContain('yjs-update')
+    expect(figure.text()).toContain('Web UI Kit v2')
+    expect(figure.get('[aria-live]').text()).toContain('getHTML()')
+    await editor!.trigger('click')
+    expect(figure.get('[aria-live]').text()).toBe(overview)
+  },
+)
 
 it('两位编辑者各改项目名的一端，交换修改后两端收敛', async () => {
   const { page } = render({
@@ -177,15 +221,10 @@ it('触屏点击五幅图的按钮时隐藏系统高亮，图注和正文仍可�
 })
 
 it.each([
-  [
-    'zh',
-    '两路输入，一份分页结果',
-    '资源与分页的状态流转',
-    '三页简历的分栏断点',
-  ],
+  ['zh', '声明式模板引擎', '资源与分页的状态流转', '三页简历的分栏断点'],
   [
     'en',
-    'Two inputs, one pagination plan',
+    'The declarative template engine',
     'Resource and pagination states',
     'Column breaks in a three-page résumé',
   ],

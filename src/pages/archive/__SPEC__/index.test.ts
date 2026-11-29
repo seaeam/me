@@ -20,7 +20,7 @@ function mountArchive(locale: 'zh' | 'en' = 'zh') {
   })
 }
 
-it('按年份展示文章，标题链接保留文件名并编码空格', () => {
+it('按年份展示文章，标题链接保留文章目录名并编码空格', () => {
   articles.splice(
     0,
     articles.length,
@@ -35,7 +35,7 @@ it('按年份展示文章，标题链接保留文件名并编码空格', () => {
       { title: '第三篇', slug: 'third', date: '2025-12-10' },
     ].map((article) => ({
       ...article,
-      source: 'posts/' + article.slug + '.md',
+      source: 'posts/' + article.slug + '/zh.md',
       sections: [],
     })),
   )
@@ -81,7 +81,7 @@ it('按 slug 优先显示当前语言的版本，无译文时显示语言并链�
     date: '2025-10-28',
     title: '随笔',
     sections: [],
-    source: 'posts/notes.md',
+    source: 'posts/notes/zh.md',
   }
 
   articles.splice(

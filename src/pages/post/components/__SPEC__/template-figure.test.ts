@@ -66,3 +66,16 @@ it('英语读者可顺着管线查看分区分页时的输入和输出', async (
   expect(figure.get('[aria-live]').text()).toContain('sidebar')
   expect(button!.attributes('aria-pressed')).toBe('true')
 })
+
+it('切换模板时 UI Kit 始终在主栏，两条技能连同熟练程度一起移动', async () => {
+  const figure = mount(TemplateFigure, {
+    props: { kind: 'templates', locale: 'zh' },
+  })
+
+  for (const [i, region] of ['.paper-main', '.paper-sidebar'].entries()) {
+    await figure.findAll('button')[i].trigger('click')
+    expect(figure.get('.paper-main').text()).toContain('UI Kit')
+    expect(figure.get(region).text()).toContain('TypeScript · 熟练')
+    expect(figure.get(region).text()).toContain('CSS · 良好')
+  }
+})

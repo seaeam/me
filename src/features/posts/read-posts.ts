@@ -37,13 +37,17 @@ function publicationDate(value: unknown, path: string) {
 
 export function readPosts(files: Record<string, CompiledPost>): Article[] {
   return Object.entries(files)
-    .map(([path, page]): Article => ({
-      ...page,
-      title: requiredText(page.title, page.source + '.title'),
-      date: publicationDate(page.date, page.source + '.date'),
-      duration: optionalText(page.duration, page.source + '.duration'),
-      slug: path.slice(path.lastIndexOf('/') + 1).replace(/(?:\.en)?\.md$/, ''),
-      locale: path.endsWith('.en.md') ? 'en' : 'zh',
-    }))
+    .map(([path, page]): Article => {
+      const [slug, filename] = path.split('/').slice(-2)
+
+      return {
+        ...page,
+        title: requiredText(page.title, page.source + '.title'),
+        date: publicationDate(page.date, page.source + '.date'),
+        duration: optionalText(page.duration, page.source + '.duration'),
+        slug,
+        locale: filename === 'en.md' ? 'en' : 'zh',
+      }
+    })
     .sort((left, right) => right.date.localeCompare(left.date))
 }

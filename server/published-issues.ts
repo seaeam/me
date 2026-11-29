@@ -24,7 +24,10 @@ export async function homeIssueLinks() {
 
 // 只有发布的项目明确开启了 issue 列表，才使用站点凭据获取数据。
 export async function hasPublishedIssues(source: string, repository: string) {
-  if (source !== 'home.md' && !/^posts\/[^/\\\0]+\.md$/u.test(source))
+  if (
+    source !== 'home.md' &&
+    !/^posts\/(?!\.{1,2}\/)[^/\\\0]+\/(?:zh|en)\.md$/u.test(source)
+  )
     return false
 
   let body: string

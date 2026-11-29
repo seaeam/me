@@ -14,7 +14,10 @@ export const blogFigures = [
   'architecture',
   'runtime',
   'page-slices',
+  'print-sequence',
+  'collaboration-architecture',
   'concurrent-names',
+  'inbox-handoff',
   'rich-text-mirror',
   'rejoin-session',
 ] as const

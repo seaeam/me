@@ -6,8 +6,8 @@ it('Vite 为 Markdown 模块导出正文、元数据和相对来源路径', asyn
   vi.stubEnv('CI', 'true')
   vi.stubEnv('GITHUB_TOKEN', '')
 
-  const route = '/content/posts/fixture.md?live-issues'
-  const id = resolve('content/posts/fixture.md') + '?live-issues'
+  const route = '/content/posts/fixture/zh.md?live-issues'
+  const id = resolve('content/posts/fixture/zh.md') + '?live-issues'
 
   const source = [
     '---',
@@ -43,7 +43,7 @@ it('Vite 为 Markdown 模块导出正文、元数据和相对来源路径', asyn
     const { default: content } = await server.ssrLoadModule(route)
 
     expect(content.title).toBe('表格示例')
-    expect(content.source).toBe('posts/fixture.md')
+    expect(content.source).toBe('posts/fixture/zh.md')
     expect(content.sections).toHaveLength(1)
 
     const [{ html }] = content.sections

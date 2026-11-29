@@ -79,16 +79,16 @@ const labels = {
     loading: [
       'Fetch assets',
       'The definition passed validation. An image is still loading, so the paginator waits for the render tree.',
-      'Resolve assets',
+      'Assets ready',
     ],
     measuring: [
       'Sample layout',
-      'The assets are ready. Measurement waits for fonts, images and two frames with matching breaks.',
+      'The assets are ready. Measurement waits for fonts, images and two consecutive frames with matching breaks.',
       'Confirm two frames',
     ],
     ready: [
       'Snapshot ready',
-      'The current content version has a pagination plan. It can be applied or checked against the print copy.',
+      'This résumé now has a pagination snapshot. The editor can apply the template, and the print check can compare its copy with the snapshot.',
       'Replay',
     ],
     assetError: [
@@ -103,7 +103,7 @@ const labels = {
     ],
     unstable: [
       'Layout unsettled',
-      'Eight samples failed to agree. Measurement can start again after the layout is corrected.',
+      'No two consecutive samples matched in eight frames. Once the layout is fixed, the paginator can measure it again.',
       'Remeasure',
     ],
   },

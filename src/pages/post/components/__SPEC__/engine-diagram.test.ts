@@ -50,29 +50,50 @@ it('重试失败素材后，资源先就绪，分页要等两帧签名相同', a
   expect(states()).toEqual(['error', 'error'])
 })
 
-it('悬停架构层预览说明，移开恢复总览，点击后保留选中的层', async () => {
+it('模板与正文各经处理后进入解释器，选择节点时突出对应连线', async () => {
   const figure = mount(EngineDiagram, {
     props: { kind: 'architecture', locale: 'zh' },
   })
 
   const detail = () => figure.get('[aria-live]').text()
-  const layers = figure.findAll('button')
-
-  expect(layers).toHaveLength(3)
-
   const overview = detail()
 
-  await layers[1].trigger('pointerenter', { pointerType: 'mouse' })
+  const renderer = figure
+    .findAll('button')
+    .find((node) => node.text().includes('DeclarativeRenderer'))
+
+  expect(renderer).toBeDefined()
+
+  const connections = () =>
+    figure
+      .findAll('g[data-highlighted="true"]')
+      .map((wire) => wire.get('title').text())
+
+  await renderer!.trigger('pointerenter', { pointerType: 'mouse' })
   expect(detail()).toContain('item.title')
-  await layers[1].trigger('pointerleave')
+  expect(connections()).toEqual([
+    '读取与校验 → DeclarativeRenderer',
+    '字段映射 → DeclarativeRenderer',
+    'DeclarativeRenderer → 编辑预览',
+    'DeclarativeRenderer → 分页与打印',
+    'DeclarativeRenderer → 历史与分享',
+  ])
+  await renderer!.trigger('pointerleave')
   expect(detail()).toBe(overview)
-  await layers[2].trigger('click')
-  await layers[0].trigger('focus')
-  expect(detail()).toContain('templateBinding')
-  await layers[0].trigger('blur')
-  expect(detail()).toContain('打印副本')
-  await layers[2].trigger('click')
+
+  const projection = figure
+    .findAll('button')
+    .find((node) => node.text().includes('字段映射'))!
+
+  await projection.trigger('click')
+  await renderer!.trigger('focus')
+  expect(detail()).toContain('item.title')
+  await renderer!.trigger('blur')
+  expect(projection.attributes('aria-pressed')).toBe('true')
+  expect(detail()).toContain('project_experience/p1/projectName')
+  await projection.trigger('click')
   expect(detail()).toBe(overview)
+  expect(connections()).toEqual([])
 })
 
 it('读屏时可分别读到模板资源和分页器的成功、失败与重试条件', () => {
@@ -97,4 +118,58 @@ it('读屏时可分别读到模板资源和分页器的成功、失败与重试�
 
   expect(charts[0].get('desc').text()).toContain('重试资源 → loading')
   expect(charts[1].get('desc').text()).toContain('修正后重测 → measuring')
+})
+
+it.each(['architecture', 'collaboration-architecture'] as const)(
+  '%s 的连线沿竖直方向进入目标，窄屏也使用相同尺寸的三角箭头',
+  (kind) => {
+    const figure = mount(EngineDiagram, { props: { kind, locale: 'zh' } })
+    const edges = figure.findAll('g[role="img"]')
+
+    expect(edges.length).toBeGreaterThan(0)
+
+    for (const edge of edges) {
+      const tip = edge.find('use')
+
+      expect(tip.exists(), edge.get('title').text()).toBe(true)
+
+      const glyph = figure.get(tip.attributes('href')!)
+
+      expect(glyph.element.tagName).toBe('path')
+      expect(glyph.attributes('d')).toMatch(/z$/i)
+      expect(tip.element.ownerSVGElement?.hasAttribute('viewBox')).toBe(false)
+
+      const route = edge.get('svg[viewBox] path').attributes('d')!
+      const coordinates = route.match(/[\d.]+/g)!.map(Number)
+      const targetX = Number.parseFloat(tip.attributes('x')!) * 6
+
+      expect(tip.attributes('y')).toBe('100%')
+      expect(route).toMatch(/V[\d.]+$/)
+      expect(coordinates.at(-3) ?? coordinates[0]).toBeCloseTo(targetX)
+    }
+  },
+)
+
+it('打印副本的 1 px 边框让校验提前退出，改成内描边后才进入浏览器打印', async () => {
+  const figure = mount(EngineDiagram, {
+    props: { kind: 'print-sequence', locale: 'zh' },
+  })
+
+  const options = figure.findAll('.figure-controls button')
+  const events = () => figure.findAll('ol li').map((row) => row.text())
+
+  expect(options.map((option) => option.text())).toEqual([
+    '1 px 边框',
+    '内描边',
+  ])
+  expect(events().join(' ')).toContain('1096.52 px')
+  expect(events().at(-1)).toContain('停止导出')
+  expect(events().join(' ')).not.toContain('print()')
+  await options[1].trigger('click')
+  expect(options[1].attributes('aria-pressed')).toBe('true')
+  expect(events().join(' ')).toContain('1098.52 px')
+  expect(events().at(-2)).toContain('逐栏校验')
+  expect(events().at(-1)).toContain('print()')
+  await options[0].trigger('click')
+  expect(events().at(-1)).toContain('停止导出')
 })

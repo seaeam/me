@@ -9,7 +9,7 @@ const { post } = vi.hoisted(() => ({
     date: '2026-01-01',
     slug: '笔记 1',
     sections: [{ html: '<p>内容</p>' }],
-    source: 'posts/笔记 1.md',
+    source: 'posts/笔记 1/zh.md',
   },
 }))
 
