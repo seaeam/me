@@ -29,5 +29,6 @@
 ## 格式与交付
 
 - 80 列、两空格、单引号、无分号。import 连写，声明之间及变量准备、提前返回、处理、最终返回各阶段之间空一行。同组简短变量或 guard 可相邻。纯排版改动只改格式。
-- 改动源码先运行 `pnpm exec prettier <文件> --write`，再运行 `pnpm exec eslint <文件> --fix --fix-type layout`。全仓格式化用 `pnpm format`。开发用 `pnpm test:watch`，单文件用 `pnpm test <测试文件>`。交付前运行 `pnpm test`、`pnpm format:check`（含 ESLint）和 `pnpm build`，在实页检查交互并通读文案。
+- 改动源码先运行 `pnpm exec prettier <文件> --write`，再运行 `pnpm exec eslint <文件> --fix --fix-type layout`。全仓格式化用 `pnpm format`。开发用 `pnpm test:watch`，单文件用 `pnpm test <测试文件>`。
+- `pnpm install` 会启用本仓库的提交钩子。每次本地提交前和 GitHub Actions 都运行 `pnpm check`，依次检查格式与 ESLint、运行全部测试、构建生产站点。任一步失败就停止。页面改动还须在实页检查交互并通读文案。
 - 中文提交标题用 `type(scope): description`，范围必填，描述尽量在 50 字以内。类型限 `feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`chore`。正文用 `-` 分条，只写相关改动，省去代码、路径、个人及敏感信息。

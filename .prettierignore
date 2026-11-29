@@ -1,6 +1,8 @@
 dist/
 .vite-ssg-temp/
 .taste-skill/
+# Installed from upstream at the revisions recorded in skills-lock.json.
+.agents/skills/
 public/
 src/assets/
 package-lock.json

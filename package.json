@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "node scripts/git-hooks/install.mjs",
+    "check": "pnpm run format:check && pnpm test && pnpm build",
     "dev": "vite --host 127.0.0.1",
     "build": "vue-tsc --noEmit && vite-ssg build",
     "preview": "vite preview --host 127.0.0.1",

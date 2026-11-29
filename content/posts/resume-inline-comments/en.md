@@ -1,5 +1,5 @@
 ---
-title: Anchoring and syncing inline comments on a résumé
+title: Anchoring and syncing inline comments
 date: '2026-11-29T22:20:00+08:00'
 duration: 7 min
 ---
