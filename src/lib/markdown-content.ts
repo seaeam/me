@@ -14,6 +14,9 @@ export const blogFigures = [
   'architecture',
   'runtime',
   'page-slices',
+  'concurrent-names',
+  'rich-text-mirror',
+  'rejoin-session',
 ] as const
 
 export type BlogFigure = (typeof blogFigures)[number]

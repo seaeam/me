@@ -70,6 +70,66 @@ it('正文保留图解在段落间的阅读顺序', () => {
   ])
 })
 
+it('两位编辑者各改项目名的一端，交换修改后两端收敛', async () => {
+  const { page } = render({
+    ...post,
+    sections: [{ figure: 'concurrent-names' }],
+  })
+
+  const figure = page.get('figure')
+  const values = () => figure.findAll('output').map((item) => item.text())
+
+  const press = (name: string) =>
+    figure.get(`button[aria-label="${name}"]`).trigger('click')
+
+  expect(values()).toEqual(['UI Kit', 'UI Kit'])
+  await press('在末尾加 v2')
+  await press('在开头加 Web')
+  expect(values()).toEqual(['Web UI Kit', 'UI Kit v2'])
+  await press('交换修改')
+  expect(values()).toEqual(['Web UI Kit v2', 'Web UI Kit v2'])
+  await press('重置')
+  expect(values()).toEqual(['UI Kit', 'UI Kit'])
+})
+
+it('富文本演示区分远端收到加粗与 HTML 镜像写入，并可重放', async () => {
+  const { page } = render({
+    ...post,
+    locale: 'en',
+    sections: [{ figure: 'rich-text-mirror' }],
+  })
+
+  const figure = page.get('figure')
+  const bold = () => figure.findAll('output strong').length
+  const mirror = () => figure.get('code').text()
+  const advance = () => figure.get('button').trigger('click')
+
+  expect(mirror()).toBe('<p>Button</p>')
+  await advance()
+  expect(bold()).toBe(1)
+  await advance()
+  expect(bold()).toBe(2)
+  expect(mirror()).toBe('<p>Button</p>')
+  await advance()
+  expect(mirror()).toBe('<p><strong>Button</strong></p>')
+  await advance()
+  expect(bold()).toBe(0)
+})
+
+it('发起人恢复会话时优先从在线成员恢复，无人时用已有 HTML 填空片段', async () => {
+  const { page } = render({ ...post, sections: [{ figure: 'rejoin-session' }] })
+  const figure = page.get('figure')
+  const options = figure.findAll('button')
+
+  expect(figure.get('output').text()).toBe('Y.Doc')
+  await options[1].trigger('click')
+  expect(figure.get('output').text()).toBe('HTML')
+  expect(figure.get('[aria-live]').text()).toContain('空')
+  await options[0].trigger('click')
+  expect(figure.get('output').text()).toBe('Y.Doc')
+  expect(options[0].attributes('aria-pressed')).toBe('true')
+})
+
 it('触屏点击五幅图的按钮时隐藏系统高亮，图注和正文仍可选取', () => {
   const { page } = render({
     ...post,

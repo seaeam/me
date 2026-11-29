@@ -1,0 +1,131 @@
+.collab-figure .collab-stage {
+  padding: 1.25rem 1.5rem;
+}
+.collab-figure .collab-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.65rem;
+}
+.collab-figure .collab-pane {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--stroke);
+  border-radius: 0.7rem;
+  background: var(--wash);
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.collab-figure .pane-label,
+.collab-figure .collab-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.collab-figure .pane-label {
+  color: var(--fig-muted);
+  font-size: 0.78rem;
+}
+.collab-figure .pane-label i {
+  color: var(--tone);
+}
+.collab-figure .collab-wire {
+  align-self: center;
+  color: var(--fig-muted);
+  transition:
+    color 0.2s,
+    transform 0.2s;
+}
+.collab-figure .wire-live {
+  color: var(--teal);
+  transform: translateX(2px);
+}
+.collab-figure output,
+.collab-figure samp {
+  font:
+    500 1.08rem / 1.5 'DM Mono',
+    monospace;
+  overflow-wrap: anywhere;
+}
+.collab-figure .inserted {
+  color: var(--tone);
+  animation: fig-reveal 0.22s ease-out;
+}
+.collab-figure .inserted i {
+  margin-inline-end: 0.35rem;
+}
+.collab-figure .collab-pane .fig-action {
+  border-color: var(--stroke);
+  background: transparent;
+  color: var(--tone);
+}
+.collab-figure .mirror-readout {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 1rem;
+  padding: 0.7rem 1rem;
+  border-inline-start: 2px solid var(--rule);
+  transition: border-color 0.2s;
+}
+.collab-figure .mirror-readout code {
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.collab-figure .mirror-current {
+  border-color: var(--teal);
+}
+.collab-figure .collab-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+.collab-figure .collab-footer p {
+  flex: 1 1 17rem;
+  margin: 0;
+  color: var(--fig-muted);
+  font-size: 0.86rem;
+}
+.collab-figure .collab-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.5rem;
+  background: none;
+  border: 0;
+  color: var(--fig-muted);
+  font-size: 0.8rem;
+}
+.collab-figure button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+}
+@media (max-width: 580px) {
+  .collab-figure .collab-stage,
+  .collab-figure .collab-footer {
+    padding: 0.85rem 1rem;
+  }
+  .collab-figure .collab-pair {
+    gap: 0.3rem;
+  }
+  .collab-figure .collab-pane {
+    padding: 0.65rem 0.5rem;
+  }
+  .collab-figure output,
+  .collab-figure samp {
+    font-size: 0.9rem;
+  }
+  .collab-figure .collab-pane .fig-action {
+    padding: 0.32rem 0.4rem;
+  }
+}

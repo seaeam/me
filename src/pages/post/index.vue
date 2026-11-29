@@ -7,6 +7,7 @@ import { archivePath } from '@/router/sections'
 import BlogLanguageLink from '@/components/blog-language-link/index.vue'
 import MarkdownBody from '@/components/markdown-body/index.vue'
 import ArticleContents from './components/article-contents/index.vue'
+import CollaborationFigure from './components/collaboration-figure/index.vue'
 import EngineDiagram from './components/engine-diagram/index.vue'
 import TemplateFigure from './components/template-figure/index.vue'
 import { vArticleImages } from '@/directives/article-images'
@@ -104,7 +105,19 @@ function followHeading(event: MouseEvent) {
             v-if="figure === 'templates' || figure === 'pipeline'"
             :kind="figure"
             :locale="post.locale ?? 'zh'" />
-          <EngineDiagram v-else :kind="figure" :locale="post.locale ?? 'zh'" />
+          <EngineDiagram
+            v-else-if="
+              figure === 'architecture' ||
+              figure === 'runtime' ||
+              figure === 'page-slices'
+            "
+            :kind="figure"
+            :locale="post.locale ?? 'zh'" />
+          <CollaborationFigure
+            v-else
+            :key="post.source + figure"
+            :kind="figure"
+            :locale="post.locale ?? 'zh'" />
         </template>
       </MarkdownBody>
     </div>
