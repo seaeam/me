@@ -217,14 +217,18 @@ const cursor = computed(() => (step.value >= 3 ? 47 : 42))
 .axis.applied {
   --comment-recovery-progress: 1;
 }
-/* The track and the fill share the distance between the first and last dots. */
+/* Six equal columns put the first and last dot at 1/12 and 11/12. */
 .cursor-track {
+  --cursor-stroke: 2px;
   position: absolute;
-  inset: 4.15rem calc(100% / 12) auto;
+  top: 4.15rem;
+  left: calc((1 + 10 * var(--comment-recovery-progress)) * 100% / 12);
+  display: flex;
+  align-items: flex-end;
+  width: max-content;
   height: 0;
   z-index: 1;
   pointer-events: none;
-  transform: translateX(calc(var(--comment-recovery-progress) * 100%));
 }
 .cursor-track::before,
 .cursor-track::after {
@@ -235,10 +239,11 @@ const cursor = computed(() => (step.value >= 3 ? 47 : 42))
 .cursor-track::before {
   bottom: 0;
   height: 0.9rem;
-  border-left: 2px solid var(--teal);
+  border-left: var(--cursor-stroke) solid var(--teal);
   transform: translateX(-50%);
 }
 .cursor-track::after {
+  top: 0;
   width: 0.75rem;
   height: 0.75rem;
   border-radius: 50%;
@@ -250,7 +255,6 @@ const cursor = computed(() => (step.value >= 3 ? 47 : 42))
 }
 .cursor,
 .notice {
-  position: absolute;
   display: inline-flex;
   align-items: baseline;
   gap: 0.35rem;
@@ -258,13 +262,18 @@ const cursor = computed(() => (step.value >= 3 ? 47 : 42))
   color: var(--teal);
 }
 .cursor {
+  position: relative;
   bottom: 0.9rem;
+  /* Align the center of the colored border with the stem at both ends. */
+  left: calc(
+    (var(--cursor-stroke) - 100%) * var(--comment-recovery-progress) -
+      var(--cursor-stroke) / 2
+  );
   padding: 0.23rem 0.48rem;
-  border-inline: 2px solid transparent;
+  border-inline: var(--cursor-stroke) solid transparent;
   border-left-color: var(--teal);
   border-radius: 0 0.25rem 0.25rem 0;
   background: color-mix(in srgb, var(--teal) 9%, var(--paper));
-  transform: translateX(calc(var(--comment-recovery-progress) * -100%));
   transition: border-color 180ms;
 }
 .applied .cursor {
@@ -285,6 +294,7 @@ const cursor = computed(() => (step.value >= 3 ? 47 : 42))
   font-weight: 600;
 }
 .notice {
+  position: absolute;
   bottom: calc(100% - 3.25rem);
   right: calc(100% / 12);
   color: var(--fig-muted);
