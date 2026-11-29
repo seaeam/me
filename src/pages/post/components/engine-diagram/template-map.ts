@@ -7,7 +7,7 @@ export const templateMap: ArchitectureMap = {
     en: 'How a template renders a résumé',
   },
   overview: {
-    zh: '深蓝侧栏提供布局，当前简历提供 SQL 和「仓库盘点」。编辑预览、打印和快照查看各用自己的输入调用同一个解释器。',
+    zh: '深蓝侧栏提供布局，当前简历提供 SQL 和“仓库盘点”。编辑预览、打印和快照查看各用自己的输入调用同一个解释器。',
     en: 'Navy Sidebar supplies the layout. The résumé supplies SQL and 仓库盘点. The editor, print view and snapshot viewer call the same renderer with their own inputs.',
   },
   rows: [
@@ -62,7 +62,7 @@ export const templateMap: ArchitectureMap = {
           tone: 'blue',
           fields: ['p1 · projectName'],
           detail: {
-            zh: '项目 p1 的 projectName 对应 item.title。它保留 entryId 和评论键 project_experience/p1/projectName，换版后仍能找到「仓库盘点」上的评论。',
+            zh: '项目 p1 的 projectName 对应 item.title。它保留 entryId 和评论键 project_experience/p1/projectName，换版后仍能找到“仓库盘点”上的评论。',
             en: 'Project p1 exposes projectName as item.title. Its entryId and comment key, project_experience/p1/projectName, still identify 仓库盘点 after the layout changes.',
           },
         },
@@ -87,7 +87,7 @@ export const templateMap: ArchitectureMap = {
             'field',
           ],
           detail: {
-            zh: 'page 按章节键分栏。document 里的 sections 遍历章节，section 定义标题与容器，blocks 按块类型选择 contentByKind 中的排法。repeat 遍历条目，field 从 item.field 读出 SQL，从 item.title 读出「仓库盘点」。',
+            zh: 'page 按章节键分栏。document 里的 sections 遍历章节，section 定义标题与容器，blocks 按块类型选择 contentByKind 中的排法。repeat 遍历条目，field 从 item.field 读出 SQL，从 item.title 读出“仓库盘点”。',
             en: 'The page routes section keys to columns. Inside document, sections visits each section. Its section recipe supplies the heading and container. The blocks node looks up each kind in contentByKind. Inside repeat, field reads SQL from item.field and 仓库盘点 from item.title.',
           },
         },
@@ -106,7 +106,7 @@ export const templateMap: ArchitectureMap = {
           tone: 'green',
           fields: [{ zh: '当前正文', en: 'Live content' }],
           detail: {
-            zh: '切换面板把当前正文配上候选模板，SQL 出现在左栏，「仓库盘点」留在右栏。点「应用」才写回 templateBinding。',
+            zh: '切换面板把当前正文配上候选模板，SQL 出现在左栏，“仓库盘点”留在右栏。点“应用”才写回 templateBinding。',
             en: 'The switcher previews the current résumé with the candidate template. SQL moves to the sidebar and 仓库盘点 stays on the right. Applying the template writes templateBinding.',
           },
         },

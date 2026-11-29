@@ -139,7 +139,7 @@ const detail = computed(() => {
           First words on this page:
           <q lang="zh-CN">{{ current.excerpt }}</q> ({{ current.gloss }}).
         </p>
-        <p v-else>本页项目介绍从「{{ current.excerpt }}」开始。</p>
+        <p v-else>本页项目介绍从“{{ current.excerpt }}”开始。</p>
       </div>
     </div>
   </div>

@@ -4,21 +4,25 @@ date: '2026-11-29T22:20:00+08:00'
 duration: 7 min
 ---
 
-“Does the timer stop when the first screen’s content appears, or when the page becomes interactive?” A reviewer leaves that question on the words `首屏耗时` (“time to first screen”) in a résumé entry about a checkout redesign. The author inserts `结算页` (“checkout”) just before the metric and saves. The highlight moves three characters to the right, keeping the question on the same four characters. A second edit mentions the metric twice, once for the home page and once for checkout: `首页首屏耗时；结算页首屏耗时`. The question is still in the sidebar. Its highlight has disappeared.
+In a résumé entry about a checkout redesign, a reviewer selects `首屏耗时` (“time to first screen”) and leaves a question.
 
-The sidebar can keep the question because the whole discussion belongs to this version of the résumé. To paint the highlight, the preview needs another record: an anchor that remembers the field, the selected words and some of the surrounding text. Following the reviewer’s selection from the moment they release the mouse explains what survives a template switch and what it takes to find the words after an edit. Getting a missed reply back into the sidebar involves a different part of that same thread.
+> Does the timer stop when the first screen’s content appears, or when the page becomes interactive?
+
+The author inserts `结算页` (“checkout”) just before the metric. After a save, the highlight moves three characters to the right and stays on the same words. A second edit mentions the metric twice, once for home and once for checkout: `首页首屏耗时；结算页首屏耗时`. The question is still in the sidebar, but its highlight has disappeared.
+
+The question has two places to appear. The sidebar reads a thread from this version of the résumé and keeps the replies with it, even if the original sentence disappears. The highlight on the page has to be drawn from an anchor. It records the field, the selected words and the text on either side. After an edit, the preview needs to find that passage again before it can color a line.
 
 <figure data-blog-figure="comment-architecture"></figure>
 
 ## A discussion for each version
 
-Where will the reviewer see the question next time? In the editor, the discussion belongs to the active version. A share link takes its `versionId` from the release record. Two links to the same version therefore show the same comment on `首屏耗时`, even if only one link lets visitors post. Collaboration sessions have their own write permissions too: viewers can read a thread, while editors can start one.
+Suppose the reviewer arrives through a share link. The `versionId` in the release record tells the sidebar which discussion to open. A second link to the same version shows the same question about `首屏耗时`, although each link controls whether its visitors can reply. In the editor the sidebar follows the active version. In a collaboration session a viewer can read threads and an editor can start one.
 
-That distinction matters when the author changes the draft. Adding `结算页` and saving edits the current version, so the existing comment should follow the text. **Creating a new version** freezes the old one. The database copies the résumé and its anchor document to the new version but opens a fresh discussion there. Previously published links still point to the old version, where the reviewer can return to the original question. [Creating a version and its comment scope](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/migrations/20260814000001_add_version_centric_resume_comments.sql)
+Adding `结算页` and saving edits that same version, so the question remains in its discussion. **Creating a new version** makes the database freeze the old one, copy the résumé and its anchor document, and give the new version an empty discussion. The original share link still points to the old version. Opening it brings back the reviewer’s question. [Creating a version and its comment scope](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/migrations/20260814000001_add_version_centric_resume_comments.sql)
 
 ## From a browser selection to a field anchor
 
-Go back to the instant the reviewer selects `首屏耗时`. On screen it’s part of a single line. In the form it belongs to `projectInfo` on project entry `p1`, with the metric in bold and the measurement condition (“cold starts only”) in a separate paragraph.
+The version identifies the discussion to read. Placing the question back on the sentence takes a more precise address. The reviewer selected `首屏耗时` in `projectInfo` on the first project entry, `p1`. On screen it looks like one line. The form stores two paragraphs of HTML, with the metric in bold and the measurement condition (“cold starts only”) in its own paragraph.
 
 ```html
 <p>📱 监测<strong>首屏耗时</strong></p>
@@ -55,7 +59,7 @@ With an address for the quote, the reviewer can post the question. The sidebar i
 
 The server receives the anchor, document hash and comment body. It checks the current permissions and version and returns the stored thread, which takes the place of the pending one. This is where `requestId` earns its keep. If the database wrote the thread but the response never arrived, retrying with the same ID retrieves the original result. There is still just one question in the sidebar. [Sending and confirming a comment](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/hooks/use-comment-actions/use-comment-creation.ts) · [Comment writes and retries](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/resume-comments/mutations.ts)
 
-The author answers, “When the first screen’s content appears.” The reply uses `threadId` to rejoin this discussion and `parentCommentId` to identify the comment it answers. For a change to an existing thread, `expectedRevision` also lets the server check which revision the client saw. The author might mark the question resolved after answering it, or first rewrite the ambiguous sentence. In the latter case the question still needs an answer even if its words have moved. A separate field, `anchorStatus`, tracks whether the passage can still be found.
+The author answers, “When the first screen’s content appears.” By now the thread has a stored `threadId`. The reply reuses it and names the comment it answers in `parentCommentId`. Updates to an existing thread also carry `expectedRevision` so the server can check which revision the author saw. The author might resolve the question now, or edit the project description and wait for the reviewer to confirm. In the latter case the discussion stays open even though the original sentence has moved. A separate field, `anchorStatus`, tracks whether the passage can still be found.
 
 ## Finding the quote after an edit
 
@@ -80,12 +84,12 @@ That leaves the missing highlight from the opening example. In `首页首屏耗�
 
 ## Catching up after a disconnect
 
-The highlight is back on the author’s screen, but another reviewer’s sidebar may still show only the question. Suppose that reviewer went offline just before the answer arrived. After the write, Supabase Realtime broadcasts `invalidate` with the change type and `eventSeq`. That notification can tell the browser there’s something new. To find out what the author said, it needs the events endpoint.
+Even after the author has saved both the reply and the new position, another reviewer’s sidebar might still show only the opening question. Suppose that reviewer went offline just before the author answered. After the write, Supabase Realtime broadcasts `invalidate` with the change type and `eventSeq`. On reconnect a sequence number can tell the browser it has missed an update. To read the actual reply, it still needs the events endpoint.
 
 <figure data-blog-figure="comment-recovery"></figure>
 
 In the diagram the browser had processed event 42 before it disconnected. The next notification it sees is 47. Moving the cursor straight to 47 would skip the reply it came back for, so the client calls `listEvents(42)`, starting from the last event it actually handled. The server scans this discussion’s events after 42 in ascending order and fetches the current threads they affected. Only after applying the events and threads locally does the client advance its cursor. A duplicate 47 or a late 45 can now be ignored.
 
-The server fixes the upper bound when a scan starts. Each page returns at most 500 events and reads one extra row to check for another page. That gives the scan a stopping point even if people keep replying. If the client cannot recognize the notification protocol, it reloads the discussion snapshot. [Paging through the event log](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/resume-comments/events.ts) · [Recovery in the review client](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/hooks/use-comment-realtime/use-comment-realtime.ts)
+What if someone adds another reply while the client is catching up? The server fixes an upper bound when the scan starts. Each page returns up to 500 events and reads one extra row to check whether another page is needed. New arrivals can wait for the next round. If the client can’t recognize the notification protocol at all, it reloads the discussion snapshot. [Paging through the event log](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/resume-comments/events.ts) · [Recovery in the review client](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/hooks/use-comment-realtime/use-comment-realtime.ts)
 
 The two edits at the beginning now come down to whether the question still identifies one occurrence of `首屏耗时`. Inserting `结算页` leaves a single match at `[7, 11)`, so the highlight follows. If home and checkout both use the phrase and the context no longer distinguishes them, the thread stays available until the author selects the intended passage again. A reviewer who went offline can still return to the same question in the same version and read the answer underneath.

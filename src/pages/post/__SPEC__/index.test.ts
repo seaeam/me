@@ -127,8 +127,8 @@ it('两位编辑者各改项目名的一端，交换修改后两端收敛', asyn
     figure.get(`button[aria-label="${name}"]`).trigger('click')
 
   expect(values()).toEqual(['排班系统', '排班系统'])
-  await press('在末尾加「试点版」')
-  await press('在开头加「门店」')
+  await press('在末尾加“试点版”')
+  await press('在开头加“门店”')
   expect(values()).toEqual(['门店排班系统', '排班系统试点版'])
   await press('交换修改')
   expect(values()).toEqual(['门店排班系统试点版', '门店排班系统试点版'])
@@ -146,17 +146,19 @@ it('富文本演示区分远端收到加粗与 HTML 镜像写入，并可重放'
   const figure = page.get('figure')
   const bold = () => figure.findAll('output strong').length
   const mirror = () => figure.get('code').text()
-  const advance = () => figure.get('button').trigger('click')
+
+  const press = (label: string) =>
+    figure.get(`button[aria-label="${label}"]`).trigger('click')
 
   expect(mirror()).toBe('<p>换班审批</p>')
-  await advance()
+  await press('Bold')
   expect(bold()).toBe(1)
-  await advance()
+  await press('Deliver update')
   expect(bold()).toBe(2)
   expect(mirror()).toBe('<p>换班审批</p>')
-  await advance()
+  await figure.get('input[type="range"]').setValue('300')
   expect(mirror()).toBe('<p><strong>换班审批</strong></p>')
-  await advance()
+  await press('Replay')
   expect(bold()).toBe(0)
 })
 

@@ -15,7 +15,7 @@ const id = useId()
 
 const titles = {
   zh: {
-    'comment-recovery': '审阅端怎样补齐漏掉的回复',
+    'comment-recovery': '补齐漏掉的回复',
     'comment-relocation': '同一条引文的五种改稿',
     'comment-architecture': '全文评论的版本、锚点与事件',
   },
@@ -27,7 +27,10 @@ const titles = {
 }
 </script>
 <template>
-  <figure class="post-figure" :aria-labelledby="id">
+  <figure
+    class="post-figure"
+    :class="{ 'editing-figure': kind === 'comment-relocation' }"
+    :aria-labelledby="id">
     <figcaption :id="id">{{ titles[locale][kind] }}</figcaption>
     <ArchitectureMap
       v-if="kind === 'comment-architecture'"

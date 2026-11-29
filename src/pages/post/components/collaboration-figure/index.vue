@@ -31,7 +31,10 @@ const titles = {
 }
 </script>
 <template>
-  <figure class="post-figure collab-figure" :aria-labelledby="id">
+  <figure
+    class="post-figure collab-figure"
+    :class="{ 'editing-figure': kind === 'rich-text-mirror' }"
+    :aria-labelledby="id">
     <figcaption :id="id">{{ titles[locale][kind] }}</figcaption>
     <NameMerge v-if="kind === 'concurrent-names'" :locale="locale" />
     <InboxHandoff v-else-if="kind === 'inbox-handoff'" :locale="locale" />

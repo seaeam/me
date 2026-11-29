@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 const step = ref(0)
-const marker = useId()
 
-const events = [
-  { from: 0, to: 1, signal: 'invalidate(47)' },
-  { from: 1, to: 2, signal: 'listEvents(42)' },
-  { from: 2, to: 1, signal: '43 … 47' },
-  { from: 0, to: 1, signal: 'invalidate(47)' },
-]
+const eventIds = [42, 43, 44, 45, 46, 47]
+
+const messages = [
+  { from: 'channel', to: 'client', signal: 'invalidate(47)' },
+  { from: 'client', to: 'log', signal: 'listEvents(42)' },
+  { from: 'log', to: 'client', signal: '43 … 47' },
+  { from: 'channel', to: 'client', signal: 'invalidate(47)' },
+] as const
 
 const labels = {
   zh: {
-    actors: ['实时频道', '审阅端', '事件日志'],
+    channel: '实时频道',
+    client: '审阅端',
+    log: '事件日志',
+    before: '离线期间',
+    steps: ['接收通知', '请求补读', '应用回复', '忽略重复通知'],
     actions: [
       '送达通知 47',
       '读取遗漏事件',
@@ -22,16 +27,29 @@ const labels = {
       '再次送达 47',
       '重新演示',
     ],
+    pending: '5 条事件待补读',
+    fetching: '正在补读 5 条事件',
+    applied: '5 条事件已应用',
+    notice: '通知',
     details: [
-      '本例中，审阅端在断线前处理到了 42。',
-      '通知里只有变更提示。审阅端还没读到回复，游标仍是 42。',
-      '从已处理的 42 往后读，可以一起取回断线期间漏掉的回复。',
-      '客户端应用 43 到 47 的事件和对应线程，评论面板显示新回复。',
-      '47 已经处理过。这次通知被忽略，回复只显示一次。',
+      '审阅端上次读到 42。离线期间，日志又记下了 43 到 47。',
+      '频道发来了第 47 号变更的通知。回复还在日志里，游标停在 42。',
+      '审阅端从 42 往后请求事件，连同受影响的讨论一起取回。',
+      '回复出现在侧栏。审阅端已应用这批事件，游标移到 47。',
+      '通知里的 47 已经处理过，审阅端忽略这次通知，侧栏里的回复仍只有一条。',
     ],
   },
   en: {
-    actors: ['Realtime', 'Review client', 'Event log'],
+    channel: 'Realtime',
+    client: 'Review client',
+    log: 'Event log',
+    before: 'While offline',
+    steps: [
+      'Receive notice',
+      'Fetch events',
+      'Apply replies',
+      'Ignore duplicate',
+    ],
     actions: [
       'Deliver notice 47',
       'Fetch missed events',
@@ -39,156 +57,448 @@ const labels = {
       'Deliver 47 again',
       'Replay',
     ],
+    pending: '5 events pending',
+    fetching: 'Fetching 5 events',
+    applied: '5 events applied',
+    notice: 'Notice',
     details: [
-      'In this example the reviewer had processed event 42 before going offline.',
-      'The notification only signals a change. The client has yet to read the reply, so its cursor stays at 42.',
-      'Reading forward from 42 also retrieves replies missed during the disconnect.',
-      'The client applies events 43 through 47 and the returned threads. The new reply appears in the panel.',
-      'The client has already processed 47. The duplicate is ignored and the reply appears once.',
+      'The client last read event 42. While it was offline, the log recorded events 43 through 47.',
+      'The channel delivered a notice for 47. The reply is still in the log, so the cursor stays at 42.',
+      'The client requests events after 42, along with the discussions they changed.',
+      'The reply appears in the sidebar. With the events applied, the client moves its cursor to 47.',
+      'The client has already processed 47. The duplicate is ignored and the reply still appears only once.',
     ],
   },
 }
 
 const copy = computed(() => labels[props.locale])
+const message = computed(() => messages[step.value - 1])
+const cursor = computed(() => (step.value >= 3 ? 47 : 42))
 </script>
 
 <template>
-  <div class="sequence">
-    <div class="actors" aria-hidden="true">
-      <span v-for="name in copy.actors" :key="name">{{ name }}</span>
+  <div class="recovery">
+    <div class="log-plot">
+      <div class="plot-title">
+        <i class="i-ph-list-dashes" aria-hidden="true" />
+        {{ copy.log }}
+      </div>
+      <div class="axis" :class="{ applied: cursor === 47 }">
+        <div class="cursor-track">
+          <div class="cursor">
+            <code>lastEventSeq</code><output>{{ cursor }}</output>
+          </div>
+        </div>
+        <Transition name="notice">
+          <span v-if="step === 1 || step === 2" class="notice">
+            <i class="i-ph-broadcast" aria-hidden="true" />{{ copy.notice }}
+          </span>
+        </Transition>
+        <ol class="events" role="list" :aria-label="copy.log">
+          <li
+            v-for="(id, i) in eventIds"
+            :key="id"
+            :aria-current="id === cursor ? 'location' : undefined"
+            :style="{ '--stop': i / (eventIds.length - 1) }"
+            :class="{ read: id <= cursor, here: id === cursor }">
+            <span class="point" aria-hidden="true" />
+            <span>{{ id }}</span>
+          </li>
+        </ol>
+        <div class="range">
+          <span>{{
+            cursor === 47
+              ? copy.applied
+              : step === 2
+                ? copy.fetching
+                : copy.pending
+          }}</span>
+        </div>
+      </div>
     </div>
-    <ol role="list">
-      <li
-        v-for="(event, i) in events"
-        :key="i"
-        :aria-current="step === i + 1 ? 'step' : undefined"
-        :class="{ done: step > i }">
-        <span class="sr-only"
-          >{{ copy.actors[event.from] }} → {{ copy.actors[event.to] }}</span
-        >
-        <span
-          class="signal"
-          :style="{ left: ((event.from + event.to + 1) / 6) * 100 + '%' }"
-          >{{ event.signal }}</span
-        >
-        <svg height="12" width="100%" aria-hidden="true">
-          <defs v-if="i === 0">
-            <marker
-              :id="marker"
-              markerUnits="userSpaceOnUse"
-              markerWidth="6"
-              markerHeight="6"
-              refX="6"
-              refY="3"
-              orient="auto">
-              <path d="M0 0 L6 3 L0 6 Z" fill="context-stroke" />
-            </marker>
-          </defs>
-          <line
-            :x1="((event.from + 0.5) / 3) * 100 + '%'"
-            :x2="((event.to + 0.5) / 3) * 100 + '%'"
-            y1="6"
-            y2="6"
-            stroke="currentColor"
-            stroke-width="1.25"
-            :marker-end="'url(#' + marker + ')'" />
-        </svg>
+
+    <ol class="trace" role="list">
+      <li v-for="(item, i) in messages" :key="i">
+        <button
+          type="button"
+          :aria-current="step === i + 1 ? 'step' : undefined"
+          :class="{ complete: step > i + 1 }"
+          @click="step = i + 1">
+          <span class="trace-dot" aria-hidden="true" />
+          <span
+            >{{ copy.steps[i] }}<code>{{ item.signal }}</code></span
+          >
+        </button>
       </li>
     </ol>
   </div>
-  <div class="fig-detail step-detail">
+
+  <div class="fig-detail reading">
     <div aria-live="polite" aria-atomic="true">
-      <code
-        >lastEventSeq = <output>{{ step < 3 ? 42 : 47 }}</output></code
-      >
-      <p>{{ copy.details[step] }}</p>
+      <strong class="route">
+        <template v-if="message">
+          {{ copy[message.from]
+          }}<i class="i-ph-arrow-right" aria-hidden="true" />
+          <span class="sr-only">→</span>{{ copy[message.to] }}
+        </template>
+        <template v-else>{{ copy.client }} · {{ copy.before }}</template>
+      </strong>
+      <div class="explanations">
+        <p
+          v-for="(detail, i) in copy.details"
+          :key="i"
+          :aria-hidden="i !== step">
+          {{ detail }}
+        </p>
+      </div>
     </div>
     <button
       class="fig-action"
       type="button"
+      :aria-label="copy.actions[step]"
       @click="step = (step + 1) % copy.actions.length">
-      {{ copy.actions[step] }}
+      <span
+        v-for="(label, i) in copy.actions"
+        :key="i"
+        :aria-hidden="i !== step">
+        {{ label }}
+        <i
+          :class="i === 4 ? 'i-ph-arrow-counter-clockwise' : 'i-ph-arrow-right'"
+          aria-hidden="true" />
+      </span>
     </button>
   </div>
 </template>
+
 <style scoped>
-.sequence {
-  margin: 1.1rem 1.4rem;
+@property --comment-recovery-progress {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
 }
-.actors {
+.recovery {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  text-align: center;
-  font-size: 0.82rem;
-  color: var(--fig-ink);
-  border-block: 1px solid var(--rule);
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 28%);
+  align-items: center;
+  gap: 1.5rem;
+  margin: 1rem 1.5rem;
 }
-.actors span {
-  padding: 0.4rem 0.15rem;
+.log-plot {
+  --paper: light-dark(#fff, #1a1b1d);
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 0.65rem;
+  background:
+    radial-gradient(
+        color-mix(in srgb, var(--rule) 62%, transparent) 0.7px,
+        transparent 0.9px
+      )
+      0 0 / 12px 12px,
+    var(--paper);
 }
-.sequence ol {
-  position: relative;
-  margin: 0;
-  padding: 0.4rem 0;
-  list-style: none;
-  background: linear-gradient(to bottom, var(--rule) 60%, transparent 0)
-    center / 1px 6px repeat-y;
-}
-.sequence ol::before,
-.sequence ol::after {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  left: calc(100% / 6);
-  border-left: 1px dashed var(--rule);
-}
-.sequence ol::after {
-  left: calc(500% / 6);
-}
-.sequence li {
-  position: relative;
-  height: 2.55rem;
-  color: var(--fig-muted);
-}
-.signal {
-  position: absolute;
-  transform: translateX(-50%);
-  top: 0.2rem;
-  background: var(--surface);
-  font:
-    0.8rem/1.5 'DM Mono',
-    monospace;
-  white-space: nowrap;
-}
-.sequence svg {
-  position: absolute;
-  bottom: 0.18rem;
-  left: 0;
-}
-.sequence li.done {
-  color: var(--fig-ink);
-}
-.sequence li[aria-current='step'],
-output {
-  color: var(--teal);
-  font-weight: 600;
-}
-.step-detail {
+.plot-title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: 0.35rem;
+  padding: 0.8rem 1rem 0;
+  color: var(--fig-muted);
+  font-size: 0.8rem;
 }
-.step-detail > div {
+.axis {
+  --comment-recovery-progress: 0;
+  position: relative;
+  margin: 0 0.35rem;
+  padding: 3.8rem 0 1.05rem;
+  font:
+    0.84rem/1.3 'DM Mono',
+    monospace;
+  transition: --comment-recovery-progress 460ms cubic-bezier(0.35, 0, 0.2, 1);
+}
+.axis.applied {
+  --comment-recovery-progress: 1;
+}
+/* The track and the fill share the distance between the first and last dots. */
+.cursor-track {
+  position: absolute;
+  inset: 4.15rem calc(100% / 12) auto;
+  height: 0;
+  z-index: 1;
+  pointer-events: none;
+  transform: translateX(calc(var(--comment-recovery-progress) * 100%));
+}
+.cursor-track::before,
+.cursor-track::after {
+  content: '';
+  position: absolute;
+  left: 0;
+}
+.cursor-track::before {
+  bottom: 0;
+  height: 0.9rem;
+  border-left: 2px solid var(--teal);
+  transform: translateX(-50%);
+}
+.cursor-track::after {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 4px var(--teal);
+  transform: translate(-50%, -50%);
+}
+.cursor,
+.notice {
+  position: absolute;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  width: max-content;
+  color: var(--teal);
+}
+.cursor {
+  bottom: 0.9rem;
+  padding: 0.23rem 0.48rem;
+  border-inline: 2px solid transparent;
+  border-left-color: var(--teal);
+  border-radius: 0 0.25rem 0.25rem 0;
+  background: color-mix(in srgb, var(--teal) 9%, var(--paper));
+  transform: translateX(calc(var(--comment-recovery-progress) * -100%));
+  transition: border-color 180ms;
+}
+.applied .cursor {
+  border-color: transparent var(--teal) transparent transparent;
+  border-radius: 0.25rem 0 0 0.25rem;
+}
+.cursor code,
+.trace code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font:
+    0.77rem/1.4 'DM Mono',
+    monospace;
+}
+.cursor output {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.notice {
+  bottom: calc(100% - 3.25rem);
+  right: calc(100% / 12);
+  color: var(--fig-muted);
+  align-items: center;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.notice-enter-active,
+.notice-leave-active {
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms ease-out;
+}
+.notice-enter-from,
+.notice-leave-to {
+  opacity: 0;
+  transform: translateY(3px);
+}
+.notice::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  height: 0.55rem;
+  border-right: 1px dashed currentColor;
+}
+.events,
+.trace {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.events {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.events::before,
+.events::after {
+  content: '';
+  position: absolute;
+  inset: 0.35rem calc(100% / 12) auto;
+  z-index: -1;
+  border-top: 1px dashed var(--fig-muted);
+}
+.events::after {
+  transform: scaleX(var(--comment-recovery-progress));
+  transform-origin: left;
+  border-top: 2px solid var(--teal);
+}
+.events li {
+  /* Blend each dot over the last 4% of track before the marker reaches it. */
+  --covered: clamp(
+    0%,
+    calc(100% + (var(--comment-recovery-progress) - var(--stop)) / 0.04 * 100%),
+    100%
+  );
+  display: grid;
+  justify-items: center;
+  gap: 0.48rem;
+  color: color-mix(in srgb, var(--teal) var(--covered), var(--fig-muted));
+}
+.point,
+.trace-dot {
+  box-sizing: border-box;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.point {
+  background: color-mix(in srgb, var(--teal) var(--covered), var(--paper));
+}
+.events .here {
+  font-weight: 600;
+}
+.range {
+  margin: 0.35rem calc(100% / 12) 0 25%;
+  text-align: center;
+  color: var(--fig-muted);
+  font-family: system-ui, sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.range::before {
+  content: '';
+  display: block;
+  height: 0.3rem;
+  margin-bottom: 0.25rem;
+  border: 1px solid var(--rule);
+  border-top: 0;
+}
+.applied .range {
+  color: var(--teal);
+}
+.trace {
+  position: relative;
+}
+.trace::before {
+  content: '';
+  position: absolute;
+  inset: 1rem auto 2rem 0.78rem;
+  border-left: 1px solid var(--rule);
+}
+.trace button {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.35rem 0.5rem;
+  text-align: start;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--fig-ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  transition:
+    color 160ms,
+    background-color 160ms;
+}
+.trace-dot {
+  z-index: 1;
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-top: 0.28rem;
+  background: var(--surface);
+  color: var(--fig-muted);
+  transition:
+    color 160ms,
+    background-color 160ms,
+    box-shadow 160ms;
+}
+.trace code {
+  display: block;
+  color: var(--fig-muted);
+}
+.trace button:hover,
+.trace button[aria-current] {
+  background: color-mix(in srgb, var(--teal) 7%, transparent);
+}
+.trace button[aria-current],
+.trace button[aria-current] code {
+  color: var(--teal);
+}
+.trace button[aria-current] .trace-dot {
+  color: var(--teal);
+  background: var(--teal);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3px var(--teal);
+}
+.complete .trace-dot {
+  color: var(--teal);
+  background: var(--teal);
+}
+.reading,
+.route {
+  display: flex;
+  align-items: center;
+}
+.reading {
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  flex-wrap: wrap;
+}
+.reading > div {
   flex: 1 1 17rem;
 }
-.step-detail code {
-  font-size: 0.82rem;
+.explanations,
+.reading .fig-action {
+  display: grid;
 }
-@media (max-width: 520px) {
-  .sequence {
-    margin: 1rem;
+.explanations p,
+.reading .fig-action > span {
+  grid-area: 1 / 1;
+  transition: opacity 150ms ease-out;
+}
+.reading .fig-action > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.explanations p[aria-hidden='true'],
+.reading .fig-action > span[aria-hidden='true'] {
+  visibility: hidden;
+  opacity: 0;
+}
+.route {
+  gap: 0.45rem;
+}
+.route i {
+  color: var(--teal);
+}
+@media (max-width: 620px) {
+  .recovery {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.55rem;
+    margin-inline: 1rem;
+  }
+  .trace {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .trace::before {
+    display: none;
+  }
+  .trace button,
+  .reading .fig-action {
+    min-height: 44px;
   }
 }
 </style>

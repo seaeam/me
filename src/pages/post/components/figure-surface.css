@@ -165,3 +165,20 @@
     transition: none !important;
   }
 }
+
+.post-figure.editing-figure {
+  --fig-ink: var(--prose);
+  --fig-muted: light-dark(#666, #aaa);
+  --surface: light-dark(#fafafa, #151515);
+  --rule: light-dark(#dbdbdb, #393939);
+  --tone: var(--pen);
+  background: var(--paper);
+  box-shadow: none;
+}
+.editing-figure figcaption {
+  color: var(--pen);
+}
+.editing-figure button:focus-visible {
+  outline: 1px dashed var(--pen);
+  outline-offset: 3px;
+}

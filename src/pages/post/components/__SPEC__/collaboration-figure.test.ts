@@ -1,28 +1,70 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import CollaborationFigure from '../collaboration-figure/index.vue'
 
-it('按加粗、远端送达、镜像写回的顺序标出当前事件，重放后清空标记', async () => {
+it('两端可分别加粗、送达，停笔满 300 ms 才写回，可倒回查看和重放', async () => {
   const figure = mount(CollaborationFigure, {
     props: { kind: 'rich-text-mirror', locale: 'zh' },
   })
 
-  const events = figure.findAll('ol li')
+  const toggle = figure.get('button[aria-label="加粗"]')
+  const deliver = figure.get('button[aria-label="送达更新"]')
+  const clock = figure.get<HTMLInputElement>('input[type="range"]')
+  const bold = () => figure.findAll('output strong').length
+  const html = () => figure.get('code').text()
 
-  expect(events).toHaveLength(3)
-  expect(figure.find('[aria-current="step"]').exists()).toBe(false)
+  expect(deliver.attributes('disabled')).toBeDefined()
+  await toggle.trigger('click')
+  expect(bold()).toBe(1)
+  await deliver.trigger('click')
+  expect(bold()).toBe(2)
+  await clock.setValue('299')
+  expect(html()).toBe('<p>换班审批</p>')
+  await clock.setValue('300')
+  expect(html()).toBe('<p><strong>换班审批</strong></p>')
+  await clock.setValue('120')
+  expect(bold()).toBe(2)
+  await toggle.trigger('click')
+  await deliver.trigger('click')
+  expect(clock.element.value).toBe('0')
+  await clock.setValue('300')
+  expect(html()).toBe('<p>换班审批</p>')
+  await figure.get('button[aria-label="重新演示"]').trigger('click')
+  expect(bold()).toBe(0)
+  expect(clock.attributes('disabled')).toBeDefined()
+})
 
-  for (const [i, label] of ['加粗', 'yjs-update', 'getHTML()'].entries()) {
-    await figure.get('button').trigger('click')
-    expect(events[i].attributes('aria-current')).toBe('step')
-    expect(events[i].text()).toContain(label)
-    expect(figure.findAll('[aria-current="step"]')).toHaveLength(1)
+it('播放时保留旧 HTML 直到计时结束，重置会取消尚未完成的写回', async () => {
+  vi.useFakeTimers()
+
+  const figure = mount(CollaborationFigure, {
+    props: { kind: 'rich-text-mirror', locale: 'zh' },
+  })
+
+  const press = (label: string) =>
+    figure.get(`button[aria-label="${label}"]`).trigger('click')
+
+  const clock = figure.get<HTMLInputElement>('input[type="range"]')
+
+  try {
+    await press('加粗')
+    await press('送达更新')
+    await press('播放计时')
+    await vi.advanceTimersByTimeAsync(160)
+    expect(Number(clock.element.value)).toBeGreaterThan(0)
+    expect(figure.get('code').text()).toBe('<p>换班审批</p>')
+    await vi.advanceTimersByTimeAsync(160)
+    expect(clock.element.value).toBe('300')
+    expect(figure.get('code').text()).toBe('<p><strong>换班审批</strong></p>')
+    await press('播放计时')
+    await press('重新演示')
+    await vi.advanceTimersByTimeAsync(400)
+    expect(clock.element.value).toBe('0')
+  } finally {
+    figure.unmount()
+    vi.useRealTimers()
   }
-
-  await figure.get('button').trigger('click')
-  expect(figure.find('[aria-current="step"]').exists()).toBe(false)
-  expect(figure.get('code').text()).toBe('<p>换班审批</p>')
 })
 
 it('接收端先合并文档，再写入项目名，下一帧恢复光标', async () => {

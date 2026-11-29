@@ -26,7 +26,7 @@ export const commentMap: ArchitectureMap = {
           icon: 'i-ph-text-aa',
           fields: ['首屏耗时', '[4, 8)'],
           detail: {
-            zh: '预览从同一个字段内的 DOM 选区读出「首屏耗时」，记下字素区间、字段键和前后文。网页上的像素位置随排版变化。',
+            zh: '预览从同一个字段内的 DOM 选区读出“首屏耗时”，记下字素区间、字段键和前后文。网页上的像素位置随排版变化。',
             en: 'The preview reads 首屏耗时 from a DOM selection within one field. It records the grapheme range, field key and surrounding text. Pixel coordinates depend on the layout.',
           },
         },
@@ -62,7 +62,7 @@ export const commentMap: ArchitectureMap = {
           icon: 'i-ph-quotes',
           fields: ['nodeKey', 'exactQuote'],
           detail: {
-            zh: '正文保存后，按 nodeKey 找到项目 p1 的介绍。旧区间仍是「首屏耗时」就沿用，否则在这个字段里查找引文。',
+            zh: '正文保存后，按 nodeKey 找到项目 p1 的介绍。旧区间仍是“首屏耗时”就沿用，否则在这个字段里查找引文。',
             en: 'After a save, nodeKey identifies the description of project p1. If the old range still reads 首屏耗时, it stays. Otherwise the lookup searches that field for the quote.',
           },
         },

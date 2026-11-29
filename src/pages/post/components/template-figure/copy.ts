@@ -45,7 +45,7 @@ export const pipelineCopy = {
         name: '分区分页',
         from: 'sidebar × 1 · main × 3',
         to: '3 页',
-        detail: '第 2 页的主栏从「列出盘点差异」接排，左栏只剩深蓝底色。',
+        detail: '第 2 页的主栏从“列出盘点差异”接排，左栏只剩深蓝底色。',
       },
       {
         name: '校验打印',

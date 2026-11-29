@@ -4,7 +4,7 @@ date: '2026-11-29'
 duration: 9 min
 ---
 
-A data analyst’s résumé lists SQL and Python below a warehouse stocktake project (`仓库盘点`). Switch from <span class="mono">Blue Section Bars</span> to <span class="mono">Navy Sidebar</span> and the skills move left. The project stays on the right. Suppose its description fills the first page. Page two picks up at `列出盘点差异` (“list inventory discrepancies”), with only the navy background on the left.
+A data analyst’s résumé lists SQL and Python below a warehouse stocktake project (`仓库盘点`). Switch from **Blue Section Bars** to **Navy Sidebar** and the skills move left. The project stays on the right. Suppose its description fills the first page. Page two picks up at `列出盘点差异` (“list inventory discrepancies”), with only the navy background on the left.
 
 The stocktake is still the same project entry after the switch. What changes is the width available for its description and where that description can break. GResume stores the two inputs separately. The template’s JSON assigns sections to columns and specifies how to draw each entry. The résumé supplies the project name, description and skills. One interpreter takes both inputs and lays out each column at its full length. The preview and PDF then break those columns along the lines the browser actually drew.
 
@@ -12,13 +12,20 @@ The stocktake is still the same project entry after the switch. What changes is 
 
 ## The template version and the résumé
 
-The original samples for a recent graduate and a frontend developer shared a layout. Classic Blue and Gold added five visual components for elements such as the header, folded ribbons and entry headings. A similar approach covered much of what turned up in ten layouts from Quanmin Jianli: a grid could arrange a three-part heading, and several designs could share a skill bar. The navy sidebar exposed a different problem. On page two the left column might already be out of skills while the right still had half a stocktake description to go. Another visual component wouldn’t say which line to resume. Each column needed its own page breaks.
+Opening the template catalog doesn’t require the current résumé. The catalog has 100 layouts, 69 single-column and 31 double-column. It shows 12 cards at a time and loads a thumbnail as its card approaches the viewport. Even after opening the Navy Sidebar details, the first thing on screen is a static first page. A preview with pages to turn replaces it once the engine has laid out the sample.
 
-There’s little reason to compute those breaks just to show a thumbnail. The catalog has 100 templates, 69 single-column and 31 double-column. It shows 12 cards at a time and loads their thumbnails as they near the viewport. Opening a card shows a static first page until the paginated sample is ready. In three pairs of desktop runs with the default template, the old and new production builds used the same recorded resources, fixed network latency, a 1.5 MiB/s bandwidth limit and 2× CPU throttling. Median time to the static first page fell from 311 ms to 43 ms. Completing pagination went from 1028 ms to 1093 ms. The earlier first look accounts for the improvement readers see. [Template preview implementation](https://github.com/506-FETL/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/pages/template/components/preview-workspace)
+How much sooner does that first page appear? Three pairs of desktop runs alternated the old and new production builds with the default template. Both replayed the same resources with fixed network latency, a 1.5 MiB/s bandwidth limit and 2× CPU throttling.
 
-Selecting Navy Sidebar makes `navy-sidebar@1` the candidate for the stocktake résumé. The loader first checks memory and IndexedDB. On a miss it fetches the definition from Supabase, sharing one read among concurrent requests for that version. Before parsing the JSON it checks the raw text’s SHA-256 digest against `content_hash`. It then verifies the template ID, version and layout protocol. If that exact version is unavailable, the picker offers a retry. Closing it at this point leaves Blue Section Bars in place. [Template resource loader](https://github.com/506-FETL/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/resume-template/source)
+| Median time to preview    | Old build | New build |
+| ------------------------- | --------: | --------: |
+| Static first page visible |    311 ms |     43 ms |
+| First complete pagination |   1028 ms |   1093 ms |
 
-The other input comes from the résumé open in the editor. Here are the relevant fields from the example, with each paragraph of the description shortened to its opening words: check the stock ledger, list discrepancies, and prepare a recount list. GResume copies sample content once when it creates a résumé. On a template switch it reads the description from the current project’s `projectInfo` field.
+The first page appeared sooner even though the full pagination pass took a little longer. [Template preview implementation](https://github.com/506-FETL/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/pages/template/components/preview-workspace)
+
+Selecting Navy Sidebar switches the subject of the preview from the sample to the résumé being edited. The picker records the candidate version, `navy-sidebar@1`, and the loader looks for that version in memory and IndexedDB. If neither has it, concurrent requests for that version share a download from Supabase. The loader checks the raw text’s SHA-256 digest against `content_hash` before parsing the JSON and verifying the template ID, version and layout protocol. If that exact version is unavailable, the picker offers a retry. Closing it here leaves Blue Section Bars in place. [Template resource loader](https://github.com/506-FETL/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/resume-template/source)
+
+The template definition contains no mention of `仓库盘点`. The editor copies sample content only when it creates a résumé. On a template switch it reads the project name and description from the current résumé. Here are the two sections the engine will lay out. Each paragraph of `projectInfo` is shortened to its opening words: check the stock ledger, list discrepancies, and prepare a recount list.
 
 ```json
 {
@@ -84,7 +91,9 @@ The binding `item.field` has a value only in the scope of a skill entry. Move th
 
 ## Paginating each column
 
-At this point the full project description runs down the right column in one continuous piece. It may already wrap differently even though the text hasn’t changed. For example, the engine resolves `contentSize` to 0.875 times the user’s font size. Increasing that size can turn a single line of the stocktake notes into two. The paginator therefore needs the lines the browser drew at this particular width and font size.
+The original graduate and frontend developer samples shared a layout. Classic Blue and Gold added five visual components for details such as the header, folded ribbons and entry headings. Many of the ten layouts from Quanmin Jianli could use the same approach: a grid for a three-part heading, a reusable component for skill bars. Navy Sidebar raised a page-level question. When the skills on the left have run out but half the stocktake description is still to come, the first line on page two depends on how much of the right column fit on page one.
+
+To find out how much of the right column fits, the browser first lays out the whole column. Counting the characters in the description wouldn’t give the number of lines. Increasing the font size can turn one line of stocktake notes into two. Even `contentSize` in the template has to be resolved to 0.875 times the user’s font size. The paginator measures the lines drawn at that size and at the actual column width.
 
 ### Measuring columns and finding breaks
 
@@ -98,7 +107,7 @@ Measured on the same scale, the sidebar runs out of skills at 54. The longer mai
 
 ### Waiting for fonts, images and a stable layout
 
-The preview may already show `仓库盘点` while the Apply button is still disabled. The resource state reaches `ready` when the interpreter has the definition and its required assets. The paginator also needs the render tree to be ready, fonts to have loaded and images to have decoded. A break measured at 92 in a fallback font might run through the middle of a line in the final font.
+The break at 92 assumes that measurement and display use the same font. A boundary measured in a fallback font might cut through a line when the final font arrives. That’s why the preview can already show `仓库盘点` while Apply is still disabled. A resource state of `ready` means the template definition and its required assets are available. The paginator still needs a ready render tree, loaded fonts and decoded images before measurement can begin.
 
 <figure data-blog-figure="runtime"></figure>
 

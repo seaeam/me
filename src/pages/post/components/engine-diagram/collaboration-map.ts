@@ -4,7 +4,7 @@ import type { ArchitectureMap } from './map-types'
 export const collaborationMap: ArchitectureMap = {
   title: { zh: '两次编辑的去向', en: 'Where the edits go' },
   overview: {
-    zh: '项目名的文字修改经 Automerge 合并。「换班审批」的加粗先写入 Y.Doc，经 Yjs 频道发给对方。编辑器另外把 HTML 写回表单，预览和保存都能读到这份格式。',
+    zh: '项目名的文字修改经 Automerge 合并。“换班审批”的加粗先写入 Y.Doc，经 Yjs 频道发给对方。编辑器另外把 HTML 写回表单，预览和保存都能读到这份格式。',
     en: 'Automerge merges edits to the project name. Bolding 换班审批 changes the Y.Doc and reaches the other editor over the Yjs channel. Tiptap also writes HTML back to the form for preview and saving.',
   },
   rows: [
@@ -16,7 +16,7 @@ export const collaborationMap: ArchitectureMap = {
           tone: 'blue',
           fields: ['排班系统 → 门店排班系统'],
           detail: {
-            zh: '给「排班系统」加上前缀「门店」，输入框给出完整的新值。表单与最新的正文比较，只为 projectName 生成写操作。',
+            zh: '给“排班系统”加上前缀“门店”，输入框给出完整的新值。表单与最新的正文比较，只为 projectName 生成写操作。',
             en: 'Prepend 门店 to 排班系统. The input supplies the whole new string. Comparing it with the latest document yields a write for projectName alone.',
           },
         },
@@ -27,7 +27,7 @@ export const collaborationMap: ArchitectureMap = {
           fields: ['Tiptap', '换班审批'],
           emphasis: '换班审批',
           detail: {
-            zh: '在 Tiptap 中加粗「换班审批」，格式直接写入共享片段。编辑停顿 300 ms 后，getHTML() 才生成写回表单的镜像，连续编辑会重新计时。',
+            zh: '在 Tiptap 中加粗“换班审批”，格式直接写入共享片段。编辑停顿 300 ms 后，getHTML() 才生成写回表单的镜像，连续编辑会重新计时。',
             en: 'Bolding 换班审批 in Tiptap changes the shared fragment immediately. After a 300 ms pause, getHTML() supplies the form’s HTML mirror. Another edit restarts the timer.',
           },
         },
@@ -56,7 +56,7 @@ export const collaborationMap: ArchitectureMap = {
           tone: 'purple',
           fields: ['Y.XmlFragment'],
           detail: {
-            zh: '项目介绍绑定 project_experience.items.0.projectInfo 这个命名片段。这次编辑保留「换班审批」的原有字符，只添了加粗标记。provider 收到这次格式变化的二进制更新。',
+            zh: '项目介绍绑定 project_experience.items.0.projectInfo 这个命名片段。这次编辑保留“换班审批”的原有字符，只添了加粗标记。provider 收到这次格式变化的二进制更新。',
             en: 'The project description binds to the fragment named project_experience.items.0.projectInfo. This edit adds a bold mark to the existing characters in 换班审批. The provider receives a binary update for that formatting change.',
           },
         },
@@ -115,7 +115,7 @@ export const collaborationMap: ArchitectureMap = {
           fields: ['换班审批'],
           emphasis: '换班审批',
           detail: {
-            zh: '预览和 PDF 按 projectInfo 的 HTML 呈现「换班审批」。云端共享会话由有持久化权限的所有者保存。用 HTML 恢复时，可以读回已保存的格式。',
+            zh: '预览和 PDF 按 projectInfo 的 HTML 呈现“换班审批”。云端共享会话由有持久化权限的所有者保存。用 HTML 恢复时，可以读回已保存的格式。',
             en: 'Preview and PDF render 换班审批 from the HTML in projectInfo. In a cloud session the owner with persistence rights saves the document. Recovery from HTML can restore the formatting present in that save.',
           },
         },
@@ -125,7 +125,7 @@ export const collaborationMap: ArchitectureMap = {
           tone: 'blue',
           fields: ['门店排班系统试点版'],
           detail: {
-            zh: '另一端追加了「试点版」。两边从同一个「排班系统」开始，合并后都得到「门店排班系统试点版」。输入框只回填变化字段，回填期间跳过写回。',
+            zh: '另一端追加了“试点版”。两边从同一个“排班系统”开始，合并后都得到“门店排班系统试点版”。输入框只回填变化字段，回填期间跳过写回。',
             en: 'The peer appended 试点版. Both edits started from the same 排班系统, so both replicas read 门店排班系统试点版 after merging. The form fills only changed fields and suppresses writes during the refill.',
           },
         },
