@@ -47,7 +47,7 @@ export const pipelineCopy = {
         name: '分区分页',
         from: 'sidebar × 1 · main × 3',
         to: '3 页',
-        detail: '第 2、3 页保留侧栏底色，工作经历在主栏续排。',
+        detail: '第 2、3 页保留侧栏底色，UI Kit 的项目介绍在主栏接着排。',
       },
       {
         name: '校验打印',
@@ -81,7 +81,7 @@ export const pipelineCopy = {
         from: 'sidebar × 1 · main × 3',
         to: '3 pages',
         detail:
-          'Pages 2 and 3 keep the sidebar background. Work history continues in the main column.',
+          'The UI Kit description continues in the main column on pages 2 and 3. Only the sidebar background repeats.',
       },
       {
         name: 'Check print layout',

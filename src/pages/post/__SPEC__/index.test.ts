@@ -70,18 +70,64 @@ it('正文保留图解在段落间的阅读顺序', () => {
   ])
 })
 
+it('触屏点击五幅图的按钮时隐藏系统高亮，图注和正文仍可选取', () => {
+  const { page } = render({
+    ...post,
+    sections: [
+      ...post.sections,
+      { figure: 'templates' },
+      { figure: 'architecture' },
+      { figure: 'page-slices' },
+      { figure: 'runtime' },
+      { figure: 'pipeline' },
+    ],
+  })
+
+  const style = document.createElement('style')
+
+  // jsdom 会丢弃触屏专用属性，用自定义属性读取同一条规则的级联结果。
+  style.textContent = readFileSync(
+    resolve(import.meta.dirname, '../components/figure-surface.css'),
+    'utf8',
+  ).replaceAll('-webkit-tap-highlight-color:', '--tap-highlight:')
+  document.head.append(style)
+  document.body.append(page.element)
+
+  try {
+    for (const figure of page.findAll('figure')) {
+      expect(figure.find('button').exists()).toBe(true)
+
+      for (const button of figure.findAll('button')) {
+        const css = getComputedStyle(button.element)
+
+        expect(css.getPropertyValue('--tap-highlight').trim()).toBe(
+          'transparent',
+        )
+        expect(css.userSelect).toBe('none')
+      }
+    }
+
+    for (const text of page.findAll('figcaption, .markdown-section p')) {
+      expect(getComputedStyle(text.element).userSelect).not.toBe('none')
+    }
+  } finally {
+    page.unmount()
+    style.remove()
+  }
+})
+
 it.each([
   [
     'zh',
     '两路输入，一份分页结果',
     '资源与分页的状态流转',
-    '两栏在三页纸上的断点',
+    '三页简历的分栏断点',
   ],
   [
     'en',
     'Two inputs, one pagination plan',
     'Resource and pagination states',
-    'Two columns across three sheets',
+    'Column breaks in a three-page résumé',
   ],
 ] as const)(
   '%s 正文展示本语言的引擎架构、状态图和分页区间',

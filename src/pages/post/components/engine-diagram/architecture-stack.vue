@@ -42,7 +42,7 @@ const labels = {
       [
         '节点解释器',
         'DeclarativeRenderer',
-        'repeat 为每条经历提供 item，field 读取 item.title，sections 将章节送入各自的区域。',
+        '项目章节分到主栏。repeat 遍历项目时，field 从 item.title 读出 UI Kit。',
       ],
       [
         '分页与输出',
@@ -67,7 +67,7 @@ const labels = {
       [
         'Node interpreter',
         'DeclarativeRenderer',
-        'A repeat introduces an item, a field reads item.title, and sections routes each section into its assigned region.',
+        'The project section goes into the main column. As repeat walks the projects, a field reads UI Kit from item.title.',
       ],
       [
         'Pagination and output',

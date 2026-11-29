@@ -64,7 +64,7 @@ const labels = {
     ],
     edited: [
       '正文变更',
-      '沿用当前模板，重新测量新正文。旧快照暂时留在屏幕上。',
+      '编辑器暂时显示上一版简历预览，同时用当前模板重新测量改过的项目介绍。',
       '确认连续两帧',
     ],
     unstable: [
@@ -98,7 +98,7 @@ const labels = {
     ],
     edited: [
       'Content changed',
-      'The definition stays loaded. The editor displays the previous sheets while the new text is measured.',
+      'The previous résumé preview stays on screen while the paginator measures the edited project description with the same template.',
       'Confirm two frames',
     ],
     unstable: [

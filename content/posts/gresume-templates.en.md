@@ -1,117 +1,122 @@
 ---
 title: GResume’s Declarative Template Engine
 date: '2026-11-29'
-duration: 10 min
+duration: 8 min
 ---
 
-I wanted to write a résumé once and try several layouts with my own work history. The first version of GResume had one layout and two samples, one for a new graduate and one for an experienced frontend developer. For the second layout, Classic Ribbon, I added five visual components for things like the page header, folded ribbons and entry titles. Designing another heading could mean shipping another frontend release.
-
-I compared ten designs from Quanmin Jianli for the next batch. Blue Section Bars puts the date, role and company into three columns. Navy Sidebar puts personal details and skills in a column of their own. A local grid can handle the three-part heading. The sidebar raised a different question. When the work history spills onto a second page, what happens to the skills that ended halfway down the first?
-
-That question shaped the engine. A template describes the regions on a sheet and how to lay out their contents. The editor supplies the fields. The paginator decides where each region breaks. All 100 GResume templates now use that same arrangement.
-
-## From Template to Page
-
-<figure data-blog-figure="architecture"></figure>
-
-Opening an existing résumé brings together two inputs with different owners. The author owns the text, section order and appearance settings, down to the individual school name a reviewer commented on. The template supplies regions, layout nodes, styles and references to assets. A sample provides initial text when you create a résumé. When you switch layouts on an existing document, the text comes from that document.
-
-The two inputs meet at `DeclarativeRenderer`. Its four props give a fairly compact description of what the engine needs to draw a page.
-
-```tsx
-<DeclarativeRenderer
-  definition={definition}
-  content={content}
-  environment={environment}
-  assetUrls={assetUrls}
-/>
-```
-
-The renderer walks the nodes in `definition` and reads their fields from `content`. The `environment` resolves values such as font size and color. An image node looks up its asset ID in `assetUrls`. The visible sheets and the hidden document used for measurement get the same inputs. At this point the engine can lay out a continuous column of text. Its page count is still unknown.
-
-### Template Versions and Resources
-
-The catalog can put a new design at the top tomorrow. I still want to open an existing résumé in the version I chose yesterday. The catalog and the definition therefore have different lifetimes. A catalog entry can change its name, thumbnail or recommended sample. The résumé stores an exact binding. Here's the one for the first version of Navy Sidebar.
-
-```json
-{
-  "source": "official",
-  "templateId": "navy-sidebar",
-  "templateVersion": 1
-}
-```
-
-The loader checks memory, then IndexedDB. A second reader asking for the same version can reuse an in-flight request. The remote response carries the definition as a string. The loader hashes its UTF-8 bytes with SHA-256, checks the result against the envelope’s `content_hash`, then parses the JSON and verifies the template ID and version. Corrupt bytes, a different version and an unsupported definition are three distinct failures. The loader can evict a bad cached entry and fetch it again. If the pinned version remains unavailable, the reader gets an error and can retry that version.
-
-## Field Bindings and Comment Anchors
-
-Here's the node that lays out an entry title in Classic Ribbon.
-
-```json
-{
-  "id": "experience-title",
-  "type": "field",
-  "binding": "item.title",
-  "style": "entryTitle"
-}
-```
-
-In a job entry it displays an employer. In an education entry the same node displays a school. The content adapter maps `companyName` and `schoolName` to `item.title`. That binding has a scope. An enclosing `repeat` walks `block.items` and supplies one `item` per iteration. Move the field node to the document root and validation catches the mistake. The validator and interpreter use the same binding registry, so adding a binding means specifying both its reader and where it can be used.
-
-A string would suffice to draw the title. It wouldn't tell the editor which school a reviewer had commented on. The adapter builds comment anchors from the original document and carries the entry ID and field key into the projection. Two degrees from the same school can display identical text and still receive separate comments. The visible and hidden documents reuse this projection for the same immutable snapshot and reference date.
-
-[![GResume’s editor showing the résumé preview beside the section-ordering panel](/media/posts/gresume-templates/editor.webp)](/media/posts/gresume-templates/editor.webp)
-
-### The Layout Protocol
-
-Definitions use `schemaVersion: 3` and the `declarative-page@1` render contract. The `document` nodes lay out a document, the `section` nodes lay out one section, and `contentByKind` supplies separate recipes for experience entries, rich text, skills and other block types. A region can override any of those recipes. A template can give main-column headings a ribbon and sidebar headings white type while both columns use the same recipe for an experience entry.
-
-On reaching a `sections` node, the interpreter expands the sections assigned to that region. The block type determines which subtree to render. A `repeat` introduces the entry scope and a `field` reads a value from it. Each node can reference a named style. Styles in turn can reference tokens. For example, `contentSize` is 0.875 times the user's font size, and `primary` comes from the definition when the default theme is active. A font-size change reaches every node using that token. The paginator will see the new line heights.
-
-There are limits to what a template can ask the runtime to do. Zod checks the shape of each node. A second pass walks the tree to check binding scopes, style and asset references, unique node IDs and section ownership. A pair of well-formed regions could otherwise both claim the skills section. A definition can have up to 512 nodes and nest 16 levels deep. The runtime also enforces a separate limit of 30,000 expanded nodes. A small `repeat` subtree in the definition can produce a large document in the hands of someone with a long work history.
-
-## Resource and Pagination States
-
-<figure data-blog-figure="runtime"></figure>
-
-Suppose you open Navy Sidebar. The definition has arrived but one of its images is still downloading. `useResolvedResumeTemplate` continues to report `loading`. An asset failure can retry just the assets and reuse the validated definition. Once the resource is `ready`, the interpreter can draw the nodes. A line of text laid out in a fallback font, however, might take up two lines in the final font.
-
-The paginator tracks its own transition from `measuring` to `ready`. It waits for the hidden document’s render tree, then for the required fonts and images. It samples region geometry and break positions on successive animation frames. Two matching layout signatures produce a snapshot. If the layout still hasn't settled after eight samples, measurement fails. The eight-frame limit starts after the assets have loaded.
-
-Consider a collaborator adding a sentence while that measurement is running. The content version changes. A late result from the previous measurement can no longer publish its breaks. A `ResizeObserver` schedules new measurements when the source, a region or the viewport changes size. A `MutationObserver` watches the render tree and image sources. The editor can keep the last successful sheets on screen in the meantime, so the reader doesn't lose their scroll position. Applying the candidate or printing it requires a ready result for the current version.
-
-## Paginating by Region
-
-Blue Section Bars puts skills in the flow below the experience entries. Navy Sidebar assigns the section key `skill_specialty` to `sidebar` and gives `main` everything left over. The router filters the ordered section list for each region. Renaming a section preserves its assignment. Moving a section in the editor changes its order within the column. Exactly one region must accept `remaining`, which gives a newly added section somewhere to go.
+Watch the two skills in this résumé. In Blue Section Bars, TypeScript and CSS appear below the project history. Switch to Navy Sidebar and those same two entries move into the left column.
 
 <figure data-blog-figure="templates"></figure>
 
-### Column Widths and Breakpoints
+This is the interaction I wanted when I started GResume. Once I'd written my résumé, I wanted to try layouts with my own experience in them. The first version had one layout for both the graduate and experienced frontend samples. For the second, Classic Ribbon, I added five visual components for the header, folded ribbons and entry headings. A new design could easily mean another frontend release.
 
-To determine the width of a region, the engine subtracts the page margins and the gap between columns, splits the remaining space according to the regions’ width weights, then subtracts each region’s own padding. The paginator needs this final width. A project description can gain two lines as soon as it lands in the narrower column.
+I compared ten designs from Quanmin Jianli before building the next batch. A local grid could handle a three-part heading, and several templates could share a skill meter. The sidebar raised a harder question. Suppose the right column contains a project called `UI Kit` with a description long enough to run onto the next page. Page two should carry on with the description. The skills on the left have already appeared. Getting that right means assigning content to columns first, then finding a separate set of breaks for each column.
 
-The hidden document lays out a continuous flow in each region. The paginator collects candidate breaks from browser line boxes and elements that have to stay together. It discards cuts that would cross a line or the interior of an indivisible block. Starting at the top of a page, it takes the last legal break within the available height. That becomes the start of the next page. If it can't fit a complete break, it returns an error identifying the layout problem.
+## The Inputs to a Template Switch
 
-<figure data-blog-figure="page-slices"></figure>
+Opening Navy Sidebar records `navy-sidebar@1` as the candidate in the switch dialog. Close the dialog now and the résumé still uses Blue Section Bars. To draw the candidate preview, the editor needs two inputs.
 
-Take the main column in the diagram. Each sheet has 100 units of usable height. The bottom of the first sheet would cut through a line, so the last legal break is at 92. Page two starts there and ends at 186. Its clipping window is 94 units tall, with the continuous content shifted up by 92. Page three picks up at 186 and runs to 241. The sidebar ended at 54. Its background continues down sheets two and three. The offsets here are illustrative integers. The engine uses the browser’s measured pixel values.
+The first is the résumé being edited. Here's an excerpt from the example we'll follow. The project description lives in `projectInfo` on the same entry. The skill levels below are the values stored by GResume.
+
+```json
+{
+  "skill_specialty": {
+    "skills": [
+      { "entryId": "s1", "label": "TypeScript", "proficiencyLevel": "熟练" },
+      { "entryId": "s2", "label": "CSS", "proficiencyLevel": "良好" }
+    ]
+  },
+  "project_experience": {
+    "items": [{ "entryId": "p1", "projectName": "UI Kit" }]
+  }
+}
+```
+
+The other input is the template definition. Its JSON can assign skills to the sidebar and give project titles a named style. Neither TypeScript nor UI Kit has to appear in it. I can publish a new layout independently, and a user can edit a project without touching the layout. The catalog is free to recommend a newer version while an existing résumé continues to request its saved ID and version.
+
+<figure data-blog-figure="architecture"></figure>
+
+The loader checks memory and then IndexedDB for that version. If it needs to fetch it, concurrent readers can share the request. The loader hashes the bytes of the downloaded content, checks the SHA-256 digest against `content_hash`, then parses the JSON and validates the ID, version and layout contract. An unavailable `navy-sidebar@1` leaves the editor with a retry. Substituting a different design would let someone confirm a layout they never chose.
+
+## TypeScript in the Sidebar
+
+First the engine needs to decide where the skills belong. Navy Sidebar assigns the section key `skill_specialty` to `sidebar` in `page.regions`. The `main` region takes what's left. The routing code filters the sections once per region. Here `assigned` contains the keys explicitly claimed by any region.
 
 ```ts
-const pageCount = Math.max(
-  1,
-  ...measured.map((region) => region.segments.length),
+return sections.filter((section) =>
+  region.sections === 'remaining'
+    ? !assigned.has(section.key)
+    : region.sections.includes(section.key),
 )
 ```
 
-The longer column determines the page count. Giving the main column the empty sidebar space on page two would change its line wrapping. The break at 186 would no longer tell us anything. I kept the region geometry fixed across sheets. An entry can continue on the next page in its own column. Text doesn't flow from the bottom of one column into the top of its neighbor.
+For our two sections, that sends skills to the left and project history to the right. Rename “Skills” to “Toolbox” and the key is still `skill_specialty`. Filtering also preserves the order the author chose in the editor. The contract requires exactly one region to take `remaining` and rejects definitions in which two regions claim skills. A missing or duplicated section is a template error the engine can catch before anyone opens the preview.
+
+### From a Skill Entry to Visible Text
+
+Routing gives the skills section a column. To put TypeScript in that column, the content adapter turns the skills list into a block of kind `skills`. For entry `s1`, the field holds the text `TypeScript · 熟练` and a key pointing back to the original field, `skill_specialty/s1/skill`.
+
+The template supplies a layout for this block in `contentByKind.skills`. Here's a minimal example that renders just the text.
+
+```json
+{
+  "id": "skill-list",
+  "type": "repeat",
+  "source": "block.items",
+  "layout": "stack",
+  "children": [{ "id": "skill-name", "type": "field", "binding": "item.field" }]
+}
+```
+
+The interpreter reaches `repeat` and walks the current block’s items. On the first pass, `item` is the entry for `s1`. Its child reads `item.field` and renders “TypeScript · 熟练”. On the second pass, the very same child renders “CSS · 良好”. A design with a skill meter can add a node that reads `item.percentage`. The template chooses what to draw next to the label. The editor still owns the proficiency value.
+
+On the right, the project has block kind `experience`. A `sections` node expands the project section, `blocks` selects `contentByKind.experience`, and `repeat` walks the project entries. For `p1`, the adapter maps `projectName` to `item.title` and `projectInfo` to `item.description`. The first field produces the heading **UI Kit**. The second supplies the rich text that follows it.
+
+Suppose a reviewer had commented on the project name. The editor can still find that field by `project_experience/p1/projectName`. It doesn't matter whether the template puts the name to the left or right of the dates, or whether the author adds a second project with the same name. The comment belongs to `p1`. The measurement document and the preview can also reuse the field projection for the same immutable résumé snapshot and reference date.
+
+[![GResume’s editor showing the résumé preview and the section-ordering panel](/media/posts/gresume-templates/editor.webp)](/media/posts/gresume-templates/editor.webp)
+
+### The Layout Protocol
+
+At this point `DeclarativeRenderer` can produce two continuous columns. It gets nodes from `definition`, fields from `content`, style values from `environment` and image URLs from `assetUrls`. If the project description uses the `contentSize` token, its font size is 0.875 times the user's base size. A larger setting might add a line to UI Kit’s description. Nothing in the definition says which line belongs on page two.
+
+The `declarative-page@1` contract uses one binding registry for validation and rendering. Move the `item.field` node to the document root and validation fails. There is no current skill in that scope. The engine also checks style names, asset references and node IDs. A definition can have up to 512 nodes and nest 16 levels deep. A separate budget caps the expanded tree at 30,000 nodes. The two nodes in our skills example stay the same size in the definition. At render time, the interpreter creates one field for every skill the author adds.
+
+## Paginating by Region
+
+The right column now contains the full UI Kit description. To find the first line of page two, the engine needs the final column width and font. It takes the available page width, subtracts the gap, divides the remaining space according to the regions’ width weights, and subtracts each region’s padding. In a hidden measurement document, the browser lays out each column from beginning to end at that width.
+
+The paginator uses DOM ranges to read the actual text line boxes. Their top and bottom edges supply candidate breaks. A cut through another line, an image or an indivisible element is ruled out. From the current page start it takes the last legal break that fits. If none fits, measurement returns an error.
+
+<figure data-blog-figure="page-slices"></figure>
+
+Take the main column in the diagram. Each résumé page has 100 units of usable height, and the column runs from 0 to 241. A cut at 100 would split a line of the project description. The last legal break is at 92, so page one shows 0–92. Page two starts at **92** and can run to **186**. The renderer makes a clipping window 94 units tall and shifts the continuous content up by 92. Page three then shows 186–241. These integers make the example easy to trace. The engine uses pixel values measured by the browser.
+
+The sidebar finishes at 54 and needs just one segment. The main column needs three, so the résumé has three pages. The navy background continues on pages two and three. The skills appear once. Widening the right column to use the empty space would rewrap the description and invalidate the breaks at 92 and 186. That's why I kept the same column widths on every page.
+
+### Resource and Pagination States
+
+On opening the preview, you might already be able to read “UI Kit” while Apply is still waiting. Once the template definition and its required assets arrive, the resource is `ready` and the interpreter can produce the nodes. The paginator may still be `measuring`. If it measured the break at 92 in a fallback font, the final font could put a line right across that position.
+
+<figure data-blog-figure="runtime"></figure>
+
+The paginator waits for the render tree, fonts and images, then samples the layout on animation frames. Two consecutive matching signatures for the geometry and breaks produce a snapshot for the current content version. If the layout still hasn't settled after eight samples, measurement fails. An asset download failure has its own retry, which can reuse the validated definition.
+
+Now suppose a collaborator adds a sentence to UI Kit while measurement is running. That creates a new content version. The old measurement can finish, but it can't publish its result. The editor can keep the last successful résumé preview on screen to preserve the reader’s scroll position. Changes to the text, a region’s dimensions or an image source trigger a new measurement. Applying or printing has to wait for the current result.
+
+## Switching and Sharing Templates
+
+Once the end of the project description fits on page three, clicking Apply writes just `templateBinding` back to the résumé. The skills and project `p1` have stayed in their original collections throughout the preview. Reopen the résumé and they appear in different columns because the editor now loads the Navy Sidebar definition.
+
+Before committing the switch, the dialog checks a `contentKey` made from the candidate binding, the reference date and the résumé snapshot with its old binding removed. It computes the key again from the live document. A collaborator might replace a project name with another of exactly the same width. Even if the breaks stay put, the old preview belongs to different content. Undoing the switch restores just the binding, so a sentence added after the switch survives the undo. Publishing a share also freezes the definition and the manifest of assets addressed by content hash, so the viewer can open the layout used at publication.
 
 ### Print Validation
 
-One Classic Ribbon résumé fitted on a single sheet in the editor, yet exporting it produced a warning that the print layout hadn't settled. The content was about 1097.55 px tall. The hidden measurement page gave it 1098.52 px. The on-screen sheet had a 1 px border. The print copy inherited that box model and lost a pixel at the top and bottom, leaving 1096.52 px.
+When this résumé is exported, page two of the main column still has to start at 92. Neither skill should show up again on the left. `react-to-print` copies the résumé into an iframe. The engine waits for the fonts and images in that copy, measures it again, and checks each region’s clip height, source offset and segment keys on every page. Only then does it call the browser’s print function.
 
-The print stylesheet already removed the border. The timing mattered. `react-to-print` first copies the document into an iframe. GResume waits for the fonts and images in that copy, measures it again and checks the result before calling the browser’s print function. By the time `@media print` took effect, the check had already failed. Replacing the border with an inset stroke made the breaks agree.
+That check once caught a Classic Ribbon résumé that just fitted on one page. Its content was about 1097.55 px tall, with 1098.52 px available in the measurement document. The preview had a 1 px border. The print copy inherited it and lost a pixel at each end, leaving 1096.52 px. The print stylesheet already removed the border, but the size comparison ran before the call to print. An inset stroke gave the preview its edge without changing its dimensions.
 
-Matching page counts could still hide a duplicated paragraph. The engine also checks the clip height, source offset and segment keys of each printed region. To inspect the actual PDF, I can extract page two and read its first line, then check whether the skills from page one have appeared a second time.
+To check the actual PDF, I can extract page two on its own. For our example I'd look for the continuation of the project description on the right and check for any repeated TypeScript or CSS on the left.
 
 ```terminal
 pdftotext -f 2 -l 2 -layout resume.pdf -
@@ -119,25 +124,10 @@ pdftotext -f 2 -l 2 -layout resume.pdf -
 
 <figure data-blog-figure="pipeline"></figure>
 
-## Switching and Sharing Templates
-
-While the candidate is open, the editor keeps its binding in the switch dialog. Closing the dialog leaves the original document intact. Applying the candidate requires one more check. Does the preview belong to the document we're about to save?
-
-`createTemplateSwitchContentKey` serializes the candidate binding, the reference date and the document snapshot with its old binding removed. Changing the font size, the text or the candidate changes this key. The layout signature describes the computed sheets. The content key identifies the candidate and input that produced them. Replacing a company name with another of exactly the same width could leave every break in place, but the previous preview still belongs to the old text.
-
-Once the checks pass, the editor writes a single field, `templateBinding`. The undo record holds the previous and applied bindings and identifies the editing session. You can switch templates, add a paragraph and undo the switch without losing the new paragraph. Publishing a share has a different lifetime. The shared snapshot includes the definition and its asset manifest alongside the résumé and binding, with assets addressed by content hash.
-
 ## Extending the Catalog
 
-A design that moves the header to the right, puts ribbons on headings and sends skills to a sidebar fits the existing primitives. Its author can publish a new definition, point a catalog entry at it and supply a thumbnail and sample reference. A design that flows text from the foot of the left column to the top of the right would need a protocol and paginator change. The current contract supports one or two independently paginated regions.
+Of the 100 templates in the catalog, 69 have one column and 31 have two. The list shows twelve cards at a time and fetches thumbnails as they near the viewport. In a desktop comparison of opening the default template, I alternated the old and new production builds under the same network and CPU limits. Across three runs, the median time to see a static first page fell from 311 ms to 43 ms. The first paginated sample took 1093 ms, up from 1028 ms. A thumbnail helps pick a design. Finding the last line of your own project still takes a pass through the engine with your text.
 
-The catalog has 69 single-column and 31 two-column layouts. It displays twelve cards at a time and loads thumbnails as they approach the viewport. Opening a template can show a static first sheet while the editor loads the definition and paginates the sample. That distinction changed how I measured the wait. These are desktop medians for opening the default template, from three alternating runs of the old and new production builds under the same network and CPU limits.
-
-| Time from opening the template to |  Before |   After |
-| --------------------------------- | ------: | ------: |
-| First static page visible         |  311 ms |   43 ms |
-| First paginated sample ready      | 1028 ms | 1093 ms |
-
-The static sheet appeared 268 ms earlier. In these runs the first real pagination actually took 65 ms longer. The 43 ms image is enough to help choose a design. To find out where the last line of your own résumé lands, the paginator needs your text, fonts and images.
+If the next layout moves skills back into the main column, its author can change the region assignment and publish a new version. The existing field nodes and paginator already handle it. If a design calls for UI Kit to flow from the foot of the left column into the top of the right column on the same page, that requires a change to the paginator. The current contract gives each of its one or two regions an independent flow across pages.
 
 [GResume on GitHub](https://github.com/506-fetl/resume)
