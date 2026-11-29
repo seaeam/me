@@ -14,8 +14,8 @@ const copy = computed(() => figureCopy[props.locale])
 const titleId = useId()
 
 const skills = [
-  { label: 'TypeScript', level: '熟练' },
-  { label: 'CSS', level: '良好' },
+  { label: 'SQL', level: '熟练' },
+  { label: 'Python', level: '良好' },
 ]
 
 const layout = ref(0)
@@ -128,8 +128,8 @@ async function changeLayout(index: number) {
             <div class="paper-main">
               <b v-if="!layout">{{ copy.name }}</b>
               <strong>{{ copy.projects }}</strong>
-              <span>UI Kit</span>
-              <i class="text-lines" aria-hidden="true" />
+              <span>仓库盘点</span>
+              <span>核对账面库存</span>
               <div v-if="!layout" class="skills-block">
                 <strong>{{ copy.skills }}</strong>
                 <span v-for="skill in skills" :key="skill.label">

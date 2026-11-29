@@ -11,13 +11,16 @@ it('选择纸页联动到主栏区间，并保留已耗尽的侧栏', async () =
   const buttons = figure.findAll('button')
 
   expect(buttons).toHaveLength(3)
+  expect(figure.get('[aria-live]').text()).toContain('核对账面库存')
   await buttons[1].trigger('click')
   expect(buttons[1].attributes('aria-pressed')).toBe('true')
   expect(figure.get('[aria-live]').text()).toContain('92–186')
   expect(figure.get('[aria-live]').text()).toContain('94')
+  expect(figure.get('[aria-live]').text()).toContain('列出盘点差异')
   expect(figure.get('[aria-live]').text()).toContain('background')
   await buttons[2].trigger('focus')
   expect(figure.get('[aria-live]').text()).toContain('186–241')
+  expect(figure.get('[aria-live]').text()).toContain('生成复盘清单')
   await buttons[2].trigger('blur')
   expect(figure.get('[aria-live]').text()).toContain('92–186')
 })
@@ -150,26 +153,32 @@ it.each(['architecture', 'collaboration-architecture'] as const)(
   },
 )
 
-it('打印副本的 1 px 边框让校验提前退出，改成内描边后才进入浏览器打印', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'print-sequence', locale: 'zh' },
-  })
+it.each([
+  ['zh', '停止导出', '逐栏校验通过'],
+  ['en', 'Export stops', 'Region checks pass'],
+] as const)(
+  '%s 打印页底对照标出正文底线、可用高度和余量',
+  async (locale, stop, pass) => {
+    const figure = mount(EngineDiagram, {
+      props: { kind: 'print-sequence', locale },
+    })
 
-  const options = figure.findAll('.figure-controls button')
-  const events = () => figure.findAll('ol li').map((row) => row.text())
+    const [border, inset] = figure.findAll('.figure-controls button')
+    const metrics = () => figure.findAll('dl dd').map((metric) => metric.text())
+    const result = () => figure.get('[role="status"]').text()
 
-  expect(options.map((option) => option.text())).toEqual([
-    '1 px 边框',
-    '内描边',
-  ])
-  expect(events().join(' ')).toContain('1096.52 px')
-  expect(events().at(-1)).toContain('停止导出')
-  expect(events().join(' ')).not.toContain('print()')
-  await options[1].trigger('click')
-  expect(options[1].attributes('aria-pressed')).toBe('true')
-  expect(events().join(' ')).toContain('1098.52 px')
-  expect(events().at(-2)).toContain('逐栏校验')
-  expect(events().at(-1)).toContain('print()')
-  await options[0].trigger('click')
-  expect(events().at(-1)).toContain('停止导出')
-})
+    expect(metrics()).toEqual(['1097.55 px', '1096.52 px'])
+    expect(result()).toContain('1.03 px')
+    expect(result()).toContain(stop)
+    expect(result()).not.toContain('print()')
+    await inset.trigger('click')
+    expect(inset.attributes('aria-pressed')).toBe('true')
+    expect(metrics()).toEqual(['1097.55 px', '1098.52 px'])
+    expect(result()).toContain('0.97 px')
+    expect(result()).toContain(pass)
+    expect(result()).toContain('print()')
+    await border.trigger('click')
+    expect(border.attributes('aria-pressed')).toBe('true')
+    expect(result()).toContain(stop)
+  },
+)

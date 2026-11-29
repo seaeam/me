@@ -22,7 +22,7 @@ it('按加粗、远端送达、镜像写回的顺序标出当前事件，重放�
 
   await figure.get('button').trigger('click')
   expect(figure.find('[aria-current="step"]').exists()).toBe(false)
-  expect(figure.get('code').text()).toBe('<p>Button</p>')
+  expect(figure.get('code').text()).toBe('<p>换班审批</p>')
 })
 
 it('接收端先合并文档，再写入项目名，下一帧恢复光标', async () => {
@@ -39,16 +39,16 @@ it('接收端先合并文档，再写入项目名，下一帧恢复光标', asyn
     '写入字段',
     '恢复光标',
   ])
-  expect(values()).toEqual(['UI Kit v2', 'UI| Kit v2'])
+  expect(values()).toEqual(['排班系统试点版', '排班|系统试点版'])
   await stages[1].trigger('click')
-  expect(values()).toEqual(['Web UI Kit v2', 'UI| Kit v2'])
+  expect(values()).toEqual(['门店排班系统试点版', '排班|系统试点版'])
   await stages[2].trigger('click')
-  expect(values()).toEqual(['Web UI Kit v2', 'Web UI Kit v2'])
+  expect(values()).toEqual(['门店排班系统试点版', '门店排班系统试点版'])
   expect(figure.get('[aria-live]').text()).toContain('isResettingRef')
   await stages[3].trigger('click')
   expect(stages[3].attributes('aria-current')).toBe('step')
-  expect(values()).toEqual(['Web UI Kit v2', 'Web UI| Kit v2'])
+  expect(values()).toEqual(['门店排班系统试点版', '门店排班|系统试点版'])
   expect(figure.get('[aria-live]').text()).toContain('焦点')
   await stages[0].trigger('click')
-  expect(values()).toEqual(['UI Kit v2', 'UI| Kit v2'])
+  expect(values()).toEqual(['排班系统试点版', '排班|系统试点版'])
 })

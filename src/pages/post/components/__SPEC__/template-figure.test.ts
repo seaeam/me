@@ -44,11 +44,11 @@ it('切换为双栏后，同一份技能内容出现在侧栏', async () => {
     .find((item) => item.text() === '深蓝侧栏')
 
   expect(button).toBeDefined()
-  expect(figure.get('.paper-main').text()).toContain('TypeScript')
+  expect(figure.get('.paper-main').text()).toContain('SQL')
   await button!.trigger('click')
   expect(button!.attributes('aria-pressed')).toBe('true')
-  expect(figure.get('.paper-sidebar').text()).toContain('TypeScript')
-  expect(figure.get('.paper-main').text()).not.toContain('TypeScript')
+  expect(figure.get('.paper-sidebar').text()).toContain('SQL')
+  expect(figure.get('.paper-main').text()).not.toContain('SQL')
 })
 
 it('英语读者可顺着管线查看分区分页时的输入和输出', async () => {
@@ -67,15 +67,15 @@ it('英语读者可顺着管线查看分区分页时的输入和输出', async (
   expect(button!.attributes('aria-pressed')).toBe('true')
 })
 
-it('切换模板时 UI Kit 始终在主栏，两条技能连同熟练程度一起移动', async () => {
+it('切换模板时 仓库盘点 始终在主栏，两条技能连同熟练程度一起移动', async () => {
   const figure = mount(TemplateFigure, {
     props: { kind: 'templates', locale: 'zh' },
   })
 
   for (const [i, region] of ['.paper-main', '.paper-sidebar'].entries()) {
     await figure.findAll('button')[i].trigger('click')
-    expect(figure.get('.paper-main').text()).toContain('UI Kit')
-    expect(figure.get(region).text()).toContain('TypeScript · 熟练')
-    expect(figure.get(region).text()).toContain('CSS · 良好')
+    expect(figure.get('.paper-main').text()).toContain('仓库盘点')
+    expect(figure.get(region).text()).toContain('SQL · 熟练')
+    expect(figure.get(region).text()).toContain('Python · 良好')
   }
 })

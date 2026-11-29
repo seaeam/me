@@ -7,9 +7,27 @@ const props = defineProps<{ locale: 'zh' | 'en' }>()
 const copy = computed(() => diagramCopy[props.locale])
 
 const pages = [
-  { start: 0, end: 92, sidebar: 54 },
-  { start: 92, end: 186, sidebar: 0 },
-  { start: 186, end: 241, sidebar: 0 },
+  {
+    start: 0,
+    end: 92,
+    sidebar: 54,
+    excerpt: '核对账面库存',
+    gloss: 'check the stock ledger',
+  },
+  {
+    start: 92,
+    end: 186,
+    sidebar: 0,
+    excerpt: '列出盘点差异',
+    gloss: 'list inventory discrepancies',
+  },
+  {
+    start: 186,
+    end: 241,
+    sidebar: 0,
+    excerpt: '生成复盘清单',
+    gloss: 'prepare a recount list',
+  },
 ]
 
 const total = pages[pages.length - 1].end
@@ -117,6 +135,11 @@ const detail = computed(() => {
       <div>
         <strong>{{ copy.page[active ?? 0] }}</strong>
         <p>{{ detail }}</p>
+        <p v-if="locale === 'en'">
+          First words on this page:
+          <q lang="zh-CN">{{ current.excerpt }}</q> ({{ current.gloss }}).
+        </p>
+        <p v-else>本页项目介绍从「{{ current.excerpt }}」开始。</p>
       </div>
     </div>
   </div>

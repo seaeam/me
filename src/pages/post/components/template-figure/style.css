@@ -98,13 +98,6 @@
   display: block;
   font-size: 0.62rem;
 }
-.text-lines {
-  display: block;
-  height: 11px;
-  background:
-    linear-gradient(#b6c1cc, #b6c1cc) top left/90% 2px no-repeat,
-    linear-gradient(#cbd2d8, #cbd2d8) bottom left/68% 2px no-repeat;
-}
 @media (max-width: 550px) {
   .layout-comparison {
     grid-template-columns: 1fr;

@@ -5,7 +5,7 @@ const props = defineProps<{ locale: 'zh' | 'en' }>()
 const step = ref(0)
 
 const html = computed(() =>
-  step.value === 3 ? '<p><strong>Button</strong></p>' : '<p>Button</p>',
+  step.value === 3 ? '<p><strong>换班审批</strong></p>' : '<p>换班审批</p>',
 )
 
 const labels = {
@@ -20,12 +20,12 @@ const labels = {
       '发起人的编辑器写回表单，供预览读取',
     ],
     mirror: '表单里的 projectInfo',
-    actions: ['加粗 Button', '送达更新', '经过 300 ms', '重新演示'],
+    actions: ['加粗「换班审批」', '送达更新', '经过 300 ms', '重新演示'],
     notes: [
-      '两端的项目介绍都是 Button，表单保存着同一段文字的 HTML。',
-      '协作者选中的 Button 已经加粗。此时发起人的编辑器仍显示普通文字。',
-      '发起人的编辑器应用 Yjs 更新，Button 随之加粗。预览还在读旧 HTML。',
-      '编辑停顿 300 ms 后，编辑器把最新 HTML 写回表单。预览读到 strong 标签，Button 也变粗了。',
+      '两端的项目介绍都是「换班审批」，表单保存着同一段文字的 HTML。',
+      '协作者选中的「换班审批」已经加粗。此时发起人的编辑器仍显示普通文字。',
+      '发起人的编辑器应用 Yjs 更新，「换班审批」随之加粗。预览还在读旧 HTML。',
+      '编辑停顿 300 ms 后，编辑器把最新 HTML 写回表单。预览读到 strong 标签，「换班审批」也变粗了。',
     ],
   },
   en: {
@@ -39,12 +39,12 @@ const labels = {
       'Host editor to the form read by the preview',
     ],
     mirror: 'projectInfo in the form',
-    actions: ['Bold Button', 'Deliver update', 'Let 300 ms elapse', 'Replay'],
+    actions: ['Bold 换班审批', 'Deliver update', 'Let 300 ms elapse', 'Replay'],
     notes: [
-      'Both editors show Button in plain text. The form holds the HTML for that paragraph.',
-      'Button is bold in the guest editor. The host still sees plain text.',
-      'The host editor applies the Yjs update and displays Button in bold. The preview still reads the old HTML.',
-      'After a 300 ms pause, the editor writes the latest HTML to the form. The preview reads the strong element and renders Button in bold.',
+      'Both editors show 换班审批 in plain text. The form holds the HTML for that paragraph.',
+      '换班审批 is bold in the guest editor. The host still sees plain text.',
+      'The host editor applies the Yjs update and displays 换班审批 in bold. The preview still reads the old HTML.',
+      'After a 300 ms pause, the editor writes the latest HTML to the form. The preview reads the strong element and renders 换班审批 in bold.',
     ],
   },
 }
@@ -62,8 +62,8 @@ const copy = computed(() => labels[props.locale])
         :class="['tone-teal', 'tone-purple', 'tone-blue'][i]">
         <span class="pane-label">{{ actor }}</span>
         <output>
-          <strong v-if="step > i" class="inserted">Button</strong>
-          <span v-else>Button</span>
+          <strong v-if="step > i" class="inserted">换班审批</strong>
+          <span v-else>换班审批</span>
         </output>
       </div>
     </div>

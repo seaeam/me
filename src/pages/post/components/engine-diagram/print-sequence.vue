@@ -4,67 +4,46 @@ import { computed, ref } from 'vue'
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 const inset = ref(false)
 const measuredHeight = 1098.52
+const contentHeight = 1097.55
 const copyHeight = computed(() => measuredHeight - (inset.value ? 0 : 2))
+const spare = computed(() => copyHeight.value - contentHeight)
+
+// Magnify the same four pixels in both modes so the boundaries are comparable.
+function chartPosition(height: number) {
+  return ((height - 1095.5) / 4) * 100 + '%'
+}
 
 const labels = {
   zh: {
     border: '1 px 边框',
     inset: '内描边',
-    actors: ['预览页', '打印副本', '浏览器'],
-    copy: '复制页面',
-    wait: '等待字体和图片',
-    measure: '复测副本',
-    stop: '签名不同，停止导出',
-    check: '逐栏校验',
-    print: '打开打印窗口',
+    zoom: '页底局部放大',
+    scale: '高度从正文区顶部算起',
+    text: '正文下沿',
+    limit: '副本可用高度',
+    short: '最后一行超出',
+    fits: '页底余下',
     blocked:
-      '正文高约 1097.55 px。旧边框上下各占 1 px，副本装不下最后一行。此时浏览器还没进入打印模式。',
-    passed:
-      '内描边给正文留出了完整的 1098.52 px。这份样本的分页签名与预览一致，各栏的裁剪位置也通过了校验。',
+      '上下边框各占 1 px，副本排不下预览的最后一行。分页签名变化，停止导出。',
+    passed: '内描边不占正文空间。逐栏校验通过，浏览器可以调用',
   },
   en: {
     border: '1 px border',
     inset: 'Inset stroke',
-    actors: ['Preview', 'Print copy', 'Browser'],
-    copy: 'Copy pages',
-    wait: 'Wait for fonts and images',
-    measure: 'Measure the copy',
-    stop: 'Signature mismatch. Stop export.',
-    check: 'Check each region',
-    print: 'Open the print dialog',
+    zoom: 'Page bottom, enlarged',
+    scale: 'Heights from the top of the content area',
+    text: 'End of content',
+    limit: 'Space in print copy',
+    short: 'Last line overflows by',
+    fits: 'Page has room for',
     blocked:
-      'The content is about 1097.55 px tall. The old border takes a pixel off each end, leaving the last line outside the page. The browser has yet to enter print mode.',
+      'The top and bottom borders take 1 px each. The last line no longer fits, changing the pagination signature. Export stops here.',
     passed:
-      'The inset stroke leaves the full 1098.52 px for content. In this sample the copy’s layout signature matches the preview’s, and each region clips the text in the expected place.',
+      'The inset stroke leaves the content area intact. Region checks pass, so the browser can call',
   },
 }
 
 const copy = computed(() => labels[props.locale])
-
-const events = computed(() => {
-  const t = copy.value
-
-  const events = [
-    { action: t.copy, value: 'DOM', route: 'copy' },
-    { action: t.wait, value: '', route: 'local' },
-    {
-      action: t.measure,
-      value: copyHeight.value.toFixed(2) + ' px',
-      route: 'local',
-    },
-  ]
-
-  if (inset.value) {
-    events.push(
-      { action: t.check, value: '', route: 'local' },
-      { action: t.print, value: 'print()', route: 'print' },
-    )
-  } else {
-    events.push({ action: t.stop, value: '', route: 'stop' })
-  }
-
-  return events
-})
 </script>
 
 <template>
@@ -76,159 +55,227 @@ const events = computed(() => {
       {{ copy.inset }}
     </button>
   </div>
-  <div class="sequence">
-    <div class="participants" aria-hidden="true">
-      <span v-for="actor in copy.actors" :key="actor">{{ actor }}</span>
+  <div
+    class="print-comparison"
+    :class="{ fits: inset }"
+    :style="{
+      '--content-line': chartPosition(contentHeight),
+      '--copy-limit': chartPosition(copyHeight),
+    }">
+    <div class="plot-heading">
+      <span
+        ><i class="i-ph-magnifying-glass-plus" aria-hidden="true" />{{
+          copy.zoom
+        }}</span
+      >
+      <small>{{ copy.scale }}</small>
     </div>
-    <ol role="list">
-      <li v-for="event in events" :key="event.action" :class="event.route">
-        <div class="message">
-          <span class="sr-only"
-            >{{
-              event.route === 'copy'
-                ? copy.actors[0] + ' → ' + copy.actors[1]
-                : event.route === 'print'
-                  ? copy.actors[1] + ' → ' + copy.actors[2]
-                  : copy.actors[1]
-            }}
-            ·
-          </span>
-          {{ event.action }}
-          <code v-if="event.value">{{ event.value }}</code>
+    <div class="cutaway">
+      <div class="ruler" aria-hidden="true">
+        <span
+          v-for="height in [1096, 1097, 1098, 1099]"
+          :key="height"
+          :style="{ top: chartPosition(height) }"
+          >{{ height }}</span
+        >
+      </div>
+      <div class="paper-section" aria-hidden="true">
+        <div class="paper-fill" />
+        <div class="difference" />
+        <div class="content-end" />
+      </div>
+      <dl>
+        <div class="content-line">
+          <dt>{{ copy.text }}</dt>
+          <dd>{{ contentHeight }} px</dd>
         </div>
-        <div class="lifelines" aria-hidden="true">
-          <span class="wire" />
+        <div class="copy-limit">
+          <dt>{{ copy.limit }}</dt>
+          <dd>{{ copyHeight.toFixed(2) }} px</dd>
         </div>
-      </li>
-    </ol>
-  </div>
-  <div class="fig-detail">
-    <p aria-live="polite">{{ inset ? copy.passed : copy.blocked }}</p>
+      </dl>
+    </div>
+    <div class="print-result" role="status" aria-atomic="true">
+      <i
+        :class="inset ? 'i-ph-check-circle' : 'i-ph-warning-circle'"
+        aria-hidden="true" />
+      <div>
+        <strong
+          >{{ inset ? copy.fits : copy.short }}
+          {{ Math.abs(spare).toFixed(2) }} px</strong
+        >
+        <p>
+          {{ inset ? copy.passed : copy.blocked
+          }}<template v-if="inset">
+            &nbsp;<code>print()</code
+            >{{ locale === 'zh' ? '。' : '.' }}</template
+          >
+        </p>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.sequence {
-  --label: minmax(6.8rem, 32%);
-  margin: 1rem 1.5rem;
+.print-comparison {
+  --accent: var(--red);
+  --paper-width: 63%;
+  --ruler-width: 2.7rem;
 }
-.participants,
-.sequence li {
-  display: grid;
-  grid-template-columns: var(--label) repeat(3, minmax(0, 1fr));
+.print-comparison.fits {
+  --accent: var(--teal);
 }
-.participants span {
-  text-align: center;
-  font-size: 0.8rem;
-  padding: 0.35rem 0.12rem;
-  border-block: 1px solid var(--rule);
-  background: var(--surface);
+.plot-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+  margin: 1.2rem 1.5rem 0.6rem;
 }
-.participants span:first-child {
-  grid-column: 2;
+.plot-heading span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 550;
 }
-.sequence ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.message {
-  min-width: 0;
-  align-self: center;
-  padding: 0.48rem 0.5rem 0.48rem 0;
-  font-size: 0.82rem;
-  line-height: 1.3;
-}
-.message code {
-  display: block;
+.plot-heading i,
+.plot-heading small {
   color: var(--fig-muted);
-  font:
-    0.75rem/1.4 'DM Mono',
-    monospace;
-  margin-top: 0.15rem;
 }
-.lifelines {
+.plot-heading small {
+  font-size: 0.76rem;
+}
+.cutaway {
   position: relative;
-  grid-column: span 3;
+  height: 10rem;
+  margin: 0 1.5rem 1rem;
+  isolation: isolate;
+  background-image: radial-gradient(var(--rule) 0.75px, transparent 0.9px);
+  background-size: 11px 11px;
+}
+.paper-section {
+  position: absolute;
+  inset: 0 auto 0 var(--ruler-width);
+  width: calc(var(--paper-width) - var(--ruler-width));
+}
+.paper-fill {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--copy-limit);
+  border-inline: 1px solid var(--rule);
+  background: linear-gradient(to bottom, transparent, var(--surface) 18%);
+}
+.difference {
+  position: absolute;
+  inset-inline: 0;
+  top: min(var(--content-line), var(--copy-limit));
+  bottom: calc(100% - max(var(--content-line), var(--copy-limit)));
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--accent) 24%, transparent) 4px 5px
+  );
+}
+.ruler span {
+  position: absolute;
+  inset-inline-start: 0;
+  transform: translateY(-50%);
   color: var(--fig-muted);
-  min-height: 2.7rem;
-  background: linear-gradient(to bottom, var(--rule) 60%, transparent 0)
-    center / 1px 6px repeat-y;
+  font: 0.7rem/1 monospace;
 }
-.lifelines::before,
-.lifelines::after {
+.content-end {
+  position: absolute;
+  inset: 0 12% calc(100% - var(--content-line)) 9%;
+  border-bottom: 2px solid var(--fig-muted);
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--fig-muted) 12%, transparent)
+  );
+}
+.cutaway dl {
+  margin: 0;
+}
+.cutaway dl > div {
+  --line-ink: var(--fig-muted);
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  grid-template-columns: calc(var(--paper-width) + 1.2rem) 1fr;
+  align-content: center;
+  transform: translateY(-50%);
+  line-height: 1.25;
+}
+.cutaway dl > div::before {
   content: '';
   position: absolute;
-  inset-block: 0;
-  left: calc(100% / 6);
-  border-left: 1px dashed var(--rule);
-}
-.lifelines::after {
-  left: calc(500% / 6);
-}
-.wire {
-  position: absolute;
-  z-index: 1;
+  left: var(--ruler-width);
   top: 50%;
-  left: 50%;
-  width: calc(100% / 3);
-  border-bottom: 1.5px solid currentColor;
+  width: calc(var(--paper-width) - var(--ruler-width) + 0.5rem);
+  border-top: 1px dashed var(--line-ink);
 }
-.wire::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: -3.5px;
-  border-block: 3px solid transparent;
-  border-left: 5px solid currentColor;
+.cutaway dt,
+.cutaway dd {
+  grid-column: 2;
+  margin: 0;
 }
-.copy .wire {
-  left: calc(100% / 6);
+.cutaway dt {
+  font-size: 0.79rem;
+  color: var(--fig-muted);
 }
-.local .wire {
-  top: calc(50% - 0.35rem);
-  height: 0.7rem;
-  width: min(1.5rem, 11%);
-  border: 1.5px solid currentColor;
-  border-left: 0;
-  border-radius: 0 3px 3px 0;
+.cutaway dd {
+  font:
+    550 0.95rem/1.4 'DM Mono',
+    monospace;
+  color: var(--line-ink);
 }
-.local .wire::after {
-  right: auto;
-  left: 0;
-  border-left: 0;
-  border-right: 5px solid currentColor;
+.cutaway .content-line {
+  top: var(--content-line);
 }
-.stop .message,
-.stop .lifelines {
-  color: var(--red);
+.cutaway dl .copy-limit {
+  --line-ink: var(--accent);
+  top: var(--copy-limit);
 }
-.stop .wire {
-  width: 0.7rem;
-  height: 0.7rem;
-  transform: translate(-50%, -50%);
-  border: 0;
-  background: var(--surface);
+.cutaway .copy-limit::before {
+  border-top: 2px solid var(--line-ink);
 }
-.stop .wire::before,
-.stop .wire::after {
-  content: '';
-  position: absolute;
-  inset: 50% 0 auto;
-  border: 0;
-  border-top: 2px solid currentColor;
-  transform: rotate(45deg);
+.print-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  border-top: 1px solid var(--rule);
+  padding: 0.9rem 1.5rem 1rem;
 }
-.stop .wire::after {
-  transform: rotate(-45deg);
+.print-result > i {
+  flex: none;
+  margin-top: 0.2em;
+  color: var(--accent);
 }
-.print .lifelines,
-.print .message {
-  color: var(--teal);
+.print-result strong {
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+.print-result p {
+  margin: 0.2rem 0 0;
+  color: var(--fig-muted);
+  font-size: 0.84rem;
 }
 @media (max-width: 580px) {
-  .sequence {
+  .print-comparison {
+    --paper-width: 46%;
+    --ruler-width: 2.1rem;
+  }
+  .plot-heading,
+  .cutaway {
     margin-inline: 1rem;
+  }
+  .plot-heading {
+    display: grid;
+  }
+  .print-result {
+    padding-inline: 1rem;
   }
 }
 </style>

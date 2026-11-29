@@ -18,22 +18,22 @@ const copy = computed(() =>
     ? {
         host: 'Host',
         guest: 'Collaborator',
-        prefix: 'Prefix with Web',
-        suffix: 'Append v2',
+        prefix: 'Prepend 门店',
+        suffix: 'Append 试点版',
         exchange: 'Exchange edits',
         reset: 'Reset',
-        initial: 'Both start with UI Kit.',
+        initial: 'Both start with 排班系统 (shift scheduling).',
         pending: 'Local edits are waiting to be exchanged.',
         synced: 'Both copies have received the same edits.',
       }
     : {
         host: '发起人',
         guest: '协作者',
-        prefix: '在开头加 Web',
-        suffix: '在末尾加 v2',
+        prefix: '在开头加「门店」',
+        suffix: '在末尾加「试点版」',
         exchange: '交换修改',
         reset: '重置',
-        initial: '两端从同一个项目名 UI Kit 开始。',
+        initial: '两端的项目名都是「排班系统」。',
         pending: '本地修改尚未全部送达对端。',
         synced: '两端已经收到相同的修改。',
       },
@@ -60,10 +60,11 @@ function reset() {
           }}</span
         >
         <output
-          ><span v-if="prefix" class="inserted">{{ 'Web ' }}</span
-          >UI Kit<span v-if="deliveredSuffix" class="inserted">{{
-            ' v2'
-          }}</span></output
+          ><span v-if="prefix" class="inserted">门店</span>排班系统<span
+            v-if="deliveredSuffix"
+            class="inserted"
+            >试点版</span
+          ></output
         >
         <button
           type="button"
@@ -82,8 +83,8 @@ function reset() {
           }}</span
         >
         <output
-          ><span v-if="deliveredPrefix" class="inserted">{{ 'Web ' }}</span
-          >UI Kit<span v-if="suffix" class="inserted">{{ ' v2' }}</span></output
+          ><span v-if="deliveredPrefix" class="inserted">门店</span
+          >排班系统<span v-if="suffix" class="inserted">试点版</span></output
         >
         <button
           type="button"

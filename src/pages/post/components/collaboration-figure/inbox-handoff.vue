@@ -13,9 +13,9 @@ const labels = {
     input: '项目名输入框',
     notes: [
       '私有收件箱收到 automerge-sync。适配器核对会话和目标，解码后把消息交给本地 Repo。',
-      'Repo 把前缀 Web 和空格插在原文开头。输入框里还是本地刚改完的项目名，光标停在 I 后面。',
+      'Repo 把「门店」插在原文开头。输入框还显示本地刚改过的项目名，光标停在「班」后面。',
       '表单记下偏移 2，再用 setValue 更新项目名。订阅回调看到 isResettingRef，跳过这次回写。',
-      '下一帧，项目名输入框仍有焦点。新增的四个字符都在光标前，编辑器把偏移从 2 调到 6。',
+      '下一帧，项目名输入框仍有焦点。「门店」占了光标前的两个位置，偏移从 2 变成 4。',
     ],
   },
   en: {
@@ -30,18 +30,22 @@ const labels = {
     input: 'Project name input',
     notes: [
       'The private inbox receives automerge-sync. The adapter checks the session and target, decodes the message and passes it to the local Repo.',
-      'The Repo inserts Web and a space at the start. The input still shows the local edit, with the caret just after the I.',
+      'The Repo inserts 门店 at the start. The input still shows the local name, with the caret just after 班.',
       'The form saves offset 2, then calls setValue on the name. The subscription sees isResettingRef and skips the write back.',
-      'On the next frame the input still has focus. All four new characters precede the caret, so the editor moves it from offset 2 to 6.',
+      'On the next frame the input still has focus. The prefix adds two characters before the caret, moving its offset from 2 to 4.',
     ],
   },
 }
 
 const copy = computed(() => labels[props.locale])
-const previousName = 'UI Kit v2'
-const mergedName = 'Web ' + previousName
+const previousName = '排班系统试点版'
+const prefix = '门店'
+const mergedName = prefix + previousName
 const input = computed(() => (step.value < 2 ? previousName : mergedName))
-const caret = computed(() => (step.value < 2 ? 2 : step.value === 3 ? 6 : null))
+
+const caret = computed(() =>
+  step.value < 2 ? 2 : step.value === 3 ? 2 + prefix.length : null,
+)
 </script>
 
 <template>

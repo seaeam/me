@@ -11,8 +11,8 @@ const copy = computed(() =>
         from: ['Peer’s document', 'Résumé snapshot'],
         host: 'Rejoining host',
         notes: [
-          'The peer answers yjs-sync-request with its current document. The host applies that update and skips HTML seeding.',
-          'With no peer present, the host can seed an empty fragment from the available HTML. A nonempty fragment is left as it is.',
+          'The peer answers yjs-sync-request with its live Y.Doc, including the bold mark added since the last save.',
+          'With no peer online, the host seeds the empty fragment from the last save. In this example the saved HTML still has plain text.',
         ],
       }
     : {
@@ -20,8 +20,8 @@ const copy = computed(() =>
         from: ['协作者的文档', '简历快照'],
         host: '重新加入的发起人',
         notes: [
-          '协作者响应 yjs-sync-request，发回当前文档。发起人应用这份更新，跳过 HTML 初始化。',
-          '没有其他成员在场时，发起人可以用已有 HTML 填充空片段。片段里已有内容就跳过。',
+          '协作者响应 yjs-sync-request，发回的 Y.Doc 里已经有了上次保存后加上的粗体。',
+          '只剩发起人时，空片段从上次保存的 HTML 恢复。这里保存时还没加粗，所以恢复出来的是常规字重。',
         ],
       },
 )
@@ -51,8 +51,10 @@ const copy = computed(() =>
       </div>
       <i class="i-ph-arrow-right collab-wire wire-live" aria-hidden="true" />
       <div class="collab-pane tone-teal">
-        <span class="pane-label">{{ copy.host }}</span><samp
-          >Y.XmlFragment</samp
+        <span class="pane-label">{{ copy.host }}</span>
+        <samp lang="zh-CN"
+          ><strong v-if="!alone">换班审批</strong
+          ><template v-else>换班审批</template></samp
         >
       </div>
     </div>

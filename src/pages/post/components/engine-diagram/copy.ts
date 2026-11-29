@@ -1,6 +1,6 @@
 export const diagramCopy = {
   zh: {
-    'print-sequence': '浏览器打印前的副本校验',
+    'print-sequence': '打印副本的最后一行',
     architecture: '声明式模板引擎',
     'collaboration-architecture': '表单与富文本的协作架构',
     runtime: '资源与分页的状态流转',
@@ -29,7 +29,7 @@ export const diagramCopy = {
     scale: '示意坐标。每页可用高度为 100，各栏从自己的起点计数。',
   },
   en: {
-    'print-sequence': 'Checking the copy before printing',
+    'print-sequence': 'The last line of the print copy',
     architecture: 'The declarative template engine',
     'collaboration-architecture': 'Form and rich-text collaboration',
     runtime: 'Resource and pagination states',
