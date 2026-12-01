@@ -1,8 +1,10 @@
 ---
-title: 一些好用的工具和网站
+title: 老大有没有好用又免费的资源推荐一下
 date: '2026-12-01'
 duration: 4 分钟
 ---
+
+有的兄弟有的
 
 ## 桌面软件与浏览器插件
 
@@ -74,6 +76,8 @@ duration: 4 分钟
 ### 社区与动态
 
 - **<span class="resource-link" style="--resource-ink: light-dark(#84511c, #f1b872)">[![][elk-icon] Elk（长毛象探索页）](https://elk.zone/@m.cmx.im/explore)</span>**：基于 Nuxt 开发的 Mastodon 网页客户端，可浏览独立开发者与创作者动态。
+
+上面的都有免费的资源，具体在哪儿自己找吧～
 
 [dia-icon]: /media/posts/tools-recommend/icons/dia.png
 [ghostty-icon]: /media/posts/tools-recommend/icons/ghostty.png
