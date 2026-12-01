@@ -2,10 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { Article } from '@/features/posts'
 import { createBlogI18n } from '@/features/posts/i18n'
+import { restoreBlogLocale } from '@/features/posts/language-preference'
 import PostPage from '../index.vue'
 
 const post = {
@@ -15,6 +16,11 @@ const post = {
   source: 'posts/notes/zh.md',
   sections: [{ html: '<p>笔记正文</p>' }],
 }
+
+beforeEach(() => {
+  localStorage.clear()
+  restoreBlogLocale()
+})
 
 function render(post: Article, initialPath = '/') {
   const history = createMemoryHistory()
@@ -107,7 +113,9 @@ it.each([
     expect(figure.text()).toContain(channelTitle)
     expect(figure.text()).toContain('automerge-sync')
     expect(figure.text()).toContain('yjs-update')
-    expect(figure.text()).toContain('门店排班系统试点版')
+    expect(figure.text()).toContain(
+      locale === 'zh' ? '门店排班系统试点版' : 'Store Roster Pilot',
+    )
     expect(figure.get('[aria-live]').text()).toContain('getHTML()')
     await editor!.trigger('click')
     expect(figure.get('[aria-live]').text()).toBe(overview)
@@ -150,14 +158,14 @@ it('富文本演示区分远端收到加粗与 HTML 镜像写入，并可重放'
   const press = (label: string) =>
     figure.get(`button[aria-label="${label}"]`).trigger('click')
 
-  expect(mirror()).toBe('<p>换班审批</p>')
+  expect(mirror()).toBe('<p>shift-swap approval</p>')
   await press('Bold')
   expect(bold()).toBe(1)
   await press('Deliver update')
   expect(bold()).toBe(2)
-  expect(mirror()).toBe('<p>换班审批</p>')
+  expect(mirror()).toBe('<p>shift-swap approval</p>')
   await figure.get('input[type="range"]').setValue('300')
-  expect(mirror()).toBe('<p><strong>换班审批</strong></p>')
+  expect(mirror()).toBe('<p><strong>shift-swap approval</strong></p>')
   await press('Replay')
   expect(bold()).toBe(0)
 })

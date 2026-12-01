@@ -5,6 +5,9 @@ export const figureCopy = {
     data: '模块键',
     sheet: '版式示意',
     name: '示例用户',
+    project: '仓库盘点',
+    excerpt: '核对账面库存',
+    skillLevels: ['熟练', '良好'],
     projects: '项目经历',
     skills: '技能特长',
     main: '所属区域 · main',
@@ -16,6 +19,9 @@ export const figureCopy = {
     data: 'Section key',
     sheet: 'Layout sketch',
     name: 'Sample User',
+    project: 'Warehouse Stocktake',
+    excerpt: 'Check the stock ledger',
+    skillLevels: ['Proficient', 'Good'],
     projects: 'Projects',
     skills: 'Skills',
     main: 'Region · main',
@@ -79,7 +85,7 @@ export const pipelineCopy = {
         from: 'sidebar × 1 · main × 3',
         to: '3 pages',
         detail:
-          'Page two starts with 列出盘点差异 (list inventory discrepancies) in the main column. Only the sidebar background repeats.',
+          'Page two starts with “List inventory discrepancies” in the main column. Only the sidebar background repeats.',
       },
       {
         name: 'Check print layout',

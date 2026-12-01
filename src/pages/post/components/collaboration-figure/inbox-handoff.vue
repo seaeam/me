@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { projectNames } from './example'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 const step = ref(0)
@@ -30,21 +31,29 @@ const labels = {
     input: 'Project name input',
     notes: [
       'The private inbox receives automerge-sync. The adapter checks the session and target, decodes the message and passes it to the local Repo.',
-      'The Repo inserts 门店 at the start. The input still shows the local name, with the caret just after 班.',
-      'The form saves offset 2, then calls setValue on the name. The subscription sees isResettingRef and skips the write back.',
-      'On the next frame the input still has focus. The prefix adds two characters before the caret, moving its offset from 2 to 4.',
+      'The Repo prepends “Store” and a space. The input still shows “Roster Pilot”, with the caret after “Ros”.',
+      'The form saves offset 3, then calls setValue on the name. The subscription sees isResettingRef and skips the write back.',
+      'On the next frame the input still has focus. The prefix adds six characters before the caret, moving its offset from 3 to 9.',
     ],
   },
 }
 
+const name = computed(() => projectNames[props.locale])
+
 const copy = computed(() => labels[props.locale])
-const previousName = '排班系统试点版'
-const prefix = '门店'
-const mergedName = prefix + previousName
-const input = computed(() => (step.value < 2 ? previousName : mergedName))
+const previousName = computed(() => name.value.base + name.value.suffix)
+const mergedName = computed(() => name.value.prefix + previousName.value)
+
+const input = computed(() =>
+  step.value < 2 ? previousName.value : mergedName.value,
+)
 
 const caret = computed(() =>
-  step.value < 2 ? 2 : step.value === 3 ? 2 + prefix.length : null,
+  step.value < 2
+    ? name.value.caret
+    : step.value === 3
+      ? name.value.caret + name.value.prefix.length
+      : null,
 )
 </script>
 

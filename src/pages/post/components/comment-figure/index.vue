@@ -36,7 +36,10 @@ const titles = {
       v-if="kind === 'comment-architecture'"
       :map="commentMap"
       :locale="locale" />
-    <Relocation v-else-if="kind === 'comment-relocation'" :locale="locale" />
+    <Relocation
+      v-else-if="kind === 'comment-relocation'"
+      :key="locale"
+      :locale="locale" />
     <Recovery v-else :locale="locale" />
   </figure>
 </template>

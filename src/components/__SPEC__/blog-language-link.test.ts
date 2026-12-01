@@ -7,7 +7,7 @@ import BlogLanguageLink from '../blog-language-link/index.vue'
 
 it.each([
   ['zh', '/en/posts', 'en', 'English'],
-  ['en', '/posts', 'zh-CN', '中文'],
+  ['en', '/posts', 'zh-CN', 'Chinese'],
 ] as const)(
   '静态 %s 入口直接链接至译文并标明所用语言',
   async (locale, path, lang, label) => {

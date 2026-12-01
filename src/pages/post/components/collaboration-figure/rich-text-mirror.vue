@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { approval, projectNames } from './example'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 const delay = 300
@@ -53,7 +54,7 @@ const labels = {
     play: 'Play timer',
     pause: 'Pause timer',
     reset: 'Replay',
-    initial: 'Apply bold to 换班审批 in the guest editor.',
+    initial: 'Apply bold to “shift-swap approval” in the guest editor.',
     pending:
       'The formatting changed locally. Deliver the Yjs update to see it in the host editor.',
     received:
@@ -62,6 +63,8 @@ const labels = {
       'After 300 ms of idle time, getHTML() writes to the form and the preview picks up the formatting.',
   },
 }
+
+const name = computed(() => projectNames[props.locale])
 
 const copy = computed(() => labels[props.locale])
 
@@ -133,9 +136,9 @@ onBeforeUnmount(stopClock)
             <i class="i-ph-pencil-line" aria-hidden="true" />{{ copy.guest }}
           </div>
           <div class="editor-body">
-            <output lang="zh-CN"
-              ><strong v-if="guestBold">换班审批</strong
-              ><span v-else>换班审批</span></output
+            <output
+              ><strong v-if="guestBold">{{ approval[locale] }}</strong
+              ><span v-else>{{ approval[locale] }}</span></output
             >
             <button
               type="button"
@@ -182,9 +185,9 @@ onBeforeUnmount(stopClock)
             <i class="i-ph-pencil-line" aria-hidden="true" />{{ copy.host }}
           </div>
           <div class="editor-body">
-            <output lang="zh-CN"
-              ><strong v-if="hostBold">换班审批</strong
-              ><span v-else>换班审批</span></output
+            <output
+              ><strong v-if="hostBold">{{ approval[locale] }}</strong
+              ><span v-else>{{ approval[locale] }}</span></output
             >
           </div>
         </div>
@@ -197,10 +200,10 @@ onBeforeUnmount(stopClock)
         </div>
         <div class="paper">
           <span>{{ copy.section }}</span>
-          <b lang="zh-CN">门店排班系统试点版</b>
-          <output lang="zh-CN"
-            ><strong v-if="previewBold">换班审批</strong
-            ><span v-else>换班审批</span></output
+          <b>{{ name.prefix + name.base + name.suffix }}</b>
+          <output
+            ><strong v-if="previewBold">{{ approval[locale] }}</strong
+            ><span v-else>{{ approval[locale] }}</span></output
           >
         </div>
         <div class="source">
@@ -212,8 +215,8 @@ onBeforeUnmount(stopClock)
           </div>
           <code
             >&lt;p&gt;<span v-if="previewBold">&lt;strong&gt;</span
-            >换班审批<span v-if="previewBold">&lt;/strong&gt;</span
-            >&lt;/p&gt;</code
+            >{{ approval[locale]
+            }}<span v-if="previewBold">&lt;/strong&gt;</span>&lt;/p&gt;</code
           >
         </div>
       </div>
@@ -278,6 +281,7 @@ onBeforeUnmount(stopClock)
   align-items: stretch;
 }
 .editors {
+  --pen: var(--post-berry);
   display: grid;
   grid-template-rows: 1fr auto 1fr;
   align-content: start;
@@ -418,6 +422,7 @@ onBeforeUnmount(stopClock)
   padding: 0.25rem 0.5rem;
 }
 .preview {
+  --pen: var(--post-lilac);
   position: relative;
   min-width: 0;
   display: flex;

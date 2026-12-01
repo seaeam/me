@@ -1,26 +1,19 @@
 {
   "version": 2,
   "skills": {
-    "humanizer-zh": {
-      "source": "op7418/Humanizer-zh",
-      "commit": "f4518a8eab97b8bfebc66a89d34320a89bef6930",
+    "de-AI-writing": {
+      "source": "OUBIGFA/De-AI-Prompt-Enhancer-Writer-Booster-SKILL",
+      "commit": "59eafed6c9ebee0cce142e2ea54aab41014afbe9",
       "sourceType": "github",
-      "skillPath": "SKILL.md",
-      "computedHash": "19fe06f48c6c540268b33c3f88b26439506fa4186d1c0b27fda57acb3876dd66"
+      "skillPath": "de-AI-writing/SKILL.md",
+      "computedHash": "502b37eb818f93517f79386cdde7deecd9fa849dadcfda7c01b553f8b683e665"
     },
-    "shuorenhua": {
-      "source": "MrGeDiao/shuorenhua",
-      "commit": "709acdd71ea841186b6bcd75f8f40849474ea4ba",
+    "good-writing": {
+      "source": "OUBIGFA/De-AI-Prompt-Enhancer-Writer-Booster-SKILL",
+      "commit": "59eafed6c9ebee0cce142e2ea54aab41014afbe9",
       "sourceType": "github",
-      "skillPath": "skills/shuorenhua/SKILL.md",
-      "computedHash": "59c2b293fe089af59ea4c69b6378442ea2d8a7fc9853667548e8412175c73a29"
-    },
-    "stop-slop": {
-      "source": "hardikpandya/stop-slop",
-      "commit": "8da1f030185bdfe8471220585162991eaeb970e9",
-      "sourceType": "github",
-      "skillPath": "SKILL.md",
-      "computedHash": "02a5b429945020ed8a5ed4024d57384258c2596f09ab42c3e7498a8a43ec1c36"
+      "skillPath": "good-writing/SKILL.md",
+      "computedHash": "5e7a811d0b2a5f63f8a86ee28bbf75bfccfd7200c365f3c9948235a28cdf24cf"
     }
   }
 }

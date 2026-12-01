@@ -4,23 +4,26 @@ import { expect, it } from 'vitest'
 import CommentFigure from '../comment-figure/index.vue'
 
 it.each([
-  ['zh', '空格'],
-  ['en', 'Space'],
-] as const)('字素尺标明空格并保留原文中的偏移（%s）', async (locale, title) => {
-  const figure = mount(CommentFigure, {
-    props: { kind: 'comment-relocation', locale },
-  })
+  ['zh', '空格', 8, '[11, 15)'],
+  ['en', 'Space', 17, '[22, 31)'],
+] as const)(
+  '字素尺标明空格并保留原文中的偏移（%s）',
+  async (locale, title, offset, range) => {
+    const figure = mount(CommentFigure, {
+      props: { kind: 'comment-relocation', locale },
+    })
 
-  await figure.get('[role="combobox"]').trigger('click')
-  await figure.findAll('[role="option"]')[2].trigger('click')
+    await figure.get('[role="combobox"]').trigger('click')
+    await figure.findAll('[role="option"]')[2].trigger('click')
 
-  const space = figure.get('[data-offset="8"]')
+    const space = figure.get(`[data-offset="${offset}"]`)
 
-  expect(space.attributes('title')).toBe(title)
-  expect(space.element.textContent).toBe(' ')
-  expect(figure.get('output').text()).toBe('[11, 15)')
-  figure.unmount()
-})
+    expect(space.attributes('title')).toBe(title)
+    expect(space.element.textContent).toBe(' ')
+    expect(figure.get('output').text()).toBe(range)
+    figure.unmount()
+  },
+)
 
 it('重排后按引文与前后文定位，歧义时保留讨论直到重新关联', async () => {
   const figure = mount(CommentFigure, {

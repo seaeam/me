@@ -8,7 +8,7 @@ export const templateMap: ArchitectureMap = {
   },
   overview: {
     zh: '深蓝侧栏提供布局，当前简历提供 SQL 和“仓库盘点”。编辑预览、打印和快照查看各用自己的输入调用同一个解释器。',
-    en: 'Navy Sidebar supplies the layout. The résumé supplies SQL and 仓库盘点. The editor, print view and snapshot viewer call the same renderer with their own inputs.',
+    en: 'Navy Sidebar supplies the layout. The résumé supplies SQL and “Warehouse Stocktake”. The editor, print view and snapshot viewer call the same renderer with their own inputs.',
   },
   rows: [
     {
@@ -32,7 +32,10 @@ export const templateMap: ArchitectureMap = {
           title: { zh: '简历正文', en: 'Résumé content' },
           icon: 'i-ph-identification-card',
           tone: 'blue',
-          fields: ['s1 · SQL', 'p1 · 仓库盘点'],
+          fields: [
+            's1 · SQL',
+            { zh: 'p1 · 仓库盘点', en: 'p1 · Warehouse Stocktake' },
+          ],
           detail: {
             zh: '当前简历保存技能、项目、章节顺序和显隐。试用 navy-sidebar@1 时，编辑器把候选版本和当前正文交给预览。',
             en: 'The résumé holds the skills, projects, section order and visibility. To preview navy-sidebar@1, the editor pairs the candidate version with the current content.',
@@ -63,7 +66,7 @@ export const templateMap: ArchitectureMap = {
           fields: ['p1 · projectName'],
           detail: {
             zh: '项目 p1 的 projectName 对应 item.title。它保留 entryId 和评论键 project_experience/p1/projectName，换版后仍能找到“仓库盘点”上的评论。',
-            en: 'Project p1 exposes projectName as item.title. Its entryId and comment key, project_experience/p1/projectName, still identify 仓库盘点 after the layout changes.',
+            en: 'Project p1 exposes projectName as item.title. Its entryId and comment key, project_experience/p1/projectName, still identify “Warehouse Stocktake” after the layout changes.',
           },
         },
       ],
@@ -88,7 +91,7 @@ export const templateMap: ArchitectureMap = {
           ],
           detail: {
             zh: 'page 按章节键分栏。document 里的 sections 遍历章节，section 定义标题与容器，blocks 按块类型选择 contentByKind 中的排法。repeat 遍历条目，field 从 item.field 读出 SQL，从 item.title 读出“仓库盘点”。',
-            en: 'The page routes section keys to columns. Inside document, sections visits each section. Its section recipe supplies the heading and container. The blocks node looks up each kind in contentByKind. Inside repeat, field reads SQL from item.field and 仓库盘点 from item.title.',
+            en: 'The page routes section keys to columns. Inside document, sections visits each section. Its section recipe supplies the heading and container. The blocks node looks up each kind in contentByKind. Inside repeat, field reads SQL from item.field and “Warehouse Stocktake” from item.title.',
           },
         },
       ],
@@ -107,7 +110,7 @@ export const templateMap: ArchitectureMap = {
           fields: [{ zh: '当前正文', en: 'Live content' }],
           detail: {
             zh: '切换面板把当前正文配上候选模板，SQL 出现在左栏，“仓库盘点”留在右栏。点“应用”才写回 templateBinding。',
-            en: 'The switcher previews the current résumé with the candidate template. SQL moves to the sidebar and 仓库盘点 stays on the right. Applying the template writes templateBinding.',
+            en: 'The switcher previews the current résumé with the candidate template. SQL moves to the sidebar and “Warehouse Stocktake” stays on the right. Applying the template writes templateBinding.',
           },
         },
         {

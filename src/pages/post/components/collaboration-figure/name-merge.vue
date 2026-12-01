@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { projectNames } from './example'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 const prefix = ref(false)
@@ -13,16 +14,18 @@ const pending = computed(
     suffix.value !== deliveredSuffix.value,
 )
 
+const name = computed(() => projectNames[props.locale])
+
 const copy = computed(() =>
   props.locale === 'en'
     ? {
         host: 'Host',
         guest: 'Collaborator',
-        prefix: 'Prepend 门店',
-        suffix: 'Append 试点版',
+        prefix: 'Prepend “Store”',
+        suffix: 'Append “Pilot”',
         exchange: 'Exchange edits',
         reset: 'Reset',
-        initial: 'Both start with 排班系统 (shift scheduling).',
+        initial: 'Both copies start with “Roster”.',
         pending: 'Local edits are waiting to be exchanged.',
         synced: 'Both copies have received the same edits.',
       }
@@ -60,11 +63,11 @@ function reset() {
           }}</span
         >
         <output
-          ><span v-if="prefix" class="inserted">门店</span>排班系统<span
-            v-if="deliveredSuffix"
-            class="inserted"
-            >试点版</span
-          ></output
+          ><span v-if="prefix" class="inserted">{{ name.prefix }}</span
+          >{{ name.base
+          }}<span v-if="deliveredSuffix" class="inserted">{{
+            name.suffix
+          }}</span></output
         >
         <button
           type="button"
@@ -83,8 +86,11 @@ function reset() {
           }}</span
         >
         <output
-          ><span v-if="deliveredPrefix" class="inserted">门店</span
-          >排班系统<span v-if="suffix" class="inserted">试点版</span></output
+          ><span v-if="deliveredPrefix" class="inserted">{{ name.prefix }}</span
+          >{{ name.base
+          }}<span v-if="suffix" class="inserted">{{
+            name.suffix
+          }}</span></output
         >
         <button
           type="button"

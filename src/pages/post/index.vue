@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Article } from '@/features/posts'
+import { preferredBlogLocale } from '@/features/posts/language-preference'
 import { useBlogI18n } from '@/features/posts/i18n'
 import { archivePath } from '@/router/sections'
 import BlogLanguageLink from '@/components/blog-language-link/index.vue'
@@ -135,7 +136,7 @@ function followHeading(event: MouseEvent) {
     <footer class="post-back">
       <span aria-hidden="true">&gt; </span>
       <RouterLink
-        :to="archivePath(post.locale)"
+        :to="archivePath(preferredBlogLocale ?? post.locale)"
         :aria-label="t('backToPosts')"
         :title="t('backToPosts')"
         >cd ..</RouterLink

@@ -108,7 +108,7 @@ it('按 slug 优先显示当前语言的版本，无译文时显示语言并链�
   const fallback = links.find((link) => link.text().includes('日常'))
 
   expect(fallback?.props('to')).toBe('/posts/daily')
-  expect(fallback?.text()).toContain('中文')
+  expect(fallback?.text()).toContain('Chinese')
 
   await page.setProps({ locale: 'zh' })
   expect(page.get('.post-link').text()).toContain('随笔')
@@ -143,7 +143,7 @@ it('带翻译图标的链接单击切换语言，后退回到中文', async () =
   await flushPromises()
   expect(router.currentRoute.value.path).toBe('/en/posts')
   expect(page.get('h1').text()).toBe('Blog')
-  expect(page.get('a[hreflang="zh-CN"]').text()).toBe('中文')
+  expect(page.get('a[hreflang="zh-CN"]').text()).toBe('Chinese')
   router.back()
   await flushPromises()
   expect(page.get('h1').text()).toBe('博客')

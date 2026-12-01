@@ -1,13 +1,33 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
 import SiteHeader from '@/components/site-header/index.vue'
 import ScrollToTop from '@/components/scroll-to-top/index.vue'
 import SiteBackground from '@/components/background/index.vue'
 import { site } from '@/lib/site'
+import {
+  preferredBlogLocale,
+  restoreBlogLocale,
+} from '@/features/posts/language-preference'
+import { archivePath } from '@/router/sections'
 
 const route = useRoute()
+const router = useRouter()
+
+onMounted(() => {
+  restoreBlogLocale()
+  if (
+    route.matched[0]?.path === archivePath() &&
+    preferredBlogLocale.value === 'en'
+  ) {
+    void router.replace({
+      path: archivePath('en'),
+      query: route.query,
+      hash: route.hash,
+    })
+  }
+})
 
 useHead({
   htmlAttrs: { lang: 'zh-CN' },

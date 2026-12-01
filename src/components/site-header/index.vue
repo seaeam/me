@@ -1,9 +1,24 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { preferredBlogLocale } from '@/features/posts/language-preference'
 import { vContentLinks } from '@/directives/content-links'
 import { site } from '@/lib/site'
 import { archivePath, sections } from '@/router/sections'
 import SiteSignature from './signature.vue'
 import ThemeToggle from './theme-toggle.vue'
+
+const route = useRoute()
+
+const blogPath = computed(() => {
+  const current = route.matched[0]?.path
+
+  if (current === archivePath() || current === archivePath('en')) return current
+
+  return archivePath(
+    preferredBlogLocale.value ?? (route.meta.locale === 'en' ? 'en' : 'zh'),
+  )
+})
 
 const sectionIcons = {
   posts: 'i-ri-article-line',
@@ -18,12 +33,7 @@ const sectionIcons = {
         <RouterLink
           v-for="(item, key) in sections"
           :key="item.path"
-          :to="item.path"
-          v-bind="
-            key === 'posts' && $route.matched[0]?.path === archivePath('en')
-              ? { 'aria-current': 'page' }
-              : {}
-          "
+          :to="key === 'posts' ? blogPath : item.path"
           :aria-label="item.label"
           :title="item.label"
           class="nav-link">

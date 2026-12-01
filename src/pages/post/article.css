@@ -78,6 +78,124 @@
   color: var(--post-deep);
   font-weight: 600;
 }
+/* Wada's sky blue, pink and violet, adjusted for small type on paper. */
+.blog-post,
+.post-figure {
+  --post-sky: light-dark(#246fc4, #8abfff);
+  --post-berry: light-dark(#be3b6b, #ff98bc);
+  --post-lilac: light-dark(#884fc4, #c9a4ff);
+  --post-mint: light-dark(#157c70, #82decc);
+  --post-apricot: light-dark(#a45b25, #ffc38f);
+}
+.blog-post .markdown-section [data-ink='measure'] {
+  --ink-text: var(--post-sky);
+  --ink-wash: light-dark(#9bcaff, #719fd0);
+}
+.blog-post .markdown-section [data-ink='anchor'] {
+  --ink-text: var(--post-lilac);
+  --ink-wash: light-dark(#f4ecff, #403253);
+}
+.blog-post .markdown-section [data-ink='edit'] {
+  --ink-text: var(--post-berry);
+  --ink-wash: light-dark(#fff0f5, #503141);
+}
+.blog-post .markdown-section [data-ink='persist'] {
+  --ink-text: var(--post-mint);
+}
+.blog-post .markdown-section [data-ink='limit'] {
+  --ink-text: var(--post-apricot);
+}
+.blog-post .markdown-section [data-ink] {
+  color: var(--ink-text);
+}
+.blog-post .markdown-section strong[data-ink] {
+  color: var(--post-deep);
+  font-weight: 500;
+  text-decoration: underline
+    color-mix(in srgb, var(--ink-text) 35%, var(--paper));
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.blog-post .markdown-section code[data-ink] {
+  background-color: light-dark(#f6f7f9, #1b1d24);
+  font-weight: 400;
+}
+.blog-post .markdown-section mark[data-ink] {
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.blog-post .markdown-section mark[data-ink='edit'] {
+  background-image: linear-gradient(
+    178deg,
+    transparent 18%,
+    var(--ink-wash) 24%,
+    var(--ink-wash) 82%,
+    transparent 90%
+  );
+}
+.blog-post .markdown-section mark[data-ink='anchor'] {
+  background-image: linear-gradient(
+    to top,
+    transparent 4%,
+    var(--ink-wash) 4% 26%,
+    transparent 26%
+  );
+}
+.blog-post .markdown-section mark[data-ink='measure'] {
+  --tick: linear-gradient(var(--ink-wash), var(--ink-wash));
+  background-image: var(--tick), var(--tick), var(--tick);
+  background-position:
+    left bottom,
+    right bottom,
+    left bottom;
+  background-size:
+    1px 0.28em,
+    1px 0.28em,
+    100% 1px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and
+    (animation-range: entry 0% cover 22%) {
+    /* Keep the page viewport as the scroll source for inline timelines. */
+    #main:has(> .blog-post mark[data-ink]) {
+      overflow-x: clip;
+    }
+    .blog-post .markdown-section mark[data-ink] {
+      animation: post-ink-stroke linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 22%;
+    }
+    .blog-post .markdown-section mark[data-ink='measure'] {
+      animation-name: post-measure-stroke;
+    }
+  }
+}
+@keyframes post-ink-stroke {
+  from {
+    background-size: 0% 100%;
+  }
+}
+@keyframes post-measure-stroke {
+  from {
+    background-size:
+      1px 0.28em,
+      1px 0.28em,
+      0% 1px;
+  }
+}
+@media print, (forced-colors: active) {
+  .blog-post .markdown-section mark[data-ink] {
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+}
 .blog-post .markdown-section em {
   color: var(--post-deep);
   font:

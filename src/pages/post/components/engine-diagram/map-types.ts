@@ -3,9 +3,9 @@ export type LocalizedText = string | { zh: string; en: string }
 export interface MapNode {
   title: LocalizedText
   icon: string
-  tone: 'teal' | 'blue' | 'purple' | 'green'
+  tone: 'teal' | 'blue' | 'purple' | 'green' | 'red'
   fields: LocalizedText[]
-  emphasis?: string
+  emphasis?: LocalizedText
   detail: LocalizedText
 }
 

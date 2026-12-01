@@ -3,11 +3,11 @@
   --fig-muted: light-dark(#687181, #a1a9b4);
   --surface: light-dark(#f7f7f8, #131316);
   --rule: light-dark(#dedee2, #36363b);
-  --teal: light-dark(#087f77, #58d1bf);
-  --blue: light-dark(#2779a9, #76bdf2);
-  --purple: light-dark(#8645bc, #c69aef);
+  --teal: var(--post-mint);
+  --blue: var(--post-sky);
+  --purple: var(--post-lilac);
   --green: light-dark(#34854a, #85cf98);
-  --red: light-dark(#b05245, #eaa093);
+  --red: var(--post-berry);
   --tone: var(--teal);
   box-sizing: border-box;
   width: min(50rem, calc(100vw - 2rem));
@@ -16,13 +16,9 @@
   overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: 1rem;
-  background: linear-gradient(
-    135deg,
-    light-dark(#fafafa, #17171a),
-    light-dark(#f4f4f5, #101013)
-  );
+  background: var(--paper);
   color: var(--fig-ink);
-  box-shadow: 0 1.25rem 4rem light-dark(#0000000d, #0004);
+
   line-height: 1.45;
 }
 .post-figure figcaption {
@@ -57,8 +53,8 @@
   --tone: var(--red);
 }
 .post-figure :is(.tone-teal, .tone-blue, .tone-purple, .tone-green, .tone-red) {
-  --wash: color-mix(in srgb, var(--tone) 8%, var(--surface));
-  --stroke: color-mix(in srgb, var(--tone) 43%, var(--surface));
+  --wash: color-mix(in srgb, var(--tone) 6%, var(--paper));
+  --stroke: color-mix(in srgb, var(--tone) 33%, var(--paper));
 }
 .post-figure button {
   font-family: inherit;

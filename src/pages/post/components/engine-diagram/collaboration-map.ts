@@ -1,11 +1,12 @@
 // @unocss-include
 import type { ArchitectureMap } from './map-types'
+import { approval } from '../collaboration-figure/example'
 
 export const collaborationMap: ArchitectureMap = {
   title: { zh: '两次编辑的去向', en: 'Where the edits go' },
   overview: {
     zh: '项目名的文字修改经 Automerge 合并。“换班审批”的加粗先写入 Y.Doc，经 Yjs 频道发给对方。编辑器另外把 HTML 写回表单，预览和保存都能读到这份格式。',
-    en: 'Automerge merges edits to the project name. Bolding 换班审批 changes the Y.Doc and reaches the other editor over the Yjs channel. Tiptap also writes HTML back to the form for preview and saving.',
+    en: 'Automerge merges edits to the project name. Bolding “shift-swap approval” changes the Y.Doc and reaches the other editor over the Yjs channel. Tiptap also writes HTML back to the form for preview and saving.',
   },
   rows: [
     {
@@ -14,21 +15,23 @@ export const collaborationMap: ArchitectureMap = {
           title: { zh: '项目名', en: 'Project name' },
           icon: 'i-ph-textbox',
           tone: 'blue',
-          fields: ['排班系统 → 门店排班系统'],
+          fields: [
+            { zh: '排班系统 → 门店排班系统', en: 'Roster → Store Roster' },
+          ],
           detail: {
             zh: '给“排班系统”加上前缀“门店”，输入框给出完整的新值。表单与最新的正文比较，只为 projectName 生成写操作。',
-            en: 'Prepend 门店 to 排班系统. The input supplies the whole new string. Comparing it with the latest document yields a write for projectName alone.',
+            en: 'Prepend “Store” and a space to “Roster”. The input supplies the whole new string. Comparing it with the latest document yields a write for projectName alone.',
           },
         },
         {
           title: { zh: '项目介绍', en: 'Project description' },
           icon: 'i-ph-text-b',
-          tone: 'purple',
-          fields: ['Tiptap', '换班审批'],
-          emphasis: '换班审批',
+          tone: 'red',
+          fields: ['Tiptap', approval],
+          emphasis: approval,
           detail: {
             zh: '在 Tiptap 中加粗“换班审批”，格式直接写入共享片段。编辑停顿 300 ms 后，getHTML() 才生成写回表单的镜像，连续编辑会重新计时。',
-            en: 'Bolding 换班审批 in Tiptap changes the shared fragment immediately. After a 300 ms pause, getHTML() supplies the form’s HTML mirror. Another edit restarts the timer.',
+            en: 'Bolding “shift-swap approval” in Tiptap changes the shared fragment immediately. After a 300 ms pause, getHTML() supplies the form’s HTML mirror. Another edit restarts the timer.',
           },
         },
       ],
@@ -53,11 +56,11 @@ export const collaborationMap: ArchitectureMap = {
         {
           title: 'Y.Doc',
           icon: 'i-ph-brackets-angle',
-          tone: 'purple',
+          tone: 'red',
           fields: ['Y.XmlFragment'],
           detail: {
             zh: '项目介绍绑定 project_experience.items.0.projectInfo 这个命名片段。这次编辑保留“换班审批”的原有字符，只添了加粗标记。provider 收到这次格式变化的二进制更新。',
-            en: 'The project description binds to the fragment named project_experience.items.0.projectInfo. This edit adds a bold mark to the existing characters in 换班审批. The provider receives a binary update for that formatting change.',
+            en: 'The project description binds to the fragment named project_experience.items.0.projectInfo. This edit adds a bold mark to the existing characters in “shift-swap approval”. The provider receives a binary update for that formatting change.',
           },
         },
       ],
@@ -72,7 +75,7 @@ export const collaborationMap: ArchitectureMap = {
         {
           title: { zh: '正文快照', en: 'Résumé snapshot' },
           icon: 'i-ph-file-text',
-          tone: 'teal',
+          tone: 'purple',
           fields: ['HTML'],
           detail: {
             zh: '最新的正文包含 projectName 和已经写回的 projectInfo。预览可以从这份正文画出加粗。保存后，下次打开也能读到这个格式。',
@@ -92,7 +95,7 @@ export const collaborationMap: ArchitectureMap = {
         {
           title: { zh: '会话频道', en: 'Session channel' },
           icon: 'i-ph-broadcast',
-          tone: 'purple',
+          tone: 'red',
           fields: ['yjs-update'],
           detail: {
             zh: 'Yjs provider 在当前简历与会话的 Supabase 频道广播 yjs-update。接收端以 provider 为来源应用更新，跳过再次广播。在线光标另走 yjs-awareness。',
@@ -111,30 +114,30 @@ export const collaborationMap: ArchitectureMap = {
         {
           title: { zh: '预览与保存', en: 'Preview and save' },
           icon: 'i-ph-file-arrow-down',
-          tone: 'teal',
-          fields: ['换班审批'],
-          emphasis: '换班审批',
+          tone: 'purple',
+          fields: [approval],
+          emphasis: approval,
           detail: {
             zh: '预览和 PDF 按 projectInfo 的 HTML 呈现“换班审批”。云端共享会话由有持久化权限的所有者保存。用 HTML 恢复时，可以读回已保存的格式。',
-            en: 'Preview and PDF render 换班审批 from the HTML in projectInfo. In a cloud session the owner with persistence rights saves the document. Recovery from HTML can restore the formatting present in that save.',
+            en: 'Preview and PDF render “shift-swap approval” from the HTML in projectInfo. In a cloud session the owner with persistence rights saves the document. Recovery from HTML can restore the formatting present in that save.',
           },
         },
         {
           title: { zh: '对端表单', en: 'Peer form' },
           icon: 'i-ph-textbox',
           tone: 'blue',
-          fields: ['门店排班系统试点版'],
+          fields: [{ zh: '门店排班系统试点版', en: 'Store Roster Pilot' }],
           detail: {
             zh: '另一端追加了“试点版”。两边从同一个“排班系统”开始，合并后都得到“门店排班系统试点版”。输入框只回填变化字段，回填期间跳过写回。',
-            en: 'The peer appended 试点版. Both edits started from the same 排班系统, so both replicas read 门店排班系统试点版 after merging. The form fills only changed fields and suppresses writes during the refill.',
+            en: 'The peer appended “ Pilot”. Both edits started from the same “Roster”, so both replicas read “Store Roster Pilot” after merging. The form fills only changed fields and suppresses writes during the refill.',
           },
         },
         {
           title: { zh: '对端编辑器', en: 'Peer editor' },
           icon: 'i-ph-text-b',
-          tone: 'purple',
-          fields: ['换班审批'],
-          emphasis: '换班审批',
+          tone: 'red',
+          fields: [approval],
+          emphasis: approval,
           detail: {
             zh: '对端 Tiptap 从同名片段读到加粗。重新加入时先请求在线成员的 Y.Doc 状态。发起人恢复会话且独自在线时，才用已有 HTML 填充空片段。',
             en: 'The peer’s Tiptap reads the bold mark from the matching fragment. Rejoining requests Y.Doc state from online peers. A returning host alone in the session can seed empty fragments from existing HTML.',

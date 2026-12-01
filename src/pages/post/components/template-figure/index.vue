@@ -13,10 +13,7 @@ const props = defineProps<{
 const copy = computed(() => figureCopy[props.locale])
 const titleId = useId()
 
-const skills = [
-  { label: 'SQL', level: '熟练' },
-  { label: 'Python', level: '良好' },
-]
+const skills = ['SQL', 'Python']
 
 const layout = ref(0)
 const paper = ref<HTMLElement>()
@@ -105,9 +102,7 @@ async function changeLayout(index: number) {
           >
           <code>skill_specialty</code>
           <div class="tokens">
-            <span v-for="skill in skills" :key="skill.label">{{
-              skill.label
-            }}</span>
+            <span v-for="skill in skills" :key="skill">{{ skill }}</span>
           </div>
           <p aria-live="polite">
             <span :key="layout">{{ layout ? copy.sidebar : copy.main }}</span>
@@ -120,20 +115,20 @@ async function changeLayout(index: number) {
               <b>{{ copy.name }}</b>
               <div class="skills-block">
                 <strong>{{ copy.skills }}</strong>
-                <span v-for="skill in skills" :key="skill.label">
-                  {{ skill.label }} · {{ skill.level }}
+                <span v-for="(skill, i) in skills" :key="skill">
+                  {{ skill }} · {{ copy.skillLevels[i] }}
                 </span>
               </div>
             </div>
             <div class="paper-main">
               <b v-if="!layout">{{ copy.name }}</b>
               <strong>{{ copy.projects }}</strong>
-              <span>仓库盘点</span>
-              <span>核对账面库存</span>
+              <span>{{ copy.project }}</span>
+              <span>{{ copy.excerpt }}</span>
               <div v-if="!layout" class="skills-block">
                 <strong>{{ copy.skills }}</strong>
-                <span v-for="skill in skills" :key="skill.label">
-                  {{ skill.label }} · {{ skill.level }}
+                <span v-for="(skill, i) in skills" :key="skill">
+                  {{ skill }} · {{ copy.skillLevels[i] }}
                 </span>
               </div>
             </div>

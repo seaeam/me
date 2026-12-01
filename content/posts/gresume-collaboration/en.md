@@ -1,102 +1,210 @@
 ---
-title: Collaborative Form Fields and Rich Text
-date: '2026-11-29T20:56:00+08:00'
+title: 'One Resume, Two CRDTs: Collaborative Editing in GResume'
+date: '2026-11-29'
 duration: 7 min
 ---
 
-Two people edit a résumé project named `排班系统` (shift scheduling). One adds `门店` (store) at the start while the other appends `试点版` (pilot). Once the edits reach the other browser, both inputs read `门店排班系统试点版`. Then the collaborator makes `换班审批` (“shift swap approvals”) bold in the project description. The host may see those four characters in bold in the editor and still see plain text on the résumé beside it.
+Two people are editing the same resume in GResume. The collaborator selects “shift-swap approval” in a project description and clicks Bold. The host sees <b data-ink="edit">shift-swap approval</b> in bold right away. In the resume preview beside the editor, the same words may still appear in regular weight.
 
-Putting the editor next to the preview explains the delay. The preview always reads from the Automerge résumé document, which is where the project name lives. The bold edit starts in Tiptap. The other editor can render the mark as soon as it arrives over Yjs, but the preview and PDF need Tiptap to convert the formatted text to HTML and write it back to the résumé. Both kinds of updates travel over Supabase Realtime.
+The bold data has already reached this browser. What is the preview waiting for?
+
+To answer that, we first need to see how a resume is split up and managed during collaboration. (Below, the person who starts the collaboration, i.e. the resume's owner, is the host; the person who joins is the collaborator.)
+
+## The Big Picture: Rich Text and Plain Text Are Handled Separately
+
+GResume's collaboration uses two CRDTs, each with its own job:
+
+- Rich-text fields (such as a project description): Tiptap with <code data-ink="edit">Yjs</code>. Formatting such as bold is synced by Yjs.
+- Other fields (such as project name and company name): <code data-ink="measure">Automerge</code>. The resume itself lives in an Automerge document, and edits from ordinary inputs are merged right there.
+- An <span data-ink="anchor">HTML mirror</span> connects the two: rich text in Yjs is periodically converted to HTML and written back to the matching field in Automerge. The preview, the PDF export and history snapshots all read that field.
 
 <figure data-blog-figure="collaboration-architecture"></figure>
 
-## Merging a project name in Automerge
+We'll follow three concrete events through this pipeline: a bold, a concurrent rename, and a page refresh.
 
-For two people to edit opposite ends of a name, their browsers need to agree on which characters they started with. The owner saves the résumé when starting the first session. The joining browser then imports an authorized snapshot of the Automerge document, so both copies of `排班系统` have the same editing history down to the individual character. [Importing the shared document](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/automerge/document/persistence.ts)
+## Following One Bold
 
-### From a form value to a field operation
+### Why Rich Text Goes to Yjs
 
-Type `门店` at the start of the name and React Hook Form gets the entire string `门店排班系统`. Saving the whole project entry at this point would also write the last description this browser saw, potentially overwriting the other person’s work. Instead, `useResumeFormSync` compares the form with the projects section in the store, field by field. Only `items.0.projectName` differs. The write plan prepends the section key and converts the index `0` to a number, producing the operation shown here.
+The form stores a piece of HTML: `<p>shift-swap approval</p>`.
 
-```ts
-const edit = {
-  kind: 'updateText',
-  path: ['project_experience', 'items', 0, 'projectName'],
-  value: '门店排班系统',
-}
-```
+If one person bolds while another types, overwriting the whole string loses one of the two edits; merging character by character might tear an HTML tag apart. In Tiptap's document model, though, “insert text” and “apply a format mark to a selection” are two different operations, and they can be recorded and merged separately. That's why rich text is synced through Yjs instead of syncing HTML strings directly.
 
-The plan carries the whole name, but `updateText` compares it with the existing `排班系统` and finds just two characters to insert at the start. On the other browser the difference is the three characters `试点版` at the end. Before the edits travel, the two inputs read `门店排班系统` and `排班系统试点版`.
+### The Round Trip of One update
 
-<figure data-blog-figure="concurrent-names"></figure>
+Every browser holds a <code data-ink="edit">Y.Doc</code>. The first project description corresponds to a `Y.XmlFragment` inside it, named `project_experience.items.0.projectInfo`.
 
-Running `decodeChange` on the two edits shows how the suffix finds its place. The first character of the prefix, `门`, points to the start of the text (`_head`). The first character of the suffix, `试`, points to the element ID of `统`, the last character in the original name. Adding `门店` shifts `统` from fourth to sixth without changing that ID. The suffix still lands after the same character. The project name alone is enough to run the example locally.
+The collaborator presses bold, and Yjs generates an `update` for that edit. The provider converts the binary update to Base64 and broadcasts it as a <code data-ink="edit">yjs-update</code> over Supabase Realtime, on this resume's session channel. The host receives it and applies it to the local document, and the Tiptap instance bound to that fragment renders the bold.
 
-```ts
-import { next as A } from '@automerge/automerge'
+### Don't Let Updates Echo Back
 
-// Both edits branch from the same document.
-const base = A.from({ projectName: '排班系统' })
-const host = A.change(A.clone(base), (doc) =>
-  A.updateText(doc, ['projectName'], '门店排班系统'),
-)
-const guest = A.change(A.clone(base), (doc) =>
-  A.updateText(doc, ['projectName'], '排班系统试点版'),
-)
-A.merge(host, guest).projectName // '门店排班系统试点版'
-```
+Receiving someone else's update also fires the local `update` listener. If the listener broadcast it as usual, the bold would travel straight back where it came from, a wasted round trip.
 
-The name can accept edits at both ends because each character can be inserted independently. Treat the project dates the same way and two people choosing different dates could end up with one neither picked. GResume therefore enables `updateText` only for registered free-text fields such as project and company names, and only once a string exists for it to compare against. Dates, enums and unregistered fields are assigned whole. [Field classification and write plans](https://github.com/506-fetl/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/hooks/collab)
-
-### The private inbox and the receiving editor’s caret
-
-The snippet gives both copies directly to `merge`. Across two browsers, Automerge Repo has to send the edits first. Its network adapter opens a private Supabase inbox for the connection, encodes the binary sync messages as Base64 and queues them. It can send one message at a time or batch up to 32. On arrival, the adapter checks the session and target of `automerge-sync`, then hands the decoded message to the local Repo. The receiving document now has the prefix `门店`. The input still shows the local edit, `排班系统试点版`. [Network adapter and send queue](https://github.com/506-fetl/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/automerge/collaboration/supabase-network-adapter)
-
-<figure data-blog-figure="inbox-handoff"></figure>
-
-To bring that prefix into the input, the editor calls `setValue` for the changed field. This also wakes the form subscription. Setting `isResettingRef` to `true` during the refill tells the subscription that the edit came from the other browser, so it can skip the write back. [Applying remote changes to the form](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/hooks/use-form-remote-sync.ts)
-
-The text is now right, but replacing an input value can send the caret to the end. Suppose it started here: `排班|系统试点版`. Before replacing the text, the editor records offset 2 and compares the common prefix and suffix of the old and new names. The entire old name is a suffix. The two extra characters `门店` move the offset to 4. On the next animation frame, if the input still has focus, the caret returns to the same character it followed before: `门店排班|系统试点版`. [Mapping the caret offset](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/hooks/collab/text-caret-diff.ts)
-
-## Syncing a bold mark with Yjs
-
-Move the caret into the project description and the same character-level merge runs into trouble. The form stores `<p>换班审批</p>`. Applying bold changes none of those four characters, only their formatting. Merging HTML as text could split the tags themselves. Replacing the whole paragraph could erase a concurrent edit to its words. Tiptap records the bold mark in a Yjs fragment and keeps an HTML copy in the form for the preview.
-
-### From a mark to the other editor
-
-All rich-text fields in the session share a `Y.Doc` in each browser. To tell the fields apart, Tiptap binds each one to a named `Y.XmlFragment`. The first project’s description gets the name `project_experience.items.0.projectInfo`. Applying bold to `换班审批` in this fragment produces a Yjs `update`. The provider encodes its binary payload as Base64 and broadcasts `yjs-update` on the channel for this résumé and session.
-
-Once the other browser applies the message to its own `Y.Doc`, Tiptap reads the matching fragment and displays **换班审批**. There’s a catch: applying an incoming edit also fires the local document’s `update` event. The receiving code uses the last argument to record where the edit came from.
+So when applying an update, the code marks where the message came from using the last argument:
 
 ```ts
 applyUpdate(this.doc, decodeBase64ToBytes(b64), this)
 ```
 
-Here `this` is the provider that received the message. When the local listener sees `origin === this`, it returns without broadcasting the same bold mark back to the sender. [Yjs messages and update origins](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/collaboration/richtext/supabase-yjs-provider.ts)
+Here `this` is the provider that received the message. When the listener sees `origin === this`, it returns without forwarding. At this point both editors show the same formatting.
 
-### From a Yjs fragment to HTML for the preview
+Source: [Sending and receiving Yjs updates, and origin tagging](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/collaboration/richtext/supabase-yjs-provider.ts)
 
-The host editor now shows `换班审批` in bold. Inspect `projectInfo`, which feeds the preview beside it, and it may still contain `<p>换班审批</p>`. The sequence follows those two views from the moment the guest applies bold until the preview catches up. The guest’s own HTML write timer also runs independently of network delivery. Which finishes first depends on the connection and whether typing continues.
+## Why the Preview Lags a Beat
+
+### The Preview Reads HTML from Automerge
+
+The preview reads `projectInfo` from the Automerge resume document. Read it right now and you will most likely still get `<p>shift-swap approval</p>`, because the bold exists only in Yjs so far and hasn't been synced into this field.
+
+The demo below reproduces that state: deliver the update, then stop the timer before the write-back. Both editors show bold text, while the same line on the resume looks unchanged.
 
 <figure data-blog-figure="rich-text-mirror"></figure>
 
-That gap comes from the way Tiptap schedules the write. Each update restarts the timer. After a 300 ms pause, `editor.getHTML()` returns `<p><strong>换班审批</strong></p>`, and the form writes it to Automerge as a single field value. The preview can now read the bold mark from `projectInfo`. The PDF and history snapshots get their formatting from the same field. If the editor unmounts before the timer fires, it flushes the pending write immediately. [Writing the HTML mirror](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/components/tiptap-templates/simple/simple-editor.tsx)
+### The 300 ms Debounced Write-Back
 
-Writing to the form sends the field value back to the editor. During collaboration Tiptap keeps reading its Yjs fragment and ignores that incoming HTML, or a late copy could overwrite the bold mark it just received. The preview has caught up at this point. Keeping the change after the page closes still requires the owner to save the Automerge document to the cloud. A guest’s edits reach the owner through sync. [How the owner’s document is saved](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/automerge/document/persistence.ts)
+Each time Tiptap receives an edit, it postpones the write-back until <span data-ink="measure">300 ms after that update</span>. If more input arrives in the meantime, the timer restarts.
 
-## Restoring the description after a reload
+Once typing pauses, the form calls <code data-ink="anchor">editor.getHTML()</code> to get `<p><strong>shift-swap approval</strong></p>` and <mark data-ink="anchor">writes the whole HTML string into Automerge</mark>. Only then does the preview see `<strong>` and render bold. The PDF export and history snapshots take their formatting from this field as well. If the editor unmounts early, any pending write-back runs immediately.
 
-Suppose the last save still had `换班审批` in plain text and the collaborator added the bold mark afterwards. The host reloads the page and gets an empty `Y.Doc`. Once subscribed, the provider broadcasts `yjs-sync-request` to ask the channel for a copy. Whether anyone answers determines where the reopened editor gets those four characters.
+The demo shows the host's side; the collaborator has a timer of their own. Which finishes first, a network message or either side's write-back, depends on latency and on any further typing.
 
-- **A peer is still online.** The peer packages its current document with `encodeStateAsUpdate` and replies over `yjs-update`. The host recovers the bold mark. Even if two peers reply, Yjs applies each edit only once.
-- **The host is alone.** After a short wait, the host checks for other members. With no one to answer, it parses the résumé’s available HTML into ProseMirror nodes using the editor’s extensions and fills only the fragments that are still empty. This restores the plain text from the last save.
+Source: [Writing back the HTML mirror](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/components/tiptap-templates/simple/simple-editor.tsx)
+
+### No HTML Backfill During Collaboration
+
+This HTML also flows back into Tiptap along with the form data. During collaboration, the editor ignores the backfilled HTML and trusts only the Yjs fragment.
+
+Otherwise you could get this: the next bold has already arrived, and the stale HTML written a moment earlier gets backfilled and flips the bold back.
+
+## Concurrent Renames: How Automerge Merges
+
+Suppose a project is named “Roster”. The host adds “Store” and a space at the start. At the same time, the collaborator adds a space and “Pilot” at the end.
+
+These fields have no formatting to preserve, so Automerge can merge the two edits directly.
+
+### Prerequisite: Both Sides Start from the Same Document
+
+Both edits need <strong data-ink="anchor">a common history</strong>. The owner saves the resume when starting a collaboration. The collaborator imports an authorized snapshot that includes the edit history of all six letters in “Roster”.
+
+Source: [Importing the shared document](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/automerge/document/persistence.ts)
+
+### Write Only the Fields That Changed
+
+After the host types, React Hook Form returns the whole new name, `Store Roster`.
+
+If the entire project entry were written back to Automerge, the browser would also bring along the project description it last read, and the bold we just applied could be overwritten by that stale value. So `useResumeFormSync` compares the form and the store field by field, and this time only `items.0.projectName` differs.
+
+The write plan adds the section name and turns the index in the path into a number, producing an operation like this (illustrative):
+
+```ts
+const edit = {
+  kind: 'updateText',
+  path: ['project_experience', 'items', 0, 'projectName'],
+  value: 'Store Roster',
+}
+```
+
+When <code data-ink="measure">updateText</code> compares the two names, the only insertion is `Store `, including the trailing space. On the other side, the only insertion is ` Pilot`, including the leading space. Neither side has received the other edit yet.
+
+<figure data-blog-figure="concurrent-names"></figure>
+
+### Where the Prefix and Suffix Attach
+
+Automerge records the element ID at each insertion point.
+
+Inspect the changes with `decodeChange`. The suffix attaches to the element ID of the final “r” in “Roster”. The prefix attaches to `_head`, the start of the text. If the prefix arrives first, that “r” moves from the sixth character to the twelfth. <span data-ink="anchor">Its ID stays the same</span>, so the suffix still follows it.
+
+You can try this yourself with a one-field version of the example:
+
+```ts
+import { next as A } from '@automerge/automerge'
+
+// Both edits branch from the same document.
+const base = A.from({ projectName: 'Roster' })
+const host = A.change(A.clone(base), (doc) =>
+  A.updateText(doc, ['projectName'], 'Store Roster'),
+)
+const guest = A.change(A.clone(base), (doc) =>
+  A.updateText(doc, ['projectName'], 'Roster Pilot'),
+)
+A.merge(host, guest).projectName // 'Store Roster Pilot'
+```
+
+### Not Every String Should Merge by Character
+
+Dates may also be stored as strings, but if two people each pick a different date, merging by character can produce <span data-ink="limit">a third date that neither of them chose</span>.
+
+So GResume enables <code data-ink="measure">updateText</code> only for registered free-text fields, such as project name and company name, and only when the existing value is a string. Dates, enums and unregistered fields are always written as a whole value.
+
+Source: [Field classification and the write plan](https://github.com/506-fetl/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/hooks/collab)
+
+## Getting Remote Changes Back onto the Screen
+
+### Delivering Sync Messages
+
+The example above called `merge` directly. In real editing, Automerge Repo has to carry sync messages between browsers.
+
+The network adapter opens a private Supabase inbox for each connection. Binary messages are Base64-encoded and queued, and they go out either one at a time or up to 32 merged into a single send. The receiving side checks the session and target in each `automerge-sync` message and, once they check out, hands the decoded message to the local Repo.
+
+<figure data-blog-figure="inbox-handoff"></figure>
+
+Source: [Network adapter and send queue](https://github.com/506-fetl/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/automerge/collaboration/supabase-network-adapter)
+
+### Writing Back into the Input
+
+Suppose the collaborator’s caret sits at `Ros|ter Pilot`. When the host’s prefix arrives, the document contains the full name, but the input still shows the old one. The form calls `setValue` to update it.
+
+The backfill writes only the changed fields, and it sets `isResettingRef` while it runs so that the form subscription skips this write. That keeps the remote change from being treated as local input and sent back out.
+
+Source: [How remote fields are written back to the form](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/hooks/use-form-remote-sync.ts)
+
+### Keeping the Caret in Place
+
+Replacing an input’s value can send the caret to the end. Before writing the new value, the form records the caret offset (3 here) and compares the common prefix and suffix of the two strings.
+
+The entire old name is a suffix of the new one. The six characters in `Store ` <span data-ink="measure">move the caret from offset 3 to offset 9</span>. If the input still has focus on the next frame, the collaborator can keep typing after the “s” in `Store Ros|ter Pilot`.
+
+Source: [Converting the caret offset](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/hooks/collab/text-caret-diff.ts)
+
+## After a Refresh, Is the Bold Still There?
+
+Suppose “shift-swap approval” was still in regular weight at the last save. The collaborator applied bold after that save.
+
+The host refreshes now, and the newly created <code data-ink="edit">Y.Doc</code> is empty. After subscribing to the channel, the provider broadcasts `yjs-sync-request`, and one of two things happens.
+
+### A Collaborator Is Still Online
+
+The other side packs up the current document with `encodeStateAsUpdate` and sends it back as a <code data-ink="edit">yjs-update</code>. The restored fragment carries the bold that was just added. If several members reply at once, Yjs still applies the same edit only once.
+
+### Only the Host Is Left
+
+After a short wait, the host finds that no other members are present. It then uses an editor extension to parse the HTML currently stored in the resume into ProseMirror nodes, and <span data-ink="limit">fills in only the fragments that are still empty</span>. With this example's save point, what gets restored is the regular weight.
 
 <figure data-blog-figure="rejoin-session"></figure>
 
-The host also initializes a new session from existing HTML. Guests skip that import. [Seeding and restoring rich text](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/collaboration/richtext/store.ts)
+### First-Time Session Creation and Collaborator Carets
 
-### What survives the session
+When a session is first created, the host likewise fills the empty fragments from the existing HTML. Guests simply receive the sync, so the project description doesn't get inserted a second time.
 
-While a peer is online, a named caret can appear just after `换班审批`. Yjs sends the name and caret separately through `Awareness`. When the peer leaves the channel, the receiving editor removes that caret by client ID. Its position never enters the saved résumé.
+The named collaborator carets you see on screen take a different path: `Awareness`. When a member leaves the channel, their caret is removed by client ID.
 
-Close both browsers and reopen the owner’s saved résumé. The project name reads `门店排班系统试点版`. For the description, the saved `projectInfo` tells the story: `<p><strong>换班审批</strong></p>` restores the bold text, while `<p>换班审批</p>` restores plain type. Seeing a live edit in the other browser is only part of the journey. Reopening it later depends on the HTML write and the document save.
+Source: [Initializing and restoring rich text](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/collaboration/richtext/store.ts)
+
+### After Everyone Goes Offline
+
+If both people close their browsers and later open the resume again, there is no live copy left to ask. All that remains is the `projectInfo` saved by the owner.
+
+If it contains `<strong>shift-swap approval</strong>`, the preview can render the bold again. If what was saved is still `<p>shift-swap approval</p>`, then even though both people saw the bold before closing their windows, the next time the resume opens it goes back to regular weight.
+
+Source: [The owner's document-saving logic](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/automerge/document/persistence.ts)
+
+## Wrap-Up
+
+Looking back, the answer to the opening question is this: <strong data-ink="anchor">the preview reads the HTML in Automerge</strong>, while the bold shows up in Yjs first, and it only gets synced across after the 300 ms debounced write-back.
+
+That also points to a few principles behind the whole design:
+
+- Rich text with formatting is synced with Yjs; plain-text fields are merged character by character with Automerge.
+- Only registered free-text fields merge character by character; dates, enums and the like are written as whole values.
+- The HTML mirror is the bridge between the two systems, and the preview, PDF, history snapshots and offline recovery all depend on it.
+- Every “write remote changes back to local” step has to prevent echoes and take care of the caret.

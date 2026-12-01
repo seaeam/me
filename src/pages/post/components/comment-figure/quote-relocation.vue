@@ -4,22 +4,22 @@ import DraftPicker from './draft-picker.vue'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 
-const lines = [
-  '📱 监测首屏耗时',
-  '📱 监测结算页首屏耗时',
-  '首页首屏耗时；📱 监测首屏耗时',
-  '首页首屏耗时；结算页首屏耗时',
-  '📱 监测接口耗时',
-]
-
-const quote = '首屏耗时'
-const originalStart = 4
-const line = ref(lines[0])
 const manual = ref<number | null>(null)
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 const labels = {
   zh: {
+    quote: '首屏耗时',
+    prefix: '📱 监测',
+    secondLine: '仅计冷启动',
+    question: '计时到首屏内容出现，还是到页面可交互？',
+    lines: [
+      '📱 监测首屏耗时',
+      '📱 监测结算页首屏耗时',
+      '首页首屏耗时；📱 监测首屏耗时',
+      '首页首屏耗时；结算页首屏耗时',
+      '📱 监测接口耗时',
+    ],
     options: [
       '原文',
       '补上结算页',
@@ -46,6 +46,18 @@ const labels = {
     relinked: '这条意见已挂到所选的“首屏耗时”。',
   },
   en: {
+    quote: 'load time',
+    prefix: '📱 Log ',
+    secondLine: 'Cold starts only',
+    question:
+      'Does the timer stop when the first-screen content appears, or when the page becomes interactive?',
+    lines: [
+      '📱 Log load time',
+      '📱 Log checkout load time',
+      'Home load time; 📱 Log load time',
+      'Home load time; checkout load time',
+      '📱 Log API latency',
+    ],
     options: [
       'Original',
       'Specify checkout',
@@ -63,21 +75,31 @@ const labels = {
     detached: 'Unlinked',
     link: ['Link to first', 'Link to second'],
     other: 'Link to occurrence {n}',
-    original: 'The original range still reads 首屏耗时.',
+    original: 'The original range still reads “load time”.',
     unique:
-      'The offsets changed. Only one occurrence of 首屏耗时 remains in this field.',
+      'The offsets changed. Only one occurrence of “load time” remains in this field.',
     context:
       'The quote occurs more than once. Only this occurrence keeps the original context.',
     ambiguous:
       'More than one passage could match. Select an occurrence on the ruler to relink the comment.',
     missing:
-      'The description no longer contains 首屏耗时. The comment stays in the discussion.',
-    relinked: 'The comment now points to the selected occurrence of 首屏耗时.',
+      'The description no longer contains “load time”. The comment stays in the discussion.',
+    relinked:
+      'The comment now points to the selected occurrence of “load time”.',
   },
 }
 
 const copy = computed(() => labels[props.locale])
-const draft = computed(() => lines.indexOf(line.value))
+const line = ref(copy.value.lines[0])
+const draft = computed(() => copy.value.lines.indexOf(line.value))
+
+const originalStart = computed(
+  () => Array.from(segmenter.segment(copy.value.prefix)).length,
+)
+
+const quoteLength = computed(
+  () => Array.from(segmenter.segment(copy.value.quote)).length,
+)
 
 const units = computed(() =>
   Array.from(segmenter.segment(line.value), (part) => part.segment),
@@ -85,17 +107,19 @@ const units = computed(() =>
 
 const candidates = computed(() =>
   units.value.flatMap((_, i) =>
-    units.value.slice(i, i + quote.length).join('') === quote ? [i] : [],
+    units.value.slice(i, i + quoteLength.value).join('') === copy.value.quote
+      ? [i]
+      : [],
   ),
 )
 
 const automatic = computed(() => {
-  if (candidates.value.includes(originalStart)) return originalStart
+  if (candidates.value.includes(originalStart.value)) return originalStart.value
 
   const contextual = candidates.value.filter(
     (i) =>
-      units.value.slice(0, i).join('').endsWith('📱 监测') &&
-      i + quote.length === units.value.length,
+      units.value.slice(0, i).join('').endsWith(copy.value.prefix) &&
+      i + quoteLength.value === units.value.length,
   )
 
   if (contextual.length === 1) return contextual[0]
@@ -113,7 +137,7 @@ const note = computed(() => {
   if (manual.value !== null) return copy.value.relinked
   if (automatic.value === null)
     return ambiguous.value ? copy.value.ambiguous : copy.value.missing
-  if (automatic.value === originalStart) return copy.value.original
+  if (automatic.value === originalStart.value) return copy.value.original
 
   return candidates.value.length === 1 ? copy.value.unique : copy.value.context
 })
@@ -131,7 +155,7 @@ const runs = computed(() => {
 
   while (offset < units.value.length) {
     const candidate = offsets.get(offset) ?? -1
-    const size = candidate < 0 ? 1 : quote.length
+    const size = candidate < 0 ? 1 : quoteLength.value
     const chars = units.value.slice(offset, offset + size)
     const token = offset === anchor ? 'anchor' : chars.join('')
     const count = counts.get(token) ?? 0
@@ -182,7 +206,7 @@ function edit(value: string) {
         :selected="draft"
         :custom="copy.custom"
         :label="copy.drafts"
-        @select="edit(lines[$event])" />
+        @select="edit(copy.lines[$event])" />
       <samp>project_experience/p1/content</samp>
     </div>
     <div class="review-sheet">
@@ -195,19 +219,17 @@ function edit(value: string) {
           >
           <input
             type="text"
-            lang="zh-CN"
             :aria-label="copy.edit"
             :value="line"
             spellcheck="false"
             @input="edit(($event.target as HTMLInputElement).value)" />
         </label>
-        <p class="second-line" lang="zh-CN">仅计冷启动</p>
+        <p class="second-line">{{ copy.secondLine }}</p>
         <div class="ruler-title">{{ copy.ruler }}</div>
         <TransitionGroup
           tag="div"
           name="ruler"
           class="glyphs"
-          lang="zh-CN"
           @before-leave="leaveRuler">
           <span
             v-for="run in runs"
@@ -245,11 +267,7 @@ function edit(value: string) {
             copy.review
           }}
         </div>
-        <p lang="zh-CN">计时到首屏内容出现，还是到页面可交互？</p>
-        <p v-if="locale === 'en'" class="translation">
-          Does the timer stop when the first screen’s content appears, or when
-          the page becomes interactive?
-        </p>
+        <p>{{ copy.question }}</p>
         <span :key="start === null ? 'detached' : 'linked'" class="link-state"
           ><i
             :class="
@@ -264,7 +282,7 @@ function edit(value: string) {
     <div class="quote-result" aria-live="polite" aria-atomic="true">
       <output :key="'range-' + (start ?? note)">{{
         start !== null
-          ? '[' + start + ', ' + (start + quote.length) + ')'
+          ? '[' + start + ', ' + (start + quoteLength) + ')'
           : 'detached · ' + (candidates.length ? 'ambiguous' : 'quote_missing')
       }}</output>
       <p :key="note">{{ note }}</p>
@@ -274,11 +292,11 @@ function edit(value: string) {
 
 <style scoped>
 .quote-lab {
-  --anchor: var(--pen);
+  --anchor: var(--post-berry);
   margin: 1rem 1.5rem 1.2rem;
 }
 .detached {
-  --anchor: light-dark(#765b43, #cbb39b);
+  --anchor: var(--post-apricot);
 }
 .quote-toolbar,
 .note-heading,
@@ -417,8 +435,8 @@ output {
   border-top-color: var(--anchor);
 }
 .pinned .glyph {
-  color: var(--pen);
-  background: #8883;
+  color: var(--post-berry);
+  background: color-mix(in srgb, var(--post-berry) 9%, var(--paper));
 }
 .match button {
   box-shadow: inset 0 0 0 1px var(--anchor);
@@ -448,7 +466,7 @@ output {
   transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 .match:not(.pinned) button {
-  --anchor: light-dark(#765b43, #cbb39b);
+  --anchor: var(--post-apricot);
   box-shadow: none;
   outline: 1px dashed var(--anchor);
   outline-offset: -1px;
@@ -474,10 +492,6 @@ output {
   margin: 0.65rem 0;
   font-size: 0.98rem;
   line-height: 1.65;
-}
-.review-note .translation {
-  font-size: 0.82rem;
-  color: var(--fig-muted);
 }
 .link-state {
   font-size: 0.75rem;

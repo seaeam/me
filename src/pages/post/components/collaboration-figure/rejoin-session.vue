@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { approval } from './example'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 const alone = ref(false)
@@ -52,9 +53,9 @@ const copy = computed(() =>
       <i class="i-ph-arrow-right collab-wire wire-live" aria-hidden="true" />
       <div class="collab-pane tone-teal">
         <span class="pane-label">{{ copy.host }}</span>
-        <samp lang="zh-CN"
-          ><strong v-if="!alone">换班审批</strong
-          ><template v-else>换班审批</template></samp
+        <samp
+          ><strong v-if="!alone">{{ approval[locale] }}</strong
+          ><template v-else>{{ approval[locale] }}</template></samp
         >
       </div>
     </div>

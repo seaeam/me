@@ -14,7 +14,7 @@ export const blogMessages = {
     empty: 'No posts yet.',
     contents: 'Table of contents',
     backToPosts: 'Back to posts',
-    otherLanguage: '中文',
+    otherLanguage: 'Chinese',
   },
 }
 

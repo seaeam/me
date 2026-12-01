@@ -11,22 +11,19 @@ const pages = [
     start: 0,
     end: 92,
     sidebar: 54,
-    excerpt: '核对账面库存',
-    gloss: 'check the stock ledger',
+    excerpt: { zh: '核对账面库存', en: 'Check the stock ledger' },
   },
   {
     start: 92,
     end: 186,
     sidebar: 0,
-    excerpt: '列出盘点差异',
-    gloss: 'list inventory discrepancies',
+    excerpt: { zh: '列出盘点差异', en: 'List inventory discrepancies' },
   },
   {
     start: 186,
     end: 241,
     sidebar: 0,
-    excerpt: '生成复盘清单',
-    gloss: 'prepare a recount list',
+    excerpt: { zh: '生成复盘清单', en: 'Prepare a review checklist' },
   },
 ]
 
@@ -136,10 +133,9 @@ const detail = computed(() => {
         <strong>{{ copy.page[active ?? 0] }}</strong>
         <p>{{ detail }}</p>
         <p v-if="locale === 'en'">
-          First words on this page:
-          <q lang="zh-CN">{{ current.excerpt }}</q> ({{ current.gloss }}).
+          This page starts with “{{ current.excerpt.en }}”.
         </p>
-        <p v-else>本页项目介绍从“{{ current.excerpt }}”开始。</p>
+        <p v-else>本页项目介绍从“{{ current.excerpt.zh }}”开始。</p>
       </div>
     </div>
   </div>

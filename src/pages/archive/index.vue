@@ -61,7 +61,7 @@ const visiblePosts = computed(() => {
               <span
                 v-if="(post.locale ?? 'zh') !== locale"
                 class="post-language"
-                :lang="otherLocale"
+                lang="en"
                 >{{ t('otherLanguage') }}</span
               >
             </span>

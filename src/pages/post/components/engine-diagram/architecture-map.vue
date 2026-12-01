@@ -182,7 +182,7 @@ function lit(source: MapNode, target: MapNode) {
   padding: 0.73rem 0.95rem;
   border: 1px solid var(--stroke);
   border-radius: 0.55rem;
-  background: linear-gradient(115deg, var(--wash), var(--surface));
+  background: var(--wash);
   color: var(--fig-ink);
   text-align: start;
   transition:
@@ -215,7 +215,7 @@ function lit(source: MapNode, target: MapNode) {
   gap: 0.25rem 0.42rem;
   font-family: 'DM Mono', monospace;
   font-size: 0.76rem;
-  color: var(--fig-muted);
+  color: var(--tone);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -260,6 +260,10 @@ function lit(source: MapNode, target: MapNode) {
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
+.wire-band .mirror,
+.wire-label {
+  --tone: var(--post-lilac);
+}
 .mirror .wire-route {
   stroke-dasharray: 3 4;
 }
@@ -270,7 +274,7 @@ function lit(source: MapNode, target: MapNode) {
   padding: 0 0.38rem;
   border-radius: 0.25rem;
   background: var(--surface);
-  color: var(--fig-muted);
+  color: var(--tone);
   font:
     0.72rem/1.5 'DM Mono',
     monospace;

@@ -11,16 +11,20 @@ it('选择纸页联动到主栏区间，并保留已耗尽的侧栏', async () =
   const buttons = figure.findAll('button')
 
   expect(buttons).toHaveLength(3)
-  expect(figure.get('[aria-live]').text()).toContain('核对账面库存')
+  expect(figure.get('[aria-live]').text()).toContain('Check the stock ledger')
   await buttons[1].trigger('click')
   expect(buttons[1].attributes('aria-pressed')).toBe('true')
   expect(figure.get('[aria-live]').text()).toContain('92–186')
   expect(figure.get('[aria-live]').text()).toContain('94')
-  expect(figure.get('[aria-live]').text()).toContain('列出盘点差异')
+  expect(figure.get('[aria-live]').text()).toContain(
+    'List inventory discrepancies',
+  )
   expect(figure.get('[aria-live]').text()).toContain('background')
   await buttons[2].trigger('focus')
   expect(figure.get('[aria-live]').text()).toContain('186–241')
-  expect(figure.get('[aria-live]').text()).toContain('生成复盘清单')
+  expect(figure.get('[aria-live]').text()).toContain(
+    'Prepare a review checklist',
+  )
   await buttons[2].trigger('blur')
   expect(figure.get('[aria-live]').text()).toContain('92–186')
 })
