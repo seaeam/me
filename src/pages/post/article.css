@@ -261,6 +261,28 @@
   display: block;
   border: 0;
 }
+.blog-post .markdown-section .resource-link {
+  white-space: nowrap;
+}
+.blog-post .markdown-section .resource-link > a {
+  padding: 0.08em 0.32em;
+  border: 0;
+  border-radius: 0.3em;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--resource-ink, var(--post-deep));
+}
+.blog-post .markdown-section .resource-link > a:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.blog-post .markdown-section .resource-link img {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 0.18em;
+  background: var(--icon-paper, light-dark(transparent, #fff));
+  object-fit: contain;
+  vertical-align: -0.2em;
+}
 .blog-post .markdown-section p > img,
 .blog-post .markdown-section p > a > img {
   display: block;

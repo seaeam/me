@@ -11,3 +11,30 @@ one-question-per-day　https://github.com/506-FETL/one-question-per-day/blob/mai
 
 Converge.AI 的 Covey、Framia 和 Combos 图标取自站主提供的产品截图，Enter 图标取自 https://enter.converge.ai/favicon.ico 。
 联系方式使用 Remix Icon 的 GitHub 和 Bilibili 图标，以及飞书官网图标 https://www.feishu.cn/favicon.ico 。
+
+《一些好用的工具和网站》的链接图标取自对应站点或项目作者公开使用的图标和头像。GitHub 仓库链接沿用本站的 Remix Icon 图标。
+dia　https://www.diabrowser.com/favicon-96x96.png
+ghostty　https://ghostty.org/favicon-32.png
+bob　https://bobtranslate.com/favicon.ico
+immersive-translate　https://immersivetranslate.com/webapp_public/assets/favicon-v3.png
+paste　https://pasteapp.io/icon.png?icon.16-14bea0soxq.png
+cubox　https://cubox.pro/favicon.png
+shadcn-ui　https://ui.shadcn.com/apple-touch-icon.png
+shadcn-vue　https://www.shadcn-vue.com/apple-touch-icon.png
+magic-ui　https://magicui.design/favicon.ico
+icones　https://icones.js.org/favicon.svg
+designcode　https://designcode.io/favicon.svg
+javascript-info　https://zh.javascript.info/img/favicon/favicon.png
+modern-js-cheatsheet　https://avatars.githubusercontent.com/u/8942633?s=60&v=4
+bfe　https://bigfrontend.dev/static/img/logo@192x192.png
+codewars　https://cdn.prod.website-files.com/62e3ee10882dc50bcae8d07a/64fdcefd8c5ca2fdb2978b80_Codewars%20256.png
+anthony-fu　https://antfu.me/favicon.svg
+ben-hong　https://www.bencodezen.io/favicon.ico
+michael-thiessen　https://michaelnthiessen.com/profile.jpg
+learnvue　https://learnvue.co/favicon.png
+program-with-erik　https://storage.ghost.io/c/f0/ef/f0ef7042-4f18-43a4-8fc3-034133d9598b/content/images/size/w256h256/format/png/2026/04/favicon.svg
+front-talk　https://front-talk.com/favicon.ico?favicon.5a088627.ico
+segmentfault　https://static.segmentfault.com/main_site_next/prod/favicon.ico
+lvtao　https://tool.lvtao.net/static/favicon.ico
+macked　https://macked.app/wp-content/uploads/favicon.png
+elk　https://elk.zone/logo.svg
