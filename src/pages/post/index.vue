@@ -11,6 +11,8 @@ import ArticleContents from './components/article-contents/index.vue'
 import CommentFigure from './components/comment-figure/index.vue'
 import CollaborationFigure from './components/collaboration-figure/index.vue'
 import EngineDiagram from './components/engine-diagram/index.vue'
+import StaggeredRecord from './components/staggered-record/index.vue'
+import TemplateSystemFigure from './components/template-system-figure/index.vue'
 import TemplateFigure from './components/template-figure/index.vue'
 import { vArticleImages } from '@/directives/article-images'
 import './article-images.css'
@@ -103,13 +105,26 @@ function followHeading(event: MouseEvent) {
       @pointerleave="contents?.endPreview()">
       <MarkdownBody :content="post">
         <template #figure="{ figure }">
+          <StaggeredRecord
+            v-if="figure === 'staggered-record'"
+            :locale="post.locale ?? 'zh'" />
+          <TemplateSystemFigure
+            v-else-if="
+              figure === 'template-release' ||
+              figure === 'gallery-bytes' ||
+              figure === 'binding-change' ||
+              figure === 'share-sources'
+            "
+            :kind="figure"
+            :locale="post.locale ?? 'zh'" />
           <TemplateFigure
-            v-if="figure === 'templates' || figure === 'pipeline'"
+            v-else-if="figure === 'templates' || figure === 'pipeline'"
             :kind="figure"
             :locale="post.locale ?? 'zh'" />
           <EngineDiagram
             v-else-if="
               figure === 'architecture' ||
+              figure === 'template-system' ||
               figure === 'collaboration-architecture' ||
               figure === 'runtime' ||
               figure === 'print-sequence' ||

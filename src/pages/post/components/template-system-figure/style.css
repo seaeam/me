@@ -1,0 +1,16 @@
+.system-figure figcaption {
+  display: flex;
+  align-items: center;
+  gap: 0.52rem;
+}
+.system-figure figcaption > i {
+  flex: none;
+  color: var(--post-lilac);
+}
+.system-figure .system-note {
+  margin: 0;
+  font-size: 0.87rem;
+}
+.system-figure .figure-controls {
+  margin-top: 0.25rem;
+}

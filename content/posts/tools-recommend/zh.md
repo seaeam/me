@@ -18,7 +18,7 @@ duration: 4 分钟
 - **<span class="resource-link" style="--resource-ink: light-dark(#944903, #ffb768)">[![][paste-icon] Paste](https://pasteapp.io/)</span>**：剪贴板历史工具，可保存、分组和固定常用代码、链接等片段，并支持多端同步。
 - **<span class="resource-link" style="--resource-ink: light-dark(#4543b2, #afb0ff)">[![][cubox-icon] Cubox](https://cubox.pro/)</span>**：稍后阅读与网页快照工具，可保存网页，之后进行划线、批注和摘要整理。
 
-## 前端界面、动效与图标
+## 界面、动效与图标
 
 ### 组件库与动效资源
 
@@ -33,20 +33,20 @@ duration: 4 分钟
 
 ## JavaScript 学习与刷题
 
-### 教程、概念与语法速查
+### 教程、概念与速查
 
 - **<span class="resource-link" style="--resource-ink: light-dark(#a01f31, #ff9eaa)">[![][javascript-info-icon] 现代 JavaScript 教程](https://zh.javascript.info/)</span>**：系统介绍 JavaScript 基础语法、闭包、事件循环和浏览器 DOM，可作为教程或日常参考资料。
 - **<span class="resource-link" style="--resource-ink: light-dark(#704c95, #d2b2fa)">[![][modern-js-cheatsheet-icon] Modern JS Cheatsheet](https://mbeaudru.github.io/modern-js-cheatsheet/)</span>**：ES6+ 语法速查表，涵盖解构、展开、Promise 和模块化等常见语法。
 - **<span class="resource-link" style="--resource-ink: light-dark(#785700, #f4d56a)">[![][github-icon] 33-js-concepts](https://github.com/stephentian/33-js-concepts)</span>**：JavaScript 核心概念清单，涉及调用栈、执行上下文、类型转换和异步机制等主题。
 
-### 面试题、算法与实战练习
+### 面试题、算法与实战
 
 - **<span class="resource-link" style="--resource-ink: light-dark(#785700, #f4d56a)">[![][github-icon] JavaScript Questions](https://github.com/lydiahallie/javascript-questions/blob/master/zh-CN/README-zh_CN.md)</span>**：JavaScript 细节自测题，涵盖 `this` 指向、隐式转换和微任务顺序，并附原理解析。
 - **<span class="resource-link" style="--resource-ink: light-dark(#785700, #f4d56a)">[![][github-icon] JavaScript Algorithms](https://github.com/trekhleb/javascript-algorithms/blob/master/README.zh-CN.md)</span>**：使用 JavaScript 实现的常见数据结构与算法，按难度分级，并提供复杂度分析和图示链接。
 - **<span class="resource-link" style="--resource-ink: light-dark(#a32f16, #ffa68b)">[![][bfe-icon] BFE.dev](https://bigfrontend.dev/zh)</span>**：前端实战刷题站，涵盖防抖节流、Promise 实现、CSS 布局和框架原理等题目。
 - **<span class="resource-link" style="--resource-ink: light-dark(#a52e32, #ff9999)">[![][codewars-icon] Codewars](https://www.codewars.com/)</span>**：按难度分级的编程练习平台，可查看其他开发者投票选出的高赞解法。
 
-## 技术博客与视频频道
+## 技术博客与视频
 
 ### Vue 与前端生态
 
@@ -61,13 +61,13 @@ duration: 4 分钟
 - **<span class="resource-link" style="--resource-ink: light-dark(#a93721, #ffa58e)">[![][front-talk-icon] Front Talk](https://front-talk.com/video)</span>**：前端视频与内容站，整理现代前端学习路线、精选资讯和前端 AI 应用开发系列视频。
 - **<span class="resource-link" style="--resource-ink: light-dark(#00663f, #7eddb1)">[![][cloudy-js-icon] JavaScript 进阶之路（云鱼）](https://segmentfault.com/blog/cloudysjavascript)</span>**：思否专栏，内容涉及浏览器渲染、主线程等前端底层机制。
 
-## 在线工具、软件资源与社区
+## 在线工具、软件与社区
 
 ### 在线开发工具
 
 - **<span class="resource-link" style="--resource-ink: light-dark(#42641e, #b0dc88)">[![][lvtao-icon] 开发者常用在线工具箱](https://tool.lvtao.net/)</span>**：提供 JSON 格式化、编解码、Hash 计算、图片处理和网络测试等在线工具，无需安装。
 
-### macOS 软件资源
+### macOS 软件
 
 - **<span class="resource-link" style="--resource-ink: light-dark(#805700, #ffcf52)">[![][macked-icon] MacKed](https://macked.app/)</span>**：macOS 软件资源汇总站，涵盖开发与效率应用，可用于了解和试用软件。主力使用建议支持正版，下载时注意核验来源。
 

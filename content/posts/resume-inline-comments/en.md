@@ -16,9 +16,9 @@ To understand how the highlight manages to land on the right sentence, we have t
 
 <figure data-blog-figure="comment-architecture"></figure>
 
-## The Moment the Text Is Selected
+## Selecting the Text
 
-### Starting with Two Paragraphs of HTML
+### Two Paragraphs of HTML
 
 The commented sentence was originally written in the `projectInfo` of the first project entry, `p1`. The editor saved two paragraphs of HTML: the first has a bold metric name in it, and the second states the measurement conditions.
 
@@ -27,13 +27,13 @@ The commented sentence was originally written in the `projectInfo` of the first 
 <p>Cold starts only</p>
 ```
 
-### Why Not Just Store the Range the Browser Gives Us?
+### The Limits of a Browser Range
 
 When the reviewer selects “load time”, the browser returns a `Range`. Within the text node inside `<strong>`, the selection starts at offset 0 and ends at 9.
 
 But those two endpoints are only valid in the DOM tree in front of you. Switch templates and an extra element may wrap the bold text. The same field may also have a copy of its DOM on different pages or in different copies. So the anchor can't depend on the DOM; it needs <strong data-ink="anchor">a coordinate system that is independent of layout</strong>.
 
-### Give the Field a Stable Key
+### A Stable Field Key
 
 Project entries have IDs, so they can still be recognized after a template switch. Even if you move one to the end of the list, `p1` is still the same entry.
 
@@ -46,13 +46,13 @@ Cold starts only
 
 Source: [Field projection and node keys](https://github.com/506-fetl/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/shared/resume-comment-core)
 
-### How the Selection Lands Back on the Text
+### Mapping the Selection to Text
 
 With this projected text in hand, we can put the selection back. The preview walks up from both ends of the selection to find the field key and block ordinal, skipping hidden pages and measurement copies. Parts at either end that don't actually cover selected text are trimmed away.
 
 If the drag goes from the first paragraph to the second, both endpoints still belong to the same field, so there's no problem. But if it goes from the project name all the way into the description, the selection crosses a field boundary. Under the [rules](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/anchors/selection.ts), such a selection can't be saved as a single quote.
 
-### Where Does the “l” in “load” Start?
+### Two Offsets for “load”
 
 Paste the first line of the description into the browser console and count, and you get two answers:
 
@@ -85,7 +85,7 @@ The stored anchor uses grapheme-cluster coordinates:
 }
 ```
 
-### After Line Wrapping, How Is the Highlight Drawn?
+### Drawing Highlights Across Lines
 
 Switching templates leaves the field text intact, so the offsets still identify “load time”. A narrower column might leave “load” on one line and wrap “time” to the next. How does the preview draw that selection?
 
@@ -93,13 +93,13 @@ The preview uses the field key to find the `p1` description on the current page,
 
 Source: [DOM and grapheme offsets](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/anchors/dom-projection.ts) · [Highlights and per-page clipping](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/anchors/geometry.ts)
 
-### Why Also Store the Original Text and Its Context
+### Why Keep the Quote and Context?
 
 After a template switch, reading the original range still returns “load time”. Once the author edits the sentence, the same offsets may select different text.
 
 So besides the SHA-256 of the field text and the document digest at creation time, the anchor keeps <code data-ink="edit">exactQuote</code>, the text the reviewer selected, along with up to 32 grapheme clusters of context on each side. In this example, even the newline and the next paragraph's “Cold starts only” end up in `suffix`.
 
-## After the Edit: Finding “load time” Again
+## Finding “load time” After an Edit
 
 ### Read by Position First
 
@@ -107,7 +107,7 @@ Insert `checkout ` just before “load time”. The “l” moves from offset 6 
 
 Fortunately, the edit touched only a few characters in the description, and `p1` is still the same project entry. Following the <code data-ink="anchor">nodeKey</code> in the anchor leads back to its description, which tells us where to look for “load time”.
 
-### The Server Gets the New Content First
+### Syncing Edits to the Server
 
 But first, the server has to receive the edited description. When the author saves the resume, the client re-projects the content using the rules above. Only if the resulting document digest differs from last time does it send over the new anchor document.
 
@@ -115,7 +115,7 @@ The server uses it to check every thread in the current comment area that still 
 
 Source: [Content sync and relocation](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/resume-comments/document-sync.ts)
 
-### Does the Old Range Still Match?
+### Checking the Old Range
 
 <figure data-blog-figure="comment-relocation"></figure>
 
@@ -128,7 +128,7 @@ The server first compares the text in the old range with <code data-ink="edit">e
 | `📱 Log load time (checkout)` | `load time`            | Stays at `[6, 15)` and updates the surrounding context |
 | `📱 Log checkout load time`   | “checkout” and a space | Moves to the only match at `[15, 24)`                  |
 
-### Two Places Are Both Called “load time”
+### Two Matches for “load time”
 
 The author adds the home page metric to the same line, giving `Home load time; 📱 Log load time`. Searching the field for “load time” now returns two positions in `offsets`.
 
@@ -152,7 +152,7 @@ Now take the edit from the opening, `Home load time; checkout load time`. The se
 
 Both places are called “load time”, and neither can reproduce the original context, so <span data-ink="limit">the server isn't sure, and it doesn't guess</span>. `selectedOffset` becomes `null`, the anchor's `anchorStatus` is recorded as `detached`, and the reason is <code data-ink="limit">ambiguous</code>.
 
-### Not Found, or Can't Tell Which
+### Missing or Ambiguous Quotes
 
 Suppose the author replaces “load time” with “API latency”. The preview again shows no highlight. This time the server finds no occurrence of the quote in the field and records <code data-ink="limit">quote_missing</code>.
 
@@ -160,15 +160,15 @@ For the ambiguous draft, the owner can reopen the original thread and select “
 
 Source: [Quote lookup priority](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/shared/resume-comment-core/relocation.ts)
 
-## Which Version a Comment Belongs To
+## Which Version Owns the Comment?
 
-### A Share Link Points to One Version
+### Which Version Does the Link Open?
 
 To re-attach the comment, we first have to find the original question in the sidebar. When a reviewer opens the resume from a share link, the sidebar reads that version's comment area using the <code data-ink="persist">versionId</code> in the publication record. Whether the original sentence can still be found has no bearing on retrieving the thread.
 
 So even if two people hold different links, as long as both point to the same version, they see the same question. Whether they can reply under it depends on the permissions each link grants.
 
-### Saving Doesn't Create a New Version
+### Saving Keeps the Same Version
 
 Adding a few characters and saving, as in the opening, doesn't change the version, and <span data-ink="persist">the author and the reviewer are still using the same comment area</span>.
 
@@ -178,13 +178,13 @@ Source: [Creating versions and comment areas](https://github.com/506-fetl/resume
 
 ## Posting Comments and Replies
 
-### Who Can Speak in Which Version
+### Who Can Comment?
 
 When the resume is opened from the editor, the sidebar follows the currently active version. Read-only collaborators can see the threads in that version, and members with edit permission can also select a passage and start a question of their own.
 
 When Send is pressed, the client assigns this question a `requestId`, and a pending thread immediately appears in the sidebar.
 
-### Save the Content First, Then Submit the Comment
+### Saving Before Posting
 
 The sidebar can show the question right away, but saving it together with its quote depends on whether the selected characters have been saved along with the content.
 
@@ -194,7 +194,7 @@ If the content save fails, the comment cannot be posted. If the save succeeds bu
 
 Source: [Content sync before writing](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/pages/resume/editor/hooks/use-comment-review-mode/prepare-write.ts)
 
-### A Retry Shows Up Only Once
+### Deduplicating Retries
 
 After the server has checked permissions and version and stored the quote anchor and the question, the sidebar replaces the pending thread with the one that comes back.
 
@@ -202,7 +202,7 @@ But the database write can finish while the response gets lost on the way back. 
 
 Source: [Local send and confirmation](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/hooks/use-comment-actions/use-comment-creation.ts) · [Comment writes and retries](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/resume-comments/mutations.ts)
 
-### Replies Hang Under the Question
+### Replies Stay with the Question
 
 Once the server confirms the thread, the author can answer the reviewer’s question: “When the first-screen content appears.”
 
@@ -210,9 +210,9 @@ The reply reuses the thread's `threadId`, and `parentCommentId` points to the sp
 
 After replying, the author can mark the question resolved, or leave it open for the reviewer to look at again. The `anchorStatus` mentioned earlier only covers whether the selected words can still be found on the resume; it has nothing to do with whether the discussion is resolved.
 
-## What If You Miss a Reply?
+## Catching Up on Replies
 
-### A Notification Only Says “Something Changed”
+### What a Notification Tells You
 
 The author has sent the reply, “When the first-screen content appears.” The reviewer may still be looking at a sidebar that predates it.
 
@@ -220,7 +220,7 @@ Suppose the reviewer's browser drops offline after reading event number 42, and 
 
 <figure data-blog-figure="comment-recovery"></figure>
 
-### The Cursor Can't Jump Straight to 47
+### Why the Cursor Can’t Skip to 47
 
 So from which sequence number should we fetch? 47 is what the notification just received says, but the reviewer's browser had only read up to 42 last time.
 
@@ -228,7 +228,7 @@ The cursor records <span data-ink="measure">the position the browser has finishe
 
 Only after the browser has processed this batch of events and the author's reply has appeared in the sidebar does the cursor move to 47. From then on, even if 47 arrives again, or the notification for event 45 turns up late, the browser can look at the cursor and know it can skip them.
 
-### Catching Up Has an End
+### Where Catch-Up Stops
 
 Those five events fit in a single page. But if the reviewer has been away for a long time, the backlog may span several pages, and people may keep replying while the pages are being read. Catching up needs a stopping point; otherwise, with new replies arriving as it reads, a round would never finish.
 
@@ -238,7 +238,7 @@ And if the browser can't even recognize the protocol version used by the notific
 
 Source: [Paging the event log](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/resume-comments/events.ts) · [Receiver-side recovery logic](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/hooks/use-comment-realtime/use-comment-realtime.ts)
 
-## The Highlight Can Break, but the Discussion Stays
+## Discussions Outlive Their Highlights
 
 Back to the comment from the opening that had no highlight. The highlight on the resume is found through the anchor: first identify the field, then check the text in the range, and if it doesn't match, relocate by quote and context. If it can be found, it's drawn; if it's ambiguous, there's no guessing; if it can't be found, the anchor is detached.
 

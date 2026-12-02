@@ -9,12 +9,18 @@ export interface GitHubProjectProps {
 }
 
 export const blogFigures = [
+  'staggered-record',
   'templates',
   'pipeline',
   'comment-architecture',
   'comment-relocation',
   'comment-recovery',
   'architecture',
+  'template-system',
+  'template-release',
+  'gallery-bytes',
+  'binding-change',
+  'share-sources',
   'runtime',
   'page-slices',
   'print-sequence',

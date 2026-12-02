@@ -13,12 +13,12 @@ duration: 4 min
 - **<span class="resource-link" style="--resource-ink: light-dark(#9e2731, #ffa7aa)">[![][bob-icon] Bob](https://bobtranslate.com/)</span>** translates selected text on macOS and uses OCR to read text in screenshots. You can trigger it with a keyboard shortcut and connect your preferred translation API or language model.
 - **<span class="resource-link" style="--resource-ink: light-dark(#a32662, #ff9aca)">[![][immersive-translate-icon] Immersive Translate](https://immersivetranslate.com/zh-Hans/)</span>** shows translations alongside the original text in blog posts, technical documentation, and video subtitles, so you can check how a term was used in the original.
 
-### Clipboard History and Read-It-Later Apps
+### Clipboard History and Saved Reading
 
 - **<span class="resource-link" style="--resource-ink: light-dark(#944903, #ffb768)">[![][paste-icon] Paste](https://pasteapp.io/)</span>** keeps a clipboard history across devices. Save code snippets and links, organize them into groups, and pin the ones you use most.
 - **<span class="resource-link" style="--resource-ink: light-dark(#4543b2, #afb0ff)">[![][cubox-icon] Cubox](https://cubox.pro/)</span>** saves snapshots of web pages for later. When you come back to an article, you can highlight passages, add notes, and put together a summary.
 
-## UI Components, Animation, and Icons
+## UI, Animation, and Icons
 
 ### Component Libraries and Animation
 
@@ -31,22 +31,22 @@ duration: 4 min
 - **<span class="resource-link" style="--resource-ink: light-dark(#414144, #d5d5dc); --icon-paper: #353537">[![][icones-icon] Icônes](https://icones.js.org/)</span>** lets you search multiple open-source icon sets through Iconify, then copy an icon as an SVG or as a Vue or React component.
 - **<span class="resource-link" style="--resource-ink: light-dark(#39374d, #d2cfe9)">[![][designcode-icon] Design+Code](https://designcode.io/)</span>** pairs UI and UX design principles with frontend implementation in courses on typography, interface design, and animation.
 
-## Learning and Practicing JavaScript
+## JavaScript Study and Practice
 
-### Tutorials, Concepts, and Syntax References
+### Tutorials, Concepts, and Cheat Sheets
 
 - **<span class="resource-link" style="--resource-ink: light-dark(#a01f31, #ff9eaa)">[![][javascript-info-icon] The Modern JavaScript Tutorial](https://zh.javascript.info/)</span>** works both as a course and as a reference. It starts with JavaScript syntax and covers topics such as closures, the event loop, and the browser DOM.
 - **<span class="resource-link" style="--resource-ink: light-dark(#704c95, #d2b2fa)">[![][modern-js-cheatsheet-icon] Modern JS Cheatsheet](https://mbeaudru.github.io/modern-js-cheatsheet/)</span>** is a quick reference for ES6 and later, with examples of destructuring, spread syntax, promises, and modules.
 - **<span class="resource-link" style="--resource-ink: light-dark(#785700, #f4d56a)">[![][github-icon] 33-js-concepts](https://github.com/stephentian/33-js-concepts)</span>** collects core JavaScript topics, including the call stack, execution contexts, type coercion, and asynchronous execution.
 
-### Interview Questions, Algorithms, and Coding Practice
+### Interview Prep, Algorithms, and Exercises
 
 - **<span class="resource-link" style="--resource-ink: light-dark(#785700, #f4d56a)">[![][github-icon] JavaScript Questions](https://github.com/lydiahallie/javascript-questions/blob/master/zh-CN/README-zh_CN.md)</span>** tests your grasp of details like what `this` refers to, when values get coerced, and which microtask runs first. Each answer explains the reasoning.
 - **<span class="resource-link" style="--resource-ink: light-dark(#785700, #f4d56a)">[![][github-icon] JavaScript Algorithms](https://github.com/trekhleb/javascript-algorithms/blob/master/README.zh-CN.md)</span>** groups JavaScript implementations of common algorithms and data structures by difficulty, with complexity analyses and links to diagrams.
 - **<span class="resource-link" style="--resource-ink: light-dark(#a32f16, #ffa68b)">[![][bfe-icon] BFE.dev](https://bigfrontend.dev/zh)</span>** offers hands-on frontend problems, from writing debounce and throttle functions or implementing promises to tackling CSS layouts and framework internals.
 - **<span class="resource-link" style="--resource-ink: light-dark(#a52e32, #ff9999)">[![][codewars-icon] Codewars](https://www.codewars.com/)</span>** organizes coding exercises by difficulty and lets you browse solutions other developers have voted up.
 
-## Tech Blogs and Video Channels
+## Tech Blogs and Videos
 
 ### Vue and Its Ecosystem
 

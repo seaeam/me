@@ -16,7 +16,7 @@ duration: 7 分钟
 
 <figure data-blog-figure="comment-architecture"></figure>
 
-## 选中文字的那一刻
+## 选中文字时
 
 ### 从两段 HTML 开始
 
@@ -27,13 +27,13 @@ duration: 7 分钟
 <p>仅计冷启动</p>
 ```
 
-### 为什么不能直接存浏览器给的 Range
+### 浏览器 Range 的局限
 
 选中文字后，浏览器给出的 `Range` 非常精确：从 `<strong>` 里那个文本节点算起，偏移量是 0 到 4。
 
 但这两个端点只在眼前这棵 DOM 树上有效。下次换个模板，粗体外面就可能多出一层元素；同一个字段还可能在不同页、不同副本里各有一份 DOM。所以锚点不能依赖 DOM，得换一套<strong data-ink="anchor">与排版无关的坐标</strong>。
 
-### 给字段一个固定的键
+### 给字段一个固定键
 
 项目条目有 ID，换模板之后仍能认出来。哪怕把它移到列表末尾，`p1` 还是同一条经历。
 
@@ -46,13 +46,13 @@ duration: 7 分钟
 
 源码：[字段投影与节点键](https://github.com/506-fetl/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/shared/resume-comment-core)
 
-### 选区怎么落回文字
+### 把选区映射到文字
 
 有了这串投影文字，就可以把选区放回去了。预览从选区的两端往上找字段键和块序号，同时跳过隐藏页和测量副本，两端没有选中文字的部分也会被裁掉。
 
 如果是从第一段拖到第二段，两个端点仍然属于同一个字段，没有问题。但如果从项目名一直拖进介绍，选区就跨过了字段边界，按[规则](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/anchors/selection.ts)，这样的选区不能存成一条引文。
 
-### “首”在第几位：两套坐标
+### “首”的两种偏移量
 
 把项目介绍的第一行放到浏览器控制台里数一遍，会得到两个答案：
 
@@ -85,7 +85,7 @@ Array.from(chars.segment(line), (part) => part.segment).indexOf('首') // 4
 }
 ```
 
-### 折行之后，高亮怎么画
+### 跨行高亮怎么画
 
 只换模板的话，字段里的文字没变，凭这套坐标仍然知道该高亮哪四个字。问题在于排版：模板一窄，“首屏”还留在上一行，“耗时”已经折到了下一行，同一个区间该怎么画？
 
@@ -93,13 +93,13 @@ Array.from(chars.segment(line), (part) => part.segment).indexOf('首') // 4
 
 源码：[DOM 与字素偏移](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/anchors/dom-projection.ts) · [高亮与页内裁剪](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/features/resume-comments/anchors/geometry.ts)
 
-### 为什么还要存原文和前后文
+### 为什么保留引文和上下文
 
 换模板只动排版，照原来的位置取四个字，取出来的仍是“首屏耗时”。可如果作者连原句也改了，单凭位置就说不准当初选的是什么。
 
 所以锚点除了记下字段文本的 SHA-256 和创建时的文档摘要，还留了一份审阅人选中的原文 <code data-ink="edit">exactQuote</code>，以及前后各最多 32 个字素簇的上下文。在这个例子里，连换行和下一段的“仅计冷启动”都收进了 `suffix`。
 
-## 改完之后，怎么重新找到“首屏耗时”
+## 改稿后找回“首屏耗时”
 
 ### 先按位置读
 
@@ -107,7 +107,7 @@ Array.from(chars.segment(line), (part) => part.segment).indexOf('首') // 4
 
 好在改动只发生在介绍里的几个字，`p1` 仍是同一条项目经历。顺着锚点里的 <code data-ink="anchor">nodeKey</code> 找回它的介绍，就知道该去哪里找“首屏耗时”了。
 
-### 服务端先拿到新正文
+### 同步新正文到服务端
 
 不过，服务端得先拿到改过的介绍。作者保存简历时，客户端会按前面的规则把正文重新投影一遍；算出来的文档摘要和上次不同，才把新的锚点文档发过去。
 
@@ -115,7 +115,7 @@ Array.from(chars.segment(line), (part) => part.segment).indexOf('首') // 4
 
 源码：[正文同步与重定位](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/supabase/functions/resume-comments/document-sync.ts)
 
-### 旧区间还对得上吗
+### 核对旧区间
 
 <figure data-blog-figure="comment-relocation"></figure>
 
@@ -162,7 +162,7 @@ const selectedOffset =
 
 ## 评论属于哪个版本
 
-### 分享链接先指向一个版本
+### 分享链接指向哪个版本
 
 要重新关联，得先在侧栏里找到原来那条提问。审阅人从分享链接打开简历时，侧栏按发布记录里的 <code data-ink="persist">versionId</code> 去读这个版本的评论区。原句后来还能不能找到，都不影响它取回这条讨论。
 
@@ -178,13 +178,13 @@ const selectedOffset =
 
 ## 发表评论和回复
 
-### 谁能在哪个版本里说话
+### 谁能发表评论
 
 从编辑器里打开简历，侧栏跟着当前活动版本走。只读的协作成员能看到这个版本里的讨论；有编辑权限的成员还可以选中一段话，发起自己的提问。
 
 点下发送时，客户端会给这次提问分配一个 `requestId`，侧栏里随即多出一条待确认的讨论。
 
-### 先保存正文，再提交评论
+### 先存正文，再发评论
 
 侧栏可以先把提问显示出来，但要把它连同引文一起存好，还得看选中的字有没有随正文保存。
 
@@ -194,7 +194,7 @@ const selectedOffset =
 
 源码：[写入前的正文同步](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/pages/resume/editor/hooks/use-comment-review-mode/prepare-write.ts)
 
-### 重试也只出现一次
+### 重试时如何去重
 
 服务端核对过权限和版本，把引文锚点和提问都存好之后，侧栏就用返回的这条讨论，换掉待确认的那一条。
 
@@ -210,7 +210,7 @@ const selectedOffset =
 
 回复之后，作者可以把问题标为已解决，也可以留着，让审阅人再看一眼。前面提到的 `anchorStatus` 只管简历上还能不能找到那四个字，和讨论是否解决没有关系。
 
-## 错过了回复怎么办
+## 补读错过的回复
 
 ### 通知只说“有变化”
 

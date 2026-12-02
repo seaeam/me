@@ -1,5 +1,5 @@
 ---
-title: 一份简历，两套 CRDT：GResume 的协同编辑
+title: 协同编辑
 date: '2026-11-29'
 duration: 7 分钟
 ---
@@ -10,7 +10,7 @@ duration: 7 分钟
 
 要回答这个问题，得先看协作时一份简历是怎么被拆开管理的。（下文把发起协作的一方，也就是简历所有者，叫发起人；加入协作的一方叫协作者。）
 
-## 先看全貌：富文本和普通文本分开处理
+## Yjs 和 Automerge 的分工
 
 GResume 的协作同时用了两套 CRDT，各管一摊：
 
@@ -22,9 +22,9 @@ GResume 的协作同时用了两套 CRDT，各管一摊：
 
 下面沿着三件具体的事把这条链路走一遍：一次加粗、一次并发改名、一次刷新页面。
 
-## 一次加粗的旅程
+## 一次加粗如何同步
 
-### 为什么富文本要交给 Yjs
+### 富文本为什么用 Yjs
 
 表单里保存的是一段 HTML：`<p>换班审批</p>`。
 
@@ -52,7 +52,7 @@ applyUpdate(this.doc, decodeBase64ToBytes(b64), this)
 
 ## 预览为什么慢半拍
 
-### 预览读的是 Automerge 里的 HTML
+### 预览读哪份 HTML
 
 预览从 Automerge 简历文档里读 `projectInfo`。此刻去读，拿到的很可能还是 `<p>换班审批</p>`，因为粗体目前只存在于 Yjs 里，还没有同步进这个字段。
 
@@ -76,13 +76,13 @@ Tiptap 每收到一次编辑，就把写回推迟到<span data-ink="measure">这
 
 否则可能出现这样的问题：下一次加粗已经送达，稍早写出的旧 HTML 却又回填进来，把粗体改了回去。
 
-## 并发改名：Automerge 怎么合并
+## Automerge 如何合并改名
 
 富文本之外，简历里还有大量普通输入框。比如项目名叫“排班系统”，这次一端在开头加“门店”，另一端在末尾加“试点版”。
 
 这类字段没有格式需要保留，直接交给 Automerge 就能合并两次输入。
 
-### 前提：两端从同一份文档出发
+### 两端共享一段编辑历史
 
 合并要成立，<strong data-ink="anchor">两端必须基于同一份文档</strong>。所有者首次发起协作时，会先保存简历；加入方导入的是获准读取的快照，原来“排班系统”四个字的编辑历史也一并带了过来。
 
@@ -108,7 +108,7 @@ const edit = {
 
 <figure data-blog-figure="concurrent-names"></figure>
 
-### 为什么“门店”和“试点版”不会打架
+### 前缀和后缀插在哪里
 
 关键在于，Automerge 里的插入不是按位置，而是按元素 ID 定位的。
 
@@ -130,7 +130,7 @@ const guest = A.change(A.clone(base), (doc) =>
 A.merge(host, guest).projectName // '门店排班系统试点版'
 ```
 
-### 不是所有字符串都适合逐字合并
+### 哪些字段能逐字合并
 
 日期也可能存成字符串，但如果两个人各选了一个日期，逐字合并可能拼出<span data-ink="limit">谁都没选过的第三个日期</span>。
 
@@ -138,9 +138,9 @@ A.merge(host, guest).projectName // '门店排班系统试点版'
 
 源码：[字段分类与写入计划](https://github.com/506-fetl/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/hooks/collab)
 
-## 远端的修改怎么回到界面
+## 远端修改如何回显
 
-### 同步消息怎么送过去
+### 传递同步消息
 
 上面的例子直接调用了 `merge`。实际编辑时，要靠 Automerge Repo 在浏览器之间传递同步消息。
 
@@ -166,7 +166,7 @@ A.merge(host, guest).projectName // '门店排班系统试点版'
 
 源码：[光标偏移的换算](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/hooks/collab/text-caret-diff.ts)
 
-## 刷新之后，粗体还在吗
+## 刷新后粗体还在吗
 
 回到“换班审批”。假设最后一次保存时，这四个字还是普通字重，加粗发生在保存之后。
 
@@ -176,13 +176,13 @@ A.merge(host, guest).projectName // '门店排班系统试点版'
 
 对方用 `encodeStateAsUpdate` 把当前文档打包，通过 <code data-ink="edit">yjs-update</code> 发回来。恢复出来的片段带着刚加的粗体。如果有多位成员同时回复，Yjs 对同一份编辑也只会应用一次。
 
-### 只剩发起人自己
+### 只剩发起人在线
 
 发起人短暂等待后，发现没有其他成员，就用编辑器扩展把简历里现有的 HTML 解析成 ProseMirror 节点，<span data-ink="limit">只填入仍然为空的片段</span>。按本例的保存时间点，恢复出来的就是普通字重。
 
 <figure data-blog-figure="rejoin-session"></figure>
 
-### 首次创建会话和协作者光标
+### 会话初始化与协作光标
 
 首次创建会话时，同样由发起人从已有 HTML 填充空片段。访客直接接收同步，不会把项目介绍再插入一遍。
 
@@ -190,7 +190,7 @@ A.merge(host, guest).projectName // '门店排班系统试点版'
 
 源码：[富文本的初始化与恢复](https://github.com/506-fetl/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/collaboration/richtext/store.ts)
 
-### 所有人都离线之后
+### 全员离线后
 
 如果两个人都关掉浏览器，再打开简历，就没有在线副本可以询问了。这时只能读所有者保存的 `projectInfo`。
 

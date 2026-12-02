@@ -12,7 +12,7 @@ To answer that, it isn't enough to stare at the template's colors and borders. W
 
 ## Page Two Starts at 92
 
-### Finding This Page's Start and End
+### Finding the Page Boundaries
 
 In the figure below, select page two. Above the line “List inventory discrepancies” you'll see the main-column range <mark data-ink="measure">92–186</mark>. In this example a page holds at most 100 units, yet this page uses only 94.
 
@@ -24,15 +24,15 @@ So the paginator gives page two a window `186 - 92 = 94` tall and shifts the col
 
 The numbers here are integers to make the walkthrough easy; what's actually measured are pixels in the browser.
 
-### Why the Left Column Can't Lend Out Its Empty Space
+### Why the Left Column Stays Empty
 
 The left column runs the same algorithm and ends at 54. Page two still keeps the navy background, but the window that shows the left column's content is 0 tall, so what you see is an empty column.
 
 Could the left side's blank space be lent to the right side? No. Once the right column gets wider, the project description may re-wrap, and the 92 and 186 we just computed no longer hold. The current protocol supports one or two regions, and each region <strong data-ink="measure">continues onto the next page independently, within its own column width</strong>. The right column carrying on downward doesn't mean the two columns share one flowing text box.
 
-## Where the Content Goes When You Switch Templates
+## Where the Content Goes
 
-### Load the Template, Then Verify It
+### Loading and Verifying the Template
 
 When you pick Navy Sidebar, the editor has two things in hand: the resume being written, and the candidate template at version `navy-sidebar@1`.
 
@@ -44,7 +44,7 @@ Source: [Template resource loader](https://github.com/506-FETL/resume/tree/45db9
 
 <figure data-blog-figure="architecture"></figure>
 
-### The Template Has No Content
+### Templates Contain No Body Text
 
 The template definition contains the layout. “Warehouse Stocktake” belongs to the resume. The sample project was copied into the resume when it was created, so switching templates lays out <span data-ink="persist">whatever the author has written since</span>.
 
@@ -70,7 +70,7 @@ Here are two skills and one project from the sample resume. The proficiency labe
 }
 ```
 
-### Content Is First Organized into Blocks
+### Grouping Content into Blocks
 
 Skills live under `skills`, and project entries under `items`. The content adapter takes the visible sections in the resume's original order and organizes them into blocks.
 
@@ -78,7 +78,7 @@ Skills become blocks with `kind: "skills"`. The first skill's `field.text` is �
 
 Project entries become `experience` blocks: `p1`'s title comes from `projectName`, and the description keeps the HTML of `projectInfo`, likewise carrying its field information.
 
-### Field Keys Travel with the Content
+### Field Keys Follow the Content
 
 Why does every block carry a field key as well? Because comments use it to find their way back to where they were.
 
@@ -88,9 +88,9 @@ If the measurement page and the preview page use the same snapshot and the same 
 
 Source: [Content mapping](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/resume-template/content/adapt-sections.ts)
 
-## How Content Is Divided Between the Two Columns
+## Assigning Content to Columns
 
-### How SQL Ended Up in the Left Column
+### Why SQL Goes on the Left
 
 Blue Section Bars has a single main column. Navy Sidebar's `page.regions` instead writes `skill_specialty` into the <code data-ink="persist">sidebar</code> allocation list, and gives the main column only <code data-ink="measure">remaining</code>.
 
@@ -112,7 +112,7 @@ Source: [Column allocation rules](https://github.com/506-FETL/resume/blob/45db98
 
 <figure data-blog-figure="templates"></figure>
 
-### Each Column Renders by Its Own Rules
+### How Each Column Renders
 
 Each column starts from its own `document` node tree; only when it has no definition of its own does it fall back to the template's tree. `sections` iterates over the sections assigned to that column, and `section` decides how each section is laid out. Only when it reaches `blocks` does the interpreter look up the matching node by block type.
 
@@ -136,27 +136,27 @@ Source: [Node interpreter](https://github.com/506-FETL/resume/tree/45db98d2705d1
 
 [View the original GResume editor screenshot showing the resume preview and section order (Chinese interface).](/media/posts/gresume-templates/editor.webp)
 
-### Why You Can't Just Move a Node Anywhere
+### Where Nodes Can Go
 
 Try moving the `field` node above straight to the document root. There is no skill being iterated there, so naturally there is no `item.field` either, and the `declarative-page@1` validator rejects the definition.
 
 The validator and the renderer share the same binding table. A definition can have at most 512 nodes and 16 levels of depth. A single `repeat` can expand into many entries, but the total node count after expansion has its own cap of 30,000.
 
-## How the 92 Break Point Is Measured
+## Measuring the Break at 92
 
-### Reusable Components Can't Make Pagination Decisions
+### Component Reuse and Pagination
 
 Page headers, folded-corner color ribbons and experience headings can all be built as reusable components. Classic Blue-Gold was made by adding five visual components on top of the layout that the early fresh-graduate and front-end-developer sample resumes share. Compared against the ten layouts of Everyone’s Resume, three-column headings can be assembled with a grid, and skill bars can be shared too.
 
 But in two columns, the skills on the left have long since finished drawing while half a description remains on the right. Adding yet another visual component still can't tell you which line the description should break at. To find a boundary like 92, you have to actually lay the content out first, using the final layout.
 
-### Work Out Each Column's Line Width
+### Measuring Column Widths
 
 Start from the usable width of an A4 page and subtract the column gap. Then distribute the remaining width by region weight, and finally subtract the left and right padding from each column. A hidden measurement page lays out both columns at exactly those widths.
 
 Font size has to match the final output too. For example, `contentSize` resolves to 0.875 times the user's font size, and the same stocktake sentence can wrap onto an extra line if the font is one size larger.
 
-### Then Find Break Points from the Text's Actual Edges
+### Finding Breaks at Line Edges
 
 `Range.getClientRects()` returns the rectangles a piece of text actually occupies on each line. The top and bottom edge of every line can be a candidate break point; if the horizontal line at that point would cut through another piece of text, an image or an unsplittable element, the candidate is discarded.
 
@@ -164,7 +164,7 @@ Within the current page's height, <strong data-ink="measure">the paginator takes
 
 Source: [Break points and range computation](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/components/resume/pagination/utils/boundaries.ts)
 
-### First Page First, Full Layout Later
+### Showing the First Page Early
 
 In the template gallery, the first page sometimes shows up before the paginator has everything it needs for measuring.
 
@@ -181,7 +181,7 @@ The static first page arrives much sooner, <span data-ink="measure">311 ms down 
 
 Source: [Template preview implementation](https://github.com/506-FETL/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/pages/template/components/preview-workspace), [Template gallery measurement notes](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/docs/superpowers/specs/2026-11-26-template-gallery-performance-acceptance.md)
 
-### Wait for Fonts, Images and Layout to Settle
+### Waiting for Fonts, Images and Layout
 
 Back to the editor where the template is being switched. Even once the template resources are marked `ready`, you can't immediately print the page in front of you. If the fallback font is slightly narrower than the final one, the 92 we just computed may land in the middle of a line of text.
 
@@ -189,15 +189,15 @@ So the paginator first waits for the render tree to be ready, fonts to load and 
 
 <figure data-blog-figure="runtime"></figure>
 
-### While Editing, Keep the Old Pages Until the New Ones Are Ready
+### Keeping Old Pages During Reflow
 
 While the author is still editing the resume, the pages from the last successful layout can stay on screen so the scroll position doesn't jump. Changes to the content, region sizes or image sources trigger a new measurement. Applying a template and printing both wait until the current resume has been laid out.
 
 Source: [Pagination state](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/components/resume/pagination/use-pagination-plan.ts)
 
-## Measure Once More Before Printing
+## Measuring Again Before Printing
 
-### Before Applying a Template, Confirm the Content Hasn't Changed
+### Checking Content Before a Switch
 
 Even if the breaks match, the content may have changed. Rename “Warehouse Stocktake” to “Store Stocktake”. Both titles can fit on the same line, so the breaks can stay exactly where they were while the preview still shows the old name.
 
@@ -205,11 +205,11 @@ The panel generates a <code data-ink="anchor">contentKey</code> from the candida
 
 Source: [Content check at switch time](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/pages/resume/editor/template-switch/utils.ts)
 
-### History Versions Carry Their Template with Them
+### Which Template Does a Snapshot Use?
 
 The next time the resume is opened, the binding tells the system which template version to fetch. The history page reads the content and the binding from the chosen snapshot. Sharing also saves the template definition of that moment, along with a manifest of assets referenced by content hash, so even if the catalog later changes its recommended template, an old share link still lays out the resume the way it was published.
 
-### The Print Copy Isn't the Preview Page
+### Remeasuring the Print Copy
 
 When exporting a PDF, `react-to-print` copies the resume into an iframe. That copy has a layout of its own. Once the fonts and images there are ready, it has to be measured again, and then each column is checked page by page for its start and end keys, clipping height and content offset.
 
@@ -217,7 +217,7 @@ Take the page from earlier: on page two, the right column should be 94 tall, and
 
 Source: [Print copy validation](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/components/resume/pagination/validate-print.ts)
 
-### A Single Border Changes the Available Height
+### The Cost of a 1 px Border
 
 <span data-ink="limit">A single 1 px border</span> is enough to make the pre-print check fail.
 
@@ -229,7 +229,7 @@ Source: [Measurement and call order before printing](https://github.com/506-FETL
 
 <figure data-blog-figure="print-sequence"></figure>
 
-### After Exporting, Spot-Check Page Two
+### Checking Page Two of the PDF
 
 After exporting the two-column version, you can use `pdftotext` to extract page two on its own and check the text at the page break:
 

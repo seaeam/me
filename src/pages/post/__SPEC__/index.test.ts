@@ -57,6 +57,152 @@ it('在发布日期旁显示文章提供的阅读时长', () => {
   )
 })
 
+async function renderTemplateFigure(name: string, locale: 'zh' | 'en' = 'zh') {
+  const { renderMarkdown } = await import('../../../../build/render-markdown')
+
+  const content = await renderMarkdown(
+    `<figure data-blog-figure="${name}"></figure>`,
+    { liveIssues: false, blog: true },
+  )
+
+  return render({ ...post, ...content, locale }).page.get('figure')
+}
+
+it.each([
+  ['template-release', '100 templates'],
+  ['gallery-bytes', 'Original previews'],
+  ['binding-change', 'Preview candidate'],
+  ['staggered-record', 'Loan Register'],
+  ['share-sources', 'Historical link'],
+])('英文文章的 %s 图解使用英文正文、控件和反馈', async (kind, expected) => {
+  const figure = await renderTemplateFigure(kind, 'en')
+
+  expect(figure.text()).toContain(expected)
+
+  for (const control of figure.findAll('button:not(:disabled), input')) {
+    if (control.element.tagName === 'INPUT') await control.setValue(true)
+    else await control.trigger('click')
+
+    expect(figure.text()).not.toMatch(/\p{Script=Han}/u)
+  }
+
+  for (const control of figure.findAll('[aria-label]')) {
+    expect(control.attributes('aria-label')).not.toMatch(/\p{Script=Han}/u)
+  }
+})
+
+it('发布记录图分别给出中断与提交之后的公开目录数量', async () => {
+  const figure = await renderTemplateFigure('template-release')
+  const rows = figure.findAll('tbody tr')
+
+  expect(
+    rows.map((row) => row.findAll('td').map((cell) => cell.text())),
+  ).toEqual([
+    ['12 张', '74 张'],
+    ['63 套', '100 套'],
+  ])
+})
+
+it('缩略图对照按所选视口显示同一批图片的新旧字节数', async () => {
+  const figure = await renderTemplateFigure('gallery-bytes')
+
+  expect(figure.text()).toContain('1,765,686 B')
+  expect(figure.text()).toContain('347,360 B')
+
+  await figure.get('button[aria-label="窄屏"]').trigger('click')
+
+  expect(figure.text()).toContain('392,382 B')
+  expect(figure.text()).toContain('91,068 B')
+  expect(figure.text()).toContain('2 张')
+})
+
+it('换版图中撤销仅还原模板绑定，保留改过的项目名', async () => {
+  const figure = await renderTemplateFigure('binding-change')
+
+  await figure.get('button[aria-label="应用模板"]').trigger('click')
+  expect(figure.get('dd').text()).toBe('staggered-record@1')
+  await figure.get('button[aria-label="改项目名"]').trigger('click')
+  await figure.get('button[aria-label="撤销换版"]').trigger('click')
+
+  expect(figure.findAll('dd').map((field) => field.text())).toEqual([
+    'default@3',
+    '馆际借展登记',
+  ])
+})
+
+it('分享演示在保存后更新当前链接，历史链接始终保留发布时的项目', async () => {
+  const figure = await renderTemplateFigure('share-sources')
+
+  const counts = () =>
+    figure.findAll('ul').map((list) => list.findAll('li').length)
+
+  const save = figure.get('button')
+
+  expect(counts()).toEqual([3, 3, 3])
+  await figure.get('input').setValue(true)
+  expect(counts()).toEqual([2, 3, 3])
+  await save.trigger('click')
+  expect(counts()).toEqual([2, 2, 3])
+  await figure.get('input').setValue(false)
+  await save.trigger('click')
+  expect(counts()).toEqual([3, 3, 3])
+})
+
+it('模板系统总图把定义与正文接入解释器，点选分页模块可查看输出契约', async () => {
+  const { renderMarkdown } = await import('../../../../build/render-markdown')
+
+  const content = await renderMarkdown(
+    '<figure data-blog-figure="template-system"></figure>',
+    { liveIssues: false, blog: true },
+  )
+
+  const { page } = render({ ...post, ...content })
+  const figure = page.get('figure')
+  const edges = figure.findAll('g[role="img"] title').map((edge) => edge.text())
+
+  expect(edges).toContain('资源读取与协议校验 → 声明式运行时')
+  expect(edges).toContain('内容适配 → 声明式运行时')
+
+  const pagination = figure
+    .findAll('button')
+    .find((b) => b.text().includes('A4 分页与打印'))
+
+  await pagination!.trigger('click')
+  expect(figure.get('[aria-live="polite"]').text()).toContain('布局签名')
+})
+
+it('错层履历按可见项目重新排版，隐藏和恢复首项时保留借展项目的字段键', async () => {
+  const { renderMarkdown } = await import('../../../../build/render-markdown')
+
+  const content = await renderMarkdown(
+    '<figure data-blog-figure="staggered-record"></figure>',
+    { liveIssues: false, blog: true },
+  )
+
+  const { page } = render({ ...post, ...content })
+  const list = () => page.get('figure ol').findAll('li')
+  const track = () => page.get('figure output').text()
+  const fieldKey = 'project_experience/loans/projectName'
+  const toggle = page.get('figure input[type="checkbox"]')
+
+  expect(list()).toHaveLength(3)
+  expect(list()[1].text()).toContain('借展登记')
+  expect(track()).toContain('entryEven')
+  expect(track()).toContain(fieldKey)
+
+  await toggle.setValue(true)
+
+  expect(list()).toHaveLength(2)
+  expect(list()[0].text()).toContain('借展登记')
+  expect(track()).toContain('entryOdd')
+  expect(track()).toContain(fieldKey)
+
+  await toggle.setValue(false)
+
+  expect(list()).toHaveLength(3)
+  expect(track()).toContain('entryEven')
+})
+
 it('正文保留图解在段落间的阅读顺序', () => {
   const { page } = render({
     ...post,

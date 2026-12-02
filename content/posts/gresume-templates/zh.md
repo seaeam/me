@@ -12,7 +12,7 @@ duration: 9 分钟
 
 ## 第二页从 92 开始
 
-### 先找到这一页的起止位置
+### 找出本页的起止位置
 
 先在下面的图里选中第二页。“列出盘点差异”上方标着主栏区间 <mark data-ink="measure">92–186</mark>。示例里每页最多放 100 个单位，这一页却只用了 94。
 
@@ -24,15 +24,15 @@ duration: 9 分钟
 
 为了方便推演，这里用的是整数；实际量出来的是浏览器里的像素。
 
-### 左栏为什么不能把空位借出去
+### 左栏为何留白
 
 左栏用同一套算法，排到 54 就结束了。第二页仍然保留着深蓝底色，但左栏内容的窗口高度是 0，看起来就是一条空栏。
 
 那能不能把左边的空白借给右边？不能。一旦右栏变宽，项目介绍就可能重新换行，刚才算出的 92 和 186 也就不成立了。目前的协议支持一到两个区域，每个区域都<strong data-ink="measure">在自己的列宽里独立向下续页</strong>。右栏接着往下排，并不意味着两栏共用一个可以流动的文本框。
 
-## 换模板时，正文去了哪里
+## 换模板时正文去哪了
 
-### 先加载模板，再验证
+### 加载与校验模板
 
 点选“深蓝侧栏”时，编辑器手里有两份东西：一份是正在写的简历，另一份是候选模板的 `navy-sidebar@1` 版本。
 
@@ -88,9 +88,9 @@ duration: 9 分钟
 
 源码：[内容映射](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/lib/resume-template/content/adapt-sections.ts)
 
-## 内容怎样分到两栏
+## 内容如何分栏
 
-### SQL 是怎么跑到左栏的
+### SQL 为什么在左栏
 
 “蓝色横条”只有一个主栏。“深蓝侧栏”的 `page.regions` 则把 `skill_specialty` 写进了 <code data-ink="persist">sidebar</code> 的分配表，主栏只写了 <code data-ink="measure">remaining</code>。
 
@@ -112,7 +112,7 @@ SQL 所在的章节已经分给侧栏；“仓库盘点”所在的 `project_exp
 
 <figure data-blog-figure="templates"></figure>
 
-### 每一栏按自己的规则画
+### 每栏的渲染规则
 
 每一栏都从自己的 `document` 节点树开始；没有单独定义时，才沿用模板的树。`sections` 遍历分到这一栏的章节，`section` 决定每一节怎么排。轮到 `blocks` 时，解释器才按块的类型去找对应的节点。
 
@@ -136,27 +136,27 @@ SQL 所在的章节已经分给侧栏；“仓库盘点”所在的 `project_exp
 
 [![GResume 编辑器中的简历预览和栏目排序面板](/media/posts/gresume-templates/editor.webp)](/media/posts/gresume-templates/editor.webp)
 
-### 为什么不能随便挪一个节点
+### 节点能放在哪里
 
 试着把上面的 `field` 节点直接移到文档根部。那里没有正在遍历的技能，自然也没有 `item.field`，所以 `declarative-page@1` 的校验器会拒绝这份定义。
 
 校验器和渲染器共用同一张绑定表。定义最多可以有 512 个节点、16 层深；一个 `repeat` 虽然能展开许多条目，展开后的节点总数也另有 30,000 的上限。
 
-## 92 这个断点是怎么量出来的
+## 断点 92 是怎么量的
 
-### 可复用的部件替分页做不了决定
+### 组件复用与分页
 
 页头、折角色带、经历标题，都可以做成可复用的部件。“经典蓝金”就是在早期应届生与前端开发范文共用的布局上，加了五个视觉部件。对照全民简历的十个版式，三列标题可以用网格拼，技能条也能共用。
 
 可到了双栏，左边的技能早已画完，右边还剩半段介绍。再加一个视觉部件，也算不出介绍该在哪一行断开。要找到 92 这样的边界，只能先按最终版式把内容真正排一遍。
 
-### 先算出两栏各自的行宽
+### 计算两栏的行宽
 
 先从 A4 页的可用宽度里扣掉栏间距，再按区域权重分配剩余宽度，最后从每栏扣掉左右内边距。隐藏的测量页就按这个宽度，把两栏各排一遍。
 
 字号也必须和成品一致。比如 `contentSize` 会解析成用户字号的 0.875 倍，同一句盘点说明，字号大一号就可能多换一行。
 
-### 再从文字的实际边缘找断点
+### 沿文字行边缘找断点
 
 `Range.getClientRects()` 会给出一段文字在各行实际占据的矩形。每一行的上沿和下沿都可以成为候选断点；如果这条横线会切进另一段文字、图片或不可拆分的元素，这个断点就要剔除。
 
@@ -164,7 +164,7 @@ SQL 所在的章节已经分给侧栏；“仓库盘点”所在的 `project_exp
 
 源码：[断点与区间计算](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/components/resume/pagination/utils/boundaries.ts)
 
-### 先出首页，再排完整份
+### 先显示首页预览
 
 在模板库里，有时第一页已经出现了，分页器却还没拿齐测量所需的东西。
 
@@ -181,7 +181,7 @@ SQL 所在的章节已经分给侧栏；“仓库盘点”所在的 `project_exp
 
 源码：[模板预览实现](https://github.com/506-FETL/resume/tree/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/pages/template/components/preview-workspace)、[模板库测量记录](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/docs/superpowers/specs/2026-11-26-template-gallery-performance-acceptance.md)
 
-### 等字体、图片和布局都稳定
+### 等字体、图片和布局就绪
 
 回到正在换模板的编辑器。即使模板资源已经标成 `ready`，也不能马上拿眼前这一页去打印。后备字体如果比最终字体稍窄，刚才算出的 92 就可能落在文字中间。
 
@@ -189,15 +189,15 @@ SQL 所在的章节已经分给侧栏；“仓库盘点”所在的 `project_exp
 
 <figure data-blog-figure="runtime"></figure>
 
-### 编辑时保留旧页，排好再替换
+### 重排时保留旧页
 
 作者还在改简历的时候，上一次排好的页面可以先留在屏幕上，避免滚动位置突然跳动。正文、区域尺寸或图片来源一变，就会触发重新测量。应用模板和打印，都要等当前这份简历排好。
 
 源码：[分页状态](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/components/resume/pagination/use-pagination-plan.ts)
 
-## 打印之前，还得再量一次
+## 打印前再量一次
 
-### 应用模板前，先确认正文没变
+### 换版前核对正文
 
 光有断点还不够，还要防另一种变化：把“仓库盘点”改成长度相近的“门店盘点”，每一行可能仍在原位，预览里的名字却已经是旧的了。
 
@@ -205,11 +205,11 @@ SQL 所在的章节已经分给侧栏；“仓库盘点”所在的 `project_exp
 
 源码：[切换时的内容校验](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/pages/resume/editor/template-switch/utils.ts)
 
-### 历史版本带着当时的模板走
+### 历史版本用哪套模板
 
 下次打开简历时，绑定会告诉系统该取哪个模板版本。历史页从所选快照里读出正文和绑定。分享时还会保存当时的模板定义，以及按内容哈希引用的素材清单，所以目录日后换了推荐模板，旧的分享链接仍能排出发布时的版式。
 
-### 打印副本不是预览页
+### 重测打印副本
 
 导出 PDF 时，`react-to-print` 会把简历复制进一个 iframe。这份副本有自己的布局，要等那里的字体和图片就绪，再重新测一次，然后逐页核对每栏的起止键、裁剪高度和内容偏移。
 
@@ -217,7 +217,7 @@ SQL 所在的章节已经分给侧栏；“仓库盘点”所在的 `project_exp
 
 源码：[打印副本校验](https://github.com/506-FETL/resume/blob/45db98d2705d1ebda993932a45304ac32e4ed5a9/src/components/resume/pagination/validate-print.ts)
 
-### 一条边框也会改变可用高度
+### 1 px 边框占了多少高度
 
 <span data-ink="limit">一条 1 px 的边框</span>，就足以让打印前的校验失败。
 
@@ -229,7 +229,7 @@ SQL 所在的章节已经分给侧栏；“仓库盘点”所在的 `project_exp
 
 <figure data-blog-figure="print-sequence"></figure>
 
-### 导出后，再抽查第二页
+### 抽查 PDF 第二页
 
 双栏版导出后，可以用 `pdftotext` 单独抽出第二页，核对换页处的文字：
 
