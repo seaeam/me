@@ -35,6 +35,7 @@ export type BlogFigure = (typeof blogFigures)[number]
 
 export type MarkdownSection =
   | { figure: BlogFigure }
+  | { productKeys: string }
   | { html: string }
   | { project: GitHubProjectProps; snapshot?: IssuePage }
 

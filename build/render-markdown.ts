@@ -114,7 +114,30 @@ export async function renderMarkdown(
 
   await renderIssueCards(tokens, options)
 
-  for (const [index, token] of tokens.entries()) {
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index]
+
+    if (
+      token.type === 'html_block' &&
+      token.content.trim() === '<ProductKeyboard>'
+    ) {
+      const end = tokens.findIndex(
+        (item, position) =>
+          position > index &&
+          item.type === 'html_block' &&
+          item.content.trim() === '</ProductKeyboard>',
+      )
+
+      if (end !== -1) {
+        if (start < index) sections.push({ html: render(start, index) })
+
+        sections.push({ productKeys: render(index + 1, end) })
+        index = end
+        start = end + 1
+        continue
+      }
+    }
+
     const figure =
       options.blog && token.type === 'html_block' && token.level === 0
         ? blogFigures.find(

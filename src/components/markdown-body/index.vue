@@ -4,7 +4,10 @@ import { vLiveIssues } from '@/directives/live-issues'
 import { vContentLinks } from '@/directives/content-links'
 import type { BlogFigure, MarkdownContent } from '@/lib/markdown-content'
 
-defineSlots<{ figure?(props: { figure: BlogFigure }): unknown }>()
+defineSlots<{
+  figure?(props: { figure: BlogFigure }): unknown
+  productKeys?(props: { html: string }): unknown
+}>()
 
 defineProps<{ content: MarkdownContent; liveIssues?: boolean }>()
 </script>
@@ -21,6 +24,12 @@ defineProps<{ content: MarkdownContent; liveIssues?: boolean }>()
       v-else-if="'figure' in section"
       name="figure"
       :figure="section.figure" />
+    <slot
+      v-else-if="'productKeys' in section"
+      name="productKeys"
+      :html="section.productKeys">
+      <div class="prose markdown-section" v-html="section.productKeys" />
+    </slot>
     <GitHubProject
       v-else
       v-bind="section.project"

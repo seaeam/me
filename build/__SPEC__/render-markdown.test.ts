@@ -93,3 +93,21 @@ it('静态页面未能取得状态时向读者说明', async () => {
     { html: expect.stringContaining('暂时无法获取状态') },
   ])
 })
+
+it('保留首页键盘内的 Markdown 产品链接及前后正文', async () => {
+  const source = [
+    '公司',
+    '<ProductKeyboard>',
+    '- [![](/media/products/covey.png) Covey](https://example.com/covey)',
+    '</ProductKeyboard>',
+    '经历',
+  ].join('\n\n')
+
+  const { sections } = await renderMarkdown(source, { liveIssues: false })
+
+  expect(sections).toEqual([
+    { html: '<p>公司</p>\n' },
+    { productKeys: expect.stringContaining('src="/media/products/covey.png"') },
+    { html: '<p>经历</p>\n' },
+  ])
+})

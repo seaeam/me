@@ -1,0 +1,194 @@
+.home-page .markdown-section:has(+ .product-keyboard) > :last-child {
+  margin-block-end: 0;
+}
+
+.product-keyboard {
+  --case-surface: light-dark(#d8d4c9, #666761);
+  --case-edge: light-dark(#aaa699, #454641);
+  --case-base: light-dark(#a6a296, #3a3b36);
+  --switch-bed: light-dark(#827f73, #42433d);
+  --key-gap: 3px;
+  --key-height: 2.75rem;
+  --key-face: #f4f1e9;
+  --key-edge: #c1bcb0;
+  --key-side: #cfcabf;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.78fr) minmax(0, 1fr);
+  gap: var(--key-gap);
+  box-sizing: border-box;
+  width: min(100%, 15.25rem);
+  margin-block: 0.8rem 1.45rem;
+  padding: 7px;
+  border: 1px solid var(--case-edge);
+  border-bottom: 3px solid var(--case-base);
+  border-radius: 13px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 2px, #47463b0b 2px 3px),
+    var(--case-surface);
+  box-shadow: 0 3px 5px -3px #38362d55;
+}
+
+.product-keyboard::before {
+  position: absolute;
+  z-index: -1;
+  inset: 5px;
+  border-radius: 9px;
+  background: var(--switch-bed);
+  content: '';
+  pointer-events: none;
+}
+
+.product-key-row ul,
+.decoration-keys {
+  display: grid;
+  grid-auto-rows: var(--key-height);
+  gap: var(--key-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-key-row ul {
+  grid-template-columns: 1fr 0.12fr 1fr;
+}
+
+.product-key-row li {
+  min-width: 0;
+  margin: 0;
+}
+
+.product-key-row li:nth-child(4n + 1),
+.product-key-row li:nth-child(4n) {
+  grid-column: span 2;
+}
+
+.decoration-keys {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  user-select: none;
+}
+
+.product-keyboard :is(a, .decoration-key) {
+  --travel: 0px;
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  height: 100%;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: calc(1px + var(--travel)) 1px calc(4px - var(--travel));
+  border: 1px solid var(--key-edge);
+  border-radius: 7px;
+  background: var(--key-side);
+  box-shadow: 0 1px 2px #32271920;
+  -webkit-tap-highlight-color: transparent;
+  color: #3d3932;
+  text-decoration: none;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.product-keyboard :is(a, .decoration-key)::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 3px;
+  translate: 0 var(--travel);
+  border-radius: 6px;
+  background: var(--key-face);
+  content: '';
+}
+
+.product-key-row img {
+  width: 1.125rem;
+  height: 1.125rem;
+  object-fit: contain;
+}
+
+.product-keyboard :is(a, button):focus-visible {
+  z-index: 1;
+  outline: 2px solid light-dark(#8b452f, #eeb38c);
+  outline-offset: 1px;
+}
+
+.decoration-keys .signature-key {
+  --key-face: #db9f79;
+  --key-edge: #ad7857;
+  --key-side: #bd8361;
+
+  grid-column: span 2;
+  overflow: hidden;
+}
+
+.signature-key::after {
+  position: absolute;
+  inset: 0 0 3px 73%;
+  translate: 0 var(--travel);
+  border-radius: 0 6px 6px 0;
+  background: repeating-radial-gradient(
+    ellipse 35px 50px at -18px 100%,
+    transparent 0 3.5px,
+    #79533845 3.5px 4.5px
+  );
+  content: '';
+}
+
+.signature-key img {
+  width: 67%;
+  height: 1.5rem;
+  margin-inline-end: 10%;
+  object-fit: cover;
+}
+
+.decoration-keys i {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.decoration-keys .writing-key {
+  --key-face: #dcd8c8;
+  --key-edge: #b5b1a3;
+  --key-side: #c5bfb0;
+
+  color: #595748;
+}
+
+.decoration-keys .code-key {
+  --key-face: #505451;
+  --key-edge: #3c403b;
+  --key-side: #424641;
+
+  color: #efeee5;
+}
+
+.product-keyboard button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.product-keyboard :is(a:active, button:active, .is-pressed) {
+  --travel: 3px;
+}
+
+@media (hover: hover) {
+  .product-keyboard :is(a, button):hover {
+    --key-edge: #8f897b;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-keyboard :is(a, .decoration-key) {
+    transition: padding-block 120ms ease-out;
+  }
+
+  .product-keyboard :is(a, .decoration-key)::before,
+  .signature-key::after {
+    transition: translate 120ms ease-out;
+  }
+}
