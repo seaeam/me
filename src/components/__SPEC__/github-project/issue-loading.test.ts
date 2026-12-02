@@ -18,7 +18,15 @@ it('没有构建快照时，静态页面说明尚未获取列表并提供仓库�
   expect(html).not.toContain('正在加载')
 })
 
-it('首次请求静默加载，只有收到末页的空列表后才显示空态', async () => {
+it('构建快照确认列表为空时，静态页面隐藏 issue 区块', async () => {
+  const html = await renderToString(
+    h(GitHubProject, { ...props, snapshot: { issues: [], nextPage: null } }),
+  )
+
+  expect(html).not.toContain('role="group"')
+})
+
+it('首次请求静默加载，收到末页空列表后隐藏 issue 区块', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn().mockResolvedValue(Response.json({ issues: [], nextPage: null })),
@@ -29,11 +37,12 @@ it('首次请求静默加载，只有收到末页的空列表后才显示空态'
   await wrapper.vm.$nextTick()
   expect(wrapper.text()).not.toContain('正在加载')
   expect(wrapper.get('[role="group"]').attributes('aria-busy')).toBe('true')
-  expect(wrapper.text()).not.toContain('暂无')
 
   await flushPromises()
-  expect(wrapper.text()).toContain('暂无打开的 issue')
-  expect(wrapper.get('[role="group"]').attributes('aria-busy')).toBe('false')
+  expect(wrapper.find('[role="group"]').exists()).toBe(false)
+  expect(wrapper.get('a').attributes('href')).toBe(
+    'https://github.com/example/project',
+  )
 })
 
 it.each([null, 2])(
@@ -60,6 +69,28 @@ it.each([null, 2])(
     expect(wrapper.text()).not.toContain('正在更新')
   },
 )
+
+it('空快照刷新失败时提供重试，重试成功且列表为空时隐藏区块', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(Response.json({ issues: [], nextPage: null })),
+  )
+
+  const wrapper = mount(GitHubProject, {
+    props: { ...props, snapshot: { issues: [], nextPage: null } },
+  })
+
+  await flushPromises()
+  expect(wrapper.get('[role="group"]').text()).toContain('暂时无法加载 issue')
+
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+
+  expect(wrapper.find('[role="group"]').exists()).toBe(false)
+})
 
 it('刷新失败保留快照，重试成功后用新列表替换快照', async () => {
   const request = vi

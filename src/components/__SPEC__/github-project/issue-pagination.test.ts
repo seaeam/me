@@ -45,7 +45,7 @@ it('翻页失败保留已显示的 issue，重试同一页并去掉重复项', a
   expect(wrapper.find('button').exists()).toBe(false)
 })
 
-it('连续三页未找到 issue 时允许继续翻页，不提前显示空态', async () => {
+it('连续三页未找到 issue 时允许继续翻页，确认到达末页后隐藏区块', async () => {
   const request = vi.fn<typeof fetch>()
 
   for (const nextPage of [2, 3, 4]) {
@@ -60,9 +60,8 @@ it('连续三页未找到 issue 时允许继续翻页，不提前显示空态', 
   await flushPromises()
   expect(request).toHaveBeenCalledTimes(3)
   expect(wrapper.get('button').text()).toContain('继续查找')
-  expect(wrapper.text()).not.toContain('暂无')
 
   await wrapper.get('button').trigger('click')
   await flushPromises()
-  expect(wrapper.text()).toContain('暂无打开的 issue')
+  expect(wrapper.find('[role="group"]').exists()).toBe(false)
 })

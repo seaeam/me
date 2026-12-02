@@ -70,6 +70,7 @@ onBeforeUnmount(() => controller.abort())
 
 <template>
   <div
+    v-if="!hasResult || loading || failed || issues.length || nextPage"
     class="prose project-issues"
     :aria-busy="loading"
     :aria-label="`${repository} 打开的 issue`"
@@ -94,9 +95,6 @@ onBeforeUnmount(() => controller.abort())
         </button>
         <a v-content-links="issuesUrl" :href="issuesUrl">在 GitHub 查看</a>
       </template>
-      <span v-else-if="hasResult && !issues.length && !nextPage">
-        暂无打开的 issue
-      </span>
       <button
         v-else-if="nextPage"
         type="button"
