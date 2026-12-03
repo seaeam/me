@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -41,19 +41,55 @@ function render(post: Article, initialPath = '/') {
 }
 
 it('文章只在页头绘制地形，中英文译本使用相同的山景', async () => {
-  const { page } = render(post)
+  const slug = 'gresume-template-system'
+  const article = { ...post, slug, source: `posts/${slug}/zh.md` }
+  const { page } = render(article)
 
   const header = () =>
     page.get('.post-header canvas[aria-hidden="true"]').attributes('data-scene')
 
-  const original = header()
-
+  expect(header()).toBe('canyon')
   expect(page.findAll('canvas.terrain-landscape')).toHaveLength(1)
   await page.setProps({
-    post: { ...post, locale: 'en', source: 'posts/notes/en.md' },
+    post: { ...article, locale: 'en', source: `posts/${slug}/en.md` },
   })
-  expect(header()).toBe(original)
+  expect(header()).toBe('canyon')
   page.unmount()
+})
+
+it.each([
+  ['gresume-collaboration', 'basin'],
+  ['gresume-templates', 'harbour'],
+  ['resume-inline-comments', 'tidal'],
+  ['tools-recommend', 'summit'],
+])('%s 展示原有的专属页头 %s', (slug, scene) => {
+  const { page } = render({ ...post, slug })
+
+  expect(page.get('.post-header canvas').attributes('data-scene')).toBe(scene)
+  page.unmount()
+})
+
+it('换到尚未设计页头的新文章时，保留标题并卸载上一篇的场景', async () => {
+  const { page } = render({ ...post, slug: 'gresume-templates' })
+
+  await page.setProps({ post })
+
+  expect(page.get('h1').text()).toBe(post.title)
+  expect(page.find('.post-header canvas').exists()).toBe(false)
+  page.unmount()
+})
+
+it('每篇收录的文章都有配好的页头', () => {
+  const directory = resolve(import.meta.dirname, '../../../../content/posts')
+
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+
+    const { page } = render({ ...post, slug: entry.name })
+
+    expect(page.find('.post-header canvas').exists(), entry.name).toBe(true)
+    page.unmount()
+  }
 })
 
 it('详情页展示传入文章的标题、发布日期和编译好的正文', () => {

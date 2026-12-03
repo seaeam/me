@@ -111,6 +111,55 @@ it('实体键每次按下有一半机会轻敲，不触发点击、抢焦点或�
   }
 })
 
+it('悬停产品键和装饰键时保持原来的边框和键程', async () => {
+  const board = await openKeyboard()
+  const style = document.createElement('style')
+
+  style.textContent = readFileSync(
+    resolve(import.meta.dirname, '../product-keyboard/style.css'),
+    'utf8',
+  )
+  document.head.append(style)
+
+  try {
+    // jsdom 没有鼠标设备，将悬停媒体规则应用到指定的测试键帽。
+    const sheet = style.sheet!
+
+    for (const rule of [...sheet.cssRules]) {
+      if (
+        rule instanceof CSSMediaRule &&
+        rule.conditionText === '(hover: hover)'
+      ) {
+        for (const child of [...rule.cssRules]) {
+          sheet.insertRule(
+            child.cssText.replaceAll(':hover', '[data-hover]'),
+            sheet.cssRules.length,
+          )
+        }
+      }
+    }
+
+    for (const key of board.findAll('a, button')) {
+      const appearance = () => {
+        const s = getComputedStyle(key.element)
+
+        return [
+          s.getPropertyValue('--key-edge'),
+          s.getPropertyValue('--travel'),
+          s.borderWidth,
+        ]
+      }
+
+      const idle = appearance()
+
+      key.element.setAttribute('data-hover', '')
+      expect(appearance()).toEqual(idle)
+    }
+  } finally {
+    style.remove()
+  }
+})
+
 it('手机点按产品键或装饰键时使用透明的系统高亮', async () => {
   const board = await openKeyboard()
   const style = document.createElement('style')
@@ -262,9 +311,9 @@ it.each(['a', '.signature-key'])(
     await cap.trigger('focusin')
     await cap.trigger('pointerup')
     await cap.trigger('click', { detail: 1 })
-    await vi.advanceTimersByTimeAsync(35)
+    await vi.advanceTimersByTimeAsync(135)
     expect(cap.classes()).toContain('is-pressed')
-    await vi.advanceTimersByTimeAsync(55)
+    await vi.advanceTimersByTimeAsync(75)
     expect(cap.classes()).not.toContain('is-pressed')
 
     await cap.trigger('pointerdown', { button: 0 })

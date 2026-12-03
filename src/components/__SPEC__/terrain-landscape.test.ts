@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import TerrainLandscape from '../terrain-landscape/index.vue'
-import { buildTerrain } from '../terrain-landscape/scene'
+import { buildTerrain, type Scene } from '../terrain-landscape/scene'
 import { terrainMotion } from '../terrain-landscape/motion'
 import { harbourSkyline } from '../terrain-landscape/harbour'
 import { sampleRidge } from '../terrain-landscape/engraved'
@@ -10,7 +10,7 @@ import { groundHeight, riverCenter } from '../terrain-landscape/height'
 import { terrainPainter } from '../terrain-landscape/paint'
 import { waterCamera, waterSurface } from '../terrain-landscape/water'
 
-function mountLandscape(slug?: string) {
+function mountLandscape(scene?: Scene) {
   let intersect!: (visible: boolean) => void
   let width = 360
   let resize!: () => void
@@ -74,7 +74,9 @@ function mountLandscape(slug?: string) {
 
   vi.stubGlobal('cancelAnimationFrame', cancel)
 
-  const wrapper = mount(TerrainLandscape, { props: { slug } })
+  const wrapper = mount(TerrainLandscape, {
+    props: { scene: scene ?? 'summit', footer: !scene },
+  })
 
   return {
     wrapper,
@@ -117,9 +119,7 @@ it('地形离屏时暂停，返回视口复用画布，减少动效时只绘制�
 })
 
 it('手机河谷停稳后停止重绘，手指滑过后继续产生视差并允许页面滚动', () => {
-  const { wrapper, clear, intersect, tick } = mountLandscape(
-    'gresume-template-system',
-  )
+  const { wrapper, clear, intersect, tick } = mountLandscape('canyon')
 
   intersect(true)
   for (const now of [0, 2050, 6000, 12000, 18000]) tick(now)

@@ -72,7 +72,7 @@
 
 .product-keyboard :is(a, .decoration-key) {
   --travel: 0px;
-  --stroke: 245ms cubic-bezier(0.2, 1.5, 0.35, 1);
+  --stroke: 360ms cubic-bezier(0.32, 0, 0.24, 1);
 
   position: relative;
   isolation: isolate;
@@ -174,15 +174,9 @@
 }
 
 .product-keyboard :is(a:active, button:active, .is-pressed) {
-  --travel: 3px;
-  --stroke: 80ms cubic-bezier(0.22, 0.76, 0.38, 1);
+  --travel: 1.65px;
+  --stroke: 170ms cubic-bezier(0.4, 0, 0.32, 1);
   box-shadow: 0 0 1px #32271910;
-}
-
-@media (hover: hover) {
-  .product-keyboard :is(a, button):hover {
-    --key-edge: #8f897b;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

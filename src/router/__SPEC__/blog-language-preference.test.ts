@@ -9,8 +9,8 @@ import { routes } from '../routes'
 vi.mock('@unhead/vue', () => ({ useHead: vi.fn() }))
 vi.mock('@/features/posts', () => ({
   posts: ['zh', 'en'].map((locale) => ({
-    slug: 'notes',
-    source: 'posts/notes/' + locale + '.md',
+    slug: 'gresume-template-system',
+    source: 'posts/gresume-template-system/' + locale + '.md',
     locale,
     title: locale === 'en' ? 'Notes' : '笔记',
     date: '2026-11-29',
@@ -47,11 +47,16 @@ async function open(path: string) {
 it('首页、归档、项目和文章都在版权页脚显示一幅山景', async () => {
   const { app, router } = await open('/')
 
-  for (const path of ['/', '/posts', '/projects', '/en/posts/notes']) {
+  for (const path of [
+    '/',
+    '/posts',
+    '/projects',
+    '/en/posts/gresume-template-system',
+  ]) {
     await router.push(path)
     expect(app.findAll('footer .terrain-landscape')).toHaveLength(1)
     expect(app.findAll('.terrain-landscape')).toHaveLength(
-      path.endsWith('/notes') ? 2 : 1,
+      path.endsWith('/gresume-template-system') ? 2 : 1,
     )
     expect(app.findAll('.site-footer canvas[aria-hidden="true"]')).toHaveLength(
       1,
@@ -90,7 +95,7 @@ it('新会话从默认列表恢复英文偏好，直达中文文章仍能阅读�
   expect(entry.router.currentRoute.value.fullPath).toBe('/en/posts?from=home')
   entry.app.unmount()
 
-  const { app } = await open('/posts/notes')
+  const { app } = await open('/posts/gresume-template-system')
 
   expect(app.get('article').attributes('lang')).toBe('zh-CN')
   expect(app.get('.post-back a').attributes('href')).toBe('/en/posts')

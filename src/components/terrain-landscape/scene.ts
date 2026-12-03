@@ -1,21 +1,22 @@
 import { coastHeight, coastNoise, harbourIsland } from './coast'
 import { groundHeight, riverCenter, smooth, type Land } from './height'
 
-const scenes = ['summit', 'canyon', 'basin', 'tidal', 'harbour'] as const
+export type Scene = Land | 'tidal' | 'harbour'
 
-export type Scene = (typeof scenes)[number]
+const articleScenes = new Map<string, Scene>([
+  ['gresume-collaboration', 'basin'],
+  ['gresume-template-system', 'canyon'],
+  ['gresume-templates', 'harbour'],
+  ['resume-inline-comments', 'tidal'],
+  ['tools-recommend', 'summit'],
+])
 
 export function isWater(scene: Scene): scene is 'tidal' | 'harbour' {
   return scene === 'tidal' || scene === 'harbour'
 }
 
-export function articleScene(slug: string): Scene {
-  let hash = 0
-
-  for (const character of slug)
-    hash = (Math.imul(hash, 65599) + character.charCodeAt(0)) >>> 0
-
-  return scenes[hash % scenes.length]
+export function articleScene(slug: string) {
+  return articleScenes.get(slug)
 }
 
 export function randomSource(seed: number) {

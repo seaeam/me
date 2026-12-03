@@ -45,7 +45,7 @@ useHead({
     <main id="main" tabindex="-1"><RouterView /></main>
   </div>
   <footer class="site-footer">
-    <TerrainLandscape />
+    <TerrainLandscape scene="summit" footer />
     <p class="reading-column">
       <small
         ><a

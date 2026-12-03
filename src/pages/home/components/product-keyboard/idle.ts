@@ -14,7 +14,7 @@ function animateKeys(board: HTMLElement, interacting: () => boolean) {
     release()
     lastKey = key
     key.classList.add('is-pressed')
-    releaseTimer = window.setTimeout(release, 80)
+    releaseTimer = window.setTimeout(release, 185)
     scheduleIdle()
   }
 

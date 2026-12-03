@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
-import { articleScene, buildTerrain, isWater } from './scene'
+import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { buildTerrain, isWater, type Scene } from './scene'
 import { terrainMotion } from './motion'
 import { terrainPainter } from './paint'
 
-const props = defineProps<{ slug?: string }>()
-const scene = computed(() => (props.slug ? articleScene(props.slug) : 'summit'))
+const props = defineProps<{ scene: Scene; footer?: boolean }>()
 const surface = useTemplateRef('surface')
 let dispose: (() => void) | undefined
 
@@ -36,7 +35,7 @@ onMounted(() => {
 
     const delta = last === undefined ? 0 : now - last
 
-    if (last !== undefined && delta < (scene.value === 'basin' ? 32 : 15.5))
+    if (last !== undefined && delta < (props.scene === 'basin' ? 32 : 15.5))
       return
 
     last = now
@@ -44,15 +43,15 @@ onMounted(() => {
 
     const { panX, panY, phase, reveal, arrival } = camera.advance(
       delta,
-      scene.value,
+      props.scene,
     )
 
     const particles =
-      isWater(scene.value) || (scene.value === 'canyon' && !compactRiver)
+      isWater(props.scene) || (props.scene === 'canyon' && !compactRiver)
 
     // 镜头静止后，刻线场景无需重绘；水面粒子仍随时间闪动。
     const movement =
-      ((Math.abs(panX - lastX) * (scene.value === 'basin' ? 0.18 : 0.34) +
+      ((Math.abs(panX - lastX) * (props.scene === 'basin' ? 0.18 : 0.34) +
         Math.abs(panY - lastY) * 0.052) *
         focal) /
       5.68
@@ -88,7 +87,7 @@ onMounted(() => {
 
     const ratio = Math.min(window.devicePixelRatio || 1, 2)
 
-    const key = [scene.value, width, height, ratio].join('/')
+    const key = [props.scene, width, height, ratio].join('/')
 
     if (key !== geometryKey) {
       canvas.width = Math.round(width * ratio)
@@ -96,11 +95,11 @@ onMounted(() => {
       ctx!.setTransform(ratio, 0, 0, ratio, 0, 0)
 
       const terrain = buildTerrain(
-        scene.value,
+        props.scene,
         width,
         height,
         ratio,
-        !props.slug,
+        props.footer,
       )
 
       focal = terrain.focal
@@ -121,7 +120,7 @@ onMounted(() => {
     )
       return
 
-    if (scene.value === 'harbour') {
+    if (props.scene === 'harbour') {
       const rect = canvas.getBoundingClientRect()
       const x = (event.clientX - rect.left) / rect.width
       const y = (event.clientY - rect.top) / rect.height
@@ -153,7 +152,7 @@ onMounted(() => {
   size.observe(canvas)
 
   const stop = watch(
-    () => props.slug,
+    () => props.scene,
     () => {
       camera = terrainMotion()
       seconds = 0
@@ -181,7 +180,7 @@ onUnmounted(() => dispose?.())
   <canvas
     ref="surface"
     class="terrain-landscape"
-    :data-scene="scene"
+    :data-scene="props.scene"
     aria-hidden="true" />
 </template>
 

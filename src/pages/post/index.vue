@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Article } from '@/features/posts'
 import { preferredBlogLocale } from '@/features/posts/language-preference'
@@ -7,6 +7,7 @@ import { useBlogI18n } from '@/features/posts/i18n'
 import { archivePath } from '@/router/sections'
 import BlogLanguageLink from '@/components/blog-language-link/index.vue'
 import TerrainLandscape from '@/components/terrain-landscape/index.vue'
+import { articleScene } from '@/components/terrain-landscape/scene'
 import MarkdownBody from '@/components/markdown-body/index.vue'
 import ArticleContents from './components/article-contents/index.vue'
 import CommentFigure from './components/comment-figure/index.vue'
@@ -20,6 +21,7 @@ import './article-images.css'
 
 const props = defineProps<{ post: Article; translationPath?: string }>()
 const { t, formatDate } = useBlogI18n(() => props.post.locale)
+const headerScene = computed(() => articleScene(props.post.slug))
 const contents = ref<InstanceType<typeof ArticleContents>>()
 
 // 本地开发时由客户端插入正文，浏览器首次解析 URL 时还找不到标题。
@@ -79,7 +81,7 @@ function followHeading(event: MouseEvent) {
     :lang="post.locale === 'en' ? 'en' : 'zh-CN'"
     @click="followHeading">
     <header class="post-header">
-      <TerrainLandscape :slug="post.slug" />
+      <TerrainLandscape v-if="headerScene" :scene="headerScene" />
       <h1>{{ post.title }}</h1>
       <div class="post-meta">
         <time :datetime="post.date">{{
