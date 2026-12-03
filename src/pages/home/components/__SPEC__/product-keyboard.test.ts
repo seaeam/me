@@ -82,9 +82,9 @@ it('每次进入都随机分配落位顺序和间隔，首尾相隔 800 毫秒',
     const sorted = [...run].sort((a, b) => a - b)
 
     expect(sorted[0]).toBe(0)
-    expect(sorted.at(-1)).toBe(800)
+    expect(sorted.at(-1)).toBe(300)
 
-    const spacing = 800 / (sorted.length - 1)
+    const spacing = 300 / (sorted.length - 1)
 
     sorted.slice(1).forEach((time, i) => {
       const gap = time - sorted[i]

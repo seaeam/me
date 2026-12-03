@@ -222,7 +222,7 @@
   }
 
   .product-keyboard :is(a, .decoration-key) {
-    --drop-start: calc(var(--first-drop) + var(--seat-lag, 800ms));
+    --drop-start: calc(var(--first-drop) + var(--seat-lag, 400ms));
     --press-timing: var(--press-duration) ease-in-out
       calc(var(--drop-start) + var(--drop-duration));
 

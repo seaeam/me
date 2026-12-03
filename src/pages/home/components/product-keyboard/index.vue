@@ -13,7 +13,7 @@ const { pointerInside, focusInside } = useIdleKeys(board)
 onMounted(() => {
   const caps = [...board.value!.querySelectorAll<HTMLElement>('a, button')]
   const last = caps.length - 1
-  const spacing = 800 / Math.max(last, 1)
+  const spacing = 300 / Math.max(last, 1)
 
   // 固定窗口两端，中间每个时段只分给一颗键，避免随机结果挤在一起。
   const delays = caps.map((_, index) => {
