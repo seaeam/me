@@ -27,6 +27,7 @@ onMounted(() => {
   let lastY = NaN
   let lastReveal = -1
   let focal = 1
+  let compactRiver = false
   let geometryKey = ''
   let paint: ReturnType<typeof terrainPainter> | undefined
 
@@ -46,7 +47,8 @@ onMounted(() => {
       scene.value,
     )
 
-    const particles = isWater(scene.value) || scene.value === 'canyon'
+    const particles =
+      isWater(scene.value) || (scene.value === 'canyon' && !compactRiver)
 
     // 镜头静止后，刻线场景无需重绘；水面粒子仍随时间闪动。
     const movement =
@@ -60,7 +62,10 @@ onMounted(() => {
     lastX = panX
     lastY = panY
     lastReveal = reveal
-    paint?.(particles ? seconds : phase, panX, panY, reveal, arrival)
+
+    const surfaceTime = compactRiver ? phase * 2.6 : particles ? seconds : phase
+
+    paint?.(surfaceTime, panX, panY, reveal, arrival)
   }
 
   function refresh() {
@@ -99,6 +104,7 @@ onMounted(() => {
       )
 
       focal = terrain.focal
+      compactRiver = terrain.compactRiver
       paint = terrainPainter(ctx!, terrain)
       geometryKey = key
       lastReveal = -1
@@ -108,7 +114,12 @@ onMounted(() => {
   }
 
   function move(event: PointerEvent) {
-    if (!visible || event.pointerType === 'touch' || motion.matches) return
+    if (
+      !visible ||
+      motion.matches ||
+      (event.pointerType === 'touch' && !compactRiver)
+    )
+      return
 
     if (scene.value === 'harbour') {
       const rect = canvas.getBoundingClientRect()
@@ -195,6 +206,15 @@ onUnmounted(() => dispose?.())
   .post-header .terrain-landscape {
     inset: auto 0 0;
     height: clamp(7rem, 31vw, 11rem);
+  }
+}
+@media screen and (max-width: 767px) {
+  .blog-post .post-header:has([data-scene='canyon']) {
+    padding-bottom: clamp(7.5rem, 40vw, 12.75rem);
+  }
+  .post-header .terrain-landscape[data-scene='canyon'] {
+    inset: 0;
+    height: 100%;
   }
 }
 @media (min-width: 1024px) {

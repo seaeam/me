@@ -40,7 +40,12 @@ type Tree = {
   crown?: number[]
 }
 
-function forest(scene: Land, width: number, focal: number) {
+function forest(
+  scene: Land,
+  width: number,
+  focal: number,
+  compactRiver: boolean,
+) {
   const trees: Tree[] = []
   const random = randomSource(scene === 'canyon' ? 20260812 : 20260731)
 
@@ -68,6 +73,8 @@ function forest(scene: Land, width: number, focal: number) {
       }
     }
   } else {
+    const halfView = (width / focal) * (compactRiver ? 0.54 : 0.68)
+
     for (let i = 0; i < 150; i++) {
       const z = 1.74 + random() ** 0.7 * 3.8
       const side = random() < 0.5 ? -1 : 1
@@ -76,7 +83,7 @@ function forest(scene: Land, width: number, focal: number) {
         riverCenter(z) +
         side * (0.65 + 0.08 * (z - 1.7) + random() ** 1.5 * 3.2)
 
-      if (Math.abs(x) > ((width * 0.68) / focal) * z) continue
+      if (Math.abs(x) > halfView * z) continue
 
       const crown =
         random() < 0.74
@@ -89,7 +96,7 @@ function forest(scene: Land, width: number, focal: number) {
         ground: groundHeight(scene, x, z),
         height: crown ? 0.07 + random() * 0.07 : 0.1 + random() * 0.13,
         radius: crown ? 0.036 + random() * 0.03 : 0.019 + random() * 0.015,
-        lean: (random() - 0.5) * 0.09,
+        lean: (random() - 0.5) * (compactRiver && crown ? 0.11 : 0.09),
         crown,
       })
     }
@@ -107,12 +114,18 @@ export function buildTerrain(
 ) {
   const water = isWater(scene)
   const basin = scene === 'basin'
+  const compactRiver = scene === 'canyon' && width < 768 && !footer
+
+  // 教程页的手机镜头取 84% 屏宽作画幅，高度随标题变化时仍贴底取景。
+  const riverBand = compactRiver
+    ? Math.round(Math.max(250, Math.min(430, width * 0.84)))
+    : Math.max(height, Math.min(width * 0.42, 620))
 
   // 官网页脚展示的是宽画布的下半幅。缩短整个相机画幅会改变山峰的位置。
   const band = footer
     ? Math.max(height, Math.min(820, Math.max(260, width * 0.52)))
     : scene === 'canyon'
-      ? Math.max(height, Math.min(width * 0.42, 620))
+      ? riverBand
       : scene === 'summit'
         ? Math.min(height, Math.max(170, width * 0.195))
         : height
@@ -124,7 +137,7 @@ export function buildTerrain(
     ? 0.47
     : basin
       ? 0.07
-      : scene === 'canyon'
+      : scene === 'canyon' && !compactRiver
         ? 0.32
         : 0.425
 
@@ -153,7 +166,10 @@ export function buildTerrain(
   const span = basin ? 1.18 : 1.26
   const step = (width * span) / (columns - 1)
   const left = width * (1 - span) * 0.5
-  const relief = footer ? 1 : Math.min(1, (width * 0.54) / height)
+
+  const relief =
+    footer || compactRiver ? 1 : Math.min(1, (width * 0.54) / height)
+
   const random = randomSource(109)
 
   const rows = Array.from({ length: count }, (_, i) => {
@@ -216,7 +232,7 @@ export function buildTerrain(
     return { distance, z, points, field, sections, padding, jitter, connected }
   })
 
-  const trees = isWater(scene) ? [] : forest(scene, width, focal)
+  const trees = isWater(scene) ? [] : forest(scene, width, focal, compactRiver)
 
   const stars = Array.from(
     { length: water ? Math.round(width / 4) : 0 },
@@ -230,6 +246,7 @@ export function buildTerrain(
 
   return {
     scene,
+    compactRiver,
     width,
     height,
     focal,

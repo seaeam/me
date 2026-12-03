@@ -3,6 +3,27 @@ import { randomSource, type Terrain } from './scene'
 
 type Row = Terrain['rows'][number]
 
+function traceCrown(
+  ctx: CanvasRenderingContext2D,
+  rim: number[],
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  start = 0,
+  end = rim.length,
+) {
+  for (let i = start; i <= end; i++) {
+    const angle = (2 * Math.PI * i) / rim.length
+    const r = rim[i % rim.length]
+    const px = x + Math.cos(angle) * rx * r
+    const py = y + Math.sin(angle) * ry * r
+
+    if (i === start) ctx.moveTo(px, py)
+    else ctx.lineTo(px, py)
+  }
+}
+
 export function sampleRidge(row: Row, column: number, cameraOffset: number) {
   const sample = (column + row.padding + cameraOffset) * row.sections
   const index = Math.floor(sample)
@@ -23,18 +44,42 @@ export function engravedPainter(
   const columns = rows[0].points.length
   const skyline = new Float32Array(columns)
   const outlineDepth = new Uint8Array(columns)
-  const random = randomSource(20260812)
+  const { compactRiver, pixelRatio } = terrain
+  const pixel = 1 / pixelRatio
+  const waterRim = compactRiver ? new Uint8Array(columns) : undefined
+  const banks = new Map<number, Float32Array>()
 
-  const glints = Array.from({ length: river ? 130 : 0 }, () => {
+  const treeBanks = compactRiver
+    ? trees.map((tree) => {
+        const index = rows.findIndex((row) => row.distance < tree.z)
+
+        if (index < 0) return
+        if (!banks.has(index)) banks.set(index, new Float32Array(columns))
+
+        return banks.get(index)!
+      })
+    : []
+
+  const random = randomSource(compactRiver ? 20260819 : 20260812)
+
+  const glints: { x: number; z: number; length: number; variation: number }[] =
+    []
+
+  for (let i = 0; river && i < 130; i++) {
     const z = 1.72 + random() ** 0.55 * 5.4
 
-    return {
+    const x =
+      riverCenter(z) + (random() * 2 - 1) * (0.55 + 0.08 * (z - 1.7)) * 0.92
+
+    if (compactRiver && Math.abs((x * focal) / z) > width * 0.51) continue
+
+    glints.push({
+      x,
       z,
-      x: riverCenter(z) + (random() * 2 - 1) * (0.55 + 0.08 * (z - 1.7)) * 0.92,
       length: 0.05 + 0.26 * random() ** 1.6,
-      phase: random() * 2 * Math.PI,
-    }
-  })
+      variation: random(),
+    })
+  }
 
   return (time: number, panX: number, panY: number) => {
     const cameraX = panX * (basin ? 0.18 : 0.34)
@@ -44,7 +89,7 @@ export function engravedPainter(
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     ctx.strokeStyle = river ? '#211710' : '#13151b'
-    ctx.lineWidth = basin ? 0.82 : 0.8
+    ctx.lineWidth = compactRiver ? Math.max(pixel, 0.8) : basin ? 0.82 : 0.8
 
     for (let r = rows.length - 1; r >= 0; r--) {
       const row = rows[r]
@@ -68,12 +113,14 @@ export function engravedPainter(
         let y = sampleRidge(row, i, offset) + cameraY * scale
 
         let drawable = true
+        let inChannel = false
 
         if (river) {
           const wx = cameraX + (x - width / 2) / scale
           const water = 1 - riverBank(wx, row.distance)
 
-          drawable = waterRow || water <= 0.88
+          inChannel = water > 0.88
+          drawable = waterRow || !inChannel
           if (water > 0) {
             const long =
               noise(wx * 4.4 + time * 0.35, row.distance * 1.35 + time + 2.1) -
@@ -115,6 +162,7 @@ export function engravedPainter(
         if (y < skyline[i]) {
           skyline[i] = y
           outlineDepth[i] = Math.min(6, Math.floor((1 - depth) * 7))
+          if (waterRim) waterRim[i] = Number(inChannel)
         }
 
         previousY = y
@@ -122,6 +170,7 @@ export function engravedPainter(
       }
 
       ctx.stroke()
+      banks.get(r)?.set(skyline)
     }
 
     // 山体外沿只补一条线，亮度跟随形成该段天际线的深度。
@@ -145,7 +194,7 @@ export function engravedPainter(
       ctx.stroke()
     }
 
-    for (const tree of trees) {
+    for (const [index, tree] of trees.entries()) {
       const scale = focal / tree.z
       const x = width / 2 + (tree.x - cameraX) * scale
 
@@ -154,26 +203,50 @@ export function engravedPainter(
       const y = horizon + (eye + cameraY - tree.ground) * scale
       const h = tree.height * scale
 
-      if (y - h > height) continue
-
       const w = tree.radius * scale
+      const topY = y - h - (tree.crown ? w : 0)
+
+      if (topY > height) continue
+
+      if (compactRiver && (tree.crown ? w < 1.6 * pixel : h < 2 * pixel))
+        continue
+
+      // 只裁切树冠宽度内的近岸轮廓；镜头移动时使用这一帧的坡面。
+      const bank = treeBanks[index]
+      let clipped = false
+
+      if (bank) {
+        const reach = w * 1.6 + h * Math.abs(tree.lean) + 1
+        const start = Math.max(0, Math.floor((x - reach - left) / step))
+        const end = Math.min(columns - 1, Math.ceil((x + reach - left) / step))
+        const rim = bank.subarray(start, end + 1)
+
+        if (topY > Math.max(...rim) + pixel) continue
+        if (y > Math.min(...rim)) {
+          clipped = true
+          ctx.save()
+          ctx.beginPath()
+          ctx.moveTo(left + start * step, 0)
+          ctx.lineTo(left + end * step, 0)
+          for (let j = end; j >= start; j--)
+            ctx.lineTo(left + j * step, bank[j])
+
+          ctx.closePath()
+          ctx.clip()
+        }
+      }
 
       ctx.beginPath()
       if (tree.crown) {
         const top = x + tree.lean * h
+        const trunkTop = y - h + (compactRiver ? w * 0.85 * tree.crown[3] : 0)
 
         ctx.moveTo(x - w * 0.14, y)
-        ctx.lineTo(top - w * 0.14, y - h)
-        ctx.lineTo(top + w * 0.14, y - h)
+        ctx.lineTo(top - w * 0.14, trunkTop)
+        ctx.lineTo(top + w * 0.14, trunkTop)
         ctx.lineTo(x + w * 0.14, y)
         ctx.closePath()
-        ctx.moveTo(top + w, y - h)
-        for (let j = 1; j <= 13; j++) {
-          const a = (2 * Math.PI * j) / 13
-          const r = w * tree.crown[j % tree.crown.length]
-
-          ctx.lineTo(top + Math.cos(a) * r, y - h + Math.sin(a) * r * 0.86)
-        }
+        traceCrown(ctx, tree.crown, top, y - h, w, w * 0.86)
       } else {
         const crown = (
           sign: number,
@@ -209,23 +282,76 @@ export function engravedPainter(
       ctx.globalCompositeOperation = 'destination-out'
       ctx.fill()
       ctx.globalCompositeOperation = 'source-over'
-      ctx.lineWidth = 0.55
-      ctx.globalAlpha = 0.3 + 0.22 * Math.min(1, h / 55)
+      ctx.lineWidth = compactRiver
+        ? Math.max(pixel, tree.crown ? 0.5 : 0.55)
+        : 0.55
+      ctx.globalAlpha = compactRiver
+        ? (tree.crown ? 0.38 : 0.36) +
+          0.26 * Math.min(1, tree.crown ? w / (40 * pixel) : h / (110 * pixel))
+        : 0.3 + 0.22 * Math.min(1, h / 55)
       ctx.stroke()
+      if (compactRiver && tree.crown && w > 7 * pixel) {
+        const top = x + tree.lean * h
+
+        ctx.lineWidth = Math.max(pixel, 0.4)
+        ctx.beginPath()
+        traceCrown(
+          ctx,
+          tree.crown,
+          top,
+          y - h + w * 0.16,
+          w * 0.6,
+          w * 0.42,
+          1,
+          6,
+        )
+        ctx.globalAlpha = 0.2
+        ctx.stroke()
+        ctx.beginPath()
+        traceCrown(
+          ctx,
+          tree.crown,
+          top,
+          y - h - w * 0.2,
+          w * 0.44,
+          w * 0.3,
+          1,
+          6,
+        )
+        ctx.globalAlpha = 0.16
+        ctx.stroke()
+      }
+      if (clipped) ctx.restore()
     }
 
     for (const glint of glints) {
       const scale = focal / glint.z
       const x = width / 2 + (glint.x - cameraX) * scale
       const y = horizon + (eye + cameraY) * scale
-      const alpha = Math.sin(time * 0.85 + glint.phase)
 
-      if (alpha < 0.45 || y > height) continue
+      if (y > height) continue
 
-      ctx.globalAlpha = (alpha - 0.45) * 0.58
+      let start = x
+
+      if (waterRim) {
+        const column = Math.round((x - left) / step)
+
+        if (!waterRim[column] || y > skyline[column] + 3 * pixel) continue
+
+        start -= (glint.length * scale) / 2
+        ctx.lineWidth = Math.max(pixel, 0.85)
+        ctx.globalAlpha = 0.4 + 0.5 * glint.variation
+      } else {
+        const alpha = Math.sin(time * 0.85 + glint.variation * 2 * Math.PI)
+
+        if (alpha < 0.45) continue
+
+        ctx.globalAlpha = (alpha - 0.45) * 0.58
+      }
+
       ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.lineTo(x + glint.length * scale, y)
+      ctx.moveTo(start, y)
+      ctx.lineTo(start + glint.length * scale, y)
       ctx.stroke()
     }
 

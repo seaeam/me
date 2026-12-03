@@ -10,12 +10,19 @@ import { groundHeight, riverCenter } from '../terrain-landscape/height'
 import { terrainPainter } from '../terrain-landscape/paint'
 import { waterCamera, waterSurface } from '../terrain-landscape/water'
 
-it('地形离屏时暂停，返回视口复用画布，减少动效时只绘制静帧', () => {
+function mountLandscape(slug?: string) {
   let intersect!: (visible: boolean) => void
   let width = 360
   let resize!: () => void
   const motion = Object.assign(new EventTarget(), { matches: false })
-  const frame = vi.fn(() => 17)
+  let tick!: FrameRequestCallback
+
+  const frame = vi.fn((callback: FrameRequestCallback) => {
+    tick = callback
+
+    return 17
+  })
+
   const clear = vi.fn()
   const reset = vi.fn()
   const noop = () => {}
@@ -67,7 +74,27 @@ it('地形离屏时暂停，返回视口复用画布，减少动效时只绘制�
 
   vi.stubGlobal('cancelAnimationFrame', cancel)
 
-  const wrapper = mount(TerrainLandscape)
+  const wrapper = mount(TerrainLandscape, { props: { slug } })
+
+  return {
+    wrapper,
+    motion,
+    frame,
+    clear,
+    reset,
+    cancel,
+    intersect,
+    tick: (now: number) => tick(now),
+    resize: (nextWidth: number) => {
+      width = nextWidth
+      resize()
+    },
+  }
+}
+
+it('地形离屏时暂停，返回视口复用画布，减少动效时只绘制静帧', () => {
+  const { wrapper, motion, frame, clear, reset, cancel, intersect, resize } =
+    mountLandscape()
 
   expect(frame).not.toHaveBeenCalled()
   intersect(true)
@@ -81,13 +108,38 @@ it('地形离屏时暂停，返回视口复用画布，减少动效时只绘制�
   motion.dispatchEvent(new Event('change'))
   expect(clear).toHaveBeenCalledTimes(1)
   expect(frame).toHaveBeenCalledTimes(2)
-  width = 390
-  resize()
+  resize(390)
   expect(reset).toHaveBeenCalledTimes(2)
   expect(clear).toHaveBeenCalledTimes(2)
   wrapper.unmount()
   motion.dispatchEvent(new Event('change'))
   expect(clear).toHaveBeenCalledTimes(2)
+})
+
+it('手机河谷停稳后停止重绘，手指滑过后继续产生视差并允许页面滚动', () => {
+  const { wrapper, clear, intersect, tick } = mountLandscape(
+    'gresume-template-system',
+  )
+
+  intersect(true)
+  for (const now of [0, 2050, 6000, 12000, 18000]) tick(now)
+
+  clear.mockClear()
+  tick(18100)
+  expect(clear).not.toHaveBeenCalled()
+
+  const touch = new PointerEvent('pointermove', {
+    pointerType: 'touch',
+    clientX: 16,
+    clientY: 32,
+    cancelable: true,
+  })
+
+  window.dispatchEvent(touch)
+  tick(18300)
+  expect(touch.defaultPrevented).toBe(false)
+  expect(clear).toHaveBeenCalledTimes(1)
+  wrapper.unmount()
 })
 
 it('手机长标题的高画幅给文字留出上方天空', () => {
@@ -308,6 +360,193 @@ it('宽屏河谷的左右岸延伸到页头底边', () => {
     const i = Math.round((x - t.left) / t.step)
 
     expect(front.points[i]).toBeGreaterThanOrEqual(t.height)
+  }
+})
+
+it.each([
+  [320, 269],
+  [390, 328],
+  [430, 361],
+  [600, 430],
+])(
+  '手机河谷在 %i 像素宽时按教程页的机位取景，标题换行只移动天际线',
+  (width, band) => {
+    for (const height of [186, 284]) {
+      const t = buildTerrain('canyon', width, height)
+      const row = t.rows[Math.floor(t.rows.length / 2)]
+      const column = 20
+      const scale = t.focal / row.distance
+      const x = (t.left + column * t.step - width / 2) / scale
+
+      expect(t.focal).toBeCloseTo(
+        band / (2 * Math.tan((25 * Math.PI) / 180)),
+        2,
+      )
+      expect(height - t.horizon).toBeCloseTo(band * 0.425, 2)
+      expect(row.points[column]).toBeCloseTo(
+        t.horizon + (t.eye - groundHeight('canyon', x, row.distance)) * scale,
+        3,
+      )
+    }
+  },
+)
+
+it('手机河谷按当前镜头布置树丛，只为两侧各预留 4% 的视差余量', () => {
+  const { trees, width, focal } = buildTerrain('canyon', 390, 280)
+
+  const positions = trees.map(
+    (tree) => 0.5 + ((tree.x / tree.z) * focal) / width,
+  )
+
+  expect(Math.min(...positions)).toBeGreaterThanOrEqual(-0.04)
+  expect(Math.max(...positions)).toBeLessThanOrEqual(1.04)
+  expect(positions.some((x) => x < 0.25)).toBe(true)
+  expect(positions.some((x) => x > 0.75)).toBe(true)
+})
+
+it('手机河谷里的前坡遮住后方树冠，前坡落低时重新露出来', () => {
+  const t = buildTerrain('canyon', 390, 280)
+
+  const tree = {
+    x: -1.3,
+    z: 3,
+    ground: 0.1,
+    height: 0.2,
+    radius: 0.03,
+    lean: 0,
+  }
+
+  t.trees = [tree]
+  for (const row of t.rows) row.field.fill(290)
+
+  const ridge = t.rows.at(-1)!
+
+  ridge.field.fill(95)
+
+  const fill = vi.fn()
+
+  const ctx = new Proxy(
+    { fill },
+    {
+      get(target, key) {
+        return Reflect.get(target, key) ?? (() => {})
+      },
+    },
+  )
+
+  const paint = terrainPainter(ctx as unknown as CanvasRenderingContext2D, t)
+
+  paint(0, 0, 0, 1)
+  expect(fill).not.toHaveBeenCalled()
+  ridge.field.fill(290)
+  paint(0, 0, 0, 1)
+  expect(fill).toHaveBeenCalledOnce()
+})
+
+it('手机树冠足够大时才显出两道内纹', () => {
+  function crownStrokes(ratio: number) {
+    const t = buildTerrain('canyon', 390, 280, ratio)
+
+    for (const row of t.rows) row.field.fill(290)
+
+    t.trees = [
+      {
+        x: -1,
+        z: 3,
+        ground: 0.1,
+        height: 0.1,
+        radius: 0.04,
+        lean: 0,
+        crown: Array(13).fill(1),
+      },
+    ]
+
+    let treeDrawn = false
+    const ink: number[] = []
+
+    const ctx = new Proxy(
+      {
+        globalAlpha: 1,
+        fill() {
+          treeDrawn = true
+        },
+        stroke() {
+          if (treeDrawn) ink.push(this.globalAlpha)
+        },
+      },
+      {
+        get(target, key) {
+          return Reflect.get(target, key) ?? (() => {})
+        },
+      },
+    )
+
+    terrainPainter(ctx as unknown as CanvasRenderingContext2D, t)(0, 0, 0, 1)
+
+    return ink.filter((alpha) => alpha === 0.2 || alpha === 0.16)
+  }
+
+  expect(crownStrokes(1)).toEqual([])
+  expect(crownStrokes(2)).toEqual([0.2, 0.16])
+})
+
+it('手机河面同一机位的反光不会忽明忽暗或盖住前岸', () => {
+  const terrain = buildTerrain('canyon', 390, 280)
+  const lines: number[][] = []
+  let path: number[] = []
+  let hasTrees = false
+
+  const ctx = new Proxy(
+    {
+      globalAlpha: 1,
+      beginPath() {
+        path = []
+      },
+      moveTo(x: number, y: number) {
+        path.push(x, y)
+      },
+      lineTo(x: number, y: number) {
+        path.push(x, y)
+      },
+      fill() {
+        hasTrees = true
+      },
+      stroke() {
+        if (hasTrees && path.length === 4)
+          lines.push([...path, this.globalAlpha])
+      },
+    },
+    {
+      get(target, key) {
+        return Reflect.get(target, key) ?? (() => {})
+      },
+    },
+  )
+
+  const paint = terrainPainter(
+    ctx as unknown as CanvasRenderingContext2D,
+    terrain,
+  )
+
+  function highlights(time: number) {
+    lines.length = 0
+    hasTrees = false
+    paint(time, 0, 0, 1)
+
+    return lines.slice()
+  }
+
+  const initial = highlights(0)
+
+  expect(highlights(2)).toEqual(initial)
+  for (const [left, y, right] of initial) {
+    const column = Math.round(
+      ((left + right) / 2 - terrain.left) / terrain.step,
+    )
+
+    const rim = Math.min(...terrain.rows.map((row) => row.points[column]))
+
+    expect(y).toBeLessThanOrEqual(rim + 2)
   }
 })
 
