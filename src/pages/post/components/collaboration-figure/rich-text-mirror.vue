@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FormattedPhrase from './formatted-phrase.vue'
+import MessageRail from './message-rail.vue'
 import FigureRange from '../figure-range.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { approval, projectNames } from './example'
@@ -11,6 +13,7 @@ const previousHtmlBold = ref(false)
 const received = ref(false)
 const elapsed = ref(0)
 const playing = ref(false)
+const jumping = ref(false)
 let frame: number
 
 const pending = computed(() => guestBold.value !== hostBold.value)
@@ -30,15 +33,21 @@ const labels = {
     delivered: '已送达',
     waiting: '等待编辑',
     section: '项目经历',
-    field: '表单字段',
+    idle: '尚未计时',
     clock: '发起人停笔后',
     play: '播放计时',
+    waitingWrite: '等待写回',
+    complete: '已写回',
     pause: '暂停计时',
     reset: '重新演示',
-    initial: '在协作者的编辑器里，给“换班审批”加粗。',
+    regular: '常规',
+    heavy: '粗体',
+    sendHint: '点按或拖动送达',
+    initial: '点“换班审批”加粗，再将这次修改送给发起人。',
     pending:
       '本地格式已经改变。送达 Yjs 更新，就能在发起人的编辑器里看到这次修改。',
-    received: '更新已送达。拖动时间轴，可以查看写回前后的预览。',
+    received: '更新已送达。拖动时间尺，比较写回前后的预览。',
+    boundary: '还差 1 ms。编辑器已应用修改，预览仍在读取上一次写回的 HTML。',
     written: '停笔已满 300 ms。getHTML() 写回表单，预览读到了最新格式。',
   },
   en: {
@@ -50,16 +59,24 @@ const labels = {
     delivered: 'Delivered',
     waiting: 'Awaiting edit',
     section: 'Project experience',
-    field: 'Form field',
+    idle: 'Timer idle',
     clock: 'Since the host stopped typing',
     play: 'Play timer',
+    waitingWrite: 'Awaiting write',
+    complete: 'Written',
     pause: 'Pause timer',
     reset: 'Replay',
-    initial: 'Apply bold to “shift-swap approval” in the guest editor.',
+    regular: 'Regular',
+    heavy: 'Bold',
+    sendHint: 'Tap or drag to deliver',
+    initial:
+      'Select “shift-swap approval” to make it bold, then send the edit to the host.',
     pending:
       'The formatting changed locally. Deliver the Yjs update to see it in the host editor.',
     received:
       'The update has arrived. Scrub the clock to compare the preview before and after the write.',
+    boundary:
+      'One millisecond to go. The editor has the edit. The preview still reads the previous HTML.',
     written:
       'After 300 ms of idle time, getHTML() writes to the form and the preview picks up the formatting.',
   },
@@ -69,9 +86,33 @@ const name = computed(() => projectNames[props.locale])
 
 const copy = computed(() => labels[props.locale])
 
+const proofs = computed(() => [
+  {
+    title: copy.value.host,
+    sheet: 'editor-sheet',
+    icon: 'i-ph-textbox',
+    source: 'Y.Doc',
+    bold: hostBold.value,
+  },
+  {
+    title: copy.value.preview,
+    sheet: 'preview-sheet',
+    icon: 'i-ph-file-text',
+    source: 'projectInfo',
+    bold: previewBold.value,
+  },
+])
+
+const clockStatus = computed(() => {
+  if (!received.value) return copy.value.idle
+
+  return written.value ? copy.value.complete : copy.value.waitingWrite
+})
+
 const note = computed(() => {
   if (pending.value) return copy.value.pending
   if (written.value) return copy.value.written
+  if (received.value && elapsed.value === delay - 1) return copy.value.boundary
 
   return received.value ? copy.value.received : copy.value.initial
 })
@@ -84,14 +125,16 @@ function stopClock() {
 
 function deliver() {
   stopClock()
+  jumping.value = true
   previousHtmlBold.value = previewBold.value
   hostBold.value = guestBold.value
   elapsed.value = 0
   received.value = true
 }
 
-function scrub(value: number) {
+function scrub(value: number, jump = false) {
   stopClock()
+  jumping.value = jump
   elapsed.value = value
 }
 
@@ -101,6 +144,8 @@ function play() {
 
     return
   }
+
+  jumping.value = false
   if (elapsed.value === delay) elapsed.value = 0
 
   const start = performance.now() - elapsed.value
@@ -118,6 +163,7 @@ function play() {
 
 function reset() {
   stopClock()
+  jumping.value = true
   guestBold.value = false
   hostBold.value = false
   previousHtmlBold.value = false
@@ -130,145 +176,143 @@ onBeforeUnmount(stopClock)
 
 <template>
   <div class="mirror-lab">
-    <div class="workspace">
-      <div class="editors">
-        <div class="editor" :aria-current="pending ? 'step' : undefined">
-          <div class="actor">
-            <i class="i-ph-pencil-line" aria-hidden="true" />{{ copy.guest }}
-          </div>
-          <div class="editor-body">
-            <output
-              ><strong v-if="guestBold">{{ approval[locale] }}</strong
-              ><span v-else>{{ approval[locale] }}</span></output
-            >
-            <button
-              type="button"
-              class="bold-tool"
-              :aria-label="copy.bold"
-              :aria-pressed="guestBold"
-              @click="guestBold = !guestBold">
-              <i class="i-ph-text-bolder" aria-hidden="true" />{{ copy.bold }}
-            </button>
-          </div>
+    <div class="source-desk">
+      <div class="source-copy">
+        <div class="source-label">
+          <i class="i-ph-pencil-line" aria-hidden="true" />
+          {{ copy.guest }}<span>Tiptap</span>
         </div>
-        <div class="channel" :class="{ pending }">
-          <span
-            v-if="received"
-            :key="String(hostBold)"
-            class="packet"
-            aria-hidden="true" />
-          <i class="i-ph-arrow-down" aria-hidden="true" /><samp
-            >yjs-update</samp
-          >
-          <button
-            type="button"
-            :aria-label="copy.deliver"
-            :disabled="!pending"
-            @click="deliver">
-            {{
-              pending ? copy.deliver : received ? copy.delivered : copy.waiting
-            }}
-            <i
-              :class="
-                pending
-                  ? 'i-ph-paper-plane-tilt'
-                  : received
-                    ? 'i-ph-check'
-                    : 'i-ph-clock'
-              "
-              aria-hidden="true" />
-          </button>
-        </div>
-        <div
-          class="editor"
-          :aria-current="received && !pending && !written ? 'step' : undefined">
-          <div class="actor">
-            <i class="i-ph-pencil-line" aria-hidden="true" />{{ copy.host }}
-          </div>
-          <div class="editor-body">
-            <output
-              ><strong v-if="hostBold">{{ approval[locale] }}</strong
-              ><span v-else>{{ approval[locale] }}</span></output
-            >
-          </div>
-        </div>
-      </div>
-      <div
-        class="preview"
-        :aria-current="written && !pending ? 'step' : undefined">
-        <div class="actor">
-          <i class="i-ph-file-text" aria-hidden="true" />{{ copy.preview }}
-        </div>
-        <div class="paper">
-          <span>{{ copy.section }}</span>
-          <b>{{ name.prefix + name.base + name.suffix }}</b>
+        <button
+          type="button"
+          class="type-switch"
+          :aria-label="copy.bold"
+          :aria-pressed="guestBold"
+          @click="guestBold = !guestBold">
           <output
-            ><strong v-if="previewBold">{{ approval[locale] }}</strong
-            ><span v-else>{{ approval[locale] }}</span></output
-          >
+            ><FormattedPhrase :text="approval[locale]" :bold="guestBold"
+          /></output>
+          <span class="type-tool" aria-hidden="true">
+            <i :class="guestBold ? 'i-ph-check' : 'i-ph-text-bolder'" />{{
+              copy.bold
+            }}
+          </span>
+        </button>
+      </div>
+      <MessageRail
+        class="delivery"
+        :action="copy.deliver"
+        :label="
+          pending ? copy.sendHint : received ? copy.delivered : copy.waiting
+        "
+        payload="yjs-update"
+        :pending="pending"
+        :delivered="received && !pending"
+        @send="deliver" />
+    </div>
+    <div class="proof-heading">
+      <span>{{ copy.section }}</span>
+      <span>{{ name.prefix + name.base + name.suffix }}</span>
+    </div>
+    <div class="proof-pair" :class="{ written }">
+      <div
+        v-for="proof in proofs"
+        :key="proof.source"
+        class="proof-panel"
+        :class="proof.sheet"
+        role="group"
+        :aria-label="proof.title">
+        <div class="proof-label">
+          <i :class="proof.icon" aria-hidden="true" />{{ proof.title }}
         </div>
-        <div class="source">
-          <div class="field" :aria-label="copy.field">
-            <samp>getHTML()</samp
-            ><i class="i-ph-arrow-right" aria-hidden="true" /><samp
-              >projectInfo</samp
-            >
-          </div>
-          <code
-            >&lt;p&gt;<span v-if="previewBold">&lt;strong&gt;</span
-            >{{ approval[locale]
-            }}<span v-if="previewBold">&lt;/strong&gt;</span>&lt;/p&gt;</code
-          >
+        <span
+          v-if="proof.sheet === 'preview-sheet'"
+          class="write-arrow"
+          aria-hidden="true">
+          <i class="i-ph-arrow-right" />
+        </span>
+        <output
+          ><FormattedPhrase :text="approval[locale]" :bold="proof.bold"
+        /></output>
+        <div class="proof-key">
+          <span>{{ proof.source }}</span>
+          <small :data-bold="proof.bold">{{
+            proof.bold ? copy.heavy : copy.regular
+          }}</small>
         </div>
       </div>
     </div>
-    <div class="clock" :class="{ ready: received }">
-      <div class="clock-heading">
-        <span><i class="i-ph-timer" aria-hidden="true" />{{ copy.clock }}</span>
-        <samp>{{ elapsed }} ms</samp>
+    <div class="source-readout" :class="{ committed: written }">
+      <span>getHTML()</span>
+      <div
+        class="html-sample"
+        :data-longest="'<p><strong>' + approval[locale] + '</strong></p>'">
+        <code
+          >&lt;p&gt;<b v-if="previewBold">&lt;strong&gt;</b>{{ approval[locale]
+          }}<b v-if="previewBold">&lt;/strong&gt;</b>&lt;/p&gt;</code
+        >
       </div>
-      <div class="transport">
-        <button
-          type="button"
-          class="play"
-          :aria-label="playing ? copy.pause : copy.play"
-          :title="playing ? copy.pause : copy.play"
-          :disabled="!received"
-          @click="play">
-          <i :class="playing ? 'i-ph-pause' : 'i-ph-play'" aria-hidden="true" />
-        </button>
-        <div class="scrubber">
-          <FigureRange
-            :model-value="elapsed"
-            :max="delay"
-            :disabled="!received"
-            :label="copy.clock"
-            :value-text="elapsed + ' ms'"
-            @update:model-value="scrub" />
-          <div class="ticks" aria-hidden="true">
-            <span>0</span><span>150</span><span>300 ms</span>
-          </div>
+    </div>
+    <div class="mirror-clock" :data-ready="received">
+      <div class="clock-toolbar">
+        <span class="clock-name">
+          <i class="i-ph-timer" aria-hidden="true" />{{ copy.clock }}
+        </span>
+        <div v-if="received" class="clock-actions">
+          <button
+            class="play-clock"
+            type="button"
+            :aria-label="playing ? copy.pause : copy.play"
+            @click="play">
+            <i
+              :class="playing ? 'i-ph-pause' : 'i-ph-play-fill'"
+              aria-hidden="true" />
+            {{ playing ? copy.pause : copy.play }}
+          </button>
+          <span class="boundary-stops">
+            <button
+              v-for="stop in [299, 300]"
+              :key="stop"
+              type="button"
+              :aria-label="stop + ' ms'"
+              :aria-pressed="elapsed === stop"
+              @click="scrub(stop, true)">
+              {{ stop }} ms
+            </button>
+          </span>
         </div>
+        <span v-else class="clock-idle">{{ copy.idle }}</span>
       </div>
-      <div class="clock-stops">
-        <button
-          v-for="stop in [299, 300]"
-          :key="stop"
-          type="button"
+      <div
+        class="plot-track"
+        :class="{ jumping }"
+        :style="{
+          '--trace': (elapsed / delay) * 100 + '%',
+          '--elapsed': elapsed / delay,
+        }">
+        <div class="measure-track" aria-hidden="true"><span /></div>
+        <span class="read-head" aria-hidden="true" />
+        <span class="time-slip" aria-hidden="true"
+          >{{ elapsed }}<small> ms</small></span
+        >
+        <FigureRange
+          full
+          :model-value="elapsed"
+          :max="delay"
           :disabled="!received"
-          :aria-label="stop + ' ms'"
-          :aria-pressed="elapsed === stop"
-          @click="scrub(stop)">
-          {{ stop }} ms
-        </button>
+          :label="copy.clock"
+          :value-text="elapsed + ' ms · ' + clockStatus"
+          @update:model-value="scrub" />
+      </div>
+      <div class="measure-axis" aria-hidden="true">
+        <span>0</span><span>150</span><span>300 ms</span>
       </div>
     </div>
   </div>
-  <div class="collab-footer mirror-footer">
+  <div class="collab-footer">
     <p aria-live="polite">{{ note }}</p>
     <button
       type="button"
-      class="collab-reset"
+      class="collab-button plain"
       :aria-label="copy.reset"
       :disabled="!received && !guestBold"
       @click="reset">
@@ -278,349 +322,433 @@ onBeforeUnmount(stopClock)
     </button>
   </div>
 </template>
-
 <style scoped>
 .mirror-lab {
-  padding: 1rem 1.5rem;
+  --serif: Georgia, 'Songti SC', STSong, 'Noto Serif CJK SC', serif;
+  --gutter: clamp(1rem, 3.5cqi, 1.85rem);
+  border-top: 2px solid var(--accent);
 }
-.workspace {
+.source-desk {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr);
+  column-gap: var(--gutter);
+  align-items: center;
+  padding: clamp(1.1rem, 3.8cqi, 1.9rem) var(--gutter);
 }
-.editors {
-  --pen: var(--post-berry);
-  display: grid;
-  grid-template-rows: 1fr auto 1fr;
-  align-content: start;
+.source-copy {
+  min-width: 0;
 }
-.editor {
-  border-inline-start: 2px solid var(--rule);
-  padding: 0.45rem 0.75rem;
-  transition: border-color 0.22s;
-}
-.editor[aria-current],
-.preview[aria-current] {
-  border-color: var(--pen);
-}
-.actor,
-.clock-heading,
-.clock-heading > span,
-.field,
-.editor-body,
-.channel,
-.channel button,
-.bold-tool,
-.transport {
+.source-label,
+.proof-label,
+.clock-name {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.42rem;
+  font-size: 0.8rem;
+  font-weight: 560;
+  line-height: 1.4;
 }
-.actor,
-.field,
-.clock-heading {
-  font-size: 0.78rem;
-  color: var(--fig-muted);
+.source-label span {
+  color: var(--muted);
+  font: 0.72rem var(--mono);
+  margin-inline-start: 0.3rem;
 }
-.actor i,
-.clock-heading i {
-  color: var(--pen);
-}
-.editor-body,
-.clock-heading {
-  justify-content: space-between;
-}
-.editor-body {
+.type-switch {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0;
+  min-height: 44px;
   margin-top: 0.42rem;
-  min-height: 2rem;
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  text-align: start;
+  max-width: 100%;
 }
-.mirror-lab output {
-  font-family: inherit;
-  font-size: 1.1rem;
-  line-height: 1.5;
+.type-switch output,
+.proof-panel output {
+  font-family: var(--serif);
   font-weight: 400;
-  color: var(--fig-ink);
+  font-size: clamp(1.85rem, 5.7cqi, 2.95rem);
+  line-height: 1.28;
+  letter-spacing: -0.045em;
 }
-.mirror-lab output strong {
-  font-weight: 700;
-  color: var(--pen);
-  animation: fig-reveal 0.18s ease-out;
+.type-switch :deep(.phrase-ink)::before,
+.type-switch :deep(.phrase-ink)::after {
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+  text-decoration-thickness: 1px;
 }
-.bold-tool,
-.channel button,
-.play {
-  border: 1px solid var(--rule);
-  border-radius: 0.4rem;
-  background: var(--paper);
-  color: var(--fig-ink);
-  font-size: 0.79rem;
-  transition:
-    background 0.16s,
-    color 0.16s,
-    border-color 0.16s;
+.type-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.74rem;
+  line-height: 1.2;
+  letter-spacing: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 0.38rem 0.5rem;
+  color: var(--paper);
+  background: var(--accent);
+  border-radius: 0.24rem;
 }
-.bold-tool {
-  padding: 0.34rem 0.55rem;
+.type-tool i {
+  font-size: 0.94rem;
 }
-.bold-tool i {
-  font-size: 1rem;
+.type-switch:is([aria-pressed='true'], :focus-visible)
+  :deep(.phrase-ink)::before,
+.type-switch:is([aria-pressed='true'], :focus-visible)
+  :deep(.phrase-ink)::after {
+  text-decoration-thickness: 2px;
 }
-.bold-tool:hover,
-.bold-tool[aria-pressed='true'],
-.channel.pending button,
-.play:not(:disabled):hover {
-  border-color: color-mix(in srgb, var(--pen) 45%, var(--rule));
-  color: var(--pen);
-  background: color-mix(in srgb, var(--pen) 7%, var(--paper));
+.type-switch[aria-pressed='true'] .type-tool {
+  background: var(--sheet);
+  color: var(--accent);
 }
-.channel {
-  position: relative;
-  margin: 0.22rem 0.7rem 0.22rem 0.05rem;
-  min-height: 2.35rem;
-  color: var(--fig-muted);
+.delivery {
+  --console: var(--paper);
+  --signal: var(--accent);
+  --wire-muted: var(--muted);
+  align-self: end;
 }
-.channel > i {
-  flex: none;
-  color: var(--pen);
-  transition: transform 0.22s;
+.delivery :deep(.rail-meta) {
+  font-size: 0.76rem;
 }
-.packet {
+.delivery :deep(.message-packet) {
+  border-radius: 100%;
+  width: 24px;
+  height: 24px;
+}
+.delivery:focus-visible :deep(.message-packet i) {
+  transform: scale(1.2);
+}
+.write-arrow {
+  z-index: 1;
   position: absolute;
-  top: 0;
-  left: -1px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--pen);
-  opacity: 0;
-  animation: mirror-delivery 260ms ease-out;
-}
-@keyframes mirror-delivery {
-  0% {
-    top: 0;
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    top: 100%;
-    opacity: 0;
-  }
-}
-.editor:first-child output {
-  padding-inline: 0.18rem;
-  border-block-end: 1px solid color-mix(in srgb, var(--pen) 65%, transparent);
-  background: color-mix(in srgb, var(--pen) 10%, transparent);
-}
-.channel.pending > i {
-  transform: translateY(2px);
-}
-.channel samp,
-.field samp,
-.clock samp,
-.ticks,
-.source code {
-  font:
-    0.75rem/1.4 'DM Mono',
-    monospace;
-}
-.channel button {
-  margin-inline-start: auto;
-  padding: 0.25rem 0.5rem;
-}
-.preview {
-  --pen: var(--post-lilac);
-  position: relative;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  padding: 0.8rem 1rem;
-  border: 1px solid var(--rule);
-  border-radius: 0.55rem;
-  background: linear-gradient(to bottom, var(--surface), var(--paper) 65%);
-}
-.paper {
-  border-inline-start: 2px solid var(--pen);
-  padding-left: 0.7rem;
-  margin-block: 0.1rem 0.4rem;
-}
-.paper > span {
-  font-size: 0.75rem;
-  color: var(--fig-muted);
-}
-.paper b {
-  display: block;
-  margin-top: 0.22rem;
-  color: var(--fig-ink);
-  font-size: 0.93rem;
-  font-weight: 550;
-}
-.paper output {
-  display: block;
-  margin-top: 0.22rem;
-}
-.source {
-  margin-top: auto;
-  border-top: 1px dashed var(--rule);
-  padding-top: 0.55rem;
-}
-.field {
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.field samp {
-  color: var(--fig-ink);
-}
-.source code {
-  display: block;
-  padding: 0.25rem 0 0;
-  overflow-wrap: anywhere;
-  background: none;
-  color: var(--fig-muted);
-}
-.source code span {
-  color: var(--pen);
-}
-.clock {
-  margin-top: 1rem;
-  padding: 0.75rem 0.9rem 0.6rem;
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--fig-muted) 5%, var(--paper));
-}
-.clock.ready .clock-heading samp {
-  color: var(--pen);
-}
-.clock-heading samp {
-  font-variant-numeric: tabular-nums;
-}
-.transport {
-  align-items: start;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
-}
-.play {
+  inset: 50% auto auto 0;
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--stock);
+  background: #242424;
+  color: white;
+  opacity: 0;
+  transform: translate(-95%, -50%);
+  transition:
+    transform 0.32s ease-out,
+    opacity 0.24s ease;
+}
+.written .write-arrow {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+.proof-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  border-top: 1px solid var(--seam);
+  padding: 0.65rem var(--gutter);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.proof-heading span + span {
+  color: var(--accent);
+  font-weight: 580;
+}
+.proof-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.proof-panel {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  padding: 1rem var(--gutter) 0.8rem;
+  color: var(--ink);
+  background: var(--stock);
+}
+.editor-sheet {
+  --stock: #242424;
+  --ink: #fafafa;
+  --fine: #575757;
+  --caption: #c5c5c5;
+}
+.preview-sheet {
+  --stock: light-dark(#eeeeee, #dedede);
+  --ink: #202020;
+  --fine: #bcbcbc;
+  --caption: #515151;
+}
+.proof-label {
+  color: var(--caption);
+}
+.proof-panel output {
+  display: block;
+  align-self: center;
+  padding-block: 0.9rem 1.15rem;
+  font-size: clamp(1.3rem, 4.7cqi, 2.25rem);
+}
+.proof-key {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  border-top: 1px solid var(--fine);
+  padding-top: 0.55rem;
+  color: var(--caption);
+  font: 0.7rem/1.4 var(--mono);
+}
+.proof-key small {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  font: inherit;
+}
+.proof-key small::before {
+  content: '';
+  display: block;
+  width: 0.8rem;
+  height: 1px;
+  background: currentColor;
+  transition: transform 0.17s;
+}
+.proof-key [data-bold='true'] {
+  color: var(--ink);
+}
+.proof-key [data-bold='true']::before {
+  transform: scaleY(3);
+}
+.source-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.68rem var(--gutter);
+  border-bottom: 1px solid var(--seam);
+  background: var(--sheet);
+  color: var(--muted);
+  font: 0.74rem/1.55 var(--mono);
+}
+.source-readout > span {
   flex: none;
 }
-.scrubber {
-  flex: 1;
+.html-sample {
   min-width: 0;
+  display: grid;
 }
-.ticks {
-  position: relative;
+.html-sample::before,
+.html-sample code {
+  grid-area: 1 / 1;
+  overflow-wrap: anywhere;
+}
+/* Reserve the wrapped markup so writing cannot move a slider under a finger. */
+.html-sample::before {
+  content: attr(data-longest);
+  visibility: hidden;
+  font-weight: 700;
+}
+.source-readout code {
+  font: inherit;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.source-readout code b {
+  font-weight: 700;
+}
+.source-readout.committed code b {
+  animation: write-in 0.22s ease-out;
+}
+@keyframes write-in {
+  from {
+    opacity: 0.35;
+  }
+}
+.mirror-clock {
+  padding: 0.45rem var(--gutter) 0.8rem;
+}
+.clock-toolbar,
+.clock-actions,
+.boundary-stops {
   display: flex;
+  align-items: center;
+}
+.clock-toolbar {
+  min-height: 44px;
+  gap: 0.3rem 0.8rem;
   justify-content: space-between;
-  color: var(--fig-muted);
+}
+.clock-name {
+  font-size: 0.77rem;
+  min-height: 44px;
+}
+.clock-idle {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.clock-actions {
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.clock-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.74rem;
+}
+.clock-actions button[aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.boundary-stops {
+  gap: 0.7rem;
+}
+.boundary-stops button {
+  font-family: var(--mono);
+}
+.plot-track {
+  position: relative;
+  height: 44px;
+  isolation: isolate;
+}
+.measure-track {
+  position: absolute;
+  inset: auto 0 3px;
+  height: 0.6rem;
+  border-bottom: 1px solid var(--seam);
+  background: repeating-linear-gradient(
+      to right,
+      var(--seam) 0 1px,
+      transparent 1px 3.3333%
+    )
+    left bottom/100% 5px no-repeat;
+  border-inline: 1px solid var(--muted);
+}
+.measure-track span {
+  display: block;
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(var(--elapsed));
+}
+.jumping .measure-track span {
+  transition: transform 0.3s cubic-bezier(0.22, 0.72, 0.2, 1);
+}
+.jumping .time-slip,
+.jumping .read-head {
+  transition:
+    left 0.3s cubic-bezier(0.22, 0.72, 0.2, 1),
+    transform 0.3s cubic-bezier(0.22, 0.72, 0.2, 1);
+}
+.read-head {
+  position: absolute;
+  left: var(--trace);
+  bottom: 3px;
+  width: 1px;
+  height: 0.9rem;
+  background: var(--accent);
+  pointer-events: none;
+}
+.time-slip {
+  position: absolute;
+  left: var(--trace);
+  bottom: 1.04rem;
+  transform: translateX(calc(-1 * var(--trace)));
+  font: 600 0.78rem/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  padding: 0.17rem 0.34rem;
+  white-space: nowrap;
+  background: var(--accent);
+  color: var(--paper);
+}
+.time-slip small {
   font-size: 0.65rem;
 }
-.ticks span:nth-child(2) {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+.plot-track:has(:focus-visible) .time-slip {
+  text-decoration: underline;
+  text-underline-offset: 0.15rem;
 }
-.mirror-footer {
-  align-items: start;
+.plot-track :deep(.figure-range) {
+  z-index: 1;
 }
-.mirror-footer p {
-  min-height: 2lh;
+.mirror-clock[data-ready='false'] .time-slip {
+  color: var(--muted);
+  background: var(--sheet);
 }
-@media (max-width: 600px) {
-  .mirror-lab {
-    padding-inline: 1rem;
+.measure-axis {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  font: 0.65rem/1.5 var(--mono);
+  color: var(--muted);
+}
+.measure-axis span:last-child {
+  text-align: end;
+}
+@container collaboration (max-width:520px) {
+  .source-desk {
+    grid-template-columns: 1fr;
+    padding-block: 0.9rem 0.6rem;
+    row-gap: 0.6rem;
   }
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.7rem;
+  .type-switch {
+    margin-top: 0.1rem;
   }
-  .preview {
-    gap: 0.35rem;
-  }
-  .paper {
-    margin-bottom: 0.15rem;
-  }
-  .bold-tool,
-  .channel button,
-  .play,
-  .mirror-footer button {
+  .source-desk .delivery {
+    padding-block: 0;
     min-height: 44px;
   }
-  .scrubber input {
-    height: 44px;
+  .proof-panel {
+    padding: 0.85rem 0.85rem 0.65rem;
   }
-  .play {
-    min-width: 44px;
+  .proof-label {
+    font-size: 0.74rem;
+    gap: 0.24rem;
+  }
+  .proof-panel output {
+    font-size: clamp(1.1rem, 5.8cqi, 1.7rem);
+    padding-block: 0.8rem;
+  }
+  .proof-key {
+    font-size: 0.65rem;
+    gap: 0.2rem;
+  }
+  .proof-key small::before {
+    width: 0.5rem;
+  }
+  .clock-toolbar {
+    flex-wrap: wrap;
+    column-gap: 0.5rem;
+  }
+  .clock-actions {
+    gap: 0.65rem;
+  }
+  .clock-actions button {
+    font-size: 0.71rem;
   }
 }
-
-.clock {
-  --paper: #222;
-  --rule: #777;
-  --fig-ink: white;
-  --fig-muted: #ccc;
-  --pen: white;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.35rem 1rem;
-  align-items: center;
-  border-radius: 0;
-  background: #222;
-  color: white;
-}
-.clock-heading {
-  grid-column: 1/-1;
-  border-bottom: 1px solid #555;
-  padding-bottom: 0.4rem;
-}
-.clock-heading samp {
-  font: 500 clamp(1.35rem, 3.3vw, 2rem)/1.15 var(--mono);
-}
-.transport {
-  margin: 0;
-  align-items: center;
-}
-.clock-stops {
-  display: flex;
-  gap: 0.3rem;
-}
-.clock-stops button {
-  padding: 0.45rem;
-  color: white;
-  border: 1px solid #777;
-  font: 0.76rem var(--mono);
-}
-.clock-stops button[aria-pressed='true'] {
-  background: white;
-  color: #111;
-}
-.preview {
-  border-radius: 0;
-  background: var(--paper);
-  box-shadow:
-    3px 3px var(--surface),
-    4px 4px var(--rule);
-}
-.editors {
-  background: var(--surface);
-  padding: 0.65rem;
-}
-@media (max-width: 500px) {
-  .clock {
-    grid-template-columns: 1fr;
+@container collaboration (max-width: 340px) {
+  .proof-key {
+    display: grid;
+    gap: 0.15rem;
   }
-  .clock-stops {
-    justify-self: end;
+  .proof-key > * {
+    white-space: nowrap;
   }
-  .mirror-lab {
-    padding: 0.6rem;
-  }
-  .transport {
-    gap: 0.55rem;
+  .type-switch {
+    column-gap: 0.4rem;
   }
 }
 </style>

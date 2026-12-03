@@ -95,3 +95,28 @@ it('在纸面内切换技能区域，保留同一项目内容', async () => {
   expect(f.get('.paper-sidebar').text()).toContain('Python')
   expect(f.get('.paper-main').text()).toContain('仓库盘点')
 })
+
+it('点选项目活字后可核对字段键，换版时该项目仍在主栏', async () => {
+  const figure = mount(TemplateFigure, {
+    props: { kind: 'templates', locale: 'en' },
+  })
+
+  await figure
+    .get('button[aria-label="Inspect project field"]')
+    .trigger('click')
+  await figure.get('.figure-controls button:nth-child(2)').trigger('click')
+  expect(figure.get('[aria-live]').text()).toContain(
+    'project_experience/p1/projectName',
+  )
+  expect(figure.get('[aria-live]').text()).toContain('main')
+})
+
+it('把产物送入下一步，输入、输出和当前工序同步改变', async () => {
+  const figure = mount(TemplateFigure, {
+    props: { kind: 'pipeline', locale: 'zh' },
+  })
+
+  await figure.get('button[aria-label="送入下一道工序"]').trigger('click')
+  expect(figure.get('button[aria-pressed=true]').text()).toBe('解释节点')
+  expect(figure.get('[aria-live]').text()).toContain('declarative-page@1')
+})

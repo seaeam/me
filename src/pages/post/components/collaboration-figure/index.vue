@@ -20,20 +20,20 @@ const titles = {
     'inbox-handoff': '一条远端修改怎样回到输入框',
     'concurrent-names': '两个人编辑同一个项目名',
     'rich-text-mirror': '加粗从编辑器到预览的时序',
-    'rejoin-session': '发起人重连时的正文来源',
+    'rejoin-session': '刷新后，刚加的粗体还在吗？',
   },
   en: {
     'inbox-handoff': 'How a remote edit reaches the input',
     'concurrent-names': 'Two edits to one project name',
     'rich-text-mirror': 'When a bold edit reaches the preview',
-    'rejoin-session': 'Restoring the description on rejoin',
+    'rejoin-session': 'Does bold text survive a refresh?',
   },
 }
 </script>
 <template>
   <figure
     :data-diagram="kind"
-    class="post-figure collab-figure"
+    class="post-figure article-chart collab-figure"
     :class="{ 'editing-figure': kind === 'rich-text-mirror' }"
     :aria-labelledby="id">
     <figcaption :id="id">{{ titles[locale][kind] }}</figcaption>

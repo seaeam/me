@@ -1,8 +1,9 @@
 // @unocss-include
-import type { ArchitectureMap } from './map-types'
+import type { RouteAtlas } from './map-types'
 import { approval } from '../collaboration-figure/example'
 
-export const collaborationMap: ArchitectureMap = {
+export const collaborationMap: RouteAtlas = {
+  plate: 'duplex',
   title: { zh: '两次编辑的去向', en: 'Where the edits go' },
   overview: {
     zh: '项目名的文字修改经 Automerge 合并。“换班审批”的加粗先写入 Y.Doc，经 Yjs 频道发给对方。编辑器另外把 HTML 写回表单，预览和保存都能读到这份格式。',
@@ -13,6 +14,8 @@ export const collaborationMap: ArchitectureMap = {
       nodes: [
         {
           title: { zh: '项目名', en: 'Project name' },
+          point: [73, 160],
+          tag: 'projectName',
           icon: 'i-ph-textbox',
           tone: 'blue',
           fields: [
@@ -25,6 +28,8 @@ export const collaborationMap: ArchitectureMap = {
         },
         {
           title: { zh: '项目介绍', en: 'Project description' },
+          point: [73, 385],
+          tag: 'Tiptap',
           icon: 'i-ph-text-b',
           tone: 'red',
           fields: ['Tiptap', approval],
@@ -37,7 +42,14 @@ export const collaborationMap: ArchitectureMap = {
       ],
       links: [
         { from: 0, to: 0 },
-        { from: 1, to: 0, outlet: -0.17, inlet: 0.17, label: 'HTML · 300 ms' },
+        {
+          from: 1,
+          to: 0,
+          outlet: -0.17,
+          inlet: 0.17,
+          delayMs: 300,
+          label: 'HTML · 300 ms',
+        },
         { from: 1, to: 1 },
       ],
     },
@@ -45,7 +57,9 @@ export const collaborationMap: ArchitectureMap = {
       nodes: [
         {
           title: { zh: '表单文档', en: 'Form document' },
-          icon: 'i-ph-tree-structure',
+          point: [220, 160],
+          tag: 'Automerge',
+          icon: 'i-ph-git-merge',
           tone: 'blue',
           fields: ['Automerge'],
           detail: {
@@ -55,6 +69,8 @@ export const collaborationMap: ArchitectureMap = {
         },
         {
           title: 'Y.Doc',
+          point: [220, 385],
+          tag: 'Y.Doc',
           icon: 'i-ph-brackets-angle',
           tone: 'red',
           fields: ['Y.XmlFragment'],
@@ -74,6 +90,8 @@ export const collaborationMap: ArchitectureMap = {
       nodes: [
         {
           title: { zh: '正文快照', en: 'Résumé snapshot' },
+          point: [379, 65],
+          tag: 'HTML',
           icon: 'i-ph-file-text',
           tone: 'purple',
           fields: ['HTML'],
@@ -84,7 +102,9 @@ export const collaborationMap: ArchitectureMap = {
         },
         {
           title: { zh: '私有收件箱', en: 'Private inbox' },
-          icon: 'i-ph-tray',
+          point: [379, 235],
+          tag: 'inbox',
+          icon: 'i-ph-tray-arrow-down',
           tone: 'blue',
           fields: ['automerge-sync'],
           detail: {
@@ -94,6 +114,8 @@ export const collaborationMap: ArchitectureMap = {
         },
         {
           title: { zh: '会话频道', en: 'Session channel' },
+          point: [379, 385],
+          tag: 'yjs-update',
           icon: 'i-ph-broadcast',
           tone: 'red',
           fields: ['yjs-update'],
@@ -113,6 +135,8 @@ export const collaborationMap: ArchitectureMap = {
       nodes: [
         {
           title: { zh: '预览与保存', en: 'Preview and save' },
+          point: [538, 65],
+          tag: 'snapshot',
           icon: 'i-ph-file-arrow-down',
           tone: 'purple',
           fields: [approval],
@@ -124,7 +148,9 @@ export const collaborationMap: ArchitectureMap = {
         },
         {
           title: { zh: '对端表单', en: 'Peer form' },
-          icon: 'i-ph-textbox',
+          point: [538, 235],
+          tag: 'form',
+          icon: 'i-ph-clipboard-text',
           tone: 'blue',
           fields: [{ zh: '门店排班系统试点版', en: 'Store Roster Pilot' }],
           detail: {
@@ -134,7 +160,9 @@ export const collaborationMap: ArchitectureMap = {
         },
         {
           title: { zh: '对端编辑器', en: 'Peer editor' },
-          icon: 'i-ph-text-b',
+          point: [538, 385],
+          tag: 'editor',
+          icon: 'i-ph-note-pencil',
           tone: 'red',
           fields: [approval],
           emphasis: approval,

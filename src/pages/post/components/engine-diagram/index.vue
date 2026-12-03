@@ -3,7 +3,7 @@ import { computed, useId } from 'vue'
 import ArchitectureMap from './architecture-map.vue'
 import { collaborationMap } from './collaboration-map'
 import { templateMap } from './template-map'
-import type { ArchitectureMap as MapContent } from './map-types'
+import type { RouteAtlas } from './map-types'
 import RuntimeStates from './runtime-states.vue'
 import PrintSequence from './print-sequence.vue'
 import PageSlices from './page-slices.vue'
@@ -22,7 +22,7 @@ const props = defineProps<{
 
 const id = useId()
 
-const maps: Partial<Record<typeof props.kind, MapContent>> = {
+const maps: Partial<Record<typeof props.kind, RouteAtlas>> = {
   architecture: templateMap,
   'collaboration-architecture': collaborationMap,
 }
@@ -32,7 +32,7 @@ const selectedMap = computed(() => maps[props.kind])
 <template>
   <figure
     :data-diagram="kind"
-    class="post-figure engine-diagram"
+    class="post-figure article-chart engine-diagram"
     :aria-labelledby="id">
     <figcaption :id="id">{{ diagramCopy[locale][kind] }}</figcaption>
     <ArchitectureMap

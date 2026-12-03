@@ -1,192 +1,120 @@
-.collab-figure .collab-stage {
-  padding: 1.25rem 1.5rem;
+.post-figure.collab-figure {
+  container: collaboration / inline-size;
+  --sheet: light-dark(#f2f2f2, #242424);
+  --seam: light-dark(#c5c5c5, #4a4a4a);
+  --muted: light-dark(#5c5c5c, #bcbcbc);
+  --accent: light-dark(#161616, #f2f2f2);
+  --highlight: light-dark(#dedede, #454545);
+  --console: light-dark(#202020, #191919);
+  --wire-muted: #bfbfbf;
+  --signal: #fafafa;
+  --pad: clamp(1rem, 3vw, 1.65rem);
+  --tone: var(--accent);
+  color: light-dark(#171717, #e9e9e9);
 }
-.collab-figure .collab-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: stretch;
-  gap: 0.65rem;
+.collab-figure[data-diagram] figcaption {
+  color: inherit;
 }
-.collab-figure .collab-pane {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 0.6rem;
-  min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--stroke);
-  border-radius: 0;
-  background: var(--wash);
+.collab-figure[data-diagram] figcaption::after {
+  background: var(--seam);
+}
+.collab-figure .collab-label {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  font-weight: 500;
+}
+.collab-figure .signal-console {
+  color: #f1f1f1;
+  background-color: var(--console);
+  background-image: radial-gradient(#ffffff12 0.7px, transparent 0.95px);
+  background-size: 8px 8px;
+}
+.collab-figure .signal-console .collab-label {
+  color: var(--wire-muted);
+}
+.collab-figure .collab-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  min-height: 36px;
+  border: 1px solid var(--seam);
+  border-radius: 5px;
+  padding: 0.35rem 0.7rem;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: start;
   transition:
     background-color 0.18s,
-    border-color 0.18s;
+    color 0.18s;
 }
-.collab-figure .pane-label,
-.collab-figure .collab-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+.collab-figure .collab-button:hover:not(:disabled),
+.collab-figure .collab-button[aria-pressed='true'] {
+  background: var(--highlight);
+  color: var(--accent);
 }
-.collab-figure .pane-label {
-  color: var(--fig-muted);
-  font-size: 0.78rem;
+.collab-figure .collab-button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: light-dark(#fff, #151515);
 }
-.collab-figure .pane-label i {
-  color: var(--tone);
+.collab-figure .collab-button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 83%, var(--fig-ink));
+  color: light-dark(#fff, #151515);
 }
-.collab-figure .collab-wire {
-  align-self: center;
-  color: var(--fig-muted);
-  transition:
-    color 0.2s,
-    transform 0.2s;
-}
-.collab-figure .wire-live {
-  color: var(--teal);
-  transform: translateX(2px);
-}
-.collab-figure output,
-.collab-figure samp {
-  font:
-    500 1.08rem / 1.5 'DM Mono',
-    monospace;
-  overflow-wrap: anywhere;
-}
-.collab-figure .inserted {
-  color: var(--tone);
-  animation: fig-reveal 0.22s ease-out;
-}
-.collab-figure .inserted i {
-  margin-inline-end: 0.35rem;
-}
-.collab-figure .collab-pane .fig-action {
-  border-color: var(--stroke);
+.collab-figure .collab-button:disabled {
+  border-color: var(--seam);
+  color: var(--muted);
   background: transparent;
-  color: var(--tone);
+  opacity: 0.7;
+}
+.collab-figure button:disabled {
+  cursor: default;
+}
+.collab-figure .collab-button.plain {
+  border-color: transparent;
+  color: var(--muted);
+  background: transparent;
 }
 .collab-figure .collab-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.9rem;
   flex-wrap: wrap;
-  padding: 0.85rem 1.5rem;
-  border-top: 1px solid var(--rule);
+  gap: 0.55rem 1rem;
+  border-block-end: 1px solid var(--seam);
+  padding: 0.85rem 0.1rem;
 }
 .collab-figure .collab-footer p {
-  flex: 1 1 17rem;
+  flex: 1 1 18rem;
   margin: 0;
-  color: var(--fig-muted);
-  font-size: 0.86rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.65;
 }
-.collab-figure .collab-reset {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.35rem 0.5rem;
-  background: none;
-  border: 0;
-  color: var(--fig-muted);
-  font-size: 0.8rem;
-}
-.collab-figure button:disabled {
-  opacity: 0.5;
-  cursor: default;
-  transform: none;
-}
-@media (max-width: 580px) {
-  .collab-figure .collab-stage,
-  .collab-figure .collab-footer {
-    padding: 0.85rem 1rem;
-  }
-  .collab-figure .collab-pair {
-    gap: 0.3rem;
-  }
-  .collab-figure .collab-pane {
-    padding: 0.65rem 0.5rem;
-  }
-  .collab-figure output,
-  .collab-figure samp {
-    font-size: 0.9rem;
-  }
-  .collab-figure .collab-pane .fig-action {
-    padding: 0.32rem 0.4rem;
-  }
-}
-
-.collab-stage {
-  background: var(--surface);
-}
-.collab-figure .collab-pane {
-  border: 0;
-  border-block: 2px solid var(--fig-ink);
-  background: var(--paper);
-  align-content: center;
-}
-.collab-pane output {
-  min-height: 2.4em;
-  display: block;
-  font: 600 clamp(1.15rem, 3.5vw, 1.75rem)/1.16 var(--mono);
-}
-.collab-pane .inserted {
-  text-decoration: underline;
-  text-underline-offset: 0.27em;
-  text-decoration-thickness: 2px;
-}
-.collab-pane .send-edit,
-.restore-source button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.5rem;
-  font-size: 0.82rem;
-}
-.send-edit {
-  color: var(--fig-ink);
-  border-bottom: 1px dashed currentColor;
-}
-.restore-source {
-  padding: 0.75rem 1.35rem;
+.collab-actions {
   display: flex;
   align-items: center;
+  gap: 0.4rem;
   flex-wrap: wrap;
-  gap: 0.8rem;
-  border-block: 1px solid var(--rule);
 }
-.restore-source pre {
-  margin: 0;
-  padding: 0.55rem 0.8rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: 0.82rem var(--mono);
-  background: var(--surface);
-}
-[data-diagram='rejoin-session'] .collab-pane:first-child {
-  background: #242424;
-  --tone: #fff;
-  --fig-muted: #ccc;
-  color: white;
-}
-[data-diagram='rejoin-session'] .collab-pane output {
-  display: flex;
-  align-items: center;
-  font-size: clamp(1.5rem, 4vw, 2.4rem);
-  text-decoration: none;
-}
-[data-diagram='rejoin-session'] .collab-pane:last-child {
-  box-shadow:
-    3px 3px var(--paper),
-    4px 4px var(--rule);
-}
-@media (max-width: 400px) {
-  .collab-figure .collab-stage {
-    padding: 0.75rem 0.35rem;
+@keyframes collab-ink {
+  from {
+    opacity: 0.45;
   }
-  .collab-figure .collab-pane {
-    padding: 0.5rem;
+  to {
+    opacity: 1;
   }
-  .collab-pane output {
-    font-size: 1.02rem;
+}
+@media (any-pointer: coarse), (max-width: 580px) {
+  .collab-figure .collab-button,
+  .collab-figure .format-switch {
+    min-height: 44px;
   }
 }

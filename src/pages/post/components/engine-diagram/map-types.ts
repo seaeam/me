@@ -15,11 +15,30 @@ export interface MapLink {
   // A port is offset from its node's centre by this fraction of its column.
   outlet?: number
   inlet?: number
+  delayMs?: number
   label?: LocalizedText
 }
 
-export interface ArchitectureMap {
+export interface AtlasNode extends MapNode {
+  proof?:
+    | 'catalog'
+    | 'document'
+    | 'schema'
+    | 'projection'
+    | 'renderer'
+    | 'preview'
+    | 'print'
+    | 'snapshot'
+  point?: [number, number]
+  tag: LocalizedText
+}
+
+export interface ArchitectureMap<Node extends MapNode = MapNode> {
   title: LocalizedText
   overview: LocalizedText
-  rows: { nodes: MapNode[]; links?: MapLink[] }[]
+  rows: { nodes: Node[]; links?: MapLink[] }[]
+}
+
+export interface RouteAtlas extends ArchitectureMap<AtlasNode> {
+  plate: 'register' | 'duplex'
 }

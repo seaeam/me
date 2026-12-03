@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '../template-figure/prepress.css'
 import FigureRange from '../figure-range.vue'
 import { computed, ref } from 'vue'
 import { useFigureSelection } from '../use-figure-selection'
@@ -33,14 +34,38 @@ const { active, selected, controls, pin } = useFigureSelection(0)
 const current = computed(() => pages[active.value ?? 0])
 
 const position = ref(0)
+const dragging = ref(false)
 
-function seek(offset: number) {
+function seek(offset: number, direct = false) {
+  dragging.value = direct
   position.value = offset
 
   const page = pages.findIndex((page) => offset < page.end)
 
   pin(page < 0 ? pages.length - 1 : page)
 }
+
+const sample = computed(() =>
+  selected.value === active.value ? position.value : current.value.start,
+)
+
+const words = computed(() =>
+  props.locale === 'zh'
+    ? {
+        source: '原稿坐标',
+        offset: '本页取样位置',
+        project: '仓库盘点',
+        skills: '技能特长',
+        window: '裁剪高度',
+      }
+    : {
+        source: 'Source offset',
+        offset: 'Sample on this page',
+        project: 'Warehouse Stocktake',
+        skills: 'Skills',
+        window: 'Clip height',
+      },
+)
 
 const detail = computed(() => {
   const { start, end, sidebar } = current.value
@@ -75,87 +100,117 @@ const detail = computed(() => {
 </script>
 <template>
   <p class="fig-subtitle">{{ copy.scale }}</p>
-  <div class="cut-desk">
-    <div class="source-scale">
-      <div class="ruler" aria-hidden="true">
-        <span
-          v-for="tick in [0, 92, 186, total]"
-          :key="tick"
-          :style="{ left: (tick / total) * 100 + '%' }"
-          >{{ tick }}</span
-        >
-      </div>
-      <div class="track tone-blue">
-        <span>{{ copy.main }}</span>
-        <div class="track-bed">
-          <i
-            class="selection"
-            :style="{
-              left: (current.start / total) * 100 + '%',
-              width: ((current.end - current.start) / total) * 100 + '%',
-            }" />
-          <i
-            v-for="page in pages.slice(1)"
-            :key="page.start"
-            class="mark"
-            :style="{ left: (page.start / total) * 100 + '%' }" />
+  <div class="press-table slice-bench">
+    <div class="slice-stage press-mat">
+      <div class="folio-proof">
+        <div
+          class="folio press-proof"
+          aria-hidden="true"
+          :style="{
+            '--source-top': -current.start + '%',
+            '--clip-height': current.end - current.start + '%',
+          }">
+          <div class="folio-side">
+            <div class="folio-side-data">
+              <strong>{{ words.skills }}</strong>
+              <span>SQL</span><i /><span>Python</span><i />
+            </div>
+          </div>
+          <div class="folio-window">
+            <div class="folio-manuscript">
+              <section
+                v-for="page in pages"
+                :key="page.start"
+                :style="{
+                  top: page.start + '%',
+                  height: page.end - page.start + '%',
+                }">
+                <span>{{ words.project }}</span>
+                <b>{{ page.excerpt[locale] }}</b>
+                <i class="press-lines" />
+              </section>
+            </div>
+          </div>
+          <i class="folio-cut" />
+          <small class="folio-no">{{
+            String((active ?? 0) + 1).padStart(2, '0')
+          }}</small>
         </div>
+        <div
+          class="page-probe"
+          :style="{ top: sample - current.start + '%' }"
+          aria-hidden="true" />
       </div>
-      <div class="track tone-teal">
-        <span>{{ copy.sidebar }}</span>
-        <div class="track-bed short">
-          <i
-            class="side-segment"
-            :class="{ empty: !current.sidebar }"
-            :style="{ width: (pages[0].sidebar / total) * 100 + '%' }" />
-        </div>
-      </div>
-      <div class="cut-coordinate">
-        <span
-          >{{ locale === 'zh' ? '原稿坐标' : 'Source offset' }}
-          <b>{{ selected === active ? position : current.start }}</b> /
-          {{ total }}</span
-        >
-        <FigureRange
-          :model-value="selected === active ? position : current.start"
-          :max="total"
-          :label="locale === 'zh' ? '原稿坐标' : 'Source offset'"
-          @update:model-value="seek" />
+      <div class="local-reading press-caps">
+        <span>{{ words.offset }}</span>
+        <b :aria-label="words.offset">{{ sample - current.start }} / 100</b>
       </div>
     </div>
-    <div class="sheets">
+    <div class="page-register">
       <button
         v-for="(page, i) in pages"
         :key="page.start"
-        class="sheet-example"
         type="button"
         :class="{ current: active === i }"
         :aria-pressed="selected === i"
         v-on="{ ...controls(i), click: () => seek(page.start) }">
-        <span class="sheet" aria-hidden="true">
-          <span class="side-ink"
-            ><i :style="{ height: page.sidebar + '%' }"
-              ><span
-                v-for="line in Math.round(page.sidebar / 7)"
-                :key="line" /></i
-          ></span>
-          <span class="main-ink"
-            ><i :style="{ height: page.end - page.start + '%' }"
-              ><span
-                v-for="line in Math.round((page.end - page.start) / 7)"
-                :key="line" /></i
-          ></span>
-        </span>
-        <strong>{{ copy.page[i] }}</strong>
-        <small>{{ page.start }}–{{ page.end }}</small>
+        <span class="register-label">{{ copy.page[i] }}</span>
+        <b>{{ page.start }}<i>–</i>{{ page.end }}</b>
+        <span class="register-excerpt">{{ page.excerpt[locale] }}</span>
       </button>
+    </div>
+    <div class="source-strip">
+      <div class="press-caps source-heading">
+        <span>{{ words.source }}</span>
+        <b
+          >{{ sample }} <span>/ {{ total }}</span></b
+        >
+      </div>
+      <span class="lane-key press-caps"
+        ><span>{{ copy.main }}</span
+        ><span>{{ copy.sidebar }}</span></span
+      >
+      <div
+        class="source-ruler"
+        :class="{ sliding: selected === active && dragging }"
+        :style="{ '--x': (sample / total) * 100 + '%' }">
+        <span class="scale-grads" aria-hidden="true">
+          <b
+            v-for="tick in [0, 92, 186, total]"
+            :key="tick"
+            :style="{ left: (tick / total) * 100 + '%' }"
+            >{{ tick }}</b
+          >
+        </span>
+        <span class="source-lane main-run" aria-hidden="true">
+          <i
+            :style="{
+              left: (current.start / total) * 100 + '%',
+              width: ((current.end - current.start) / total) * 100 + '%',
+            }" />
+        </span>
+        <span class="source-lane side-run" aria-hidden="true"
+          ><i :style="{ width: (pages[0].sidebar / total) * 100 + '%' }"
+        /></span>
+        <span class="blade" aria-hidden="true" />
+        <FigureRange
+          full
+          :model-value="sample"
+          :max="total"
+          :label="words.source"
+          :value-text="sample + ' / ' + total"
+          @update:model-value="seek($event, true)" />
+      </div>
     </div>
   </div>
   <div class="fig-detail" aria-live="polite">
     <div class="fig-detail-body" :key="active ?? 0">
       <i class="i-ph-scissors" aria-hidden="true" />
       <div>
-        <strong>{{ copy.page[active ?? 0] }}</strong>
+        <strong
+          >{{ copy.page[active ?? 0] }} · {{ words.window }}
+          {{ current.end - current.start }}</strong
+        >
         <p>{{ detail }}</p>
         <p v-if="locale === 'en'">
           This page starts with “{{ current.excerpt.en }}”.
@@ -166,224 +221,418 @@ const detail = computed(() => {
   </div>
 </template>
 <style scoped>
-.source-scale {
-  --gutter: 3.8rem;
-  padding: 1.3rem 2rem 0.8rem;
-}
-.ruler {
-  position: relative;
-  margin-left: var(--gutter);
-  height: 1.2rem;
-  color: var(--fig-muted);
-  font:
-    0.7rem 'DM Mono',
-    monospace;
-}
-.ruler span {
-  white-space: nowrap;
-  position: absolute;
-  transform: translateX(-50%);
-}
-.ruler span:first-child {
-  transform: none;
-}
-.ruler span:last-child {
-  transform: translateX(-100%);
-}
-.track {
+.slice-bench {
   display: grid;
-  grid-template-columns: var(--gutter) 1fr;
-  align-items: center;
-  margin-bottom: 0.4rem;
-  font-size: 0.78rem;
-  color: var(--tone);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  background: var(--sheet);
 }
-.track-bed {
+.slice-stage {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1.35rem;
+  padding: 2.4rem 1.4rem 1rem;
+}
+.folio-proof {
+  width: clamp(9rem, 23vw, 13rem);
+  aspect-ratio: 210/297;
   position: relative;
-  height: 0.8rem;
-  border-radius: 4px;
-  background: var(--wash);
-  border: 1px solid var(--stroke);
+  isolation: isolate;
+}
+.folio-proof::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: translate(-0.55rem, 0.2rem) rotate(-4deg);
+  background: #cbcbcb;
+  box-shadow: -3px 3px 0 #d6d6d657;
+}
+.folio {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
 }
-.track-bed.short {
-  border: 0;
-  background: repeating-linear-gradient(
-    135deg,
-    transparent 0 5px,
-    #8881 5px 6px
+.folio-side,
+.folio-window {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+.folio-side {
+  background: #252525;
+  color: #f7f7f7;
+}
+.folio-side-data,
+.folio-manuscript {
+  position: absolute;
+  inset: var(--source-top) 0 auto;
+  transition: top 0.56s cubic-bezier(0.35, 0, 0.2, 1);
+}
+.folio-side-data {
+  height: 54%;
+  padding: 26% 14% 0;
+}
+.folio-window {
+  clip-path: inset(0 0 calc(100% - var(--clip-height)));
+  transition: clip-path 0.56s ease;
+}
+.folio-manuscript {
+  height: 100%;
+}
+.folio-manuscript section {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10% 9% 4%;
+}
+.folio-cut {
+  position: absolute;
+  top: var(--clip-height);
+  inset-inline: 32% 0;
+  border-top: 1px dashed #6d6d6d;
+  transition: top 0.56s ease;
+}
+.folio-side strong {
+  display: block;
+  font: 600 0.68rem var(--press-serif);
+  margin-bottom: 0.65rem;
+}
+.folio-side span {
+  display: block;
+  font: 0.6rem var(--press-mono);
+}
+.folio-side i {
+  display: block;
+  width: 80%;
+  margin: 3px 0 0.65rem;
+  height: 2px;
+  background: #d6d6d6;
+}
+.folio-side i:last-child {
+  width: 65%;
+}
+.folio-manuscript span {
+  display: block;
+  font: 0.65rem/1.3 var(--press-mono);
+  border-block-start: 2px solid;
+  padding-top: 0.45rem;
+}
+.folio-manuscript b {
+  display: block;
+  margin: 0.85rem 0 0.7rem;
+  font: 600 clamp(0.9rem, 2vw, 1.3rem)/1.25 var(--press-serif);
+  overflow-wrap: anywhere;
+}
+.folio-manuscript i {
+  flex: 1;
+  opacity: 0.45;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 39%,
+    65% 39%,
+    65% 43%,
+    100% 43%,
+    100% 92%,
+    69% 92%,
+    69% 100%,
+    0 100%
   );
 }
-.selection,
-.side-segment,
-.mark {
+.folio-no {
   position: absolute;
-  inset-block: 0;
+  bottom: 4%;
+  left: 6%;
+  color: #f7f7f7;
+  font: 0.6rem var(--press-mono);
 }
-.selection,
-.side-segment {
-  background: color-mix(in srgb, var(--tone) 70%, var(--surface));
+.page-probe {
+  z-index: 2;
+  mix-blend-mode: difference;
+  position: absolute;
+  left: -0.6rem;
+  right: -0.6rem;
+  height: 1px;
+  background: var(--hairline);
+  box-shadow: 0 0 0 1px #5e5e5e33;
 }
-.side-segment {
-  left: 0;
-  border-radius: 4px;
+.page-probe::before,
+.page-probe::after {
+  content: '';
+  position: absolute;
+  inset: -3px auto auto 0;
+  border: 4px solid transparent;
+  border-left-color: var(--hairline);
 }
-.side-segment.empty {
-  opacity: 0.17;
+.page-probe::after {
+  left: auto;
+  right: 0;
+  rotate: 180deg;
 }
-.mark {
-  border-left: 1px solid var(--surface);
-}
-.sheets {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.6rem;
-  align-items: start;
-  padding: 0.3rem 1.6rem 1.25rem;
-}
-.sheet-example {
-  display: grid;
-  justify-items: center;
-  gap: 0.12rem;
-  padding: 0.7rem 0 0.4rem;
-  color: var(--fig-muted);
-  border: 0;
-  background: none;
-}
-.sheet {
-  display: grid;
-  grid-template-columns: 30% 1fr;
-  aspect-ratio: 210/297;
-  width: min(76%, 7.5rem);
-  background: light-dark(#fff, #22242a);
-  border: 1px solid var(--rule);
-  box-shadow: 0 2px 6px #0001;
-  margin-bottom: 0.6rem;
-  transition:
-    transform 0.24s,
-    box-shadow 0.24s,
-    border-color 0.24s;
-}
-.sheet-example.current .sheet {
-  transform: translateY(-4px);
-  border-color: var(--blue);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--blue) 16%, transparent);
-}
-.sheet-example.current strong {
-  color: var(--blue);
-}
-.sheet-example strong {
-  font-size: 0.84rem;
-  font-weight: 550;
-}
-.sheet-example small {
-  font:
-    0.72rem/1.4 'DM Mono',
-    monospace;
-}
-.side-ink,
-.main-ink {
-  padding: 12% 11%;
-}
-.side-ink {
-  color: var(--teal);
-  background: color-mix(in srgb, var(--teal) 16%, var(--surface));
-}
-.main-ink {
-  color: var(--blue);
-}
-.sheet i {
+.local-reading {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  gap: 0.6rem;
+  color: var(--plate-soft);
 }
-.sheet i span {
-  height: 2px;
+.local-reading b {
+  color: var(--hairline);
+}
+.page-register {
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 1rem clamp(1rem, 4vw, 2.6rem);
+}
+.page-register button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.5rem;
+  text-align: start;
+  align-items: baseline;
+  color: var(--type);
+  padding: 0.7rem 0.2rem;
+  border-block-end: 1px solid #31313136;
+  background: transparent;
+}
+.page-register button.current {
+  background: #262626;
+  color: #fff;
+  border-color: #262626;
+}
+.page-register button {
+  padding-inline: 0.6rem;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.register-label {
+  font-size: 0.77rem;
+}
+.page-register b {
+  font: normal clamp(1.5rem, 3.6vw, 2.4rem)/1.1 var(--press-serif);
+  grid-column: 1;
+  grid-row: 2;
+}
+.page-register b i {
+  font-style: normal;
+  margin-inline: 0.08em;
+}
+.page-register .current::after {
+  content: '↙';
+  font-size: 1.4rem;
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+}
+.register-excerpt {
+  font-size: 0.72rem;
+  grid-column: 1/-1;
+}
+.source-strip {
+  display: grid;
+  grid-template-columns: minmax(6rem, 20%) auto minmax(0, 1fr);
+  align-items: center;
+  padding: 1.3rem 1.8rem 1.1rem;
+  gap: 1.1rem;
+  grid-column: 1/-1;
+  background: light-dark(#e2e2e2, #2d2d2d);
+  color: light-dark(#383838, #e3e3e3);
+}
+.source-heading {
+  display: grid;
+  gap: 0.2rem;
+}
+.source-heading b {
+  font: normal 1.35rem var(--press-mono);
+}
+.source-heading b span {
+  font-size: 0.75rem;
+}
+.source-ruler {
+  position: relative;
+  min-height: 3.5rem;
+  display: grid;
+  align-content: end;
+  gap: 3px;
+  cursor: ew-resize;
+}
+.source-ruler:has(:focus-visible) .blade::before {
+  scale: 1.4;
+}
+.scale-grads {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.65rem;
+  border-bottom: 1px solid currentColor;
+  background: repeating-linear-gradient(
+      90deg,
+      currentColor 0 1px,
+      transparent 1px 4%
+    )
+    left bottom / 100% 4px no-repeat;
+}
+.lane-key {
+  display: grid;
+  align-self: end;
+  gap: 3px;
+  text-align: end;
+  font-size: 0.62rem;
+  line-height: 0.62rem;
+}
+.scale-grads b {
+  white-space: nowrap;
+  position: absolute;
+  top: -0.1rem;
+  transform: translateX(-50%);
+  font: 0.67rem var(--press-mono);
+}
+.scale-grads b:first-child {
+  transform: none;
+}
+.scale-grads b:last-child {
+  transform: translateX(-100%);
+}
+.source-lane {
+  position: relative;
+  display: block;
+  height: 0.62rem;
+  background: #92929237;
+}
+.source-lane i {
+  position: absolute;
+  height: 100%;
+  background: light-dark(var(--key-ink), #c1c1c1);
+}
+.source-ruler:not(.sliding) :is(.main-run i, .blade) {
+  transition:
+    left 0.5s ease,
+    width 0.5s ease;
+}
+.side-run i {
+  background: light-dark(#555555, #a9a9a9);
+}
+.blade {
+  position: absolute;
+  left: var(--x);
+  top: 1.25rem;
+  bottom: -3px;
+  width: 2px;
   background: currentColor;
-  opacity: 0.55;
+  transform: translateX(-50%);
 }
-.sheet i span:nth-child(3n) {
-  width: 68%;
-}
-.sheet i span:nth-child(4n + 1) {
-  width: 90%;
+.blade::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  border-inline: 5px solid transparent;
+  border-top: 6px solid currentColor;
 }
 @media (max-width: 540px) {
-  .sheets {
-    padding: 0.5rem 0.8rem 1rem;
+  .slice-stage {
+    padding: 1.6rem 0.95rem 0.8rem;
+    gap: 1.1rem;
   }
-  .sheet {
-    width: 86%;
+  .slice-bench {
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
   }
-  .source-scale {
-    padding: 1.15rem 1rem 0.5rem;
+  .folio-proof {
+    width: min(90%, 9rem);
+  }
+
+  .folio-manuscript b {
+    font-size: 0.84rem;
+  }
+  .folio-side strong,
+  .folio-manuscript span {
+    font-size: 0.55rem;
+  }
+  .folio-side span {
+    font-size: 0.51rem;
+  }
+  .page-register {
+    padding: 0.65rem 0.65rem;
+  }
+  .page-register button {
+    padding: 0.52rem 0;
+  }
+  .page-register b {
+    font-size: 1.38rem;
+  }
+  .register-excerpt {
+    font-size: 0.66rem;
+  }
+  .register-label,
+  .local-reading {
+    font-size: 0.65rem;
+  }
+  .local-reading {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.1rem 0.4rem;
+  }
+  .source-strip {
+    padding: 1.05rem 0.85rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  .source-heading {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .source-heading b {
+    font-size: 1rem;
   }
 }
-.cut-desk {
-  border-block: 1px solid var(--rule);
-  display: grid;
-  grid-template-columns: 1fr 1.35fr;
-  align-items: stretch;
-}
-.source-scale {
-  margin: 0;
-  padding: 1.4rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  --fig-muted: #c9c9c9;
-  --teal: #eee;
-  --blue: #eee;
-  --surface: #252525;
-  --paper: #222;
-  --rule: #707070;
-  --fig-ink: white;
-  color: white;
-  background: #222;
-}
-.cut-coordinate {
-  margin-top: 1.2rem;
-}
-.cut-coordinate b {
-  font-size: 1.5rem;
-  font-variant-numeric: tabular-nums;
-}
-.sheets {
-  align-items: center;
-  padding: 1.4rem 0.75rem;
-  background: var(--surface);
-  gap: 0.15rem;
-}
-.sheet {
-  background: white;
-  box-shadow: 3px 4px 0 #8883;
-}
-.sheet .main-ink {
-  color: #444;
-}
-.sheet .side-ink {
-  color: white;
-  background: #363636;
-}
-.sheet-example.current .sheet {
-  outline: 2px solid var(--fig-ink);
-  outline-offset: 3px;
-}
-@media (max-width: 640px) {
-  .cut-desk {
+@media (max-width: 410px) {
+  .slice-bench {
     grid-template-columns: 1fr;
   }
-  .source-scale {
-    padding: 1rem;
+  .slice-stage {
+    padding: 1.55rem 1rem 0.85rem;
   }
-  .cut-coordinate {
-    margin-top: 0.4rem;
+  .folio-proof {
+    width: min(100%, 12.25rem);
   }
-  .sheets {
-    padding: 0.6rem;
+  .folio-manuscript b {
+    font-size: 0.93rem;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: auto;
   }
-  .sheet {
-    width: min(68%, 5.4rem);
+  .page-register {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0 0.5rem;
+  }
+  .page-register button {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    border-block-end: 2px solid transparent;
+    padding: 0.65rem 0.25rem;
+    position: relative;
+  }
+  .page-register .current {
+    border-color: var(--key-ink);
+  }
+  .page-register .current::after {
+    content: none;
+  }
+  .page-register b {
+    font-size: 1.2rem;
+    white-space: nowrap;
+  }
+  .register-excerpt {
+    display: none;
   }
 }
 </style>

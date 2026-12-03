@@ -34,3 +34,19 @@ export async function checkCursorAlignment() {
       throw new Error(`Cursor at ${id}: label edge is ${offset}px off center`)
   }
 }
+
+// 游标到达右端时，其定位轨道也应留在图内。
+export async function checkCursorWidth() {
+  const plot = document.querySelector<HTMLElement>('.recovery')!
+
+  plot.querySelectorAll<HTMLButtonElement>('.trace button')[2].click()
+  await new Promise(requestAnimationFrame)
+  await new Promise(requestAnimationFrame)
+  await Promise.all(
+    plot
+      .getAnimations({ subtree: true })
+      .map((a) => a.finished.catch(() => {})),
+  )
+  if (plot.scrollWidth > plot.clientWidth + 1)
+    throw new Error('The applied cursor enlarges the recovery figure')
+}

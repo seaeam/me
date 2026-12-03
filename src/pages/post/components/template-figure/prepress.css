@@ -1,0 +1,74 @@
+/* Registration marks sit outside the finished trim size. */
+.press-table {
+  --plate: #252525;
+  --plate-text: #eeeeee;
+  --plate-soft: #cbcbcb;
+  --sheet: light-dark(#fafafa, #e4e4e4);
+  --type: #191919;
+  --key-ink: #202020;
+  --hairline: #fff;
+  --press-mono: 'DM Mono', ui-monospace, monospace;
+  --press-serif: 'Iowan Old Style', 'Songti SC', Georgia, serif;
+  color: var(--type);
+  font-variant-numeric: tabular-nums;
+}
+
+.press-mat {
+  background-color: var(--plate);
+  background-image:
+    linear-gradient(90deg, #ffffff08 1px, transparent 1px),
+    linear-gradient(#ffffff08 1px, transparent 1px);
+  background-size: 1.25rem 1.25rem;
+  color: var(--plate-text);
+}
+
+.press-proof {
+  position: relative;
+  background-color: var(--sheet);
+  color: var(--type);
+  box-shadow:
+    3px 4px 0 #1b1b1b43,
+    7px 10px 16px #1b1b1b33;
+}
+.press-proof::after {
+  --mark: #d0d0d0bd;
+  content: '';
+  position: absolute;
+  inset: -9px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--mark) 0 0) left top 8px / 6px 1px,
+    linear-gradient(var(--mark) 0 0) left 8px top / 1px 6px,
+    linear-gradient(var(--mark) 0 0) right top 8px / 6px 1px,
+    linear-gradient(var(--mark) 0 0) right 8px top / 1px 6px,
+    linear-gradient(var(--mark) 0 0) left bottom 8px / 6px 1px,
+    linear-gradient(var(--mark) 0 0) left 8px bottom / 1px 6px,
+    linear-gradient(var(--mark) 0 0) right bottom 8px / 6px 1px,
+    linear-gradient(var(--mark) 0 0) right 8px bottom / 1px 6px;
+  background-repeat: no-repeat;
+}
+.press-caps {
+  font: 500 0.71rem/1.35 var(--press-mono);
+  letter-spacing: 0.045em;
+}
+.press-table code {
+  font-family: var(--press-mono);
+}
+.press-table .press-lines {
+  display: block;
+  background: repeating-linear-gradient(
+    to bottom,
+    currentColor 0 1px,
+    transparent 1px 5px
+  );
+}
+@keyframes press-register {
+  from {
+    transform: translate(6px, 4px) rotate(1deg);
+    opacity: 0.5;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}

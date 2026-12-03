@@ -1,7 +1,8 @@
 // @unocss-include
-import type { ArchitectureMap } from './map-types'
+import type { RouteAtlas } from './map-types'
 
-export const templateMap: ArchitectureMap = {
+export const templateMap: RouteAtlas = {
+  plate: 'register',
   title: {
     zh: '声明式模板如何生成简历',
     en: 'How a template renders a résumé',
@@ -15,6 +16,9 @@ export const templateMap: ArchitectureMap = {
       nodes: [
         {
           title: { zh: '已发布资源', en: 'Published resources' },
+          point: [150, 73],
+          tag: 'catalog',
+          proof: 'catalog',
           icon: 'i-ph-database',
           tone: 'teal',
           fields: [
@@ -30,6 +34,9 @@ export const templateMap: ArchitectureMap = {
         },
         {
           title: { zh: '简历正文', en: 'Résumé content' },
+          point: [424, 85],
+          tag: 'SQL',
+          proof: 'document',
           icon: 'i-ph-identification-card',
           tone: 'blue',
           fields: [
@@ -51,6 +58,9 @@ export const templateMap: ArchitectureMap = {
       nodes: [
         {
           title: { zh: '读取与校验', en: 'Load and validate' },
+          point: [98, 179],
+          tag: 'schema',
+          proof: 'schema',
           icon: 'i-ph-shield-check',
           tone: 'teal',
           fields: ['navy-sidebar@1'],
@@ -61,6 +71,9 @@ export const templateMap: ArchitectureMap = {
         },
         {
           title: { zh: '字段映射', en: 'Field projection' },
+          point: [464, 190],
+          tag: 'item.title',
+          proof: 'projection',
           icon: 'i-ph-tree-structure',
           tone: 'blue',
           fields: ['p1 · projectName'],
@@ -79,6 +92,9 @@ export const templateMap: ArchitectureMap = {
       nodes: [
         {
           title: 'DeclarativeRenderer',
+          point: [294, 264],
+          tag: 'renderer',
+          proof: 'renderer',
           icon: 'i-ph-brackets-curly',
           tone: 'purple',
           fields: [
@@ -105,6 +121,9 @@ export const templateMap: ArchitectureMap = {
       nodes: [
         {
           title: { zh: '编辑预览', en: 'Editor preview' },
+          point: [108, 392],
+          tag: 'preview',
+          proof: 'preview',
           icon: 'i-ph-layout',
           tone: 'green',
           fields: [{ zh: '当前正文', en: 'Live content' }],
@@ -115,6 +134,9 @@ export const templateMap: ArchitectureMap = {
         },
         {
           title: { zh: '分页与打印', en: 'Pagination and print' },
+          point: [295, 426],
+          tag: 'print',
+          proof: 'print',
           icon: 'i-ph-printer',
           tone: 'green',
           fields: [{ zh: '每栏断点', en: 'Column breaks' }],
@@ -125,6 +147,9 @@ export const templateMap: ArchitectureMap = {
         },
         {
           title: { zh: '历史与分享', en: 'History and sharing' },
+          point: [488, 394],
+          tag: 'snapshot',
+          proof: 'snapshot',
           icon: 'i-ph-clock-counter-clockwise',
           tone: 'green',
           fields: [{ zh: '各自的快照', en: 'Saved snapshots' }],

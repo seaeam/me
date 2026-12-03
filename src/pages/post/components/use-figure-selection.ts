@@ -5,11 +5,14 @@ export function useFigureSelection(initial: number | null = null) {
   const hovered = ref<number | null>(null)
   const focused = ref<number | null>(null)
 
+  let touchTarget: number | null = null
+
   const active = computed(
     () => hovered.value ?? focused.value ?? selected.value,
   )
 
-  function pin(index: number) {
+  function pin(index: number | null) {
+    touchTarget = null
     hovered.value = null
     focused.value = null
     selected.value = index
@@ -17,6 +20,15 @@ export function useFigureSelection(initial: number | null = null) {
 
   function controls(index: number) {
     return {
+      pointerdown(event: PointerEvent) {
+        touchTarget =
+          event.pointerType === 'touch' || event.pointerType === 'pen'
+            ? index
+            : null
+      },
+      pointercancel() {
+        touchTarget = null
+      },
       pointerenter(event: PointerEvent) {
         // WebKit can synthesize mouse entry while a touch scroll moves a node.
         if (
@@ -32,16 +44,16 @@ export function useFigureSelection(initial: number | null = null) {
       },
       focus() {
         hovered.value = null
-        focused.value = index
+        // Touch focus may precede click. A preview here can move its own hit target.
+        if (touchTarget !== index) focused.value = index
+
+        touchTarget = null
       },
       blur() {
         focused.value = null
       },
       click() {
-        hovered.value = null
-        focused.value = null
-        selected.value =
-          initial === null && selected.value === index ? null : index
+        pin(initial === null && selected.value === index ? null : index)
       },
     }
   }

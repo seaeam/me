@@ -429,22 +429,18 @@ it('富文本演示区分远端收到加粗与 HTML 镜像写入，并可重放'
   expect(bold()).toBe(0)
 })
 
-it('发起人恢复会话时优先从在线成员恢复，无人时用已有 HTML 填空片段', async () => {
+it('协同文章在同一张图中显示两种重连结果，可一次重播', async () => {
   const { page } = render({ ...post, sections: [{ figure: 'rejoin-session' }] })
   const figure = page.get('figure')
-  const options = figure.findAll('button')
+  const [online, alone] = figure.findAll('output')
 
-  expect(figure.get('output').text()).toBe('Y.Doc')
-  expect(figure.get('samp strong').text()).toBe('换班审批')
-  await options[1].trigger('click')
-  expect(figure.get('output').text()).toBe('HTML')
-  expect(figure.get('samp').text()).toBe('换班审批')
-  expect(figure.find('samp strong').exists()).toBe(false)
-  expect(figure.get('[aria-live]').text()).toContain('空')
-  await options[0].trigger('click')
-  expect(figure.get('output').text()).toBe('Y.Doc')
-  expect(figure.get('samp strong').text()).toBe('换班审批')
-  expect(options[0].attributes('aria-pressed')).toBe('true')
+  expect(online.get('strong').text()).toBe('换班审批')
+  expect(alone.text()).toBe(online.text())
+  expect(alone.find('strong').exists()).toBe(false)
+  await figure.get('button').trigger('click')
+  expect(online.text()).toBe('')
+  expect(alone.text()).toBe('')
+  page.unmount()
 })
 
 it('触屏点击五幅图的按钮时隐藏系统高亮，图注和正文仍可选取', () => {
@@ -681,20 +677,19 @@ it.each([
   },
 )
 
-it('正文中的评论架构图解释版本与选区怎样汇合成线程', async () => {
+it('读者可直接在正文中改写引文，观察同一版本的讨论', async () => {
   const { page } = render({
     ...post,
     sections: [{ figure: 'comment-architecture' }],
   })
 
   const figure = page.get('figure')
+  const action = figure.get('button')
 
-  const thread = figure
-    .findAll('button')
-    .find((node) => node.text().includes('版本内的线程'))
-
-  expect(thread).toBeDefined()
-  await thread!.trigger('click')
-  expect(figure.get('[aria-live]').text()).toContain('scopeId')
-  expect(figure.findAll('[data-highlighted="true"]')).toHaveLength(4)
+  expect(action.text()).toBe('加上“结算页”')
+  await action.trigger('click')
+  expect(figure.get('mark').text()).toBe('首屏耗时')
+  await action.trigger('click')
+  expect(figure.find('mark').exists()).toBe(false)
+  expect(figure.get('aside blockquote').text()).toContain('计时到首屏内容出现')
 })

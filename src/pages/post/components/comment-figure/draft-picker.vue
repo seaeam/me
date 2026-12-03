@@ -110,124 +110,116 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOutside))
       @click="open ? (open = false) : show()"
       @blur="open = false"
       @keydown="onKey">
-      <i class="i-ph-stack" aria-hidden="true" />
       <span>{{ current }}</span>
       <i class="i-ph-caret-down caret" aria-hidden="true" />
     </button>
-    <ul
-      v-show="open"
-      :id="listId"
-      class="choices"
-      role="listbox"
-      :aria-label="label">
-      <li
-        v-for="(option, i) in options"
-        :id="listId + '-' + i"
-        :key="i"
-        role="option"
-        :aria-selected="i === selected"
-        :class="{ active: i === active }"
-        @pointermove="active = i"
-        @mousedown.prevent
-        @click="choose(i)">
-        <span>{{ option }}</span>
-        <i v-if="i === selected" class="i-ph-check" aria-hidden="true" />
-      </li>
-    </ul>
+    <Transition name="unfold">
+      <ul
+        v-show="open"
+        :aria-hidden="!open"
+        :inert="open ? undefined : true"
+        :id="listId"
+        class="choices"
+        role="listbox"
+        :aria-label="label">
+        <li
+          v-for="(option, i) in options"
+          :id="listId + '-' + i"
+          :key="i"
+          role="option"
+          :aria-selected="i === selected"
+          :class="{ active: i === active }"
+          @pointermove="active = i"
+          @mousedown.prevent
+          @click="choose(i)">
+          <span>{{ option }}</span>
+          <i v-if="i === selected" class="i-ph-check" aria-hidden="true" />
+        </li>
+      </ul>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
 .draft-picker {
   position: relative;
-  width: fit-content;
-  max-width: 100%;
-  font-size: 0.84rem;
+  min-width: 0;
+  font-size: 0.86rem;
 }
 .trigger,
 .choices li {
-  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  color: var(--fig-ink);
+  gap: 0.45rem;
+  color: var(--proof-text);
 }
 .trigger {
   max-width: 100%;
-  min-width: 8rem;
-  min-height: 2.15rem;
-  padding: 0.35rem 0.65rem;
-  border: 1px solid var(--rule);
-  border-radius: 0.45rem;
-  background: var(--paper);
+  min-height: 44px;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  background: transparent;
   text-align: start;
   font-size: inherit;
-  transition:
-    border-color 0.16s,
-    background-color 0.16s;
 }
-.trigger > i {
-  flex: none;
-  color: var(--pen);
+.trigger > span {
+  line-height: 1.35;
 }
 .caret {
-  margin-inline-start: auto;
-  transition: transform 0.16s ease-out;
+  flex: none;
+  transition: transform 160ms;
 }
 .trigger[aria-expanded='true'] .caret {
   transform: rotate(180deg);
 }
 .trigger:hover,
-.trigger[aria-expanded='true'] {
-  border-color: color-mix(in srgb, var(--pen) 50%, var(--rule));
-  background: color-mix(in srgb, var(--pen) 4%, var(--paper));
+.trigger[aria-expanded='true'],
+.choices li.active {
+  background: var(--proof-tint);
 }
 .choices {
   z-index: 5;
   position: absolute;
-  inset: calc(100% + 0.3rem) auto auto 0;
-  box-sizing: border-box;
+  inset: calc(100% + 2px) auto auto 0;
   width: max-content;
-  min-width: max(100%, 12rem);
-  max-width: calc(100vw - 4.5rem);
+  min-width: 100%;
+  max-width: min(16rem, 70vw);
   margin: 0;
   padding: 0.25rem;
+  border: 1px solid var(--proof-rule);
+  background: var(--proof-white);
   list-style: none;
-  border: 1px solid var(--rule);
-  border-radius: 0.55rem;
-  background: var(--paper);
-  box-shadow: 0 0.35rem 1.15rem light-dark(#00000012, #0006);
-  animation: draft-open 0.14s ease-out;
+  box-shadow: 0.2rem 0.25rem 0
+    color-mix(in srgb, var(--proof-text) 10%, transparent);
 }
-@keyframes draft-open {
-  from {
-    transform: translateY(-3px);
-  }
-  to {
-    transform: none;
-  }
+.unfold-enter-active,
+.unfold-leave-active {
+  transition:
+    opacity 140ms ease-out,
+    transform 190ms cubic-bezier(0.2, 0.7, 0.25, 1),
+    clip-path 190ms ease-out;
+}
+.unfold-enter-from,
+.unfold-leave-to {
+  opacity: 0;
+  transform: translateY(-0.28rem);
+  clip-path: inset(0 0 22%);
+}
+.unfold-enter-to,
+.unfold-leave-from {
+  clip-path: inset(-0.35rem);
 }
 .choices li {
   justify-content: space-between;
-  min-height: 2.15rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 0.3rem;
+  min-height: 44px;
+  padding: 0.35rem 0.55rem;
+  line-height: 1.4;
   cursor: pointer;
 }
-.choices li.active {
-  background: color-mix(in srgb, var(--pen) 8%, var(--paper));
-}
 .choices li[aria-selected='true'] {
-  color: var(--pen);
-  font-weight: 550;
+  color: var(--proof-ink);
 }
 .choices li i {
   flex: none;
-}
-@media (max-width: 620px) {
-  .trigger,
-  .choices li {
-    min-height: 44px;
-  }
 }
 </style>

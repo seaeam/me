@@ -66,10 +66,33 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.post-figure button:focus-visible {
+.post-figure:not(.article-chart) button:focus-visible {
   outline: 2px solid var(--tone);
   outline-offset: 2px;
   border-radius: 0.5rem;
+}
+/* Focus stays on the moving mark or the control's own lettering. */
+.article-chart {
+  -webkit-tap-highlight-color: transparent;
+}
+.article-chart :is(button, summary, input, [tabindex]):focus-visible {
+  outline: none;
+}
+.article-chart :is(button, summary, [role='option']):focus-visible {
+  text-decoration: underline double;
+  text-underline-offset: 0.22em;
+}
+.article-chart :is(button, summary):focus-visible > i {
+  transform: scale(1.2);
+}
+.article-chart input[type='text']:focus-visible {
+  box-shadow: inset 0 -2px currentColor;
+}
+.article-chart .figure-range input:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.28);
+}
+.article-chart .figure-range input:focus-visible::-moz-range-thumb {
+  transform: scale(1.28);
 }
 .post-figure .fig-detail {
   border-top: 1px solid var(--rule);

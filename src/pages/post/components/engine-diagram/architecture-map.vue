@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
-import { focusRouteNode, useFigureSelection } from '../use-figure-selection'
-import type { ArchitectureMap, LocalizedText, MapNode } from './map-types'
+import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
+import { useFigureSelection } from '../use-figure-selection'
+import TemplateSpecimen from './template-specimen.vue'
+import SyncReceipts from './sync-receipts.vue'
+import { linkTravelMs, traceEdit } from './trace-edit'
+import type { AtlasNode, LocalizedText, RouteAtlas } from './map-types'
+import './route-atlas.css'
 
-const props = defineProps<{ map: ArchitectureMap; locale: 'zh' | 'en' }>()
+const props = defineProps<{ map: RouteAtlas; locale: 'zh' | 'en' }>()
 const board = ref<HTMLElement>()
+const indexList = ref<HTMLDetailsElement>()
+const duplex = computed(() => props.map.plate === 'duplex')
 const arrowId = useId()
 const { active, selected, controls, pin } = useFigureSelection()
 const nodes = computed(() => props.map.rows.flatMap((row) => row.nodes))
@@ -17,381 +23,421 @@ function local(text: LocalizedText) {
   return typeof text === 'string' ? text : text[props.locale]
 }
 
-function connectorPath(start: number, end: number) {
-  if (start === end) return `M${start} 0 V42`
+function position(node: AtlasNode) {
+  if (!node.point) return
 
-  const bend = Math.sign(end - start) * Math.min(9, Math.abs(end - start) / 2)
-
-  return [
-    `M${start} 0 V13`,
-    `Q${start} 22 ${start + bend} 22`,
-    `H${end - bend}`,
-    `Q${end} 22 ${end} 31 V42`,
-  ].join(' ')
+  return { left: node.point[0] / 6 + '%', top: node.point[1] / 5 + '%' }
 }
 
-const bands = computed(() =>
-  props.map.rows.map(({ nodes, links }, row) => {
-    const next = props.map.rows[row + 1]
+const wires = computed(() =>
+  props.map.rows.flatMap((row, level) =>
+    (row.links ?? []).map((link) => ({
+      ...link,
+      key: `${level}-${link.from}-${link.to}`,
+      source: row.nodes[link.from],
+      target: props.map.rows[level + 1].nodes[link.to],
+      level,
+    })),
+  ),
+)
 
-    const wires = (links ?? []).map(
-      ({ from, to, outlet = 0, inlet = 0, label }) => {
-        const source = nodes[from]
-        const target = next.nodes[to]
-        const start = (600 * (from + 0.5 + outlet)) / nodes.length
-        const end = (600 * (to + 0.5 + inlet)) / next.nodes.length
+const segments = computed(() =>
+  wires.value.flatMap((wire) => {
+    const start = wire.source.point
+    const end = wire.target.point
 
-        return {
-          source,
-          target,
-          label,
-          endPercent: end / 6,
-          middle: (start + end) / 12,
-          line: connectorPath(start, end),
-        }
-      },
-    )
+    if (!start || !end) return []
 
-    return { nodes, wires }
+    const horizontal = duplex.value
+    const x = start[0] + (horizontal ? 0 : (wire.outlet ?? 0) * 58)
+    const y = start[1] + (horizontal ? 0 : 18)
+    const endX = end[0] + (horizontal ? 0 : (wire.inlet ?? 0) * 58)
+    const endY = end[1]
+    const midX = (x + endX) / 2
+    const midY = (y + endY) / 2
+
+    const path = horizontal
+      ? `M${x} ${y} H${x + 22} C${midX} ${y} ${midX} ${endY} ${endX - 30} ${endY} H${endX}`
+      : `M${x} ${y} C${x} ${midY + 5} ${endX} ${midY - 5} ${endX} ${endY - 34} V${endY}`
+
+    return [{ wire, path, endX, endY, midX, midY }]
   }),
 )
 
-const ports = computed(() =>
-  bands.value.flatMap((band) =>
-    band.wires.flatMap((wire) => {
-      if (wire.target === current.value)
-        return [
-          {
-            node: wire.source,
-            direction: props.locale === 'zh' ? '输入' : 'Input',
-            incoming: true,
-          },
-        ]
-      if (wire.source === current.value)
-        return [
-          {
-            node: wire.target,
-            direction: props.locale === 'zh' ? '输出' : 'Output',
-            incoming: false,
-          },
-        ]
+const previous = shallowRef<AtlasNode | null>(null)
 
-      return []
-    }),
-  ),
+watch(current, (_, before) => {
+  previous.value = before
+})
+
+const crossing = computed(() => {
+  if (!current.value || !previous.value) return null
+
+  const from = previous.value
+  const to = current.value
+
+  const wire = wires.value.find(
+    ({ source, target }) =>
+      (source === from && target === to) || (source === to && target === from),
+  )
+
+  return wire ? { from, to, wire, reverse: wire.source === to } : null
+})
+
+const ports = computed(() =>
+  wires.value.flatMap((wire) => {
+    if (wire.target === current.value)
+      return [{ node: wire.source, incoming: true }]
+    if (wire.source === current.value)
+      return [{ node: wire.target, incoming: false }]
+
+    return []
+  }),
 )
 
 const neighbors = computed(() => new Set(ports.value.map((port) => port.node)))
 
-function follow(node: MapNode, event: MouseEvent) {
+function lit(source: AtlasNode, target: AtlasNode) {
+  return current.value === source || current.value === target
+}
+
+function follow(node: AtlasNode, event: MouseEvent) {
   const index = nodes.value.indexOf(node)
 
   pin(index)
-  focusRouteNode(event, board.value, index)
+  if (indexList.value) indexList.value.open = false
+  if (!event.detail) focusStation(index)
 }
 
-function lit(source: MapNode, target: MapNode) {
-  return current.value === source || current.value === target
+async function showIndex(event: MouseEvent) {
+  const index = active.value
+
+  pin(null)
+  if (indexList.value) indexList.value.open = true
+  if (index === null) return
+
+  await nextTick()
+  if (!event.detail) indexList.value?.querySelectorAll('button')[index]?.focus()
+}
+
+function walk(event: KeyboardEvent, node: AtlasNode) {
+  const row = props.map.rows.find((row) => row.nodes.includes(node))!
+  const column = row.nodes.indexOf(node)
+  let target: AtlasNode | undefined
+
+  const keys = duplex.value
+    ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
+    : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+
+  switch (event.key) {
+    case keys[0]:
+      target = wires.value.find((wire) => wire.target === node)?.source
+      break
+    case keys[1]:
+      target = wires.value.find((wire) => wire.source === node)?.target
+      break
+    case keys[2]:
+      target = row.nodes[column - 1]
+      break
+    case keys[3]:
+      target = row.nodes[column + 1]
+      break
+    default:
+      return
+  }
+
+  event.preventDefault()
+  if (!target) return
+
+  const index = nodes.value.indexOf(target)
+
+  pin(index)
+  focusStation(index)
+}
+
+function indexLabel(node: AtlasNode) {
+  const title = local(node.title)
+
+  if (props.map.rows[0].nodes.includes(node))
+    return props.locale === 'zh'
+      ? '从' + title + '开始追踪'
+      : 'Trace from ' + title
+
+  return props.locale === 'zh' ? '定位到' + title : 'Locate ' + title
+}
+
+function direction(incoming: boolean) {
+  if (incoming) return props.locale === 'zh' ? '输入' : 'Input'
+
+  return props.locale === 'zh' ? '输出' : 'Output'
+}
+
+function focusStation(index: number) {
+  board.value
+    ?.querySelector<HTMLButtonElement>(`[data-node-index="${index}"]`)
+    ?.focus({ preventScroll: true })
+}
+
+const outputStart = computed(() => nodes.value.length - 3)
+
+const proofMode = computed(() => {
+  const output = [active.value, selected.value].find(
+    (index) => index !== null && index >= outputStart.value,
+  )
+
+  return output == null ? 0 : output - outputStart.value
+})
+
+const preferredInput = ref(0)
+
+watch(
+  selected,
+  (index) => {
+    if (duplex.value && (index === 0 || index === 1))
+      preferredInput.value = index
+  },
+  { flush: 'sync' },
+)
+
+const trace = computed(() =>
+  duplex.value && current.value
+    ? traceEdit(
+        wires.value,
+        props.map.rows[0].nodes,
+        current.value,
+        preferredInput.value,
+      )
+    : null,
+)
+
+const transmission = computed(() => trace.value?.route)
+
+const launching = computed(
+  () => duplex.value && (active.value === 0 || active.value === 1),
+)
+
+const receivers = computed(() =>
+  props.map.rows.at(-1)!.nodes.map((node) => ({
+    changed: trace.value?.after.has(node) ?? false,
+    delay: launching.value ? (trace.value?.arrival.get(node) ?? 0) : 0,
+  })),
+)
+
+const traceLabels = {
+  zh: ['追踪项目名修改', '追踪加粗修改'],
+  en: ['Trace the name edit', 'Trace the bold edit'],
+}
+
+function toggleTrace(index: number) {
+  pin(selected.value === index ? null : index)
 }
 </script>
 
 <template>
-  <div class="map-console">
-    <div ref="board" class="map" :class="{ inspecting: current }">
-      <template v-for="(band, row) in bands" :key="row">
-        <div
-          class="map-band"
-          :class="{ hub: band.nodes.length === 1 }"
-          :style="{ '--columns': band.nodes.length }">
-          <button
-            v-for="node in band.nodes"
-            :key="local(node.title)"
-            class="map-node"
-            :class="[
-              'tone-' + node.tone,
-              { current: node === current, neighbor: neighbors.has(node) },
-            ]"
-            type="button"
-            :aria-pressed="selected === nodes.indexOf(node)"
-            v-on="controls(nodes.indexOf(node))">
-            <span class="node-heading">
-              <i :class="node.icon" aria-hidden="true" />
-              <strong>{{ local(node.title) }}</strong>
-            </span>
-            <span class="node-fields">
-              <span v-for="field in node.fields" :key="local(field)">
-                <b v-if="field === node.emphasis">{{ local(field) }}</b>
-                <template v-else>{{ local(field) }}</template>
-              </span>
-            </span>
-          </button>
+  <div class="route-atlas" :data-plate="map.plate">
+    <div ref="board" class="atlas-scene">
+      <TemplateSpecimen
+        v-if="!duplex"
+        :locale="locale"
+        :mode="proofMode"
+        :node="current ?? undefined"
+        @inspect="pin(outputStart + $event)" />
+      <div
+        v-else
+        class="signal-inputs"
+        role="group"
+        :aria-label="locale === 'zh' ? '追踪编辑' : 'Trace an edit'">
+        <span>{{ locale === 'zh' ? '追踪编辑' : 'Trace an edit' }}</span>
+        <button
+          v-for="(label, index) in traceLabels[locale]"
+          :key="label"
+          type="button"
+          :aria-label="label"
+          :aria-pressed="selected === index"
+          @click="toggleTrace(index)">
+          <i :class="nodes[index].icon" aria-hidden="true" />
+          {{
+            index === 0
+              ? locale === 'zh'
+                ? '加上“门店”'
+                : 'Add “Store”'
+              : locale === 'zh'
+                ? '加粗文字'
+                : 'Bold text'
+          }}
+        </button>
+      </div>
+      <div class="atlas-print">
+        <div v-if="duplex" class="signal-columns" aria-hidden="true">
+          <span
+            v-for="part in locale === 'zh'
+              ? ['编辑', '文档', '分发', '结果']
+              : ['Edit', 'Document', 'Dispatch', 'Result']"
+            :key="part"
+            >{{ part }}</span
+          >
         </div>
-        <div v-if="band.wires.length" class="wire-band">
-          <svg role="group">
+        <div
+          class="atlas-board"
+          :class="{
+            inspecting: current,
+            tracing: transmission?.size,
+            launching,
+          }"
+          :style="{ '--flight': linkTravelMs + 'ms' }">
+          <svg
+            class="atlas-wires"
+            role="group"
+            :aria-label="locale === 'zh' ? '数据流向' : 'Data flow'">
             <defs>
-              <path :id="arrowId + '-' + row" d="M-3.5 -7 H3.5 L0 -1 Z" />
+              <path
+                :id="arrowId"
+                :d="duplex ? 'M-6 -3.5 V3.5 L0 0 Z' : 'M-3.5 -6 H3.5 L0 0 Z'" />
             </defs>
             <g
-              v-for="wire in band.wires"
-              :key="local(wire.source.title) + local(wire.target.title)"
-              :class="['tone-' + wire.source.tone, { mirror: wire.label }]"
+              v-for="{ wire, path, endX, endY } in segments"
+              :key="wire.key"
+              :class="{ mirror: wire.label }"
               :data-highlighted="lit(wire.source, wire.target)"
+              :data-transmitting="transmission?.has(wire) ?? false"
               role="img">
               <title>
                 {{ local(wire.source.title) }} → {{ local(wire.target.title)
                 }}{{ wire.label ? ' · ' + local(wire.label) : '' }}
               </title>
-              <svg viewBox="0 0 600 44" preserveAspectRatio="none">
-                <path :d="wire.line" class="wire-route" />
+              <svg viewBox="0 0 600 500" preserveAspectRatio="none">
+                <path class="atlas-line" :d="path" />
+                <path
+                  v-if="
+                    launching
+                      ? transmission?.has(wire)
+                      : crossing
+                        ? crossing.wire === wire
+                        : lit(wire.source, wire.target)
+                  "
+                  :key="selected + '/' + active"
+                  class="atlas-pulse"
+                  :style="{
+                    animationDelay: launching
+                      ? (transmission?.get(wire) ?? 0) + 'ms'
+                      : undefined,
+                  }"
+                  :class="{
+                    returning: !launching && crossing?.reverse,
+                  }"
+                  pathLength="100"
+                  :d="path" />
               </svg>
               <use
-                :href="'#' + arrowId + '-' + row"
-                :x="wire.endPercent + '%'"
-                y="100%"
+                class="atlas-arrow"
+                :href="'#' + arrowId"
+                :x="endX / 6 + '%'"
+                :y="endY / 5 + '%'"
                 fill="currentColor" />
             </g>
           </svg>
-          <template
-            v-for="wire in band.wires"
-            :key="local(wire.target.title) + local(wire.source.title)">
+          <template v-for="{ wire, midX, midY } in segments" :key="wire.key">
             <span
               v-if="wire.label"
-              class="wire-label"
-              :class="{ lit: lit(wire.source, wire.target) }"
-              :style="{ left: wire.middle + '%' }"
+              class="atlas-delay"
+              :style="{ left: midX / 6 + '%', top: midY / 5 + '%' }"
               >{{ local(wire.label) }}</span
             >
           </template>
+          <button
+            v-for="(node, index) in nodes"
+            :key="index"
+            class="map-node station"
+            type="button"
+            :data-node-index="index"
+            :aria-label="local(node.title)"
+            :class="{
+              current: current === node,
+              neighbor: neighbors.has(node),
+              renderer: node.tag === 'renderer',
+            }"
+            :style="position(node)"
+            :aria-pressed="index === selected"
+            @keydown="walk($event, node)"
+            v-on="controls(index)">
+            <span class="atlas-mark" aria-hidden="true"
+              ><i :class="node.icon"
+            /></span>
+            <span class="atlas-tag">{{ local(node.tag) }}</span>
+            <span class="atlas-sr"
+              >{{ local(node.title) }} ·
+              {{ node.fields.map(local).join(' · ') }}</span
+            >
+          </button>
         </div>
-      </template>
+      </div>
+      <SyncReceipts
+        v-if="duplex"
+        :locale="locale"
+        :origin="trace?.origin ?? null"
+        :preview="receivers[0]"
+        :form="receivers[1]"
+        :editor="receivers[2]" />
     </div>
-    <div
-      class="fig-detail map-detail"
-      :class="current && 'tone-' + current.tone"
-      aria-live="polite">
-      <div :key="active ?? 'overview'" class="fig-detail-body">
-        <i :class="current?.icon ?? 'i-ph-git-merge'" aria-hidden="true" />
-        <div>
-          <strong>{{
-            current ? local(current.title) : local(map.title)
-          }}</strong>
-          <p>{{ local(current?.detail ?? map.overview) }}</p>
-          <div v-if="current" class="ports">
-            <button
-              v-for="port in ports"
-              :key="local(port.node.title)"
-              type="button"
-              :aria-label="port.direction + ' · ' + local(port.node.title)"
-              @click="follow(port.node, $event)">
-              <i
-                :class="
-                  port.incoming ? 'i-ph-arrow-up-left' : 'i-ph-arrow-down-right'
-                "
-                aria-hidden="true" />{{ local(port.node.title) }}
-            </button>
-          </div>
-        </div>
+    <div class="atlas-note">
+      <div class="atlas-note-text" aria-live="polite" aria-atomic="true">
+        <strong
+          v-if="crossing"
+          class="atlas-itinerary"
+          :aria-label="locale === 'zh' ? '经过的节点' : 'Last connection'"
+          >{{ local(crossing.from.title) }} →
+          {{ local(crossing.to.title) }}</strong
+        >
+        <strong v-else>{{ local(current?.title ?? map.title) }}</strong>
+        <p :key="active ?? 'overview'">
+          {{ local(current?.detail ?? map.overview) }}
+        </p>
+      </div>
+      <div v-if="current" class="ports">
+        <button
+          v-for="port in ports"
+          :key="local(port.node.title)"
+          type="button"
+          :aria-label="
+            direction(port.incoming) + ' · ' + local(port.node.title)
+          "
+          @click="follow(port.node, $event)">
+          <i
+            :class="
+              port.incoming ? 'i-ph-arrow-up-left' : 'i-ph-arrow-down-right'
+            "
+            aria-hidden="true" />
+          {{ local(port.node.title) }}
+        </button>
+      </div>
+      <div class="atlas-directory">
+        <details v-show="!current" ref="indexList">
+          <summary>
+            {{ locale === 'zh' ? '节点索引' : 'Node index' }}
+            <i class="i-ph-caret-down" aria-hidden="true" />
+          </summary>
+          <ol class="starts">
+            <li v-for="(node, index) in nodes" :key="index">
+              <button
+                type="button"
+                :aria-label="indexLabel(node)"
+                @click="follow(node, $event)">
+                <i :class="node.icon" aria-hidden="true" />{{
+                  local(node.title)
+                }}
+              </button>
+            </li>
+          </ol>
+        </details>
+        <button
+          v-if="current"
+          type="button"
+          class="atlas-return"
+          :aria-label="locale === 'zh' ? '返回节点索引' : 'Back to node index'"
+          @click="showIndex">
+          {{ locale === 'zh' ? '返回节点索引' : 'Back to node index' }}
+        </button>
       </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.map-console {
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(12rem, 1fr);
-  border-block: 1px solid var(--rule);
-}
-.map {
-  --surface: #252525;
-  --rule: #555;
-  --fig-ink: white;
-  --tone: #ddd;
-  --post-lilac: #ddd;
-  --teal: #eee;
-  --blue: #eee;
-  --red: #eee;
-  --purple: #eee;
-  --green: #eee;
-  min-width: 0;
-  padding: 1.3rem 0.6rem;
-  background:
-    radial-gradient(#444 0.7px, transparent 0.9px) 0 0/12px 12px,
-    #202020;
-}
-.map-band {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-}
-.map-node {
-  position: relative;
-  display: grid;
-  justify-items: start;
-  align-content: center;
-  gap: 0.35rem;
-  min-width: 0;
-  margin: 0 0.3rem;
-  padding: 0.65rem 0.55rem;
-  min-height: 3.35rem;
-  text-align: left;
-  border: 1px solid #797979;
-  border-radius: 3px;
-  background: #2a2a2a;
-  color: #fff;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-.node-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  max-width: 100%;
-  line-height: 1.15;
-}
-.node-heading i {
-  flex-shrink: 0;
-}
-.node-heading strong {
-  font-size: 0.83rem;
-  overflow-wrap: anywhere;
-}
-.node-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.1rem 0.42rem;
-  font: 0.67rem/1.4 var(--mono);
-  color: #cacaca;
-  overflow-wrap: anywhere;
-}
-.hub .map-node {
-  margin-inline: 15%;
-  justify-items: center;
-}
-.hub .node-fields {
-  justify-content: center;
-}
-.wire-band {
-  position: relative;
-  height: 2.3rem;
-}
-.wire-band svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.wire-band g {
-  color: color-mix(in srgb, var(--tone) 65%, var(--rule));
-  transition:
-    opacity 0.2s,
-    color 0.2s;
-}
-.wire-route {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.wire-band .mirror,
-.wire-label {
-  --tone: var(--post-lilac);
-}
-.mirror .wire-route {
-  stroke-dasharray: 3 4;
-}
-.wire-label {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 0 0.38rem;
-  border-radius: 0.25rem;
-  background: var(--surface);
-  color: var(--tone);
-  font:
-    0.72rem/1.5 'DM Mono',
-    monospace;
-  white-space: nowrap;
-}
-.inspecting .map-node:not(.current, .neighbor) {
-  border-color: var(--rule);
-  background: var(--surface);
-}
-.inspecting .wire-band g:not([data-highlighted='true']) {
-  opacity: 0.42;
-}
-.wire-band g[data-highlighted='true'],
-.wire-label.lit {
-  color: var(--tone);
-}
-.wire-band g[data-highlighted='true'] .wire-route {
-  stroke-width: 1.9px;
-}
-.map-node.current {
-  border-color: white;
-  color: #111;
-  background: #fff;
-}
-.map-node.current .node-fields {
-  color: #444;
-}
-.map-detail {
-  border: 0 !important;
-  min-width: 0;
-  align-self: center;
-}
-.map-detail .fig-detail-body {
-  display: block;
-}
-.map-detail .fig-detail-body > i {
-  font-size: 1.5rem;
-  margin-bottom: 0.5rem;
-  border: 0;
-}
-.map-detail .fig-detail-body strong {
-  display: block;
-  font-size: 1.1rem;
-}
-.ports {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.8rem;
-}
-.ports button {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  border: 1px solid var(--rule);
-  color: var(--fig-ink);
-  font: 0.76rem/1.25 var(--mono);
-  padding: 0.35rem 0.5rem;
-}
-@media (max-width: 650px) {
-  .map-console {
-    display: block;
-  }
-  .map {
-    padding: 0.8rem 0.25rem;
-  }
-  .map-node {
-    margin-inline: 0.18rem;
-    padding: 0.45rem 0.35rem;
-  }
-  .node-heading {
-    flex-wrap: wrap;
-    gap: 0.2rem;
-  }
-  .node-heading strong {
-    font-size: 0.78rem;
-  }
-  .map-detail .fig-detail-body > i {
-    display: none;
-  }
-  .wire-band {
-    height: 1.65rem;
-  }
-}
-</style>
