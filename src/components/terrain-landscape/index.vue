@@ -201,6 +201,17 @@ onUnmounted(() => dispose?.())
 ) {
   filter: var(--dot-filter);
 }
+.post-header .terrain-landscape[data-scene='canyon'] {
+  filter: grayscale(1) var(--canyon-inversion, invert(0));
+}
+:root[data-theme='dark'] {
+  --canyon-inversion: invert(1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --canyon-inversion: invert(1);
+  }
+}
 @media (max-width: 640px) {
   .post-header .terrain-landscape {
     inset: auto 0 0;
