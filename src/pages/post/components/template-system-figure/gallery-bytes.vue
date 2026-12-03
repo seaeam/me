@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FigureRange from '../figure-range.vue'
 import { computed, ref } from 'vue'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
@@ -22,138 +23,294 @@ const samples = [
   },
 ]
 
+const formats = [
+  { key: 'original', label: { zh: '原预览图', en: 'Original previews' } },
+  { key: 'thumbnail', label: { zh: '卡片小图', en: 'Card thumbnails' } },
+] as const
+
 const selected = ref(samples[0])
+const budget = ref(samples[0].thumbnail)
 const bytes = computed(() => new Intl.NumberFormat(props.locale))
 
-const rows = computed(() => [
-  {
-    label: props.locale === 'en' ? 'Original previews' : '原预览图',
-    value: selected.value.original,
-  },
-  {
-    label: props.locale === 'en' ? 'Card thumbnails' : '卡片小图',
-    value: selected.value.thumbnail,
-  },
-])
-
-const reduction = computed(() =>
-  ((1 - selected.value.thumbnail / selected.value.original) * 100).toFixed(1),
+const percent = computed(() =>
+  Number(((budget.value / selected.value.original) * 100).toFixed(1)),
 )
+
+const remaining = computed(() =>
+  bytes.value.format(selected.value.thumbnail - budget.value),
+)
+
+const budgetResult = computed(() => {
+  if (budget.value < selected.value.thumbnail)
+    return props.locale === 'zh'
+      ? `载入全部小图还差 ${remaining.value} B。`
+      : `${remaining.value} B short of loading all thumbnails.`
+
+  if (budget.value < selected.value.original)
+    return props.locale === 'zh' ? '足够载入全部小图。' : 'All thumbnails fit.'
+
+  return props.locale === 'zh'
+    ? '原图和小图都能完整载入。'
+    : 'Either set fits in full.'
+})
+
+function selectSample(sample: (typeof samples)[number]) {
+  if (selected.value.size === sample.size) return
+
+  const useOriginal = budget.value === selected.value.original
+
+  selected.value = sample
+  budget.value = useOriginal ? sample.original : sample.thumbnail
+}
 </script>
 <template>
-  <div
-    class="figure-controls"
-    role="group"
-    :aria-label="locale === 'en' ? 'Choose a viewport' : '选择测量视口'">
-    <button
-      v-for="sample in samples"
-      :key="sample.size"
-      type="button"
-      :aria-label="sample.label[locale]"
-      :aria-pressed="selected.size === sample.size"
-      @click="selected = sample">
-      <i :class="sample.icon" aria-hidden="true" />{{ sample.label[locale] }}
-    </button>
+  <div class="meter-toolbar">
+    <div
+      class="switches"
+      role="group"
+      :aria-label="locale === 'zh' ? '选择测量视口' : 'Choose a viewport'">
+      <button
+        v-for="sample in samples"
+        :key="sample.size"
+        type="button"
+        :aria-label="sample.label[locale]"
+        :aria-pressed="sample.size === selected.size"
+        @click="selectSample(sample)">
+        <i :class="sample.icon" />{{ sample.label[locale] }}
+      </button>
+    </div>
+    <span class="fine"
+      >{{ selected.size }} · {{ selected.count }}
+      {{ locale === 'zh' ? '张图' : 'images' }}</span
+    >
   </div>
-  <div class="bytes-chart" aria-live="polite">
-    <p class="chart-sample">
-      {{ selected.size }}
-      {{
-        locale === 'en'
-          ? `viewport · ${selected.count} images in or near view`
-          : `视口 · 附近 ${selected.count} 张图`
-      }}
-    </p>
-    <dl>
-      <div v-for="row in rows" :key="row.label" class="bar-row">
-        <dt>{{ row.label }}</dt>
-        <dd>
-          <span>{{ bytes.format(row.value) }} B</span>
-          <span class="bar-track" aria-hidden="true">
-            <span
-              :style="{ width: (row.value / selected.original) * 100 + '%' }" />
-          </span>
-        </dd>
-      </div>
-    </dl>
-    <p class="chart-total">
-      <template v-if="locale === 'en'"
-        ><strong>{{ reduction }}%</strong> fewer image bytes
-        downloaded</template
+  <div class="meter-spread">
+    <div class="meter">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="dial-track" cx="100" cy="100" r="84" />
+        <circle
+          class="dial-value"
+          cx="100"
+          cy="100"
+          r="84"
+          pathLength="100"
+          stroke-dasharray="100"
+          :stroke-dashoffset="100 - percent"
+          transform="rotate(-90 100 100)" />
+        <circle
+          class="dial-teeth"
+          cx="100"
+          cy="100"
+          r="71"
+          pathLength="100"
+          stroke-dasharray=".18 .82" />
+        <g
+          class="thumbnail-mark"
+          :style="{
+            transform:
+              'rotate(' +
+              (360 * selected.thumbnail) / selected.original +
+              'deg)',
+          }">
+          <path d="M100 12 L97.5 7 L102.5 7 Z" />
+        </g>
+      </svg>
+      <output
+        ><b>{{ percent }}%</b
+        ><small>{{
+          locale === 'zh' ? '占原图字节数' : 'of original bytes'
+        }}</small></output
       >
-      <template v-else
-        >少下载 <strong>{{ reduction }}%</strong> 的图片字节</template
+    </div>
+    <div class="byte-options">
+      <button
+        v-for="item in formats"
+        :key="item.key"
+        type="button"
+        :aria-pressed="budget === selected[item.key]"
+        :aria-label="item.label[locale]"
+        @click="budget = selected[item.key]">
+        <span>{{ item.label[locale] }}</span><strong
+          >{{ bytes.format(selected[item.key]) }} B</strong
+        >
+      </button>
+      <p class="fine">
+        {{ locale === 'zh' ? '节省' : 'Saved' }}
+        <b>{{ bytes.format(selected.original - selected.thumbnail) }} B</b> ·
+        {{ ((1 - selected.thumbnail / selected.original) * 100).toFixed(1) }}%
+      </p>
+    </div>
+  </div>
+  <div class="budget-control">
+    <label
+      ><span
+        >{{ locale === 'zh' ? '试调下载预算' : 'Try a byte budget' }}
+        <b class="mono">{{ bytes.format(budget) }} B</b></span
       >
-    </p>
+      <FigureRange
+        v-model="budget"
+        :max="selected.original"
+        :label="locale === 'zh' ? '下载预算' : 'Byte budget'"
+        :value-text="bytes.format(budget) + ' B'" />
+    </label>
+    <p class="budget-result" role="status">{{ budgetResult }}</p>
   </div>
 </template>
-
 <style scoped>
-.bytes-chart {
-  padding: 1.1rem 1.5rem 1.35rem;
+.meter-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.35rem;
+  border-bottom: 1px solid var(--rule);
 }
-.chart-sample,
-.chart-total,
-dl,
-dd {
-  margin: 0;
-}
-.chart-sample {
-  color: var(--fig-muted);
-  font-size: 0.84rem;
-}
-dl {
+.meter-spread {
   display: grid;
-  gap: 0.98rem;
-  margin-block: 1.1rem;
-}
-.bar-row {
-  display: grid;
-  grid-template-columns: 4.8em 1fr;
-  gap: 0.5rem;
-  align-items: end;
-}
-dt {
-  padding-bottom: 0.1em;
-  font-size: 0.9rem;
-}
-dd {
-  font-size: 0.86rem;
-  font-variant-numeric: tabular-nums;
-}
-.bar-track {
-  display: block;
-  margin-top: 0.25rem;
+  align-items: center;
+  grid-template-columns: 1fr 1fr;
   background: var(--surface);
+  padding: 1.25rem clamp(1rem, 4vw, 2.5rem);
+  gap: 1.4rem;
 }
-.bar-track > span {
-  display: block;
-  height: 0.78rem;
-  background: var(--post-sky);
+.meter {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: min(100%, 16.5rem);
+  justify-self: center;
 }
-.bar-row:first-child .bar-track > span {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--fig-muted) 0 2px,
-    transparent 2px 5px
-  );
+svg,
+output {
+  grid-area: 1/1;
 }
-.chart-total {
-  font-size: 0.92rem;
+svg {
+  width: 100%;
+  height: 100%;
 }
-.chart-total strong {
-  color: var(--post-sky);
+circle {
+  fill: none;
+}
+.dial-track,
+.dial-value {
+  stroke-width: 10;
+}
+.thumbnail-mark {
+  transform-origin: 100px 100px;
+  transition: transform 0.5s var(--ease);
+  fill: var(--fig-ink);
+}
+.dial-track {
+  stroke: var(--rule);
+}
+.dial-value {
+  stroke: var(--fig-ink);
+}
+.dial-teeth {
+  stroke: var(--fig-muted);
+  stroke-width: 4;
+}
+output {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+}
+output b {
+  font-size: clamp(2.1rem, 4vw, 3.5rem);
+  font-weight: 500;
+  letter-spacing: -0.085em;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 580px) {
-  .bytes-chart {
-    padding-inline: 1rem;
+output small {
+  font-size: 0.68rem;
+  color: var(--fig-muted);
+}
+.byte-options {
+  display: grid;
+  gap: 0.5rem;
+}
+.byte-options button {
+  text-align: left;
+  border: 1px solid var(--rule);
+  border-radius: 0.45rem;
+  color: var(--fig-ink);
+  background: var(--paper);
+  padding: 0.8rem 1rem 0.8rem 2.4rem;
+  display: grid;
+  gap: 0.25rem;
+  position: relative;
+  transition:
+    background 0.3s,
+    color 0.3s;
+}
+.byte-options button::before {
+  content: '';
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+}
+.byte-options [aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--fig-ink);
+}
+.byte-options [aria-pressed='true']::before {
+  background: currentColor;
+}
+.byte-options button span {
+  font-size: 0.8rem;
+}
+.byte-options strong {
+  font: 500 clamp(1.02rem, 2.65vw, 1.5rem) var(--mono);
+  letter-spacing: -0.06em;
+}
+.byte-options p {
+  margin: 0.4rem 0 0;
+}
+@media (max-width: 500px) {
+  .meter-spread {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .meter {
+    width: 12.5rem;
+  }
+  .byte-options {
+    grid-template-columns: 1fr 1fr;
+  }
+  .byte-options p {
+    grid-column: 1/-1;
+  }
+  .byte-options button {
+    padding: 0.75rem;
+  }
+  .byte-options button::before {
+    display: none;
   }
 }
-@media (forced-colors: active) {
-  .bar-track > span {
-    box-sizing: border-box;
-    border: 2px solid CanvasText;
-  }
+.budget-control {
+  padding: 0.9rem 1.35rem;
+  border-top: 1px solid var(--rule);
+}
+.budget-control label {
+  display: grid;
+  gap: 0.2rem;
+}
+.budget-control label > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  font-size: 0.82rem;
+}
+.budget-result {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--fig-muted);
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FigureRange from '../figure-range.vue'
 import { computed, ref } from 'vue'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
@@ -133,6 +134,15 @@ const cursor = computed(() => (step.value >= 3 ? 47 : 42))
     </ol>
   </div>
 
+  <div class="lab-scrub">
+    <span
+      >{{ copy.client }} <b>{{ step }} / 4</b></span
+    ><FigureRange
+      v-model="step"
+      :max="4"
+      :label="locale === 'zh' ? '事件回放' : 'Event playback'"
+      :value-text="step ? copy.steps[step - 1] : copy.before" />
+  </div>
   <div class="fig-detail reading">
     <div aria-live="polite" aria-atomic="true">
       <strong class="route">
@@ -212,7 +222,6 @@ const cursor = computed(() => (step.value >= 3 ? 47 : 42))
   font:
     0.84rem/1.3 'DM Mono',
     monospace;
-  transition: --comment-recovery-progress 460ms cubic-bezier(0.35, 0, 0.2, 1);
 }
 .axis.applied {
   --comment-recovery-progress: 1;
@@ -509,6 +518,54 @@ const cursor = computed(() => (step.value >= 3 ? 47 : 42))
   .trace button,
   .reading .fig-action {
     min-height: 44px;
+  }
+}
+
+.recovery {
+  margin: 0;
+  grid-template-columns: minmax(0, 1.5fr) minmax(11rem, 1fr);
+  gap: 0.8rem;
+  align-items: stretch;
+}
+.log-plot {
+  display: grid;
+  align-content: center;
+  --paper: #242424;
+  --rule: #666;
+  --fig-ink: white;
+  --fig-muted: #ccc;
+  --teal: #eee;
+  --blue: #eee;
+  --purple: #ddd;
+  color: white;
+  border: 0;
+  border-radius: 0;
+}
+.plot-title {
+  font-family: var(--mono);
+}
+.trace {
+  align-self: center;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+}
+.trace button[aria-current] {
+  background: var(--fig-ink);
+  color: var(--paper);
+}
+.trace button[aria-current] code {
+  color: inherit;
+}
+@media (max-width: 620px) {
+  .recovery {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .trace {
+    padding: 0.5rem;
+  }
+  .reading {
+    padding-inline: 0.65rem;
   }
 }
 </style>

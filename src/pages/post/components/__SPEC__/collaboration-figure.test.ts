@@ -94,3 +94,55 @@ it('接收端先合并文档，再写入项目名，下一帧恢复光标', asyn
   await stages[0].trigger('click')
   expect(values()).toEqual(['排班系统试点版', '排班|系统试点版'])
 })
+
+it('只发送发起人的修改时，另一方向仍然待发送', async () => {
+  const figure = mount(CollaborationFigure, {
+    props: { kind: 'concurrent-names', locale: 'en' },
+  })
+
+  const press = (label: string) =>
+    figure.get('button[aria-label="' + label + '"]').trigger('click')
+
+  await press('Prepend “Store”')
+  await press('Append “Pilot”')
+  await press('Send to collaborator')
+  expect(figure.findAll('output').map((el) => el.text())).toEqual([
+    'Store Roster',
+    'Store Roster Pilot',
+  ])
+  await press('Send to host')
+  expect(figure.findAll('output').map((el) => el.text())).toEqual([
+    'Store Roster Pilot',
+    'Store Roster Pilot',
+  ])
+})
+it('在写回边界两侧对照预览', async () => {
+  const f = mount(CollaborationFigure, {
+    props: { kind: 'rich-text-mirror', locale: 'en' },
+  })
+
+  await f.get('button[aria-label="Bold"]').trigger('click')
+  await f.get('button[aria-label="Deliver update"]').trigger('click')
+  await f.get('button[aria-label="300 ms"]').trigger('click')
+  expect(f.get('code').text()).toContain('<strong>')
+  await f.get('button[aria-label="299 ms"]').trigger('click')
+  expect(f.get('code').text()).not.toContain('<strong>')
+})
+it('拖动收件箱时序头可以来回观察光标', async () => {
+  const f = mount(CollaborationFigure, {
+    props: { kind: 'inbox-handoff', locale: 'en' },
+  })
+
+  await f.get('input[type=range]').setValue(3)
+  expect(f.findAll('samp')[1].text()).toBe('Store Ros|ter Pilot')
+})
+it('重连时可以检查所选来源的恢复请求', async () => {
+  const f = mount(CollaborationFigure, {
+    props: { kind: 'rejoin-session', locale: 'en' },
+  })
+
+  await f.get('button[aria-label="Inspect source"]').trigger('click')
+  expect(f.get('pre').text()).toContain('yjs-sync-request')
+  await f.findAll('button')[1].trigger('click')
+  expect(f.get('pre').text()).toContain('<p>')
+})

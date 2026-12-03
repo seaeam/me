@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { useFigureSelection } from '../use-figure-selection'
+import { computed, ref, useId } from 'vue'
+import { focusRouteNode, useFigureSelection } from '../use-figure-selection'
 import type { ArchitectureMap, LocalizedText, MapNode } from './map-types'
 
 const props = defineProps<{ map: ArchitectureMap; locale: 'zh' | 'en' }>()
+const board = ref<HTMLElement>()
 const arrowId = useId()
-const { active, selected, controls } = useFigureSelection()
+const { active, selected, controls, pin } = useFigureSelection()
 const nodes = computed(() => props.map.rows.flatMap((row) => row.nodes))
 
 const current = computed(() =>
@@ -55,18 +56,39 @@ const bands = computed(() =>
   }),
 )
 
-const neighbors = computed(() => {
-  const related = new Set<MapNode>()
+const ports = computed(() =>
+  bands.value.flatMap((band) =>
+    band.wires.flatMap((wire) => {
+      if (wire.target === current.value)
+        return [
+          {
+            node: wire.source,
+            direction: props.locale === 'zh' ? '输入' : 'Input',
+            incoming: true,
+          },
+        ]
+      if (wire.source === current.value)
+        return [
+          {
+            node: wire.target,
+            direction: props.locale === 'zh' ? '输出' : 'Output',
+            incoming: false,
+          },
+        ]
 
-  for (const { wires } of bands.value) {
-    for (const { source, target } of wires) {
-      if (source === current.value) related.add(target)
-      if (target === current.value) related.add(source)
-    }
-  }
+      return []
+    }),
+  ),
+)
 
-  return related
-})
+const neighbors = computed(() => new Set(ports.value.map((port) => port.node)))
+
+function follow(node: MapNode, event: MouseEvent) {
+  const index = nodes.value.indexOf(node)
+
+  pin(index)
+  focusRouteNode(event, board.value, index)
+}
 
 function lit(source: MapNode, target: MapNode) {
   return current.value === source || current.value === target
@@ -74,167 +96,180 @@ function lit(source: MapNode, target: MapNode) {
 </script>
 
 <template>
-  <div class="map" :class="{ inspecting: current }">
-    <template v-for="(band, row) in bands" :key="row">
-      <div
-        class="map-band"
-        :class="{ hub: band.nodes.length === 1 }"
-        :style="{ '--columns': band.nodes.length }">
-        <button
-          v-for="node in band.nodes"
-          :key="local(node.title)"
-          class="map-node"
-          :class="[
-            'tone-' + node.tone,
-            { current: node === current, neighbor: neighbors.has(node) },
-          ]"
-          type="button"
-          :aria-pressed="selected === nodes.indexOf(node)"
-          v-on="controls(nodes.indexOf(node))">
-          <span class="node-heading">
-            <i :class="node.icon" aria-hidden="true" />
-            <strong>{{ local(node.title) }}</strong>
-          </span>
-          <span class="node-fields">
-            <span v-for="field in node.fields" :key="local(field)">
-              <b v-if="field === node.emphasis">{{ local(field) }}</b>
-              <template v-else>{{ local(field) }}</template>
+  <div class="map-console">
+    <div ref="board" class="map" :class="{ inspecting: current }">
+      <template v-for="(band, row) in bands" :key="row">
+        <div
+          class="map-band"
+          :class="{ hub: band.nodes.length === 1 }"
+          :style="{ '--columns': band.nodes.length }">
+          <button
+            v-for="node in band.nodes"
+            :key="local(node.title)"
+            class="map-node"
+            :class="[
+              'tone-' + node.tone,
+              { current: node === current, neighbor: neighbors.has(node) },
+            ]"
+            type="button"
+            :aria-pressed="selected === nodes.indexOf(node)"
+            v-on="controls(nodes.indexOf(node))">
+            <span class="node-heading">
+              <i :class="node.icon" aria-hidden="true" />
+              <strong>{{ local(node.title) }}</strong>
             </span>
-          </span>
-        </button>
-      </div>
-      <div v-if="band.wires.length" class="wire-band">
-        <svg role="group">
-          <defs>
-            <path :id="arrowId + '-' + row" d="M-3.5 -7 H3.5 L0 -1 Z" />
-          </defs>
-          <g
+            <span class="node-fields">
+              <span v-for="field in node.fields" :key="local(field)">
+                <b v-if="field === node.emphasis">{{ local(field) }}</b>
+                <template v-else>{{ local(field) }}</template>
+              </span>
+            </span>
+          </button>
+        </div>
+        <div v-if="band.wires.length" class="wire-band">
+          <svg role="group">
+            <defs>
+              <path :id="arrowId + '-' + row" d="M-3.5 -7 H3.5 L0 -1 Z" />
+            </defs>
+            <g
+              v-for="wire in band.wires"
+              :key="local(wire.source.title) + local(wire.target.title)"
+              :class="['tone-' + wire.source.tone, { mirror: wire.label }]"
+              :data-highlighted="lit(wire.source, wire.target)"
+              role="img">
+              <title>
+                {{ local(wire.source.title) }} → {{ local(wire.target.title)
+                }}{{ wire.label ? ' · ' + local(wire.label) : '' }}
+              </title>
+              <svg viewBox="0 0 600 44" preserveAspectRatio="none">
+                <path :d="wire.line" class="wire-route" />
+              </svg>
+              <use
+                :href="'#' + arrowId + '-' + row"
+                :x="wire.endPercent + '%'"
+                y="100%"
+                fill="currentColor" />
+            </g>
+          </svg>
+          <template
             v-for="wire in band.wires"
-            :key="local(wire.source.title) + local(wire.target.title)"
-            :class="['tone-' + wire.source.tone, { mirror: wire.label }]"
-            :data-highlighted="lit(wire.source, wire.target)"
-            role="img">
-            <title>
-              {{ local(wire.source.title) }} → {{ local(wire.target.title)
-              }}{{ wire.label ? ' · ' + local(wire.label) : '' }}
-            </title>
-            <svg viewBox="0 0 600 44" preserveAspectRatio="none">
-              <path :d="wire.line" class="wire-route" />
-            </svg>
-            <use
-              :href="'#' + arrowId + '-' + row"
-              :x="wire.endPercent + '%'"
-              y="100%"
-              fill="currentColor" />
-          </g>
-        </svg>
-        <template
-          v-for="wire in band.wires"
-          :key="local(wire.target.title) + local(wire.source.title)">
-          <span
-            v-if="wire.label"
-            class="wire-label"
-            :class="{ lit: lit(wire.source, wire.target) }"
-            :style="{ left: wire.middle + '%' }"
-            >{{ local(wire.label) }}</span
-          >
-        </template>
-      </div>
-    </template>
-  </div>
-  <div
-    class="fig-detail map-detail"
-    :class="current && 'tone-' + current.tone"
-    aria-live="polite">
-    <div :key="active ?? 'overview'" class="fig-detail-body">
-      <i :class="current?.icon ?? 'i-ph-git-merge'" aria-hidden="true" />
-      <div>
-        <strong>{{ current ? local(current.title) : local(map.title) }}</strong>
-        <p>{{ local(current?.detail ?? map.overview) }}</p>
+            :key="local(wire.target.title) + local(wire.source.title)">
+            <span
+              v-if="wire.label"
+              class="wire-label"
+              :class="{ lit: lit(wire.source, wire.target) }"
+              :style="{ left: wire.middle + '%' }"
+              >{{ local(wire.label) }}</span
+            >
+          </template>
+        </div>
+      </template>
+    </div>
+    <div
+      class="fig-detail map-detail"
+      :class="current && 'tone-' + current.tone"
+      aria-live="polite">
+      <div :key="active ?? 'overview'" class="fig-detail-body">
+        <i :class="current?.icon ?? 'i-ph-git-merge'" aria-hidden="true" />
+        <div>
+          <strong>{{
+            current ? local(current.title) : local(map.title)
+          }}</strong>
+          <p>{{ local(current?.detail ?? map.overview) }}</p>
+          <div v-if="current" class="ports">
+            <button
+              v-for="port in ports"
+              :key="local(port.node.title)"
+              type="button"
+              :aria-label="port.direction + ' · ' + local(port.node.title)"
+              @click="follow(port.node, $event)">
+              <i
+                :class="
+                  port.incoming ? 'i-ph-arrow-up-left' : 'i-ph-arrow-down-right'
+                "
+                aria-hidden="true" />{{ local(port.node.title) }}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+.map-console {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(12rem, 1fr);
+  border-block: 1px solid var(--rule);
+}
 .map {
-  margin: 1rem 1.1rem 1.2rem;
-  padding: 1rem 0.3rem;
-  border-radius: 0.65rem;
-  background-image: radial-gradient(
-    circle,
-    var(--rule) 0.7px,
-    transparent 0.85px
-  );
-  background-size: 12px 12px;
+  --surface: #252525;
+  --rule: #555;
+  --fig-ink: white;
+  --tone: #ddd;
+  --post-lilac: #ddd;
+  --teal: #eee;
+  --blue: #eee;
+  --red: #eee;
+  --purple: #eee;
+  --green: #eee;
+  min-width: 0;
+  padding: 1.3rem 0.6rem;
+  background:
+    radial-gradient(#444 0.7px, transparent 0.9px) 0 0/12px 12px,
+    #202020;
 }
 .map-band {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 }
 .map-node {
+  position: relative;
   display: grid;
-  align-content: center;
   justify-items: start;
-  gap: 0.45rem;
+  align-content: center;
+  gap: 0.35rem;
   min-width: 0;
-  margin: 0 0.45rem;
-  padding: 0.73rem 0.95rem;
-  border: 1px solid var(--stroke);
-  border-radius: 0.55rem;
-  background: var(--wash);
-  color: var(--fig-ink);
-  text-align: start;
+  margin: 0 0.3rem;
+  padding: 0.65rem 0.55rem;
+  min-height: 3.35rem;
+  text-align: left;
+  border: 1px solid #797979;
+  border-radius: 3px;
+  background: #2a2a2a;
+  color: #fff;
   transition:
-    border-color 0.2s,
-    box-shadow 0.2s,
-    opacity 0.2s;
-}
-.node-heading,
-.node-fields {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  max-width: 100%;
+    background 0.15s,
+    border-color 0.15s;
 }
 .node-heading {
-  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  line-height: 1.15;
 }
 .node-heading i {
-  flex: none;
-  font-size: 1.15rem;
-  color: var(--tone);
+  flex-shrink: 0;
 }
 .node-heading strong {
-  font-size: 0.91rem;
-  font-weight: 570;
+  font-size: 0.83rem;
   overflow-wrap: anywhere;
 }
 .node-fields {
+  display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.42rem;
-  font-family: 'DM Mono', monospace;
-  font-size: 0.76rem;
-  color: var(--tone);
-  line-height: 1.4;
+  gap: 0.1rem 0.42rem;
+  font: 0.67rem/1.4 var(--mono);
+  color: #cacaca;
   overflow-wrap: anywhere;
 }
 .hub .map-node {
-  margin-inline: 9%;
-  padding-block: 0.9rem;
+  margin-inline: 15%;
   justify-items: center;
-  border-color: var(--stroke);
 }
 .hub .node-fields {
   justify-content: center;
-}
-.map-band:first-child .node-fields span,
-.hub .node-fields span {
-  padding: 0.1rem 0.4rem;
-  border: 1px solid var(--stroke);
-  border-radius: 0.3rem;
-  background: var(--surface);
-  color: var(--tone);
 }
 .wire-band {
   position: relative;
@@ -295,33 +330,68 @@ function lit(source: MapNode, target: MapNode) {
   stroke-width: 1.9px;
 }
 .map-node.current {
-  border-color: var(--tone);
-  box-shadow: 0 0 0 2px var(--wash);
+  border-color: white;
+  color: #111;
+  background: #fff;
+}
+.map-node.current .node-fields {
+  color: #444;
 }
 .map-detail {
-  min-height: 6.4rem;
+  border: 0 !important;
+  min-width: 0;
+  align-self: center;
 }
-@media (max-width: 580px) {
+.map-detail .fig-detail-body {
+  display: block;
+}
+.map-detail .fig-detail-body > i {
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+  border: 0;
+}
+.map-detail .fig-detail-body strong {
+  display: block;
+  font-size: 1.1rem;
+}
+.ports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.8rem;
+}
+.ports button {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--rule);
+  color: var(--fig-ink);
+  font: 0.76rem/1.25 var(--mono);
+  padding: 0.35rem 0.5rem;
+}
+@media (max-width: 650px) {
+  .map-console {
+    display: block;
+  }
   .map {
-    margin: 0.75rem 0.35rem;
+    padding: 0.8rem 0.25rem;
   }
   .map-node {
-    gap: 0.3rem;
-    margin-inline: 0.2rem;
-    padding: 0.55rem 0.45rem;
+    margin-inline: 0.18rem;
+    padding: 0.45rem 0.35rem;
   }
   .node-heading {
     flex-wrap: wrap;
-    gap: 0.25rem;
+    gap: 0.2rem;
   }
   .node-heading strong {
-    font-size: 0.81rem;
+    font-size: 0.78rem;
   }
-  .node-fields {
-    font-size: 0.7rem;
+  .map-detail .fig-detail-body > i {
+    display: none;
   }
-  .hub .map-node {
-    margin-inline: 4%;
+  .wire-band {
+    height: 1.65rem;
   }
 }
 </style>

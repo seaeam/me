@@ -1,11 +1,17 @@
 <script setup lang="ts">
+import FigureRange from '../figure-range.vue'
 import { computed, ref } from 'vue'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 const inset = ref(false)
+const thickness = ref(1)
 const measuredHeight = 1098.52
 const contentHeight = 1097.55
-const copyHeight = computed(() => measuredHeight - (inset.value ? 0 : 2))
+
+const copyHeight = computed(
+  () => measuredHeight - (inset.value ? 0 : 2 * thickness.value),
+)
+
 const spare = computed(() => copyHeight.value - contentHeight)
 
 // Magnify the same four pixels in both modes so the boundaries are comparable.
@@ -15,7 +21,7 @@ function chartPosition(height: number) {
 
 const labels = {
   zh: {
-    border: '1 px 边框',
+    border: '边框',
     inset: '内描边',
     zoom: '页底局部放大',
     scale: '高度从正文区顶部算起',
@@ -24,11 +30,11 @@ const labels = {
     short: '最后一行超出',
     fits: '页底余下',
     blocked:
-      '上下边框各占 1 px，副本排不下预览的最后一行。分页签名变化，停止导出。',
-    passed: '内描边不占正文空间。逐栏校验通过，浏览器可以调用',
+      '上下边框占用了正文空间，副本排不下预览的最后一行。分页签名变化，停止导出。',
+    passed: '正文能完整排入副本。逐栏校验通过，浏览器可以调用',
   },
   en: {
-    border: '1 px border',
+    border: 'Border',
     inset: 'Inset stroke',
     zoom: 'Page bottom, enlarged',
     scale: 'Heights from the top of the content area',
@@ -37,9 +43,9 @@ const labels = {
     short: 'Last line overflows by',
     fits: 'Page has room for',
     blocked:
-      'The top and bottom borders take 1 px each. The last line no longer fits, changing the pagination signature. Export stops here.',
+      'The borders reduce the available height. The last line no longer fits, changing the pagination signature. Export stops here.',
     passed:
-      'The inset stroke leaves the content area intact. Region checks pass, so the browser can call',
+      'The last line fits in the print copy. Region checks pass, so the browser can call',
   },
 }
 
@@ -55,9 +61,20 @@ const copy = computed(() => labels[props.locale])
       {{ copy.inset }}
     </button>
   </div>
+  <div class="lab-scrub">
+    <span
+      >{{ locale === 'zh' ? '描边宽度' : 'Stroke width' }}
+      <b>{{ thickness }} px</b></span
+    ><FigureRange
+      v-model="thickness"
+      :max="1"
+      :step="0.01"
+      :label="locale === 'zh' ? '描边宽度' : 'Stroke width'"
+      :value-text="thickness + ' px'" />
+  </div>
   <div
     class="print-comparison"
-    :class="{ fits: inset }"
+    :class="{ fits: spare >= 0 }"
     :style="{
       '--content-line': chartPosition(contentHeight),
       '--copy-limit': chartPosition(copyHeight),
@@ -97,16 +114,16 @@ const copy = computed(() => labels[props.locale])
     </div>
     <div class="print-result" role="status" aria-atomic="true">
       <i
-        :class="inset ? 'i-ph-check-circle' : 'i-ph-warning-circle'"
+        :class="spare >= 0 ? 'i-ph-check-circle' : 'i-ph-warning-circle'"
         aria-hidden="true" />
       <div>
         <strong
-          >{{ inset ? copy.fits : copy.short }}
+          >{{ spare >= 0 ? copy.fits : copy.short }}
           {{ Math.abs(spare).toFixed(2) }} px</strong
         >
         <p>
-          {{ inset ? copy.passed : copy.blocked
-          }}<template v-if="inset">
+          {{ spare >= 0 ? copy.passed : copy.blocked
+          }}<template v-if="spare >= 0">
             &nbsp;<code>print()</code
             >{{ locale === 'zh' ? '。' : '.' }}</template
           >
@@ -195,50 +212,31 @@ const copy = computed(() => labels[props.locale])
   );
 }
 .cutaway dl {
-  margin: 0;
-}
-.cutaway dl > div {
-  --line-ink: var(--fig-muted);
   position: absolute;
-  inset-inline: 0;
+  inset: 0 0 0 calc(var(--paper-width) + 0.75rem);
   display: grid;
-  grid-template-columns: calc(var(--paper-width) + 1.2rem) 1fr;
   align-content: center;
-  transform: translateY(-50%);
-  line-height: 1.25;
-}
-.cutaway dl > div::before {
-  content: '';
-  position: absolute;
-  left: var(--ruler-width);
-  top: 50%;
-  width: calc(var(--paper-width) - var(--ruler-width) + 0.5rem);
-  border-top: 1px dashed var(--line-ink);
-}
-.cutaway dt,
-.cutaway dd {
-  grid-column: 2;
+  gap: 1rem;
   margin: 0;
 }
 .cutaway dt {
-  font-size: 0.79rem;
+  font-size: 0.75rem;
   color: var(--fig-muted);
 }
 .cutaway dd {
-  font:
-    550 0.95rem/1.4 'DM Mono',
-    monospace;
-  color: var(--line-ink);
+  font: 600 clamp(0.85rem, 2.4vw, 1.3rem) var(--mono);
+  margin: 0;
 }
-.cutaway .content-line {
-  top: var(--content-line);
+.cutaway .copy-limit {
+  padding-top: 0.35rem;
+  border-top: 2px solid currentColor;
 }
-.cutaway dl .copy-limit {
-  --line-ink: var(--accent);
-  top: var(--copy-limit);
+.paper-fill {
+  border-bottom: 3px solid var(--fig-ink);
+  background: var(--surface);
 }
-.cutaway .copy-limit::before {
-  border-top: 2px solid var(--line-ink);
+.content-end {
+  border-bottom: 2px dashed var(--fig-ink);
 }
 .print-result {
   display: flex;
@@ -254,8 +252,7 @@ const copy = computed(() => labels[props.locale])
 }
 .print-result strong {
   color: var(--accent);
-  font-size: 0.9rem;
-  font-weight: 550;
+  font: 550 clamp(1.2rem, 3.5vw, 1.8rem)/1.25 var(--mono);
 }
 .print-result p {
   margin: 0.2rem 0 0;

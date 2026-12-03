@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FigureRange from '../figure-range.vue'
 import { computed, nextTick, ref, useId } from 'vue'
 import type { BlogFigure } from '@/lib/markdown-content'
 import { figureCopy, pipelineCopy } from './copy'
@@ -17,7 +18,7 @@ const skills = ['SQL', 'Python']
 
 const layout = ref(0)
 const paper = ref<HTMLElement>()
-const { active, selected, controls } = useFigureSelection(0)
+const { active, selected, controls, pin } = useFigureSelection(0)
 const phase = computed(() => active.value ?? 0)
 
 const phases = [
@@ -78,7 +79,10 @@ async function changeLayout(index: number) {
 </script>
 
 <template>
-  <figure class="post-figure template-figure" :aria-labelledby="titleId">
+  <figure
+    :data-diagram="kind"
+    class="post-figure template-figure"
+    :aria-labelledby="titleId">
     <template v-if="kind === 'templates'">
       <figcaption>
         <strong :id="titleId">{{ copy.templates }}</strong>
@@ -113,24 +117,39 @@ async function changeLayout(index: number) {
           <div ref="paper" class="paper" :class="{ 'two-columns': layout }">
             <div v-if="layout" class="paper-sidebar">
               <b>{{ copy.name }}</b>
-              <div class="skills-block">
+              <button
+                class="skills-block"
+                type="button"
+                :aria-label="
+                  locale === 'zh' ? '切换技能区域' : 'Move skills section'
+                "
+                @click="changeLayout(1 - layout)">
                 <strong>{{ copy.skills }}</strong>
                 <span v-for="(skill, i) in skills" :key="skill">
                   {{ skill }} · {{ copy.skillLevels[i] }}
                 </span>
-              </div>
+                <i class="i-ph-arrows-left-right" aria-hidden="true" />
+              </button>
             </div>
             <div class="paper-main">
               <b v-if="!layout">{{ copy.name }}</b>
               <strong>{{ copy.projects }}</strong>
               <span>{{ copy.project }}</span>
               <span>{{ copy.excerpt }}</span>
-              <div v-if="!layout" class="skills-block">
+              <button
+                v-if="!layout"
+                class="skills-block"
+                type="button"
+                :aria-label="
+                  locale === 'zh' ? '切换技能区域' : 'Move skills section'
+                "
+                @click="changeLayout(1 - layout)">
                 <strong>{{ copy.skills }}</strong>
                 <span v-for="(skill, i) in skills" :key="skill">
                   {{ skill }} · {{ copy.skillLevels[i] }}
                 </span>
-              </div>
+                <i class="i-ph-arrows-left-right" aria-hidden="true" />
+              </button>
             </div>
           </div>
           <small>{{ copy.sheet }}</small>
@@ -141,41 +160,62 @@ async function changeLayout(index: number) {
       <figcaption>
         <strong :id="titleId">{{ pipeline.title }}</strong>
       </figcaption>
-      <div class="pipeline-steps">
-        <button
-          v-for="(step, i) in pipeline.steps"
-          :key="i"
-          type="button"
-          :aria-pressed="selected === i"
-          :class="['tone-' + phases[i].tone, { chosen: phase === i }]"
-          v-on="controls(i)">
-          <i :class="phases[i].icon" aria-hidden="true" /><span>{{
-            step.name
-          }}</span>
-        </button>
+      <div class="pipeline-console">
+        <div class="pipeline-steps">
+          <button
+            v-for="(step, i) in pipeline.steps"
+            :key="i"
+            type="button"
+            :aria-pressed="selected === i"
+            :class="['tone-' + phases[i].tone, { chosen: phase === i }]"
+            v-on="controls(i)">
+            <i :class="phases[i].icon" aria-hidden="true" /><span>{{
+              step.name
+            }}</span>
+          </button>
+        </div>
+        <div aria-live="polite" class="pipeline-readout">
+          <div :key="phase" class="pipeline-detail">
+            <div class="phase-box tone-blue">
+              <small>{{ pipeline.input }}</small>
+              <code>{{ current.from }}</code>
+            </div>
+            <div class="operator" :class="'tone-' + phases[phase].tone">
+              <i :class="phases[phase].icon" aria-hidden="true" />
+              <code
+                >{{ phases[phase].symbol[0] }}<wbr />{{
+                  phases[phase].symbol[1]
+                }}</code
+              >
+            </div>
+            <div class="phase-box tone-purple" :data-phase="phase">
+              <div class="phase-specimen" aria-hidden="true">
+                <i
+                  v-for="page in phase === 2 ? 3 : 1"
+                  :key="page"
+                  :style="{ '--page': page }"
+                  ><b v-if="phase === 3">PDF</b><b v-else-if="!phase">{ }</b
+                  ><span v-else
+                /></i>
+              </div>
+              <small>{{ pipeline.output }}</small>
+              <code>{{ current.to }}</code>
+            </div>
+          </div>
+          <div class="fig-detail">
+            <p :key="phase">{{ current.detail }}</p>
+          </div>
+        </div>
       </div>
-      <div aria-live="polite" class="pipeline-readout">
-        <div :key="phase" class="pipeline-detail">
-          <div class="phase-box tone-blue">
-            <small>{{ pipeline.input }}</small>
-            <code>{{ current.from }}</code>
-          </div>
-          <div class="operator" :class="'tone-' + phases[phase].tone">
-            <i :class="phases[phase].icon" aria-hidden="true" />
-            <code
-              >{{ phases[phase].symbol[0] }}<wbr />{{
-                phases[phase].symbol[1]
-              }}</code
-            >
-          </div>
-          <div class="phase-box tone-purple">
-            <small>{{ pipeline.output }}</small>
-            <code>{{ current.to }}</code>
-          </div>
-        </div>
-        <div class="fig-detail">
-          <p :key="phase">{{ current.detail }}</p>
-        </div>
+      <div class="lab-scrub">
+        <span
+          >{{ pipeline.steps[phase].name }} <b>{{ phase + 1 }} / 4</b></span
+        ><FigureRange
+          :model-value="phase"
+          :max="3"
+          :label="pipeline.title"
+          :value-text="current.name"
+          @update:model-value="pin" />
       </div>
     </template>
   </figure>

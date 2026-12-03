@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import FigureRange from '../figure-range.vue'
+import { computed, ref } from 'vue'
 import { useFigureSelection } from '../use-figure-selection'
 import { diagramCopy } from './copy'
 
@@ -28,8 +29,18 @@ const pages = [
 ]
 
 const total = pages[pages.length - 1].end
-const { active, selected, controls } = useFigureSelection(0)
+const { active, selected, controls, pin } = useFigureSelection(0)
 const current = computed(() => pages[active.value ?? 0])
+
+const position = ref(0)
+
+function seek(offset: number) {
+  position.value = offset
+
+  const page = pages.findIndex((page) => offset < page.end)
+
+  pin(page < 0 ? pages.length - 1 : page)
+}
 
 const detail = computed(() => {
   const { start, end, sidebar } = current.value
@@ -64,67 +75,81 @@ const detail = computed(() => {
 </script>
 <template>
   <p class="fig-subtitle">{{ copy.scale }}</p>
-  <div class="source-scale">
-    <div class="ruler" aria-hidden="true">
-      <span
-        v-for="tick in [0, 92, 186, total]"
-        :key="tick"
-        :style="{ left: (tick / total) * 100 + '%' }"
-        >{{ tick }}</span
-      >
-    </div>
-    <div class="track tone-blue">
-      <span>{{ copy.main }}</span>
-      <div class="track-bed">
-        <i
-          class="selection"
-          :style="{
-            left: (current.start / total) * 100 + '%',
-            width: ((current.end - current.start) / total) * 100 + '%',
-          }" />
-        <i
-          v-for="page in pages.slice(1)"
-          :key="page.start"
-          class="mark"
-          :style="{ left: (page.start / total) * 100 + '%' }" />
+  <div class="cut-desk">
+    <div class="source-scale">
+      <div class="ruler" aria-hidden="true">
+        <span
+          v-for="tick in [0, 92, 186, total]"
+          :key="tick"
+          :style="{ left: (tick / total) * 100 + '%' }"
+          >{{ tick }}</span
+        >
+      </div>
+      <div class="track tone-blue">
+        <span>{{ copy.main }}</span>
+        <div class="track-bed">
+          <i
+            class="selection"
+            :style="{
+              left: (current.start / total) * 100 + '%',
+              width: ((current.end - current.start) / total) * 100 + '%',
+            }" />
+          <i
+            v-for="page in pages.slice(1)"
+            :key="page.start"
+            class="mark"
+            :style="{ left: (page.start / total) * 100 + '%' }" />
+        </div>
+      </div>
+      <div class="track tone-teal">
+        <span>{{ copy.sidebar }}</span>
+        <div class="track-bed short">
+          <i
+            class="side-segment"
+            :class="{ empty: !current.sidebar }"
+            :style="{ width: (pages[0].sidebar / total) * 100 + '%' }" />
+        </div>
+      </div>
+      <div class="cut-coordinate">
+        <span
+          >{{ locale === 'zh' ? '原稿坐标' : 'Source offset' }}
+          <b>{{ selected === active ? position : current.start }}</b> /
+          {{ total }}</span
+        >
+        <FigureRange
+          :model-value="selected === active ? position : current.start"
+          :max="total"
+          :label="locale === 'zh' ? '原稿坐标' : 'Source offset'"
+          @update:model-value="seek" />
       </div>
     </div>
-    <div class="track tone-teal">
-      <span>{{ copy.sidebar }}</span>
-      <div class="track-bed short">
-        <i
-          class="side-segment"
-          :class="{ empty: !current.sidebar }"
-          :style="{ width: (pages[0].sidebar / total) * 100 + '%' }" />
-      </div>
+    <div class="sheets">
+      <button
+        v-for="(page, i) in pages"
+        :key="page.start"
+        class="sheet-example"
+        type="button"
+        :class="{ current: active === i }"
+        :aria-pressed="selected === i"
+        v-on="{ ...controls(i), click: () => seek(page.start) }">
+        <span class="sheet" aria-hidden="true">
+          <span class="side-ink"
+            ><i :style="{ height: page.sidebar + '%' }"
+              ><span
+                v-for="line in Math.round(page.sidebar / 7)"
+                :key="line" /></i
+          ></span>
+          <span class="main-ink"
+            ><i :style="{ height: page.end - page.start + '%' }"
+              ><span
+                v-for="line in Math.round((page.end - page.start) / 7)"
+                :key="line" /></i
+          ></span>
+        </span>
+        <strong>{{ copy.page[i] }}</strong>
+        <small>{{ page.start }}–{{ page.end }}</small>
+      </button>
     </div>
-  </div>
-  <div class="sheets">
-    <button
-      v-for="(page, i) in pages"
-      :key="page.start"
-      class="sheet-example"
-      type="button"
-      :class="{ current: active === i }"
-      :aria-pressed="selected === i"
-      v-on="controls(i)">
-      <span class="sheet" aria-hidden="true">
-        <span class="side-ink"
-          ><i :style="{ height: page.sidebar + '%' }"
-            ><span
-              v-for="line in Math.round(page.sidebar / 7)"
-              :key="line" /></i
-        ></span>
-        <span class="main-ink"
-          ><i :style="{ height: page.end - page.start + '%' }"
-            ><span
-              v-for="line in Math.round((page.end - page.start) / 7)"
-              :key="line" /></i
-        ></span>
-      </span>
-      <strong>{{ copy.page[i] }}</strong>
-      <small>{{ page.start }}–{{ page.end }}</small>
-    </button>
   </div>
   <div class="fig-detail" aria-live="polite">
     <div class="fig-detail-body" :key="active ?? 0">
@@ -198,10 +223,6 @@ const detail = computed(() => {
 .selection,
 .side-segment {
   background: color-mix(in srgb, var(--tone) 70%, var(--surface));
-  transition:
-    left 0.34s ease,
-    width 0.34s ease,
-    opacity 0.22s;
 }
 .side-segment {
   left: 0;
@@ -296,6 +317,73 @@ const detail = computed(() => {
   }
   .source-scale {
     padding: 1.15rem 1rem 0.5rem;
+  }
+}
+.cut-desk {
+  border-block: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  align-items: stretch;
+}
+.source-scale {
+  margin: 0;
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  --fig-muted: #c9c9c9;
+  --teal: #eee;
+  --blue: #eee;
+  --surface: #252525;
+  --paper: #222;
+  --rule: #707070;
+  --fig-ink: white;
+  color: white;
+  background: #222;
+}
+.cut-coordinate {
+  margin-top: 1.2rem;
+}
+.cut-coordinate b {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.sheets {
+  align-items: center;
+  padding: 1.4rem 0.75rem;
+  background: var(--surface);
+  gap: 0.15rem;
+}
+.sheet {
+  background: white;
+  box-shadow: 3px 4px 0 #8883;
+}
+.sheet .main-ink {
+  color: #444;
+}
+.sheet .side-ink {
+  color: white;
+  background: #363636;
+}
+.sheet-example.current .sheet {
+  outline: 2px solid var(--fig-ink);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .cut-desk {
+    grid-template-columns: 1fr;
+  }
+  .source-scale {
+    padding: 1rem;
+  }
+  .cut-coordinate {
+    margin-top: 0.4rem;
+  }
+  .sheets {
+    padding: 0.6rem;
+  }
+  .sheet {
+    width: min(68%, 5.4rem);
   }
 }
 </style>

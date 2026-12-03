@@ -1,16 +1,174 @@
+.post-figure.system-figure {
+  --fig-ink: light-dark(#181818, #f0f0f0);
+  --fig-muted: light-dark(#606060, #aaa);
+  --surface: light-dark(#f3f3f3, #212121);
+  --paper: light-dark(#fff, #121212);
+  --rule: light-dark(#d8d8d8, #414141);
+  --teal: var(--fig-ink);
+  --tone: var(--fig-ink);
+  --ease: cubic-bezier(0.22, 0.75, 0.2, 1);
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
 .system-figure figcaption {
   display: flex;
   align-items: center;
-  gap: 0.52rem;
+  gap: 1.2rem;
+  padding: 0 0 1rem;
+  font-size: clamp(1.15rem, 2.5vw, 1.48rem);
+  letter-spacing: -0.035em;
+  line-height: 1.35;
+  font-weight: 600;
 }
-.system-figure figcaption > i {
-  flex: none;
-  color: var(--post-lilac);
+.system-figure figcaption::after {
+  content: '';
+  flex: 1;
+  min-width: 1.5rem;
+  height: 1px;
+  background: var(--rule);
+}
+.system-figure
+  :is(
+    .route-workbench,
+    .binding-bench,
+    .release-spread,
+    .entry-bench,
+    .share-routing,
+    .meter-spread
+  ) {
+  border-block: 1px solid var(--rule);
+}
+.system-figure .system-note {
+  padding-inline: 0;
+}
+@media (max-width: 580px) {
+  .post-figure.system-figure {
+    width: calc(100vw - 1.5rem);
+  }
 }
 .system-figure .system-note {
   margin: 0;
-  font-size: 0.87rem;
+  font-size: 0.85rem;
+  color: var(--fig-muted);
+  line-height: 1.6;
 }
-.system-figure .figure-controls {
-  margin-top: 0.25rem;
+.system-figure button:focus-visible {
+  outline: 2px dashed currentColor;
+  outline-offset: 3px;
+}
+.system-figure .press,
+.system-figure .switches button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--fig-ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0.35rem;
+  padding: 0.55rem 0.8rem;
+  min-height: 2.45rem;
+  line-height: 1.25;
+  font-size: 0.82rem;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.25s var(--ease),
+    box-shadow 0.25s;
+}
+.system-figure .press:not(:disabled):hover,
+.system-figure .switches button:hover {
+  box-shadow: 0 2px 5px #0002;
+  transform: translateY(-1px);
+}
+.system-figure .press:not(:disabled):active,
+.system-figure .switches button:active {
+  transform: translateY(1px);
+}
+.system-figure .press.primary,
+.system-figure .switches button[aria-pressed='true'] {
+  background: var(--fig-ink);
+  color: var(--paper);
+  border-color: var(--fig-ink);
+}
+.system-figure .press:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.system-figure .switches {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.system-figure input {
+  accent-color: var(--fig-ink);
+}
+.system-figure .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.system-figure .readout {
+  margin: 0;
+  font-weight: 500;
+  font-size: clamp(3.2rem, 7vw, 5rem);
+  letter-spacing: -0.085em;
+  line-height: 1;
+}
+.system-figure .fine {
+  font: 0.72rem/1.45 var(--mono);
+  color: var(--fig-muted);
+}
+@media (forced-colors: active) {
+  .system-figure button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+}
+
+.system-figure input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  align-items: center;
+  width: 1.9rem;
+  height: 1.12rem;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  margin: 0 0.2rem 0 0;
+  padding: 0 0.14rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.system-figure input[type='checkbox']::before {
+  content: '';
+  width: 0.68rem;
+  height: 0.68rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+  transition:
+    transform 0.26s var(--ease),
+    opacity 0.26s;
+}
+.system-figure input[type='checkbox']:checked::before {
+  transform: translateX(0.77rem);
+  opacity: 1;
+}
+@media (forced-colors: active) {
+  .system-figure input[type='checkbox'] {
+    appearance: auto;
+  }
+  .system-figure input[type='checkbox']::before {
+    display: none;
+  }
+}
+@media (any-pointer: coarse) {
+  .post-figure.system-figure .press,
+  .post-figure.system-figure .switches button {
+    min-height: 44px;
+  }
 }

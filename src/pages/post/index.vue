@@ -114,6 +114,7 @@ function followHeading(event: MouseEvent) {
             :locale="post.locale ?? 'zh'" />
           <TemplateSystemFigure
             v-else-if="
+              figure === 'template-system' ||
               figure === 'template-release' ||
               figure === 'gallery-bytes' ||
               figure === 'binding-change' ||
@@ -128,7 +129,6 @@ function followHeading(event: MouseEvent) {
           <EngineDiagram
             v-else-if="
               figure === 'architecture' ||
-              figure === 'template-system' ||
               figure === 'collaboration-architecture' ||
               figure === 'runtime' ||
               figure === 'print-sequence' ||

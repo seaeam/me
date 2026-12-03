@@ -77,6 +77,24 @@ function reset() {
           @click="prefix = true">
           {{ copy.prefix }}
         </button>
+        <button
+          class="send-edit"
+          type="button"
+          :disabled="!prefix || deliveredPrefix"
+          :aria-label="locale === 'zh' ? '发给协作者' : 'Send to collaborator'"
+          @click="deliveredPrefix = prefix">
+          <i
+            :class="deliveredPrefix ? 'i-ph-check' : 'i-ph-paper-plane-tilt'"
+            aria-hidden="true" />{{
+            deliveredPrefix
+              ? locale === 'zh'
+                ? '已送达'
+                : 'Delivered'
+              : locale === 'zh'
+                ? '发给协作者'
+                : 'Send to collaborator'
+          }}
+        </button>
       </div>
       <i class="i-ph-arrows-left-right collab-wire" aria-hidden="true" />
       <div class="collab-pane tone-purple">
@@ -99,6 +117,24 @@ function reset() {
           :aria-label="copy.suffix"
           @click="suffix = true">
           {{ copy.suffix }}
+        </button>
+        <button
+          class="send-edit"
+          type="button"
+          :disabled="!suffix || deliveredSuffix"
+          :aria-label="locale === 'zh' ? '发给发起人' : 'Send to host'"
+          @click="deliveredSuffix = suffix">
+          <i
+            :class="deliveredSuffix ? 'i-ph-check' : 'i-ph-paper-plane-tilt'"
+            aria-hidden="true" />{{
+            deliveredSuffix
+              ? locale === 'zh'
+                ? '已送达'
+                : 'Delivered'
+              : locale === 'zh'
+                ? '发给发起人'
+                : 'Send to host'
+          }}
         </button>
       </div>
     </div>

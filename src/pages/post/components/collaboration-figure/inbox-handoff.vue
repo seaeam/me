@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FigureRange from '../figure-range.vue'
 import { computed, ref } from 'vue'
 import { projectNames } from './example'
 
@@ -59,20 +60,9 @@ const caret = computed(() =>
 
 <template>
   <div class="collab-stage">
-    <div class="swimlanes">
-      <div class="lane-headings" aria-hidden="true">
-        <span
-          v-for="(label, i) in copy.lanes"
-          :key="label"
-          :class="{ current: lanes[step] === i }">
-          {{ label }}
-        </span>
-      </div>
-      <ol role="list" class="activities">
-        <li
-          v-for="(label, i) in copy.steps"
-          :key="i"
-          :style="{ '--lane': lanes[i] }">
+    <div class="handoff-console">
+      <ol role="list" class="handoff-index">
+        <li v-for="(label, i) in copy.steps" :key="label">
           <button
             type="button"
             :aria-label="copy.lanes[lanes[i]] + ' · ' + label"
@@ -80,163 +70,120 @@ const caret = computed(() =>
             @click="step = i">
             {{ label }}
           </button>
-          <div
-            v-if="i < lanes.length - 1"
-            class="handoff"
-            :class="{
-              straight: lanes[i] === lanes[i + 1],
-              traced: step === i + 1,
-            }"
-            aria-hidden="true">
-            <svg viewBox="0 0 160 24" preserveAspectRatio="none">
-              <path
-                :d="
-                  lanes[i] === lanes[i + 1]
-                    ? 'M160 0V24'
-                    : 'M0 0V7Q0 12 5 12H155Q160 12 160 17V24'
-                " />
-            </svg>
-          </div>
         </li>
       </ol>
+      <div class="handoff-fields">
+        <strong>{{ copy.lanes[lanes[step]] }}</strong>
+        <dl class="field-values">
+          <div>
+            <dt>{{ copy.doc }}</dt>
+            <dd>
+              <samp>{{ step === 0 ? previousName : mergedName }}</samp>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ copy.input }}</dt>
+            <dd>
+              <samp
+                ><template v-if="caret !== null"
+                  >{{ input.slice(0, caret) }}<b class="caret">|</b
+                  >{{ input.slice(caret) }}</template
+                ><template v-else>{{ input }}</template></samp
+              >
+            </dd>
+          </div>
+        </dl>
+        <FigureRange
+          v-model="step"
+          :max="3"
+          :label="locale === 'zh' ? '消息进度' : 'Message progress'"
+          :value-text="copy.steps[step]" />
+      </div>
     </div>
   </div>
-  <div class="fig-detail" aria-live="polite" aria-atomic="true">
-    <dl class="field-values">
-      <div>
-        <dt>{{ copy.doc }}</dt>
-        <dd>
-          <samp>{{ step === 0 ? previousName : mergedName }}</samp>
-        </dd>
-      </div>
-      <div>
-        <dt>{{ copy.input }}</dt>
-        <dd>
-          <samp
-            ><template v-if="caret !== null"
-              >{{ input.slice(0, caret) }}<b class="caret">|</b
-              >{{ input.slice(caret) }}</template
-            ><template v-else>{{ input }}</template></samp
-          >
-        </dd>
-      </div>
-    </dl>
+  <div class="fig-detail" aria-live="polite">
     <p>{{ copy.notes[step] }}</p>
   </div>
 </template>
 
 <style scoped>
-.swimlanes {
-  --third: calc(100% / 3);
-  --gap: 1.45rem;
-  background-image: linear-gradient(
-    to right,
-    transparent calc(100% - 1px),
-    var(--rule) 0
-  );
-  background-size: var(--third) 100%;
-  border-inline-start: 1px solid var(--rule);
-}
-.lane-headings,
-.activities li {
+.handoff-console {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(7rem, 1fr) 2fr;
+  gap: 1.1rem;
+  align-items: center;
 }
-.lane-headings span {
+.handoff-index {
   display: grid;
-  place-content: center;
-  min-width: 0;
-  padding: 0.4rem 0.2rem;
-  border-block: 1px solid var(--rule);
-  font-size: 0.78rem;
-  text-align: center;
-  color: var(--fig-muted);
-}
-.lane-headings .current {
-  color: var(--teal);
-  background: color-mix(in srgb, var(--teal) 6%, transparent);
-}
-.activities {
-  margin: 0;
-  padding: 0.55rem 0;
   list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
 }
-.activities li {
-  position: relative;
+.handoff-index li {
+  counter-increment: step;
 }
-.activities li + li {
-  margin-top: var(--gap);
-}
-.activities button {
-  grid-column: calc(var(--lane) + 1);
-  justify-self: center;
-  width: min(calc(100% - 0.7rem), 9.5rem);
-  min-height: 2.3rem;
-  border: 1px solid var(--rule);
-  border-radius: 0.45rem;
-  padding: 0.28rem 0.2rem;
-  background: var(--surface);
-  color: var(--fig-ink);
-  font-size: 0.82rem;
-}
-.activities button[aria-current],
-.activities button:hover {
-  border-color: var(--teal);
-  color: var(--teal);
-  background: color-mix(in srgb, var(--teal) 7%, var(--surface));
-}
-.handoff {
-  position: absolute;
-  top: 100%;
-  left: calc((var(--lane) + 0.5) * var(--third));
-  width: var(--third);
-  height: var(--gap);
-  color: var(--fig-muted);
-  pointer-events: none;
-}
-.handoff.straight {
-  left: calc((var(--lane) - 0.5) * var(--third));
-}
-.handoff.traced {
-  color: var(--teal);
-}
-.handoff svg {
-  display: block;
+.handoff-index button {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-align: start;
   width: 100%;
-  height: 100%;
-  overflow: visible;
+  min-height: 44px;
+  padding: 0.55rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.84rem;
 }
-.handoff path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.2;
-  vector-effect: non-scaling-stroke;
+.handoff-index button::before {
+  content: counter(step, decimal-leading-zero);
+  font: 0.75rem monospace;
+  color: var(--fig-muted);
 }
-.handoff::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  right: -3px;
-  border-inline: 3px solid transparent;
-  border-top: 5px solid currentColor;
+.handoff-index button[aria-current] {
+  box-shadow: inset 3px 0 var(--fig-ink);
+  font-weight: 700;
+  background: var(--surface);
+}
+.handoff-fields {
+  min-width: 0;
+  padding: 1.2rem;
+  background: #202020;
+  color: white;
+  --fig-ink: white;
+  --rule: #888;
+  --paper: #222;
+}
+.handoff-fields strong {
+  font: 0.85rem monospace;
+  border-bottom: 1px solid #555;
+  display: block;
+  padding-bottom: 0.7rem;
 }
 .field-values {
+  margin: 0.7rem 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
-  margin: 0 0 0.5rem;
+  gap: 0.8rem;
 }
 .field-values dt {
-  font-size: 0.76rem;
-  color: var(--fig-muted);
+  font-size: 0.78rem;
+  color: #ccc;
 }
 .field-values dd {
-  margin: 0.2rem 0 0;
-}
-.field-values samp {
-  white-space: pre-wrap;
+  margin: 0;
 }
 .caret {
-  color: var(--teal);
+  color: white;
+  border-bottom: 2px solid currentColor;
+}
+@media (max-width: 560px) {
+  .handoff-console {
+    grid-template-columns: 1fr;
+  }
+  .handoff-index {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .handoff-fields {
+    padding: 0.85rem;
+  }
 }
 </style>

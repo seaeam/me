@@ -9,10 +9,23 @@ export function useFigureSelection(initial: number | null = null) {
     () => hovered.value ?? focused.value ?? selected.value,
   )
 
+  function pin(index: number) {
+    hovered.value = null
+    focused.value = null
+    selected.value = index
+  }
+
   function controls(index: number) {
     return {
       pointerenter(event: PointerEvent) {
-        if (event.pointerType !== 'touch') hovered.value = index
+        // WebKit can synthesize mouse entry while a touch scroll moves a node.
+        if (
+          event.pointerType === 'touch' ||
+          window.matchMedia?.('(hover: none)').matches
+        )
+          return
+
+        hovered.value = index
       },
       pointerleave() {
         hovered.value = null
@@ -33,5 +46,14 @@ export function useFigureSelection(initial: number | null = null) {
     }
   }
 
-  return { active, selected, controls }
+  return { active, selected, controls, pin }
+}
+
+// Keyboard activation should leave focus on the destination when its link disappears.
+export function focusRouteNode(
+  event: MouseEvent,
+  board: HTMLElement | undefined,
+  index: number,
+) {
+  if (event.detail === 0) board?.querySelectorAll('button')[index]?.focus()
 }

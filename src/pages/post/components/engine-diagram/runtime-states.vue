@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FigureRange from '../figure-range.vue'
 import { computed, ref, useId } from 'vue'
 import { diagramCopy } from './copy'
 
@@ -141,55 +142,71 @@ function advance() {
       <i :class="item.icon" aria-hidden="true" />{{ copy.scenarios[i] }}
     </button>
   </div>
-  <div class="state-stage">
-    <template v-for="(lane, i) in lanes" :key="i">
-      <div v-if="i === 1" class="event tone-teal">
-        <div :key="step" class="event-glyph">
-          <i :class="current.icon" aria-hidden="true" /><strong>{{
-            copy[step][0]
-          }}</strong>
+  <div class="runtime-monitor">
+    <div class="state-stage">
+      <template v-for="(lane, i) in lanes" :key="i">
+        <div v-if="i === 1" class="event tone-teal">
+          <div :key="step" class="event-glyph">
+            <i :class="current.icon" aria-hidden="true" /><strong>{{
+              copy[step][0]
+            }}</strong>
+          </div>
         </div>
-      </div>
-      <section
-        class="lane"
-        :class="
-          statuses[i] === 'error' ? 'tone-red' : i ? 'tone-purple' : 'tone-blue'
-        ">
-        <span class="lane-label"
-          ><i :class="i ? 'i-ph-ruler' : 'i-ph-stack'" aria-hidden="true" />{{
-            lane.name
-          }}</span
-        >
-        <output :key="statuses[i]">{{ statuses[i] }}</output>
-        <svg
-          viewBox="0 0 180 60"
-          role="img"
-          :aria-labelledby="id + '-title-' + i"
-          :aria-describedby="id + '-desc-' + i">
-          <title :id="id + '-title-' + i">{{ lane.name }}</title>
-          <desc :id="id + '-desc-' + i">
-            {{ lane.entry }} → {{ i ? 'measuring' : 'loading' }}.
-            {{ lane.pass }} → ready. {{ lane.reset }} →
-            {{ i ? 'measuring' : 'loading' }}. {{ lane.fail }} → error.
-            {{ lane.retry }} → {{ i ? 'measuring' : 'loading' }}.
-          </desc>
-          <g
-            v-for="(target, j) in ['ready', 'error']"
-            :key="target"
-            :class="{ trace: statuses[i] === target }">
-            <path
-              :d="
-                j
-                  ? 'M16 30 H42 Q50 30 58 38 L65 45 Q69 49 77 49 H102'
-                  : 'M16 30 H42 Q50 30 58 22 L65 15 Q69 11 77 11 H102'
-              " />
-            <circle cx="104" :cy="j ? 49 : 11" r="3.5" />
-            <text x="115" :y="j ? 53 : 15">{{ target }}</text>
-          </g>
-          <circle class="origin" cx="16" cy="30" r="4" />
-        </svg>
-      </section>
-    </template>
+        <section
+          class="lane"
+          :class="
+            statuses[i] === 'error'
+              ? 'tone-red'
+              : i
+                ? 'tone-purple'
+                : 'tone-blue'
+          ">
+          <span class="lane-label"
+            ><i :class="i ? 'i-ph-ruler' : 'i-ph-stack'" aria-hidden="true" />{{
+              lane.name
+            }}</span
+          >
+          <output :key="statuses[i]">{{ statuses[i] }}</output>
+          <svg
+            viewBox="0 0 180 60"
+            role="img"
+            :aria-labelledby="id + '-title-' + i"
+            :aria-describedby="id + '-desc-' + i">
+            <title :id="id + '-title-' + i">{{ lane.name }}</title>
+            <desc :id="id + '-desc-' + i">
+              {{ lane.entry }} → {{ i ? 'measuring' : 'loading' }}.
+              {{ lane.pass }} → ready. {{ lane.reset }} →
+              {{ i ? 'measuring' : 'loading' }}. {{ lane.fail }} → error.
+              {{ lane.retry }} → {{ i ? 'measuring' : 'loading' }}.
+            </desc>
+            <g
+              v-for="(target, j) in ['ready', 'error']"
+              :key="target"
+              :class="{ trace: statuses[i] === target }">
+              <path
+                :d="
+                  j
+                    ? 'M16 30 H42 Q50 30 58 38 L65 45 Q69 49 77 49 H102'
+                    : 'M16 30 H42 Q50 30 58 22 L65 15 Q69 11 77 11 H102'
+                " />
+              <circle cx="104" :cy="j ? 49 : 11" r="3.5" />
+              <text x="115" :y="j ? 53 : 15">{{ target }}</text>
+            </g>
+            <circle class="origin" cx="16" cy="30" r="4" />
+          </svg>
+        </section>
+      </template>
+    </div>
+    <div class="lab-scrub">
+      <span
+        >{{ copy.scenarios[scenario] }}
+        <b>{{ frame + 1 }} / {{ scenarios[scenario].frames.length }}</b></span
+      ><FigureRange
+        v-model="frame"
+        :max="scenarios[scenario].frames.length - 1"
+        :label="locale === 'zh' ? '场景进度' : 'Scenario progress'"
+        :value-text="copy[step][0]" />
+    </div>
   </div>
   <div class="runtime-footer fig-detail">
     <p :key="step" aria-live="polite">{{ copy[step][1] }}</p>
@@ -205,24 +222,28 @@ function advance() {
 </template>
 
 <style scoped>
+.runtime-monitor {
+  background:
+    linear-gradient(#333 1px, transparent 1px) 0 0/100% 1.7rem,
+    #202020;
+  --paper: #202020;
+  --fig-ink: #fff;
+  --fig-muted: #ccc;
+  --rule: #606060;
+  --tone: white;
+  color: white;
+}
 .state-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(8rem, 0.7fr) minmax(0, 1fr);
-  gap: 1.6rem;
-  align-items: center;
-  padding: 1.45rem 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1rem;
 }
 .lane {
   min-width: 0;
-  border: 1px solid var(--stroke);
-  border-radius: 0.6rem;
-  padding: 1rem;
-  background: var(--wash);
-  color: var(--tone);
-  transition:
-    background 0.22s,
-    color 0.22s,
-    border-color 0.22s;
+  border-left: 2px solid #888;
+  padding: 0.4rem 0.75rem;
+  --tone: white;
 }
 .lane-label {
   display: flex;
@@ -279,44 +300,16 @@ function advance() {
     monospace;
 }
 .event {
-  position: relative;
-  display: grid;
-  place-items: center;
-  justify-self: center;
-  width: min(100%, 8.25rem);
-  aspect-ratio: 1;
-  border: 1px dashed var(--stroke);
-  border-radius: 50%;
-  background: var(--wash);
-  color: var(--tone);
-}
-.event::before,
-.event::after {
-  content: '→';
-  position: absolute;
-  color: var(--fig-muted);
-  font-size: 1.15rem;
-}
-.event::before {
-  right: calc(100% + 0.3rem);
-}
-.event::after {
-  left: calc(100% + 0.3rem);
+  grid-column: 1/-1;
+  grid-row: 1;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 0.45rem;
 }
 .event-glyph {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: 0.55rem;
-  padding: 0.3rem;
-  animation: fig-reveal 0.25s ease;
-}
-.event-glyph i {
-  font-size: 1.55rem;
-}
-.event-glyph strong {
-  font-size: 0.82rem;
-  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
 }
 .runtime-footer {
   display: flex;
@@ -336,29 +329,6 @@ function advance() {
     grid-template-columns: 1fr 1fr;
     gap: 0.7rem;
     padding: 1rem;
-  }
-  .event {
-    grid-column: 1/-1;
-    grid-row: 1;
-    width: auto;
-    aspect-ratio: auto;
-    border-radius: 2rem;
-  }
-  .event::before,
-  .event::after {
-    display: none;
-  }
-  .event-glyph {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    padding: 0.28rem 0.7rem;
-  }
-  .event-glyph i {
-    font-size: 1rem;
-  }
-  .lane {
-    padding: 0.65rem;
   }
   .runtime-footer {
     flex-wrap: wrap;

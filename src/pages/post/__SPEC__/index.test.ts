@@ -121,7 +121,7 @@ async function renderTemplateFigure(name: string, locale: 'zh' | 'en' = 'zh') {
 }
 
 it.each([
-  ['template-release', '100 templates'],
+  ['template-release', '63 templates'],
   ['gallery-bytes', 'Original previews'],
   ['binding-change', 'Preview candidate'],
   ['staggered-record', 'Loan Register'],
@@ -145,14 +145,15 @@ it.each([
 
 it('发布记录图分别给出中断与提交之后的公开目录数量', async () => {
   const figure = await renderTemplateFigure('template-release')
-  const rows = figure.findAll('tbody tr')
+  const status = () => figure.get('[role="status"]').text()
 
-  expect(
-    rows.map((row) => row.findAll('td').map((cell) => cell.text())),
-  ).toEqual([
-    ['12 张', '74 张'],
-    ['63 套', '100 套'],
-  ])
+  expect(status()).toContain('12 张')
+  expect(status()).toContain('63 套')
+  await figure.get('button[aria-label="重试发布"]').trigger('click')
+  expect(status()).toContain('74 张')
+  expect(status()).toContain('100 套')
+  await figure.get('button[aria-label="回看中断"]').trigger('click')
+  expect(status()).toContain('63 套')
 })
 
 it('缩略图对照按所选视口显示同一批图片的新旧字节数', async () => {
@@ -166,6 +167,50 @@ it('缩略图对照按所选视口显示同一批图片的新旧字节数', asyn
   expect(figure.text()).toContain('392,382 B')
   expect(figure.text()).toContain('91,068 B')
   expect(figure.text()).toContain('2 张')
+})
+
+it('切换预览图资源时以同一批原图为比例基准', async () => {
+  const figure = await renderTemplateFigure('gallery-bytes')
+
+  expect(figure.get('output').text()).toContain('19.7%')
+  await figure.get('button[aria-label="原预览图"]').trigger('click')
+  expect(figure.get('output').text()).toContain('100%')
+  await figure.get('button[aria-label="窄屏"]').trigger('click')
+  await figure.get('button[aria-label="卡片小图"]').trigger('click')
+  expect(figure.get('output').text()).toContain('23.2%')
+})
+
+it('拖动下载预算到缩略图总量时，整批小图刚好可以载入', async () => {
+  const figure = await renderTemplateFigure('gallery-bytes')
+  const budget = figure.get('input[type="range"]')
+
+  await budget.setValue(347359)
+  expect(figure.get('.budget-result').text()).toContain('还差 1 B')
+  await budget.setValue(347360)
+  expect(figure.get('.budget-result').text()).toContain('足够载入全部小图')
+})
+
+it('正文改变后，必须重新预览才能写入绑定', async () => {
+  const figure = await renderTemplateFigure('binding-change')
+  const apply = figure.get('button[aria-label="应用模板"]')
+
+  await figure.get('button[aria-label="改项目名"]').trigger('click')
+  expect(apply.attributes('disabled')).toBeDefined()
+  await figure.get('button[aria-label="预览候选"]').trigger('click')
+  expect(apply.attributes('disabled')).toBeUndefined()
+  await apply.trigger('click')
+  expect(figure.get('dd').text()).toBe('staggered-record@1')
+})
+
+it('拖动版式对照分界时不改写简历中的绑定', async () => {
+  const figure = await renderTemplateFigure('binding-change')
+  const divider = figure.get('input[type="range"]')
+
+  await divider.setValue(0)
+  expect(divider.attributes('aria-valuetext')).toContain('编辑器 100%')
+  await divider.setValue(100)
+  expect(divider.attributes('aria-valuetext')).toContain('候选 100%')
+  expect(figure.get('dd').text()).toBe('default@3')
 })
 
 it('换版图中撤销仅还原模板绑定，保留改过的项目名', async () => {
@@ -253,6 +298,22 @@ it('错层履历按可见项目重新排版，隐藏和恢复首项时保留借�
 
   expect(list()).toHaveLength(3)
   expect(track()).toContain('entryEven')
+})
+
+it('点选经历可以核对该条目的字段键', async () => {
+  const figure = await renderTemplateFigure('staggered-record')
+
+  await figure.get('button[aria-label="展柜巡检"]').trigger('click')
+  expect(figure.get('output').text()).toContain(
+    'project_experience/rounds/projectName',
+  )
+})
+
+it('打开历史链接时能查到发布时使用的输入', async () => {
+  const figure = await renderTemplateFigure('share-sources')
+
+  await figure.get('button[aria-label="打开历史链接"]').trigger('click')
+  expect(figure.get('output').text()).toContain('素材清单')
 })
 
 it('正文保留图解在段落间的阅读顺序', () => {

@@ -90,6 +90,7 @@ const labels = {
 }
 
 const copy = computed(() => labels[props.locale])
+const comparing = ref(false)
 const line = ref(copy.value.lines[0])
 const draft = computed(() => copy.value.lines.indexOf(line.value))
 
@@ -224,6 +225,17 @@ function edit(value: string) {
             spellcheck="false"
             @input="edit(($event.target as HTMLInputElement).value)" />
         </label>
+        <button
+          class="compare-original"
+          type="button"
+          :aria-label="locale === 'zh' ? '对照原文' : 'Compare original'"
+          :aria-expanded="comparing"
+          @click="comparing = !comparing">
+          <i class="i-ph-quotes" aria-hidden="true" />{{
+            locale === 'zh' ? '对照原文' : 'Compare original'
+          }}
+        </button>
+        <blockquote v-if="comparing">{{ copy.lines[0] }}</blockquote>
         <p class="second-line">{{ copy.secondLine }}</p>
         <div class="ruler-title">{{ copy.ruler }}</div>
         <TransitionGroup
@@ -296,7 +308,7 @@ function edit(value: string) {
   margin: 1rem 1.5rem 1.2rem;
 }
 .detached {
-  --anchor: var(--post-apricot);
+  --anchor: var(--fig-muted);
 }
 .quote-toolbar,
 .note-heading,
@@ -434,10 +446,6 @@ output {
 .match .glyph::after {
   border-top-color: var(--anchor);
 }
-.pinned .glyph {
-  color: var(--post-berry);
-  background: color-mix(in srgb, var(--post-berry) 9%, var(--paper));
-}
 .match button {
   box-shadow: inset 0 0 0 1px var(--anchor);
 }
@@ -466,7 +474,7 @@ output {
   transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 .match:not(.pinned) button {
-  --anchor: var(--post-apricot);
+  --anchor: var(--fig-muted);
   box-shadow: none;
   outline: 1px dashed var(--anchor);
   outline-offset: -1px;
@@ -495,6 +503,10 @@ output {
 }
 .link-state {
   font-size: 0.75rem;
+}
+.pinned .glyph::after {
+  color: inherit;
+  border-color: currentColor;
 }
 .quote-result {
   display: flex;
@@ -547,6 +559,94 @@ output {
   }
   .glyph {
     min-height: 44px;
+  }
+}
+
+.quote-lab {
+  margin: 0;
+}
+.quote-toolbar {
+  border-block: 1px solid var(--rule);
+  padding: 0.5rem 0.8rem;
+  margin: 0;
+  background: var(--surface);
+}
+.excerpt {
+  position: relative;
+  border-left: 3px solid var(--rule);
+}
+.compare-original {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.76rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.excerpt blockquote {
+  padding: 0.35rem 0.75rem;
+  margin: 0.35rem 0;
+  border-left: 2px solid currentColor;
+  color: var(--fig-muted);
+  font-family: serif;
+}
+.review-note {
+  background: #272727;
+  color: white;
+  --fig-muted: #ccc;
+  --anchor: white;
+  border: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+}
+.review-note p {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: 1.06rem;
+  line-height: 1.45;
+  color: white;
+}
+.pinned .glyph {
+  background: var(--fig-ink);
+  color: var(--paper);
+}
+.pinned .glyph::after {
+  color: inherit;
+  border-color: currentColor;
+}
+.quote-result {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-block: 1px solid var(--rule);
+  margin: 0;
+}
+.quote-result output {
+  font: 550 clamp(1rem, 2.6vw, 1.45rem) var(--mono);
+  flex: none;
+  max-width: 48%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .quote-lab {
+    margin: 0;
+  }
+  .review-note {
+    padding: 0.65rem 0.85rem;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.35rem;
+  }
+  .review-note p {
+    grid-column: 1/-1;
+    grid-row: 2;
+    margin: 0;
+  }
+  .quote-result {
+    gap: 0.6rem;
   }
 }
 </style>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import EngineDiagram from '../engine-diagram/index.vue'
 
 it('选择纸页联动到主栏区间，并保留已耗尽的侧栏', async () => {
@@ -186,3 +186,111 @@ it.each([
     expect(result()).toContain(stop)
   },
 )
+
+it('拖动裁切坐标跨过主栏断点时换到对应的纸页', async () => {
+  const figure = mount(EngineDiagram, {
+    props: { kind: 'page-slices', locale: 'zh' },
+  })
+
+  const scrub = figure.get('input[type=range]')
+
+  await scrub.setValue(185)
+  expect(figure.get('[aria-live]').text()).toContain('92–186')
+  await scrub.setValue(186)
+  expect(figure.get('[aria-live]').text()).toContain('186–241')
+})
+
+it('改变打印边框厚度会重算可用高度和溢出量', async () => {
+  const figure = mount(EngineDiagram, {
+    props: { kind: 'print-sequence', locale: 'zh' },
+  })
+
+  await figure.get('input[type=range]').setValue(0.5)
+  expect(figure.get('[role=status]').text()).toContain('0.03 px')
+})
+
+it('可以把失败场景倒回到重试时点', async () => {
+  const figure = mount(EngineDiagram, {
+    props: { kind: 'runtime', locale: 'zh' },
+  })
+
+  await figure.get('.figure-controls button:nth-child(2)').trigger('click')
+
+  const tape = figure.get('input[type=range]')
+
+  await tape.setValue(3)
+  expect(figure.findAll('output').map((o) => o.text())).toEqual([
+    'ready',
+    'ready',
+  ])
+  await tape.setValue(1)
+  expect(figure.findAll('output').map((o) => o.text())).toEqual([
+    'loading',
+    'measuring',
+  ])
+})
+
+it('可以从解释器沿输入线路追溯字段映射', async () => {
+  const figure = mount(EngineDiagram, {
+    props: { kind: 'architecture', locale: 'en' },
+  })
+
+  await figure
+    .findAll('.map-node')
+    .find((b) => b.text().includes('DeclarativeRenderer'))!
+    .trigger('click')
+  await figure
+    .get('button[aria-label="Input · Field projection"]')
+    .trigger('click')
+  expect(figure.get('[aria-live]').text()).toContain(
+    'project_experience/p1/projectName',
+  )
+})
+
+it('触屏滚页时 WebKit 合成的鼠标进入事件不能改掉已固定的线路', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(hover: none)',
+  }))
+  try {
+    const figure = mount(EngineDiagram, {
+      props: { kind: 'architecture', locale: 'zh' },
+    })
+
+    const [first, second] = figure.findAll('.map-node')
+
+    await first.trigger('click')
+
+    const detail = figure.get('[aria-live]').text()
+
+    await second.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(figure.get('[aria-live]').text()).toBe(detail)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('用键盘沿输入线路跳转后，焦点跟随到目标节点', async () => {
+  const figure = mount(EngineDiagram, {
+    props: { kind: 'architecture', locale: 'en' },
+    attachTo: document.body,
+  })
+
+  try {
+    await figure
+      .findAll('.map-node')
+      .find((b) => b.text().includes('DeclarativeRenderer'))!
+      .trigger('click')
+
+    const jump = figure.get<HTMLButtonElement>(
+      'button[aria-label="Input · Field projection"]',
+    )
+
+    jump.element.focus()
+    await jump.trigger('click', { detail: 0 })
+    expect(document.activeElement).toBe(
+      figure.get('.map-node[aria-pressed=true]').element,
+    )
+  } finally {
+    figure.unmount()
+  }
+})

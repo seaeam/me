@@ -187,3 +187,26 @@ it('连续改选步骤时，当前事件和朗读的说明跟随最后一次操�
     '游标停在 42',
   )
 })
+
+it('可以在原文与改稿之间来回对照且保留编辑的文字', async () => {
+  const f = mount(CommentFigure, {
+    props: { kind: 'comment-relocation', locale: 'zh' },
+  })
+
+  await f.get('input[type=text]').setValue('快看首屏耗时')
+  await f.get('button[aria-label="对照原文"]').trigger('click')
+  expect(f.get('blockquote').text()).toBe('📱 监测首屏耗时')
+  expect(f.get('output').text()).toBe('[2, 6)')
+})
+it('拖动事件回放时游标只在应用回复后推进', async () => {
+  const f = mount(CommentFigure, {
+    props: { kind: 'comment-recovery', locale: 'en' },
+  })
+
+  const scrub = f.get('input[type=range]')
+
+  await scrub.setValue(3)
+  expect(f.get('output').text()).toBe('47')
+  await scrub.setValue(2)
+  expect(f.get('output').text()).toBe('42')
+})

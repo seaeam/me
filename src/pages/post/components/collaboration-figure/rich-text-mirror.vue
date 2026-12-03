@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FigureRange from '../figure-range.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { approval, projectNames } from './example'
 
@@ -237,21 +238,29 @@ onBeforeUnmount(stopClock)
           <i :class="playing ? 'i-ph-pause' : 'i-ph-play'" aria-hidden="true" />
         </button>
         <div class="scrubber">
-          <input
-            type="range"
-            min="0"
+          <FigureRange
+            :model-value="elapsed"
             :max="delay"
-            step="1"
             :disabled="!received"
-            :aria-label="copy.clock"
-            :aria-valuetext="elapsed + ' ms'"
-            :value="elapsed"
-            :style="{ '--progress': (elapsed / delay) * 100 + '%' }"
-            @input="scrub(($event.target as HTMLInputElement).valueAsNumber)" />
+            :label="copy.clock"
+            :value-text="elapsed + ' ms'"
+            @update:model-value="scrub" />
           <div class="ticks" aria-hidden="true">
             <span>0</span><span>150</span><span>300 ms</span>
           </div>
         </div>
+      </div>
+      <div class="clock-stops">
+        <button
+          v-for="stop in [299, 300]"
+          :key="stop"
+          type="button"
+          :disabled="!received"
+          :aria-label="stop + ' ms'"
+          :aria-pressed="elapsed === stop"
+          @click="scrub(stop)">
+          {{ stop }} ms
+        </button>
       </div>
     </div>
   </div>
@@ -503,65 +512,6 @@ onBeforeUnmount(stopClock)
   flex: 1;
   min-width: 0;
 }
-.scrubber input {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  height: 1.25rem;
-  margin: 0;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-  accent-color: var(--pen);
-}
-.scrubber input:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.scrubber input::-webkit-slider-runnable-track {
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--pen) var(--progress),
-    var(--rule) var(--progress)
-  );
-}
-.scrubber input::-moz-range-track {
-  height: 3px;
-  background: var(--rule);
-}
-.scrubber input::-moz-range-progress {
-  height: 3px;
-  background: var(--pen);
-}
-.scrubber input::-webkit-slider-thumb {
-  appearance: none;
-  width: 0.87rem;
-  height: 0.87rem;
-  margin-top: calc((3px - 0.87rem) / 2);
-  border-radius: 50%;
-  border: 2px solid var(--pen);
-  background: var(--paper);
-}
-.scrubber input::-moz-range-thumb {
-  width: 0.7rem;
-  height: 0.7rem;
-  border: 2px solid var(--pen);
-  border-radius: 50%;
-  background: var(--paper);
-}
-.scrubber input:focus-visible {
-  outline: none;
-}
-.scrubber input:focus-visible::-webkit-slider-thumb {
-  outline: 1px solid var(--pen);
-  outline-offset: 3px;
-}
-.scrubber input:focus-visible::-moz-range-thumb {
-  outline: 1px solid var(--pen);
-  outline-offset: 3px;
-}
 .ticks {
   position: relative;
   display: flex;
@@ -605,6 +555,72 @@ onBeforeUnmount(stopClock)
   }
   .play {
     min-width: 44px;
+  }
+}
+
+.clock {
+  --paper: #222;
+  --rule: #777;
+  --fig-ink: white;
+  --fig-muted: #ccc;
+  --pen: white;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  border-radius: 0;
+  background: #222;
+  color: white;
+}
+.clock-heading {
+  grid-column: 1/-1;
+  border-bottom: 1px solid #555;
+  padding-bottom: 0.4rem;
+}
+.clock-heading samp {
+  font: 500 clamp(1.35rem, 3.3vw, 2rem)/1.15 var(--mono);
+}
+.transport {
+  margin: 0;
+  align-items: center;
+}
+.clock-stops {
+  display: flex;
+  gap: 0.3rem;
+}
+.clock-stops button {
+  padding: 0.45rem;
+  color: white;
+  border: 1px solid #777;
+  font: 0.76rem var(--mono);
+}
+.clock-stops button[aria-pressed='true'] {
+  background: white;
+  color: #111;
+}
+.preview {
+  border-radius: 0;
+  background: var(--paper);
+  box-shadow:
+    3px 3px var(--surface),
+    4px 4px var(--rule);
+}
+.editors {
+  background: var(--surface);
+  padding: 0.65rem;
+}
+@media (max-width: 500px) {
+  .clock {
+    grid-template-columns: 1fr;
+  }
+  .clock-stops {
+    justify-self: end;
+  }
+  .mirror-lab {
+    padding: 0.6rem;
+  }
+  .transport {
+    gap: 0.55rem;
   }
 }
 </style>

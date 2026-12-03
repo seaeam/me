@@ -28,6 +28,7 @@ const titles = {
 </script>
 <template>
   <figure
+    :data-diagram="kind"
     class="post-figure"
     :class="{ 'editing-figure': kind === 'comment-relocation' }"
     :aria-labelledby="id">

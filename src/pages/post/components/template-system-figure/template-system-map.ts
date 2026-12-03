@@ -1,5 +1,5 @@
 // @unocss-include
-import type { ArchitectureMap } from './map-types'
+import type { ArchitectureMap } from '../engine-diagram/map-types'
 
 export const templateSystemMap: ArchitectureMap = {
   title: { zh: '打开一份已有简历', en: 'Opening an existing résumé' },

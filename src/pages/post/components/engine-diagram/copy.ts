@@ -2,7 +2,6 @@ export const diagramCopy = {
   zh: {
     'print-sequence': '打印副本的最后一行',
     architecture: '声明式模板引擎',
-    'template-system': '一份简历从模板资源到纸面',
     'collaboration-architecture': '表单与富文本的协作架构',
     runtime: '资源与分页的状态流转',
     lanes: [
@@ -32,7 +31,6 @@ export const diagramCopy = {
   en: {
     'print-sequence': 'The last line of the print copy',
     architecture: 'The declarative template engine',
-    'template-system': 'How a template becomes a printed résumé',
     'collaboration-architecture': 'Form and rich-text collaboration',
     runtime: 'Resource and pagination states',
     lanes: [

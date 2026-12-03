@@ -32,6 +32,7 @@ const titles = {
 </script>
 <template>
   <figure
+    :data-diagram="kind"
     class="post-figure collab-figure"
     :class="{ 'editing-figure': kind === 'rich-text-mirror' }"
     :aria-labelledby="id">

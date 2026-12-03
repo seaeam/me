@@ -79,3 +79,19 @@ it('切换模板时 仓库盘点 始终在主栏，两条技能连同熟练程�
     expect(figure.get(region).text()).toContain('Python · 良好')
   }
 })
+
+it('沿管线拖动可检查同一份正文的输出', async () => {
+  const f = mount(TemplateFigure, { props: { kind: 'pipeline', locale: 'en' } })
+
+  await f.get('input[type=range]').setValue(3)
+  expect(f.get('[aria-live]').text()).toContain('PDF')
+})
+it('在纸面内切换技能区域，保留同一项目内容', async () => {
+  const f = mount(TemplateFigure, {
+    props: { kind: 'templates', locale: 'zh' },
+  })
+
+  await f.get('button[aria-label="切换技能区域"]').trigger('click')
+  expect(f.get('.paper-sidebar').text()).toContain('Python')
+  expect(f.get('.paper-main').text()).toContain('仓库盘点')
+})

@@ -1,166 +1,179 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { loanRegister } from '../staggered-record/projects'
+import BindingProof from './binding-proof.vue'
 
-defineProps<{ locale: 'zh' | 'en' }>()
+const props = defineProps<{ locale: 'zh' | 'en' }>()
 
-const original = 'default@3'
+const labels = {
+  zh: {
+    preview: '预览候选',
+    apply: '应用模板',
+    rename: '改项目名',
+    undo: '撤销换版',
+    editor: '编辑器快照',
+    name: '馆际借展登记',
+    stale: '正文已经改动，重新预览后才能应用。',
+    ready: '候选预览已按当前正文排版，可以应用。',
+    applied: '模板绑定已写入，正文沿用编辑器里的内容。',
+    undone: '已恢复原版绑定，项目名取自当前正文。',
+    edited: '项目名已写入正文。',
+  },
+  en: {
+    preview: 'Preview candidate',
+    apply: 'Apply template',
+    rename: 'Rename project',
+    undo: 'Undo switch',
+    editor: 'Editor snapshot',
+    name: 'Intermuseum Loan Register',
+    stale: 'The content has changed. Refresh the preview before applying.',
+    ready:
+      'The candidate preview matches the current content and can be applied.',
+    applied: 'The template binding was written. The editor keeps its content.',
+    undone: 'The original binding is back. The project keeps its current name.',
+    edited: 'The edited project name was written to the content.',
+  },
+}
+
+const copy = computed(() => labels[props.locale])
 const candidate = 'staggered-record@1'
-const renamed = { zh: '馆际借展登记', en: 'Intermuseum Loan Register' }
+const applied = ref(false)
+const renamed = ref(false)
+const previewRenamed = ref(false)
+const reveal = ref(57)
+const stale = computed(() => renamed.value !== previewRenamed.value)
+const note = ref<'ready' | 'applied' | 'undone' | 'edited' | 'stale'>('ready')
+const binding = computed(() => (applied.value ? candidate : 'default@3'))
 
-const frames = [
-  {
-    action: { zh: '预览候选', en: 'Preview candidate' },
-    icon: 'i-ph-eye',
-    binding: original,
-    project: loanRegister,
-    written: '',
-    note: {
-      zh: '候选预览按错层履历排版。编辑器中的绑定仍指向原版。',
-      en: 'The preview uses Staggered Record. The editor’s binding still points to the original template.',
-    },
-  },
-  {
-    action: { zh: '应用模板', en: 'Apply template' },
-    icon: 'i-ph-check',
-    binding: candidate,
-    project: loanRegister,
-    written: 'binding',
-    note: {
-      zh: '预览与当前正文相符，应用操作只写入候选模板的绑定。',
-      en: 'The preview matches the current content. Applying the template writes only the new binding.',
-    },
-  },
-  {
-    action: { zh: '改项目名', en: 'Rename project' },
-    icon: 'i-ph-pencil-simple',
-    binding: candidate,
-    project: renamed,
-    written: 'project',
-    note: {
-      zh: '作者给项目名加上“馆际”两个字，这次写入属于正文。',
-      en: 'The author adds “Intermuseum” to the project name. This edit writes to the resume content.',
-    },
-  },
-  {
-    action: { zh: '撤销换版', en: 'Undo switch' },
-    icon: 'i-ph-arrow-u-up-left',
-    binding: original,
-    project: renamed,
-    written: 'binding',
-    note: {
-      zh: '模板恢复为原版。刚刚改过的项目名仍是“馆际借展登记”。',
-      en: 'The original template is back. The project keeps its edited name, “Intermuseum Loan Register.”',
-    },
-  },
-]
+const name = computed(() =>
+  renamed.value ? copy.value.name : loanRegister[props.locale],
+)
 
-const frame = ref(frames[0])
+const previewName = computed(() =>
+  previewRenamed.value ? copy.value.name : loanRegister[props.locale],
+)
+
+function preview() {
+  previewRenamed.value = renamed.value
+  reveal.value = 100
+  note.value = 'ready'
+}
+
+function apply() {
+  if (stale.value || applied.value) return
+
+  applied.value = true
+  reveal.value = 0
+  note.value = 'applied'
+}
+
+function rename() {
+  renamed.value = !renamed.value
+  note.value = !applied.value && stale.value ? 'stale' : 'edited'
+}
+
+function undo() {
+  applied.value = false
+  reveal.value = 0
+  note.value = 'undone'
+}
 </script>
 <template>
-  <div
-    class="figure-controls"
-    role="group"
-    :aria-label="
-      locale === 'en'
-        ? 'View the resume snapshot at each step'
-        : '查看各时点的简历快照'
-    ">
-    <button
-      v-for="step in frames"
-      :key="step.icon"
-      type="button"
-      :aria-label="step.action[locale]"
-      :aria-pressed="frame.icon === step.icon"
-      @click="frame = step">
-      <i :class="step.icon" aria-hidden="true" />{{ step.action[locale] }}
-    </button>
-  </div>
-  <div class="binding-state" aria-live="polite">
-    <p class="candidate">
-      <i class="i-ph-layout" aria-hidden="true" />
-      {{ locale === 'en' ? 'Candidate template' : '候选模板' }}
-      <code>{{ candidate }}</code>
-    </p>
-    <dl>
-      <div :class="{ written: frame.written === 'binding' }">
-        <dt>
-          {{ locale === 'en' ? 'Template binding' : '模板绑定' }}
-          <code>templateBinding</code>
-          <small v-if="frame.written === 'binding'">{{
-            locale === 'en' ? 'Written in this step' : '本步写入'
-          }}</small>
-        </dt>
-        <dd>
-          <code>{{ frame.binding }}</code>
-        </dd>
+  <div class="binding-bench">
+    <BindingProof
+      v-model="reveal"
+      :locale="locale"
+      :binding="binding"
+      :candidate="candidate"
+      :editor-name="name"
+      :preview-name="previewName" />
+    <div class="binding-console">
+      <small class="fine"
+        ><i class="i-ph-hard-drives" /> {{ copy.editor }}</small
+      >
+      <dl>
+        <div>
+          <dt>templateBinding</dt>
+          <dd :key="binding">{{ binding }}</dd>
+        </div>
+        <div>
+          <dt>projectName</dt>
+          <dd :key="name">{{ name }}</dd>
+        </div>
+      </dl>
+      <div class="binding-controls">
+        <button
+          type="button"
+          class="press"
+          :aria-label="copy.preview"
+          :disabled="applied"
+          @click="preview">
+          <i class="i-ph-eye" />{{ copy.preview }}
+        </button>
+        <button
+          type="button"
+          class="press primary"
+          :disabled="stale || applied"
+          :aria-label="copy.apply"
+          @click="apply">
+          <i class="i-ph-check" />{{ copy.apply }}
+        </button>
+        <button
+          type="button"
+          class="press"
+          :aria-label="copy.rename"
+          @click="rename">
+          <i class="i-ph-pencil-simple" />{{ copy.rename }}
+        </button>
+        <button
+          type="button"
+          class="press"
+          :disabled="!applied"
+          :aria-label="copy.undo"
+          @click="undo">
+          <i class="i-ph-arrow-u-up-left" />{{ copy.undo }}
+        </button>
       </div>
-      <div :class="{ written: frame.written === 'project' }">
-        <dt>
-          {{ locale === 'en' ? 'Project name' : '项目名' }}
-          <code>projectName</code>
-          <small v-if="frame.written === 'project'">{{
-            locale === 'en' ? 'Written in this step' : '本步写入'
-          }}</small>
-        </dt>
-        <dd>{{ frame.project[locale] }}</dd>
-      </div>
-    </dl>
-    <p class="fig-detail system-note">{{ frame.note[locale] }}</p>
+    </div>
   </div>
+  <p class="fig-detail system-note" role="status">{{ copy[note] }}</p>
 </template>
-
 <style scoped>
-.candidate {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin: 1rem 1.5rem 0.75rem;
-  font-size: 0.85rem;
-  color: var(--fig-muted);
+.binding-bench {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }
-.candidate code {
-  color: var(--post-lilac);
+.binding-console {
+  padding: clamp(1rem, 3vw, 1.8rem);
+  align-self: center;
 }
 dl {
-  display: grid;
-  margin: 0 1.5rem 1.15rem;
+  margin: 0.65rem 0 1rem;
 }
-dl > div {
-  border-inline-start: 3px solid var(--rule);
-  padding: 0.55rem 0.9rem;
-  background: var(--surface);
-}
-dl > div + div {
-  border-top: 1px solid var(--paper);
-}
-dl > div.written {
-  border-inline-start-color: var(--post-berry);
-  background: color-mix(in srgb, var(--post-berry) 7%, var(--paper));
+dl div {
+  border-top: 1px solid var(--rule);
+  padding: 0.5rem 0;
 }
 dt {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  font-size: 0.8rem;
+  font: 0.73rem var(--mono);
   color: var(--fig-muted);
 }
-dt code {
-  font-size: 0.75rem;
-}
-dt small {
-  color: var(--post-berry);
-}
 dd {
-  margin: 0.23rem 0 0;
+  margin: 0.22rem 0 0;
   font-size: 1rem;
+  animation: fig-reveal 0.35s var(--ease);
 }
-@media (max-width: 580px) {
-  .candidate,
-  dl {
-    margin-inline: 1rem;
+.binding-controls {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.35rem;
+}
+.binding-controls .press {
+  padding-inline: 0.3rem;
+}
+@media (max-width: 540px) {
+  .binding-bench {
+    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { approval } from './example'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
+const inspecting = ref(false)
 const alone = ref(false)
 
 const copy = computed(() =>
@@ -59,6 +60,23 @@ const copy = computed(() =>
         >
       </div>
     </div>
+  </div>
+  <div class="restore-source">
+    <button
+      type="button"
+      class="fig-action"
+      :aria-expanded="inspecting"
+      :aria-label="locale === 'en' ? 'Inspect source' : '查看来源'"
+      @click="inspecting = !inspecting">
+      <i class="i-ph-code" aria-hidden="true" />{{
+        locale === 'en' ? 'Inspect source' : '查看来源'
+      }}
+    </button>
+    <pre v-if="inspecting">{{
+      alone
+        ? '&lt;p&gt;' + approval[locale] + '&lt;/p&gt;'
+        : 'yjs-sync-request → Y.Doc'
+    }}</pre>
   </div>
   <div class="collab-footer">
     <p aria-live="polite">{{ copy.notes[Number(alone)] }}</p>
