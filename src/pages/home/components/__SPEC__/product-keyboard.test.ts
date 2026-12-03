@@ -248,3 +248,27 @@ it.each(['pointerenter', 'focusin'])(
     expect(board.find('.is-pressed').exists()).toBe(true)
   },
 )
+
+it.each(['a', '.signature-key'])(
+  '快速点按 %s 从接触开始下沉，松手不再重复压下',
+  async (selector) => {
+    const board = await openKeyboard()
+    const cap = board.get(selector)
+
+    cap.element.addEventListener('click', (event) => event.preventDefault())
+
+    await cap.trigger('pointerdown', { button: 0 })
+    expect(cap.classes()).toContain('is-pressed')
+    await cap.trigger('focusin')
+    await cap.trigger('pointerup')
+    await cap.trigger('click', { detail: 1 })
+    await vi.advanceTimersByTimeAsync(35)
+    expect(cap.classes()).toContain('is-pressed')
+    await vi.advanceTimersByTimeAsync(55)
+    expect(cap.classes()).not.toContain('is-pressed')
+
+    await cap.trigger('pointerdown', { button: 0 })
+    await cap.trigger('pointercancel')
+    expect(cap.classes()).not.toContain('is-pressed')
+  },
+)

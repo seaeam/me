@@ -14,7 +14,7 @@ function animateKeys(board: HTMLElement, interacting: () => boolean) {
     release()
     lastKey = key
     key.classList.add('is-pressed')
-    releaseTimer = window.setTimeout(release, 220)
+    releaseTimer = window.setTimeout(release, 80)
     scheduleIdle()
   }
 
@@ -29,12 +29,20 @@ function animateKeys(board: HTMLElement, interacting: () => boolean) {
     if (key) press(key)
   }
 
+  function onPointerDown(event: PointerEvent) {
+    if (event.button !== 0 || !(event.target instanceof Element)) return
+
+    const key = event.target.closest<HTMLElement>('a, button')
+
+    if (key) press(key)
+  }
+
   function onClick(event: MouseEvent) {
     const key =
       event.target instanceof Element &&
       event.target.closest<HTMLButtonElement>('button.decoration-key')
 
-    if (key) press(key)
+    if (key && event.detail === 0) press(key)
   }
 
   function scheduleIdle() {
@@ -55,17 +63,18 @@ function animateKeys(board: HTMLElement, interacting: () => boolean) {
     if (!event.repeat && Math.random() < 0.5) pressRandom()
   }
 
-  const stopWatching = watch(interacting, () => {
-    release()
-    scheduleIdle()
-  })
+  const stopWatching = watch(interacting, scheduleIdle)
 
   scheduleIdle()
+  board.addEventListener('pointerdown', onPointerDown)
+  board.addEventListener('pointercancel', release)
   board.addEventListener('click', onClick)
   window.addEventListener('keydown', onKeydown, { passive: true })
 
   return () => {
     stopWatching()
+    board.removeEventListener('pointerdown', onPointerDown)
+    board.removeEventListener('pointercancel', release)
     board.removeEventListener('click', onClick)
     window.removeEventListener('keydown', onKeydown)
     window.clearTimeout(idleTimer)

@@ -90,8 +90,8 @@ button {
   margin-inline: 0.5rem;
   border: 1px solid transparent;
   border-radius: 0.25rem;
-  background: var(--paper);
-  color: #8887;
+  background: transparent;
+  color: #828789;
   font-size: 1.125rem;
   line-height: 1.75rem;
   transition: color 0.4s ease;
@@ -116,6 +116,9 @@ ul {
   list-style: none;
   opacity: 0.75;
   transition: opacity 0.7s ease;
+}
+ul[aria-hidden='false'] {
+  opacity: 1;
 }
 ul[aria-hidden='true'] {
   opacity: 0;

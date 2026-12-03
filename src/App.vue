@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
+import TerrainLandscape from '@/components/terrain-landscape/index.vue'
 import SiteHeader from '@/components/site-header/index.vue'
 import ScrollToTop from '@/components/scroll-to-top/index.vue'
 import SiteBackground from '@/components/background/index.vue'
@@ -38,10 +39,13 @@ useHead({
 </script>
 <template>
   <a class="skip-link" href="#main">跳到正文</a>
-  <SiteHeader />
-  <SiteBackground />
-  <main id="main" tabindex="-1"><RouterView /></main>
+  <div class="site-body">
+    <SiteHeader />
+    <SiteBackground />
+    <main id="main" tabindex="-1"><RouterView /></main>
+  </div>
   <footer class="site-footer">
+    <TerrainLandscape />
     <p class="reading-column">
       <small
         ><a
@@ -58,6 +62,11 @@ useHead({
 </template>
 
 <style scoped>
+.site-body {
+  position: relative;
+  flex: 1 0 auto;
+}
+
 .skip-link {
   position: fixed;
   z-index: 99;
@@ -81,11 +90,14 @@ useHead({
 }
 .site-footer {
   position: relative;
+  z-index: 1;
+  isolation: isolate;
   margin-top: auto;
-  padding: 0 1.75rem 2rem;
+  min-height: clamp(15rem, calc(33vw + 4rem), 36rem);
+  padding: 2rem 1.75rem clamp(10rem, 22vw, 22rem);
 }
 .site-footer small {
-  color: color-mix(in srgb, var(--prose) 52%, var(--paper));
+  color: color-mix(in srgb, var(--prose) 78%, var(--paper));
   font-size: 0.875rem;
 }
 .site-footer a {
@@ -93,10 +105,18 @@ useHead({
   text-underline-offset: 0.2em;
 }
 .site-footer a:is(:hover, :focus-visible) {
-  color: var(--prose);
+  color: var(--heading);
   text-decoration-color: currentColor;
 }
 @media print {
+  .site-footer {
+    min-height: 0;
+    padding-block: 1rem;
+    background: none;
+  }
+  .site-footer small {
+    color: #555;
+  }
   .skip-link {
     display: none;
   }

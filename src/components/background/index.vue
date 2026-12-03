@@ -8,11 +8,22 @@ const route = useRoute()
 </script>
 
 <template>
-  <DotField v-if="route.meta.art === 'dots'" />
-  <PlumBranches v-else-if="route.meta.art === 'plum'" />
+  <div class="page-art" aria-hidden="true">
+    <DotField v-if="route.meta.art === 'dots'" />
+    <PlumBranches v-else-if="route.meta.art === 'plum'" />
+  </div>
 </template>
 
 <style>
+.page-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  clip-path: inset(0);
+  mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent);
+}
+
 .dot-field,
 .plum-canvas {
   display: block;

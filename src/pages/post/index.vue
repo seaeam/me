@@ -6,6 +6,7 @@ import { preferredBlogLocale } from '@/features/posts/language-preference'
 import { useBlogI18n } from '@/features/posts/i18n'
 import { archivePath } from '@/router/sections'
 import BlogLanguageLink from '@/components/blog-language-link/index.vue'
+import TerrainLandscape from '@/components/terrain-landscape/index.vue'
 import MarkdownBody from '@/components/markdown-body/index.vue'
 import ArticleContents from './components/article-contents/index.vue'
 import CommentFigure from './components/comment-figure/index.vue'
@@ -78,6 +79,7 @@ function followHeading(event: MouseEvent) {
     :lang="post.locale === 'en' ? 'en' : 'zh-CN'"
     @click="followHeading">
     <header class="post-header">
+      <TerrainLandscape :slug="post.slug" />
       <h1>{{ post.title }}</h1>
       <div class="post-meta">
         <time :datetime="post.date">{{

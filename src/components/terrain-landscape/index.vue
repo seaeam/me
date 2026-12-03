@@ -1,0 +1,210 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { articleScene, buildTerrain, isWater } from './scene'
+import { terrainMotion } from './motion'
+import { terrainPainter } from './paint'
+
+const props = defineProps<{ slug?: string }>()
+const scene = computed(() => (props.slug ? articleScene(props.slug) : 'summit'))
+const surface = useTemplateRef('surface')
+let dispose: (() => void) | undefined
+
+onMounted(() => {
+  if (!window.IntersectionObserver || !window.ResizeObserver) return
+
+  const canvas = surface.value!
+  const ctx = canvas.getContext('2d')
+
+  if (!ctx) return
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  let visible = false
+  let frame = 0
+  let last: number | undefined
+  let camera = terrainMotion()
+  let seconds = 0
+  let lastX = NaN
+  let lastY = NaN
+  let lastReveal = -1
+  let focal = 1
+  let geometryKey = ''
+  let paint: ReturnType<typeof terrainPainter> | undefined
+
+  function tick(now: number) {
+    frame = requestAnimationFrame(tick)
+
+    const delta = last === undefined ? 0 : now - last
+
+    if (last !== undefined && delta < (scene.value === 'basin' ? 32 : 15.5))
+      return
+
+    last = now
+    seconds += delta / 1000
+
+    const { panX, panY, phase, reveal, arrival } = camera.advance(
+      delta,
+      scene.value,
+    )
+
+    const particles = isWater(scene.value) || scene.value === 'canyon'
+
+    // 镜头静止后，刻线场景无需重绘；水面粒子仍随时间闪动。
+    const movement =
+      ((Math.abs(panX - lastX) * (scene.value === 'basin' ? 0.18 : 0.34) +
+        Math.abs(panY - lastY) * 0.052) *
+        focal) /
+      5.68
+
+    if (!particles && reveal === lastReveal && movement < 0.2) return
+
+    lastX = panX
+    lastY = panY
+    lastReveal = reveal
+    paint?.(particles ? seconds : phase, panX, panY, reveal, arrival)
+  }
+
+  function refresh() {
+    cancelAnimationFrame(frame)
+    if (!visible || document.hidden || !paint) return
+
+    if (motion.matches) {
+      paint(0, 0, 0, 1)
+    } else {
+      last = undefined
+      frame = requestAnimationFrame(tick)
+    }
+  }
+
+  function resize() {
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+
+    if (!visible || !width || !height) return
+
+    const ratio = Math.min(window.devicePixelRatio || 1, 2)
+
+    const key = [scene.value, width, height, ratio].join('/')
+
+    if (key !== geometryKey) {
+      canvas.width = Math.round(width * ratio)
+      canvas.height = Math.round(height * ratio)
+      ctx!.setTransform(ratio, 0, 0, ratio, 0, 0)
+
+      const terrain = buildTerrain(
+        scene.value,
+        width,
+        height,
+        ratio,
+        !props.slug,
+      )
+
+      focal = terrain.focal
+      paint = terrainPainter(ctx!, terrain)
+      geometryKey = key
+      lastReveal = -1
+    }
+
+    refresh()
+  }
+
+  function move(event: PointerEvent) {
+    if (!visible || event.pointerType === 'touch' || motion.matches) return
+
+    if (scene.value === 'harbour') {
+      const rect = canvas.getBoundingClientRect()
+      const x = (event.clientX - rect.left) / rect.width
+      const y = (event.clientY - rect.top) / rect.height
+
+      if (x >= 0 && x <= 1 && y >= 0 && y <= 1)
+        camera.point(2 * x - 1, 2 * y - 1)
+
+      return
+    }
+
+    camera.point(
+      (event.clientX / window.innerWidth) * 2 - 1,
+      (event.clientY / window.innerHeight) * 2 - 1,
+    )
+  }
+
+  const intersection = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    if (visible) {
+      camera.enter()
+      lastReveal = -1
+      resize()
+    } else refresh()
+  })
+
+  const size = new ResizeObserver(resize)
+
+  intersection.observe(canvas)
+  size.observe(canvas)
+
+  const stop = watch(
+    () => props.slug,
+    () => {
+      camera = terrainMotion()
+      seconds = 0
+      resize()
+    },
+  )
+
+  window.addEventListener('pointermove', move, { passive: true })
+  motion.addEventListener('change', refresh)
+  document.addEventListener('visibilitychange', refresh)
+  dispose = () => {
+    stop()
+    cancelAnimationFrame(frame)
+    size.disconnect()
+    intersection.disconnect()
+    window.removeEventListener('pointermove', move)
+    motion.removeEventListener('change', refresh)
+    document.removeEventListener('visibilitychange', refresh)
+  }
+})
+onUnmounted(() => dispose?.())
+</script>
+
+<template>
+  <canvas
+    ref="surface"
+    class="terrain-landscape"
+    :data-scene="scene"
+    aria-hidden="true" />
+</template>
+
+<style>
+.terrain-landscape {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.terrain-landscape:is(
+  [data-scene='summit'],
+  [data-scene='basin'],
+  [data-scene='canyon'],
+  [data-scene='harbour']
+) {
+  filter: var(--dot-filter);
+}
+@media (max-width: 640px) {
+  .post-header .terrain-landscape {
+    inset: auto 0 0;
+    height: clamp(7rem, 31vw, 11rem);
+  }
+}
+@media (min-width: 1024px) {
+  #app:has(.article-contents button[aria-expanded='true']) .terrain-landscape {
+    mask-image: linear-gradient(to right, transparent 0 215px, #000 37%);
+  }
+}
+@media print {
+  .terrain-landscape {
+    display: none;
+  }
+}
+</style>

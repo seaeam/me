@@ -40,6 +40,22 @@ function render(post: Article, initialPath = '/') {
   return { page, router }
 }
 
+it('文章只在页头绘制地形，中英文译本使用相同的山景', async () => {
+  const { page } = render(post)
+
+  const header = () =>
+    page.get('.post-header canvas[aria-hidden="true"]').attributes('data-scene')
+
+  const original = header()
+
+  expect(page.findAll('canvas.terrain-landscape')).toHaveLength(1)
+  await page.setProps({
+    post: { ...post, locale: 'en', source: 'posts/notes/en.md' },
+  })
+  expect(header()).toBe(original)
+  page.unmount()
+})
+
 it('详情页展示传入文章的标题、发布日期和编译好的正文', () => {
   const { page } = render(post)
 
