@@ -59,6 +59,49 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+it('每次进入都随机分配落位顺序和间隔，首尾相隔 800 毫秒', async () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+
+  async function landingDelays() {
+    const board = await openKeyboard()
+
+    return board
+      .findAll<HTMLElement>('a, button')
+      .map((cap) =>
+        parseFloat(cap.element.style.getPropertyValue('--seat-lag')),
+      )
+  }
+
+  const first = await landingDelays()
+
+  random.mockReturnValue(0.9999)
+
+  const second = await landingDelays()
+
+  for (const run of [first, second]) {
+    const sorted = [...run].sort((a, b) => a - b)
+
+    expect(sorted[0]).toBe(0)
+    expect(sorted.at(-1)).toBe(800)
+
+    const spacing = 800 / (sorted.length - 1)
+
+    sorted.slice(1).forEach((time, i) => {
+      const gap = time - sorted[i]
+
+      expect(gap).toBeGreaterThanOrEqual(Math.floor(spacing / 2))
+      expect(gap).toBeLessThanOrEqual(Math.ceil(spacing * 1.5))
+    })
+  }
+
+  expect(first.indexOf(Math.min(...first))).not.toBe(
+    second.indexOf(Math.min(...second)),
+  )
+  expect([...first].sort((a, b) => a - b)).not.toEqual(
+    [...second].sort((a, b) => a - b),
+  )
+})
+
 it('待机每次间隔 2 到 3 秒，从产品键和装饰键中换一个轻敲', async () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0.9999)
   const board = await openKeyboard()

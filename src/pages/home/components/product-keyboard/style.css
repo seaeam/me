@@ -3,6 +3,7 @@
 }
 
 .product-keyboard {
+  --stage: 3;
   --case-surface: light-dark(#d8d4c9, #666761);
   --case-edge: light-dark(#aaa699, #454641);
   --case-base: light-dark(#a6a296, #3a3b36);
@@ -70,6 +71,10 @@
   user-select: none;
 }
 
+.decoration-keys li:first-child {
+  grid-column: span 2;
+}
+
 .product-keyboard :is(a, .decoration-key) {
   --travel: 0px;
   --stroke: 360ms cubic-bezier(0.32, 0, 0.24, 1);
@@ -123,7 +128,6 @@
   --key-edge: #ad7857;
   --key-side: #bd8361;
 
-  grid-column: span 2;
   overflow: hidden;
 }
 
@@ -169,6 +173,7 @@
 }
 
 .product-keyboard button {
+  width: 100%;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -180,7 +185,52 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .product-keyboard {
+    --suspension: 6.5rem;
+    --reveal-start: calc(var(--stage) * var(--step, 90ms) + 160ms);
+    --first-drop: calc(var(--reveal-start) + 170ms);
+    --drop-duration: 265ms;
+    --press-duration: 130ms;
+  }
+
+  .product-keyboard li {
+    position: relative;
+    border-radius: 7px;
+    background: light-dark(#78756b, #3f403b);
+    box-shadow:
+      inset 0 2px 4px #211f1a70,
+      inset 0 -1px 0 #f5f0de38;
+  }
+
+  .product-keyboard li::before {
+    position: absolute;
+    inset: 0;
+    width: 14px;
+    height: 14px;
+    margin: auto;
+    border: 1px solid #4f4b40;
+    border-radius: 3px;
+    background:
+      linear-gradient(#e0ae76 0 0) center / 8px 3px no-repeat,
+      linear-gradient(#e0ae76 0 0) center / 3px 8px no-repeat,
+      linear-gradient(145deg, #969184, #625f55);
+    box-shadow:
+      inset 0 1px 0 #fff5,
+      0 2px 1px #29272080;
+    content: '';
+    pointer-events: none;
+  }
+
   .product-keyboard :is(a, .decoration-key) {
+    --drop-start: calc(var(--first-drop) + var(--seat-lag, 800ms));
+    --press-timing: var(--press-duration) ease-in-out
+      calc(var(--drop-start) + var(--drop-duration));
+
+    animation:
+      keycap-reveal 100ms ease-out var(--reveal-start) backwards,
+      keycap-seat var(--drop-duration) cubic-bezier(0.58, 0.04, 0.83, 0.5)
+        var(--drop-start) backwards,
+      keycap-press var(--press-timing);
     transition:
       padding-block var(--stroke),
       box-shadow var(--stroke);
@@ -188,6 +238,84 @@
 
   .product-keyboard :is(a, .decoration-key)::before,
   .signature-key::after {
+    animation: keycap-face-press var(--press-timing);
     transition: translate var(--stroke);
+  }
+
+  .product-key-row li:nth-child(1) {
+    --scatter-x: -17px;
+    --scatter-angle: -13deg;
+  }
+
+  .product-key-row li:nth-child(2) {
+    --scatter-x: 3px;
+    --scatter-angle: 8deg;
+  }
+
+  .product-key-row li:nth-child(3) {
+    --scatter-x: 4px;
+    --scatter-angle: 9deg;
+  }
+
+  .product-key-row li:nth-child(4) {
+    --scatter-x: -4px;
+    --scatter-angle: -9deg;
+  }
+
+  .signature-key {
+    --scatter-x: 21px;
+    --scatter-angle: -7deg;
+  }
+
+  .writing-key {
+    --scatter-x: 10px;
+    --scatter-angle: 14deg;
+  }
+
+  .code-key {
+    --scatter-x: 23px;
+    --scatter-angle: -8deg;
+  }
+}
+
+@keyframes keycap-reveal {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes keycap-seat {
+  from {
+    z-index: 1;
+    transform: translate(var(--scatter-x, 0px), calc(-1 * var(--suspension)))
+      rotate(var(--scatter-angle, 0deg)) scale(0.77);
+    box-shadow:
+      0 3px 0 var(--key-edge),
+      0 9px 12px -5px #29251c46;
+  }
+
+  to {
+    z-index: 1;
+    transform: none;
+    box-shadow: 0 1px 2px #32271920;
+  }
+}
+
+@keyframes keycap-press {
+  47%,
+  68% {
+    padding-block: 2.65px 2.35px;
+    box-shadow: 0 0 1px #32271910;
+  }
+}
+
+@keyframes keycap-face-press {
+  47%,
+  68% {
+    transform: translateY(1.65px);
   }
 }
