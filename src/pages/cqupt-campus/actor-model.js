@@ -13,6 +13,14 @@ import {
   buildCarLite,
 } from '../post/components/factory-yard/vendor/yard/models/vehicles'
 
+// The campus simulation tracks centres; Yard's route parameter tracks the nose.
+export const frontOffset = {
+  shuttle: BUS_LEN / 2,
+  van: 2.6,
+  car: 2.1,
+  cycle: 0.9,
+}
+
 function bicycle() {
   const p = new Part()
 
@@ -92,7 +100,7 @@ export function buildCampusActor(kind, variant = 0, lite = false) {
           : buildCar(van, tone)
 
     // The source models pivot at the bumper. The campus paths give the centreline position.
-    vehicle.position.x = kind === 'shuttle' ? BUS_LEN / 2 : van ? 2.6 : 2.1
+    vehicle.position.x = frontOffset[kind]
 
     const group = new Group()
 

@@ -35,3 +35,25 @@ it('地图地标共用米制平面坐标，山地高程在相邻采样点之间�
   )
   expect(campus.fields.filter((b) => b.name === '太极运动场')).toHaveLength(1)
 })
+
+it('信科大楼中文标签不夹英文，并按校方资料能确认的高层建模', async () => {
+  const { placeName } = await import('../landmarks')
+  const tower = loadCampus().buildings.find((p) => p.id === 'way/1336751002')
+
+  expect(placeName(tower, 'zh')).toBe('信科大楼')
+  expect(placeName(tower, 'en')).toBe('Information Technology Building')
+  expect(tower.levels).toBeGreaterThanOrEqual(19)
+  expect(tower.heightSource).toBe('documented-minimum')
+})
+
+it('未标校名的各栋房屋有独立的双语位置描述，已标楼名优先', async () => {
+  const { placeName } = await import('../landmarks')
+  const missing = loadCampus().buildings.filter((b) => !b.name)
+
+  for (const lang of ['zh', 'en']) {
+    const labels = missing.map((b) => placeName(b, lang))
+
+    expect(new Set(labels).size).toBe(missing.length)
+    expect(labels.join(' ')).not.toMatch(/undefined/)
+  }
+})

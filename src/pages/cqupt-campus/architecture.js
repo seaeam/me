@@ -4,17 +4,10 @@ import {
   W,
   plane,
 } from '../post/components/factory-yard/vendor/yard/kernel/iso'
-import { dining } from '../post/components/factory-yard/vendor/yard/world/interiors'
-import { bench as yardBench } from '../post/components/factory-yard/vendor/yard/world/ground'
-import { contains } from './model'
-import {
-  exteriorDoor,
-  visitRamp,
-  visitTable,
-  byDoor,
-  wallSpans,
-} from './visit-room'
-import { stairBay, stairFlight, besideStair, stairWalk } from './stairs'
+import { roomInterior } from './room-interior'
+import { bounds } from './model'
+import { exteriorDoor, visitRamp, visitTable, wallSpans } from './visit-room'
+import { stairBay, stairFlight, stairWalk } from './stairs'
 import { makeFoundation } from './foundation'
 import { libraryEdge, libraryFront } from './library-front'
 import { venueKind } from './venues'
@@ -76,7 +69,95 @@ function roofOfHall(p, ring, eave) {
   }
 }
 
+function informationTower(place, elevation, visit) {
+  const podiumLevels = 4,
+    storey = place.height / place.levels
+
+  const podium = makeBuilding(
+    {
+      ...place,
+      heightSource: 'podium',
+      height: podiumLevels * storey,
+      levels: podiumLevels,
+    },
+    elevation,
+    visit,
+  )
+
+  const [cx, cy] = place.center
+
+  const rings = place.rings.map((r) =>
+    r.map(([x, y]) => [cx + (x - cx) * 0.49, cy + (y - cy) * 0.54]),
+  )
+
+  const upperPlace = {
+    ...place,
+    rings,
+    box: bounds(rings[0]),
+    heightSource: 'tower',
+    height: place.height - podiumLevels * storey,
+    levels: place.levels - podiumLevels,
+  }
+
+  const upper = makeBuilding(upperPlace, () => podium.base - 0.24)
+
+  upper.shell.position.y = podiumLevels * storey
+  podium.shell.add(upper.shell)
+
+  const crown = new Part(),
+    cap = podium.base + place.height
+
+  const ridge = rings[0].slice(1).reduce(
+    (longest, p, i) => {
+      const a = rings[0][i],
+        length = Math.hypot(p[0] - a[0], p[1] - a[1])
+
+      return length > longest.length ? { a, p, length } : longest
+    },
+    { length: 0 },
+  )
+
+  const { a, p: end } = ridge
+
+  for (const t of [0, 0.5, 1]) {
+    const x = a[0] + t * (end[0] - a[0]),
+      y = a[1] + t * (end[1] - a[1])
+
+    crown.box(
+      x - 0.22,
+      y - 0.22,
+      podium.roof,
+      0.44,
+      0.44,
+      cap - podium.roof + 1.4,
+    )
+  }
+
+  crown.poly('glass', [
+    W(...a, cap),
+    W(...end, cap),
+    W(...end, cap + 1.4),
+    W(...a, cap + 1.4),
+  ])
+  crown.seg('line', W(...a, cap + 1.4), W(...end, cap + 1.4))
+  crown.seg('line', W(cx, cy, cap), W(cx, cy, cap + 4.8))
+  podium.shell.add(crown.build('tower-crown'))
+
+  return {
+    ...podium,
+    place,
+    podium,
+    upper,
+    roof: cap,
+    top: cap + 4.8,
+    levels: place.levels,
+  }
+}
+
 export function makeBuilding(place, elevation, visit) {
+  if (place.heightSource === 'documented-minimum')
+    return informationTower(place, elevation, visit)
+
   const shellPart = new Part(),
     group = new Group()
 
@@ -234,17 +315,32 @@ export function makeBuilding(place, elevation, visit) {
 }
 
 function furnish(b) {
+  if (b.upper) {
+    const section = furnish(b.podium),
+      top = furnish(b.upper)
+
+    for (const [i, layer] of top.floors.entries()) {
+      layer.position.y = (b.podium.levels + i) * section.storey
+      layer.name = 'Floor ' + (b.podium.levels + i + 1)
+      section.cut.add(layer)
+      section.floors.push(layer)
+    }
+
+    for (const guest of top.visitors)
+      section.visitors.push({ ...guest, floor: guest.floor + b.podium.levels })
+
+    return section
+  }
+
   const { place, base: z, roof, visit } = b,
-    { rings, box } = place
+    { rings } = place
 
   const kind = venueKind(place)
   const storey = (roof - z) / b.levels
 
   const upperWall = new Part()
 
-  const section = new Part(),
-    furnishings = new Part(),
-    seats = []
+  const section = new Part()
 
   const stairs =
     b.levels > 1 && kind !== 'foyer' ? stairBay(place, storey, visit) : null
@@ -337,95 +433,7 @@ function furnish(b) {
       }
     }
 
-  const inside = (x, y) =>
-    contains([x, y], rings[0]) &&
-    !rings.slice(1).some((r) => contains([x, y], r))
-
-  const stride = kind === 'foyer' ? 10 : 5.8
-
-  for (let y = box.minY + 3; y < box.maxY - 2; y += stride)
-    for (let x = box.minX + 3; x < box.maxX - 3; x += 6) {
-      if (
-        (visit && byDoor(visit, x, y)) ||
-        (stairs && besideStair(stairs, x, y))
-      )
-        continue
-      if (
-        ![
-          [x - 1.8, y - 1.8],
-          [x + 1.8, y - 1.8],
-          [x - 1.8, y + 1.8],
-          [x + 1.8, y + 1.8],
-        ].every(([a, b]) => inside(a, b))
-      )
-        continue
-      if (kind === 'reading' && Math.round((x - box.minX) / 6) % 3 === 1) {
-        for (const h of [0.12, 0.55, 1, 1.45, 1.9])
-          furnishings.box(x - 1.4, y - 0.33, z + h, 2.8, 0.66, 0.07)
-
-        for (const end of [-1.45, 1.4])
-          furnishings.box(x + end, y - 0.33, z, 0.06, 0.66, 2)
-
-        for (let k = 0; k < 8; k++)
-          for (const h of [0.2, 0.63, 1.08, 1.53])
-            furnishings.box(
-              x - 1.3 + k * 0.32,
-              y - 0.28,
-              z + h,
-              0.22,
-              0.4,
-              0.27 + (k % 3) * 0.05,
-              k % 3 ? 'n' : 'k',
-            )
-
-        continue
-      }
-      if (!seats.length && kind === 'class') {
-        furnishings.box(x - 1.6, y - 1.8, z, 3.2, 0.11, 2, 'g')
-        furnishings.box(x - 1.6, y - 1.7, z + 0.7, 3.2, 0.14, 0.08)
-      }
-      if (!seats.length && kind === 'lunch') {
-        furnishings.box(x - 1.55, y - 1.75, z, 3.1, 0.65, 0.96)
-        for (let i = 0; i < 4; i++)
-          furnishings.box(
-            x - 1.35 + i * 0.7,
-            y - 1.7,
-            z + 0.96,
-            0.51,
-            0.48,
-            0.07,
-            'k',
-          )
-      }
-
-      if (kind === 'lunch') {
-        const spots = { dine: [] }
-
-        dining(furnishings, spots, x, y, z, 2.6, 4)
-        for (const spot of spots.dine) seats.push([...spot.at, spot.h])
-
-        continue
-      }
-      if (kind === 'foyer') {
-        yardBench(furnishings, x, y, 's', z)
-        seats.push([x, y, Math.PI / 2])
-        continue
-      }
-
-      furnishings.box(x - 1.3, y - 0.58, z + 0.73, 2.6, 1.16, 0.08)
-      for (const ox of [-1.12, 1.02])
-        for (const oy of [-0.46, 0.36])
-          furnishings.box(x + ox, y + oy, z, 0.11, 0.11, 0.73)
-
-      for (const ox of [-0.7, 0.7]) {
-        const cy = y + 1
-
-        furnishings.box(x + ox - 0.22, cy - 0.22, z + 0.4, 0.44, 0.44, 0.07)
-        furnishings.box(x + ox - 0.22, cy + 0.2, z, 0.44, 0.06, 0.84)
-        furnishings.box(x + ox - 0.18, cy - 0.18, z, 0.36, 0.06, 0.4)
-        seats.push([x + ox, cy, -Math.PI / 2])
-      }
-    }
+  const { furniture, seats } = roomInterior(b, kind, stairs)
 
   const cut = new Group(),
     floors = [],
@@ -435,13 +443,21 @@ function furnish(b) {
 
   // All levels instance the same illustrative furniture and shell geometry.
   // Their metre elevations come from the exterior. No room plans are assumed.
-  const slab = section.build('storey'),
-    furniture = furnishings.build('inside')
+  const slab = section.build('storey')
 
   const closedWall = visit || stairs ? upperWall.build('upper-wall') : null
   const flight = stairs ? stairFlight(stairs, z) : null
 
-  const people = Math.min(seats.length, Math.max(2, Math.ceil(8 / b.levels)))
+  const people = Math.min(
+    seats.length,
+    kind === 'class'
+      ? 12
+      : kind === 'lunch'
+        ? 10
+        : kind === 'dorm'
+          ? 6
+          : Math.max(2, Math.ceil(9 / b.levels)),
+  )
 
   for (let floor = 0; floor < b.levels; floor++) {
     const layer = new Group()
@@ -464,7 +480,7 @@ function furnish(b) {
       const animate = limbPose(guest)
 
       animate(0, false, true, false)
-      guest.position.set(seat[0], z - 0.39, seat[1])
+      guest.position.set(seat[0], z + seat[3] - 0.39, seat[1])
       guest.rotation.y = -seat[2]
       layer.add(guest)
       visitors.push({ group: guest, seat, animate, layer, floor: floor + 1 })

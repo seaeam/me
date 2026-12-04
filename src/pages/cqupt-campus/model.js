@@ -1,3 +1,5 @@
+import { describeUnlabelled } from './landmarks'
+
 // Local tangent plane at the centre of the campus. Both axes and height are metres.
 const origin = [106.6042, 29.532]
 const latitude = (origin[1] * Math.PI) / 180
@@ -122,7 +124,8 @@ export function makeCampus(
     }
 
     const estimate = atlas.matchedHeights[id] ?? properties.estimate
-    const { levels } = properties
+    const tower = id === 'way/1336751002'
+    const levels = tower ? 19 : properties.levels
 
     const height =
       properties.height ?? (levels ? levels * 3.3 : (estimate ?? 12))
@@ -130,17 +133,22 @@ export function makeCampus(
     buildings.push({
       ...place,
       height,
-      heightSource: properties.height
-        ? 'mapped'
-        : levels
-          ? 'levels'
-          : estimate
-            ? 'satellite'
-            : 'illustrated',
+      levels,
+      heightSource: tower
+        ? 'documented-minimum'
+        : properties.height
+          ? 'mapped'
+          : levels
+            ? 'levels'
+            : estimate
+              ? 'satellite'
+              : 'illustrated',
     })
   }
 
   if (!boundary) throw new Error('Missing campus boundary')
+
+  describeUnlabelled(buildings, fields)
 
   return { buildings, fields, roads, boundary, samples, elevation }
 }

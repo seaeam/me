@@ -30,22 +30,107 @@ export function roadCircuit(path) {
   }
 }
 
-export function roadCars(roads, add) {
-  roads.forEach(({ path }, index) => {
-    if (path.length < 50) return
+export function roadCars({ paths, metres }, add) {
+  if (!paths.length) return
 
-    const circuit = roadCircuit(path)
-    const count = Math.max(1, Math.round(path.length / 57))
-    const speed = 4 + (index % 3) * 0.5
+  const total = Math.max(paths.length, Math.round(metres / 60))
+
+  paths.forEach((path, index) => {
+    const count =
+      Math.floor(total / paths.length) + (index < total % paths.length ? 1 : 0)
+
+    const speed = 4.5 + (index % 3) * 0.35
+
+    const driving = path.length / speed,
+      layover = Math.max(15, driving * 0.22)
+
+    const period = driving + layover
 
     for (let i = 0; i < count; i++) {
-      const phase = (circuit.length * (i + 0.37 + index * 0.23)) / count
+      const phase = ((i + 0.28 + (index % 5) * 0.08) * driving) / count
 
-      add('car', circuit, (t) => {
-        const distance = (speed * t + phase) % circuit.length
+      const actor = add('car', path, (t) => {
+        const clock = (t + phase) % period
+        const hidden = clock >= driving
+        const distance = Math.min(path.length, clock * speed)
 
-        return { ...circuit.at(distance), distance, speed, activity: 'driving' }
+        return {
+          ...path.at(distance),
+          distance,
+          speed: hidden ? 0 : speed,
+          hidden,
+          activity: hidden ? 'offCampus' : 'driving',
+        }
       })
+
+      actor.entryClock = period - phase
+      actor.cruise = speed
     }
   })
+}
+
+// A service crosses the campus, stopping at the kerb. The opposite trip
+// starts after an off-map layover, on the other side of the same roads.
+export function throughService(outbound, inbound, speed, dwell) {
+  const legs = []
+  let period = 0
+
+  function append(duration, pose) {
+    legs.push({ start: period, end: period + duration, pose })
+    period += duration
+  }
+
+  for (const [direction, road] of [outbound, inbound].entries()) {
+    const stops = [0, road.length * 0.23, road.length * 0.67, road.length]
+
+    for (let i = 1; i < stops.length; i++) {
+      const start = stops[i - 1],
+        end = stops[i]
+
+      const route = {
+        length: end - start,
+        closed: false,
+        at: (d) => road.at(start + d),
+      }
+
+      function at(d, waiting = false) {
+        const next = i + Number(waiting)
+
+        return {
+          ...route.at(d),
+          route,
+          distance: d,
+          road,
+          roadAlong: start + d,
+          speed: waiting ? 0 : speed,
+          waiting,
+          inbound: !!direction,
+          atStopNumber: waiting ? i : null,
+          nextStopNumber: next < stops.length - 1 ? next : null,
+          nextStopAlong: next < stops.length - 1 ? stops[next] : null,
+          terminal: i === stops.length - 1,
+        }
+      }
+
+      append(route.length / speed, (t) => at(Math.min(route.length, t * speed)))
+      if (i < 3)
+        append(dwell, (t) => ({ ...at(route.length, true), atStop: t }))
+    }
+
+    append(17, (t) => ({
+      ...road.at(road.length),
+      hidden: true,
+      route: null,
+      distance: road.length,
+      speed: 0,
+      atStop: t,
+    }))
+  }
+
+  return (t) => {
+    const local = t % period,
+      leg = legs.find((s) => local < s.end) ?? legs[0]
+
+    return leg.pose(local - leg.start)
+  }
 }

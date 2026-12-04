@@ -305,8 +305,10 @@ it('校车选中后仅标出前方的虚线和终点环，折返时指回另一�
 
     const { instanceStart: a, instanceEnd: b } = line.geometry.attributes
 
-    expect(a.getX(0)).toBeCloseTo(8.1)
-    expect(b.getX(0)).toBeCloseTo(returning ? 7.3 : 8.9)
+    const nose = 8.1 + (returning ? -5.7 : 5.7)
+
+    expect(a.getX(0)).toBeCloseTo(nose)
+    expect(b.getX(0)).toBeCloseTo(nose + (returning ? -0.8 : 0.8))
     for (let i = 0; i < a.count - 32; i++) {
       expect((b.getX(i) - a.getX(i)) * (returning ? -1 : 1)).toBeGreaterThan(0)
       expect(a.getY(i)).toBeCloseTo(a.getX(i) * 0.1 + 0.24)
@@ -637,4 +639,393 @@ it('点开建筑时剖面一起高亮，室内访客的线条仍可单独选中'
   setOutline(person, owners, true)
   expect(edge(room).material).toBe(LINE.line)
   expect(edge(guest).material).toBe(LINE.live)
+})
+
+it.each([
+  ['明志苑学生宿舍', 'bunks', 'partitions'],
+  ['第九教学楼', 'tiered-seating', 'partitions'],
+  ['滨湖餐厅', 'serving-counter', 'dining-tables'],
+  ['数字图书馆', 'shelves', 'reading-desks'],
+  ['实验楼A栋', 'workbenches', 'partitions'],
+])('%s 剖面按用途绘制独立房间或公共设施', async (name, piece, second) => {
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { place } = visitFixture({ name })
+  const building = makeBuilding(place, () => 0)
+
+  openSection(building, true)
+
+  const floor = building.section.floors[0]
+
+  for (const key of [piece, second]) {
+    const model = floor.getObjectByName(key)
+
+    expect(model?.children.length).toBeGreaterThan(0)
+  }
+
+  if (piece === 'tiered-seating')
+    expect(
+      Math.max(...building.section.seats.map((s) => s[3] ?? 0)),
+    ).toBeGreaterThan(0.2)
+})
+
+it('路灯立于道路外侧，使用小城的夜灯材质，交叉口不立灯杆', async () => {
+  const { streetLights } = await import('../campus-scenery')
+
+  const roads = [
+    {
+      use: 'service',
+      points: [
+        [-60, 0],
+        [60, 0],
+      ],
+    },
+    {
+      use: 'residential',
+      points: [
+        [0, -60],
+        [0, 60],
+      ],
+    },
+  ]
+
+  const result = streetLights({
+    roads,
+    buildings: [],
+    fields: [],
+    elevation: () => 33,
+  })
+
+  expect(result.posts.length).toBeGreaterThan(3)
+  expect(
+    result.posts.every(([x, y]) => Math.min(Math.abs(x), Math.abs(y)) > 4.5),
+  ).toBe(true)
+  expect(result.group.children.some((m) => m.userData.fill === 'lamp')).toBe(
+    true,
+  )
+})
+it('太极长边的带顶看台和风华的主席台使用可见的阶梯、通道和顶棚', async () => {
+  const { spectatorStand } = await import('../campus-scenery')
+
+  for (const name of ['太极运动场', '风华体育场']) {
+    const field = {
+      use: 'soccer',
+      name,
+      frame: [
+        [0, 0],
+        [170, 0],
+        [170, 100],
+        [0, 100],
+      ],
+    }
+
+    const stand = spectatorStand(field, () => 20)
+
+    for (const part of ['seating-tiers', 'canopy', 'aisles'])
+      expect(stand.getObjectByName(part)?.children.length).toBeGreaterThan(0)
+  }
+})
+
+it('信科大楼的主塔从裙楼上收进，上层剖面与主塔占地一致', async () => {
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { Box3, Vector3 } = await import('three')
+
+  const { place } = visitFixture({
+    name: '信科大楼',
+    heightSource: 'documented-minimum',
+    height: 66.5,
+    levels: 19,
+  })
+
+  const b = makeBuilding(place, () => 0)
+  const size = (o) => new Box3().setFromObject(o).getSize(new Vector3())
+
+  expect(b.shell.getObjectByName('tower-crown')).toBeTruthy()
+  openSection(b, true)
+  expect(b.section.floors).toHaveLength(19)
+
+  const lower = size(b.section.floors[0]),
+    upper = size(b.section.floors[18])
+
+  expect(upper.x).toBeLessThan(lower.x * 0.8)
+  expect(upper.z).toBeLessThan(lower.z * 0.8)
+})
+
+it('小城与校园的同一路段共用终点圆环，驶出地图后不留引导线', async () => {
+  const { selectedRoute } = await import('../selected-route')
+
+  const { Path } =
+    await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+  const { routeGeometry } =
+    await import('../../post/components/factory-yard/vendor/yard/kernel/selection')
+
+  const path = new Path([
+    [0, 0],
+    [30, 0],
+  ])
+
+  expect(
+    routeGeometry({ path, s: 4, next: [30, 0] }, true).points.length,
+  ).toBeGreaterThan(32 * 6)
+
+  const route = selectedRoute(path, () => 0, 'car')
+
+  route.update({ distance: 4 }, 0)
+  expect(route.line.visible).toBe(true)
+  route.update({ distance: 30, hidden: true }, 0.01)
+  expect(route.line.visible).toBe(false)
+})
+
+it('夜深后图书馆与餐厅熄灯，宿舍只有少数稳定亮窗，街灯照亮路面', async () => {
+  const { litWindows, lightPools } = await import('../campus-lighting')
+
+  for (const name of ['数字图书馆', '滨湖餐厅'])
+    expect(litWindows({ id: name, kind: 'building', name }, 1, 0, 80)).toBe(0)
+
+  const hall = {
+    kind: 'building',
+    use: 'dormitory',
+    id: 'hall',
+    name: '宁静苑4舍',
+  }
+
+  const late = Array.from({ length: 9 }, (_, d) => litWindows(hall, 1, d, 80))
+
+  expect(Math.max(...late)).toBeGreaterThan(0)
+  expect(Math.max(...late)).toBeLessThanOrEqual(3)
+  expect(new Set(late).size).toBeGreaterThan(1)
+  expect(litWindows(hall, 1, 3, 80)).toBe(litWindows(hall, 1.01, 3, 80))
+
+  const pools = lightPools([[0, 0, 1, 0]], (x, y) => 0.1 * x + 0.2 * y)
+
+  expect(pools.children.length).toBeGreaterThan(0)
+  pools.userData.setDusk(0)
+  expect(pools.visible).toBe(false)
+  pools.userData.setDusk(1)
+  expect(pools.visible).toBe(true)
+})
+
+it.each([
+  ['shuttle', 'boarding'],
+  ['van', 'delivering'],
+  ['car', 'offCampus'],
+  ['cycle', 'resting'],
+  ['student', 'closed'],
+])('%s 到站或行程结束时不显示上一段路线', async (kind, activity) => {
+  const { selectedRoute } = await import('../selected-route')
+
+  const { Path } =
+    await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+  const path = new Path(
+    [
+      [0, 0],
+      [24, 0],
+      [24, 16],
+    ],
+    2,
+  )
+
+  const route = selectedRoute(path, () => 0, kind)
+
+  route.update({ distance: 5, speed: 3, x: 5, y: 0 }, 0)
+  expect(route.line.visible).toBe(true)
+  expect(
+    route.update(
+      { distance: path.length, activity, waiting: true, speed: 0 },
+      0.05,
+    ),
+  ).toBeNull()
+  expect(route.line.visible).toBe(false)
+})
+
+it('人物从实处沿尚未完成的转弯步行，校车返程指向起点，小汽车路线不冒出站点圆环', async () => {
+  const { selectedRoute } = await import('../selected-route')
+
+  const { Path } =
+    await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+  const path = new Path(
+    [
+      [0, 0],
+      [20, 0],
+      [20, 18],
+    ],
+    0.5,
+  )
+
+  const segment = (kind) => selectedRoute(path, () => 0, kind)
+  const student = segment('student')
+
+  student.update({ distance: 8, x: 8, y: 2 }, 0)
+
+  const start = student.line.geometry.getAttribute('instanceStart')
+
+  expect([start.getX(0), start.getZ(0)]).toEqual([8, 2])
+  expect(
+    segment('shuttle').update({ distance: 12, returning: true }, 0),
+  ).toEqual([0, 0])
+  expect(segment('car').update({ distance: 12 }, 0)).toBeNull()
+})
+
+it('阶梯教室的成排座椅面向板书，留中央通道，四人寝有四个独立书桌位', async () => {
+  const { roomInterior } = await import('../room-interior')
+
+  const inside = (width, depth, kind) => {
+    const ring = [
+      [0, 0],
+      [width, 0],
+      [width, depth],
+      [0, depth],
+      [0, 0],
+    ]
+
+    return roomInterior({ place: { rings: [ring] }, base: 0 }, kind, null)
+  }
+
+  const lecture = inside(15, 10, 'class')
+
+  expect(lecture.seats.length).toBeGreaterThanOrEqual(24)
+  expect(new Set(lecture.seats.map((s) => s[3])).size).toBeGreaterThanOrEqual(4)
+  expect(inside(6.4, 7, 'dorm').seats).toHaveLength(4)
+})
+
+it('食堂扩大就餐区时，供餐窗口集中在边缘，取餐排队区不被座椅占用', async () => {
+  const { roomInterior } = await import('../room-interior')
+  const { Box3 } = await import('three')
+
+  const ring = [
+    [0, 0],
+    [40, 0],
+    [40, 25],
+    [0, 25],
+    [0, 0],
+  ]
+
+  const hall = roomInterior(
+    { place: { rings: [ring] }, base: 0 },
+    'lunch',
+    null,
+  )
+
+  const counter = new Box3().setFromObject(
+    hall.furniture.getObjectByName('serving-counter'),
+  )
+
+  expect(counter.max.z - counter.min.z).toBeLessThan(4)
+  expect(hall.seats.every((s) => s[1] > counter.max.z + 1.3)).toBe(true)
+})
+
+it.each(['shuttle', 'van'])(
+  '%s 末班路段从地图驶出时只画剩余虚线，出口没有站点圆环',
+  async (kind) => {
+    const { selectedRoute } = await import('../selected-route')
+
+    const { Path } =
+      await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+    const { routeGeometry } =
+      await import('../../post/components/factory-yard/vendor/yard/kernel/selection')
+
+    const path = new Path(
+      [
+        [0, 0],
+        [10, 0],
+        [10, 24],
+      ],
+      1,
+    )
+
+    const route = selectedRoute(path, () => 0, kind)
+    const stop = route.update({ distance: 3, terminal: true }, 0)
+
+    expect(stop).toBeNull()
+
+    const native = routeGeometry(
+      { path, s: 3 + (kind === 'shuttle' ? 5.7 : 2.6) },
+      false,
+    ).points
+
+    expect(
+      Array.from(route.line.geometry.getAttribute('instanceStart').data.array),
+    ).toEqual(Array.from(new Float32Array(native)))
+  },
+)
+
+it('跟随有明确目的地的学生时在终点显示地点，返程不再提示刚离开的教学楼', async () => {
+  const { selectedRoute } = await import('../selected-route')
+  const path = { length: 24, at: (d) => ({ x: d, y: 0 }) }
+  const route = selectedRoute(path, () => 0, 'student', { name: '教学楼' })
+
+  expect(route.update({ distance: 2 }, 0)).toEqual([24, 0])
+  expect(route.update({ distance: 23, returning: true }, 0.05)).toBeNull()
+})
+
+it('夜里同一扇宿舍窗保持稳定，隔天可能换成另一扇', async () => {
+  const { facadeLights } = await import('../campus-lighting')
+  const { makeBuilding } = await import('../architecture')
+  const { place } = visitFixture({ use: 'dormitory', name: '宁静苑4舍' })
+
+  const b = makeBuilding(place, () => 0),
+    night = facadeLights(b)
+
+  const mesh = b.shell.children.find((m) => m.userData.fill === 'window')
+
+  const firstPane = () =>
+    mesh.geometry.index.array[mesh.geometry.groups[0].start]
+
+  const seen = new Set()
+
+  for (let day = 0; day < 20; day++) {
+    night(1, day)
+    if (!mesh.geometry.groups[0].count) continue
+
+    const pane = firstPane()
+
+    night(1.25, day)
+    expect(firstPane()).toBe(pane)
+    seen.add(pane)
+  }
+
+  expect(seen.size).toBeGreaterThan(1)
+})
+
+it.each(['shuttle', 'van'])(
+  '%s 在中途停靠时保留剩余车道，把圆环移到下一站',
+  async (kind) => {
+    const { throughService } = await import('../motor-traffic')
+    const { selectedRoute } = await import('../selected-route')
+    const road = { length: 100, closed: false, at: (x) => ({ x, y: 0, h: 0 }) }
+
+    const service = throughService(road, road, 1, 5),
+      pose = service(24)
+
+    const route = selectedRoute(pose.route, () => 0, kind)
+
+    const stop = route.update(
+      { ...pose, activity: kind === 'van' ? 'loading' : 'boarding' },
+      24,
+    )
+
+    expect(stop).toEqual([67, 0])
+
+    const pos = route.line.geometry.attributes.instanceStart
+
+    expect(pos.getX(0)).toBeCloseTo(23 + (kind === 'shuttle' ? 5.7 : 2.6))
+    expect(pos.getX(pos.count - 33)).toBeGreaterThan(98)
+  },
+)
+
+it.each([
+  ['car', 2.1],
+  ['cycle', 0.9],
+])('%s 的路线从车头或前轮起笔，沿路通向出口', async (kind, nose) => {
+  const { selectedRoute } = await import('../selected-route')
+  const road = { length: 60, at: (x) => ({ x, y: 0, h: 0 }) }
+  const route = selectedRoute(road, () => 0, kind)
+
+  route.update({ x: 10, y: 0, distance: 10, speed: 4 }, 0)
+  expect(route.line.geometry.attributes.instanceStart.getX(0)).toBeCloseTo(
+    10 + nose,
+  )
 })

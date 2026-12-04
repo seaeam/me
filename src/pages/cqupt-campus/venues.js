@@ -1,13 +1,42 @@
 export function venueKind(place) {
-  if (place.name === '数字图书馆') return 'reading'
+  if (/图书馆/.test(place.name) || place.use === 'library') return 'reading'
   if (/餐厅|食堂|美食城/.test(place.name)) return 'lunch'
   if (/教学楼|长波楼/.test(place.name)) return 'class'
 
-  return place.kind === 'building' ? 'foyer' : null
+  if (place.kind !== 'building') return null
+  if (/宿舍|苑.*舍/.test(place.name) || place.use === 'dormitory') return 'dorm'
+  if (/宾馆/.test(place.name)) return 'hotel'
+  if (/实验|信科|学院/.test(place.name)) return 'lab'
+  if (/医院/.test(place.name) || place.use === 'hospital') return 'clinic'
+  if (/风雨操场|体育馆/.test(place.name)) return 'gym'
+  if (/报告厅/.test(place.name)) return 'class'
+  if (
+    /住宅|香樟园|茶花园/.test(place.name) ||
+    ['residential', 'apartments', 'house'].includes(place.use)
+  )
+    return 'home'
+  if (place.use === 'university') return 'office'
+
+  return 'foyer'
 }
 
-export function venueOpen(hour) {
-  return hour >= 7 && hour < 22
+const closing = {
+  lunch: 21,
+  reading: 22,
+  class: 21.5,
+  lab: 21.5,
+  office: 19,
+  gym: 21,
+  clinic: 20,
+  foyer: 20,
+}
+
+export function closingHour(place) {
+  return closing[venueKind(place)] ?? 22
+}
+
+export function venueOpen(hour, place) {
+  return hour >= 7 && hour < closingHour(place)
 }
 
 // A fictional teaching day follows the same clock as the map and its time control.
@@ -22,7 +51,7 @@ export function venueActivity(place, seconds, hour) {
   const kind = venueKind(place)
   const period = kind === 'lunch' ? 24 : 32
   const phase = (seconds % period) / period
-  const open = venueOpen(hour)
+  const open = venueOpen(hour, place)
 
   const action = !open
     ? 'closed'

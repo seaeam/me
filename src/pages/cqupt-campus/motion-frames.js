@@ -1,0 +1,72 @@
+// Physics owns whole ticks. The display follows one tick behind so a slow
+// simulation and a fast screen share the same positions, gait and heading.
+export function motionFrames(sample) {
+  const step = 0.05
+
+  let index = -1,
+    previous,
+    current,
+    phase
+
+  return {
+    at(time, hour = (10 + time / 15) % 24) {
+      const clockOffset = (hour - time / 15 + 240) % 24
+      const i = Math.floor(time / step + 1e-8)
+
+      if (
+        !current ||
+        Math.abs(((clockOffset - phase + 36) % 24) - 12) > 0.002
+      ) {
+        current = sample(time, hour)
+        previous = current
+        index = i
+      }
+
+      phase = clockOffset
+      while (index < i) {
+        previous = current
+        index++
+
+        const t = index * step
+
+        current = sample(t, (hour + (t - time) / 15 + 24) % 24)
+      }
+
+      const k = Math.max(0, Math.min(1, time / step - index))
+
+      return current.map((b, j) => {
+        const a = previous[j]
+
+        if (
+          a === b ||
+          a.hidden ||
+          b.hidden ||
+          a.carrier !== b.carrier ||
+          a.route !== b.route ||
+          Math.hypot(b.x - a.x, b.y - a.y) > 4
+        )
+          return b
+
+        const angle = b.h - a.h
+
+        const p = {
+          ...b,
+          x: a.x + (b.x - a.x) * k,
+          y: a.y + (b.y - a.y) * k,
+          h: a.h + Math.atan2(Math.sin(angle), Math.cos(angle)) * k,
+        }
+
+        if (
+          a.distance != null &&
+          b.distance != null &&
+          Math.abs(b.distance - a.distance) < 5
+        )
+          p.distance = a.distance + (b.distance - a.distance) * k
+        if (a.altitude != null && b.altitude != null)
+          p.altitude = a.altitude + (b.altitude - a.altitude) * k
+
+        return p
+      })
+    },
+  }
+}

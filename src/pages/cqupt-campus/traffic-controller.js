@@ -1,3 +1,4 @@
+import { admits, canDepart } from './attendance'
 import { walkingSpace } from './walking-space'
 import { sportSessions } from './sport-session'
 import { classInSession, venueKind, venueOpen } from './venues'
@@ -53,17 +54,27 @@ export function trafficController(actors) {
     classVisit: actor.visit && venueKind(actor.visit.place) === 'class',
   }))
 
-  const road = travellers.filter((t) => t.size)
+  const road = travellers
+    .filter((t) => t.size)
+    .sort(
+      (a, b) =>
+        Number(b.actor.kind === 'student') - Number(a.actor.kind === 'student'),
+    )
+
   const byId = new Map(travellers.map((t) => [t.actor.id, t]))
   const fixed = (t) => !['car', 'student'].includes(t.actor.kind)
-  const start = road.filter(fixed)
+  const start = []
 
   // Move people to a clear starting point on their own route if phase offsets
   // from independent routes happen to place them on top of an existing vehicle.
-  for (const t of road.filter((t) => !fixed(t))) {
+  for (const t of [...road.filter(fixed), ...road.filter((t) => !fixed(t))]) {
     for (
       let n = 0;
-      n < 90 && start.some((o) => bodiesMeet(t.pose, t.size, o.pose, o.size));
+      n < 90 &&
+      !t.pose.hidden &&
+      start.some(
+        (o) => !o.pose.hidden && bodiesMeet(t.pose, t.size, o.pose, o.size),
+      );
       n++
     ) {
       t.clock += 0.7
@@ -103,7 +114,25 @@ export function trafficController(actors) {
     if (pedestrian) return pedestrian
 
     for (const other of road) {
-      if (other === t) continue
+      if (other === t || other.pose.hidden) continue
+      if (
+        t.actor.kind !== 'student' &&
+        other.actor.kind === 'student' &&
+        !other.pose.indoor &&
+        Math.hypot(next.x - other.pose.x, next.y - other.pose.y) < 22
+      ) {
+        for (const lead of [0.45, 0.9, 1.35, 1.8, 2.25, 2.7, 3.15]) {
+          const person = other.actor.pose(other.clock + lead)
+          const vehicle = t.actor.pose(t.clock + lead)
+
+          if (
+            !person.hidden &&
+            !vehicle.hidden &&
+            bodiesMeet(vehicle, t.size, person, other.size)
+          )
+            return other
+        }
+      }
       if (bodiesMeet(next, t.size, other.pose, other.size)) {
         const walkers =
           t.actor.kind === 'student' && other.actor.kind === 'student'
@@ -139,6 +168,30 @@ export function trafficController(actors) {
       ) {
         // Leave room to clear the junction, including the sweep of the tail.
         // A waiting vehicle stays back from the other lane's turning path.
+        const sameLane =
+          other.actor.kind !== 'student' &&
+          Math.cos(next.h - other.pose.h) > 0.9
+
+        if (sameLane && other.pose.speed > 0) {
+          const dx = other.pose.x - next.x,
+            dy = other.pose.y - next.y
+
+          const gap =
+            dx * Math.cos(next.h) +
+            dy * Math.sin(next.h) -
+            t.size[0] -
+            other.size[0]
+
+          if (
+            gap > 0 &&
+            gap < 1 + Math.max(0, next.speed - other.pose.speed) * 1.2 &&
+            Math.abs(dy * Math.cos(next.h) - dx * Math.sin(next.h)) <
+              t.size[1] + other.size[1]
+          )
+            return other
+
+          continue
+        }
         if (t.aheadClock !== t.clock) {
           t.aheadClock = t.clock
           t.ahead = Array.from({ length: 8 }, (_, i) =>
@@ -175,18 +228,95 @@ export function trafficController(actors) {
           )
             return other
         }
-      } else {
-        const approach = other.actor.pose(other.clock + 1.2)
-
-        if (
-          !bodiesMeet(t.pose, t.size, approach, other.size) &&
-          bodiesMeet(next, t.size, approach, other.size)
-        )
-          return other
       }
     }
 
     return null
+  }
+
+  const junctions = new Map()
+  const gateMeter = new Map()
+
+  function junctionBlocker(t, next) {
+    const path = next.road ?? t.actor.path
+    const gates = path?.junctions
+
+    if (!gates?.length) return null
+
+    const approaching = []
+
+    for (const gate of gates) {
+      const gap = gate.distance - (next.roadAlong ?? next.distance)
+
+      if (gap > 15 || gap < -6) continue
+
+      const owner = junctions.get(gate.key)
+
+      if (owner && owner.t !== t && !owner.t.pose.hidden) {
+        const toCentre =
+          owner.distance - (owner.t.pose.roadAlong ?? owner.t.pose.distance)
+
+        if (
+          toCentre >= -7 &&
+          toCentre <= 16 &&
+          !(toCentre > 6 && owner.t.pose.waitingFor)
+        )
+          return owner.t
+      }
+      if (gap > 4) {
+        const exit = path.at(gate.distance + 8)
+
+        const stopped = road.find(
+          (o) =>
+            o !== t &&
+            !o.pose.hidden &&
+            o.pose.speed < 0.1 &&
+            bodiesMeet(exit, [4.8, 1.25], o.pose, o.size),
+        )
+
+        if (stopped) return stopped
+      }
+
+      approaching.push(gate)
+    }
+
+    // Acquire adjacent junctions together, once their exits are clear.
+    for (const g of approaching)
+      junctions.set(g.key, { t, distance: g.distance })
+
+    return null
+  }
+
+  function admission(t, clock) {
+    if (!canDepart(t.actor, clock)) return false
+    if (t.actor.kind !== 'car') return true
+
+    const p = t.actor.path.at(0),
+      key = Math.round(p.x / 6) + ',' + Math.round(p.y / 6)
+
+    if (elapsed < (gateMeter.get(key) ?? 0)) return false
+
+    const gates = t.actor.path.junctions ?? []
+
+    for (const g of gates) {
+      // Meter a new car outside the map when several waiting vehicles
+      // already need the same downstream crossing.
+      const at = t.actor.path.at(g.distance)
+      let queue = 0
+
+      for (const o of road)
+        if (
+          o !== t &&
+          o.actor.kind !== 'student' &&
+          o.pose.waitingFor &&
+          !o.pose.hidden &&
+          Math.hypot(at.x - o.pose.x, at.y - o.pose.y) < 18 &&
+          ++queue >= 2
+        )
+          return false
+    }
+
+    return true
   }
 
   function safeStep(t, p) {
@@ -197,6 +327,7 @@ export function trafficController(actors) {
       !road.some((other) => {
         if (
           other === t ||
+          other.pose.hidden ||
           Math.hypot(p.x - other.pose.x, p.y - other.pose.y) > 9
         )
           return false
@@ -287,7 +418,10 @@ export function trafficController(actors) {
       const free =
         (!t.actor.clearSidewalk || t.actor.clearSidewalk(p.x, p.y)) &&
         !space.blocks(t, p) &&
-        !road.some((o) => o !== t && bodiesMeet(p, t.size, o.pose, o.size))
+        !road.some(
+          (o) =>
+            o !== t && !o.pose.hidden && bodiesMeet(p, t.size, o.pose, o.size),
+        )
 
       if (free) {
         turn.backed += Math.hypot(p.x - t.pose.x, p.y - t.pose.y)
@@ -336,17 +470,91 @@ export function trafficController(actors) {
     return { ...next, x: next.x + ox, y: next.y + oy }
   }
 
+  let lastHour
+
+  function standDown(t, reset = false) {
+    if (reset && t.actor.entryClock != null) t.clock = t.actor.entryClock
+
+    t.offDuty = true
+    t.offset = [0, 0]
+    t.yieldTo = null
+    t.pose = {
+      ...t.actor.pose(t.clock),
+      speed: 0,
+      hidden: true,
+      activity: 'offDuty',
+    }
+  }
+
   return {
     at(time, hour = (10 + time / 15) % 24) {
+      const startHour = (hour - (time - elapsed) / 15 + 48) % 24
+
+      // Seeking six hours repositions off-duty travellers at their origins.
+      if (
+        lastHour === undefined ||
+        Math.abs(((startHour - lastHour + 36) % 24) - 12) > 0.18 ||
+        (time === elapsed && lastHour !== hour)
+      ) {
+        for (const t of road) {
+          if (
+            !admits(t.actor, startHour) ||
+            (t.actor.kind === 'car' &&
+              !canDepart(t.actor, startHour, t.pose.distance))
+          )
+            standDown(t, true)
+        }
+
+        if (startHour < 5.75 || startHour >= 23)
+          sports.step(elapsed, 0, startHour, space, true)
+
+        space.board()
+      }
+
+      lastHour = hour
       while (elapsed < time) {
         const dt = Math.min(0.15, time - elapsed)
 
         const clock = (((hour - (time - elapsed - dt) / 15) % 24) + 24) % 24
-        const open = venueOpen(clock)
 
         sports.step(elapsed + dt, dt, clock, space)
 
         for (const t of road) {
+          if (t.actor.service) {
+            if (t.offDuty) {
+              if (!admission(t, clock)) continue
+
+              const origin = t.actor.pose(t.clock + dt)
+
+              if (!origin.hidden && blocked(t, origin)) continue
+
+              if (t.actor.kind === 'car') {
+                const p = t.actor.path.at(0)
+
+                gateMeter.set(
+                  Math.round(p.x / 6) + ',' + Math.round(p.y / 6),
+                  elapsed + 2.5,
+                )
+              }
+
+              t.offDuty = false
+            } else if (
+              !admits(t.actor, clock) &&
+              (t.pose.hidden ||
+                (t.pose.waiting && !t.pose.waitingFor) ||
+                (t.actor.kind === 'cycle' && (t.pose.distance ?? 0) < 2))
+            ) {
+              standDown(t)
+              continue
+            } else if (
+              t.actor.kind === 'car' &&
+              t.pose.hidden &&
+              !admission(t, clock)
+            ) {
+              standDown(t, true)
+              continue
+            }
+          }
           if (backUp(t, dt)) continue
           if (t.classVisit && t.pose.seated) {
             if (classInSession(clock)) continue
@@ -355,24 +563,27 @@ export function trafficController(actors) {
             t.clock += Math.max(0, 13 - t.pose.atStop)
           }
 
+          // If a venue closes en route, take the return leg at the same spot.
+          if (
+            t.actor.visit &&
+            !venueOpen(clock, t.actor.visit.place) &&
+            !t.pose.returning &&
+            !t.pose.waiting
+          )
+            t.clock += 13 + (2 * (t.actor.path.length - t.pose.distance)) / 1.52
+
           const nominal = t.actor.pose(t.clock + dt)
           const next = resumeLane(t, nominal, dt)
-
-          const visit = t.actor.visit
-
-          const waitingForVenue =
-            visit &&
-            !open &&
-            !next.returning &&
-            (t.pose.activity === 'closed' ||
-              (next.ramp > 0 && !(t.pose.ramp > 0)))
 
           const moved =
             next.x !== t.pose.x || next.y !== t.pose.y || next.h !== t.pose.h
 
-          const blocker = moved && blocked(t, next)
+          const blocker =
+            !next.hidden &&
+            moved &&
+            (blocked(t, next) || junctionBlocker(t, next))
 
-          if (waitingForVenue || blocker) {
+          if (blocker) {
             t.waited += dt
 
             const chain = t.waited > 1.2 && blocker && waitChain(blocker, t)
@@ -430,7 +641,7 @@ export function trafficController(actors) {
 
             t.pose = {
               ...t.pose,
-              activity: waitingForVenue ? 'closed' : 'yielding',
+              activity: 'yielding',
               waitingFor: blocker?.actor?.id,
               speed: 0,
               waiting: true,

@@ -1,27 +1,76 @@
-import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
+import { frontOffset } from './actor-model'
 import {
   selectionLine,
   drawSegments,
-  routeDashes,
+  routeGeometry,
+  walkingIntent,
+  vehicleIntent,
 } from '../post/components/factory-yard/vendor/yard/kernel/selection'
-import { ring } from '../post/components/factory-yard/vendor/yard/world/ground'
 
-export function selectedRoute(path, ground, kind) {
+export function selectedRoute(path, ground, kind, destination, scale = 1) {
   const line = selectionLine()
   const station = kind === 'shuttle' || kind === 'van'
-  const destination = station || kind === 'student'
-  let lastTime = -Infinity
-  let returning
-  let stop = null
+
+  // Sample the centre of each bend once. Collinear points collapse to the
+  // actual destination, just as a Yard walk has only its pending walk steps.
+  const waypoints = []
+
+  if (!path.closed && ['student', 'runner', 'player'].includes(kind)) {
+    for (let d = 0; d < path.length + 2; d += 2) {
+      const distance = Math.min(d, path.length),
+        p = path.at(distance)
+
+      const step = { distance, do: 'walk', to: [p.x, p.y] }
+
+      const a = waypoints.at(-2)?.to,
+        b = waypoints.at(-1)?.to
+
+      if (
+        a &&
+        b &&
+        (b[0] - a[0]) * (p.x - b[0]) + (b[1] - a[1]) * (p.y - b[1]) > 0 &&
+        Math.abs((b[0] - a[0]) * (p.y - b[1]) - (b[1] - a[1]) * (p.x - b[0])) <
+          0.015
+      )
+        waypoints.pop()
+
+      waypoints.push(step)
+      if (distance === path.length) break
+    }
+  }
+
+  const idle = new Set([
+    'resting',
+    'closed',
+    'offDuty',
+    'offCampus',
+    'boarding',
+    'loading',
+    'delivering',
+    'sheltering',
+    'packing',
+    'givingWay',
+  ])
+
+  let lastTime = -Infinity,
+    returning,
+    lastStop,
+    stop = null
 
   return {
     line,
     update(pose, time) {
       if (
         !pose ||
+        pose.hidden ||
         pose.seated ||
         kind === 'rider' ||
-        (kind === 'student' && pose.activity === 'resting')
+        (idle.has(pose.activity) &&
+          !(
+            station &&
+            pose.road &&
+            ['boarding', 'loading', 'delivering'].includes(pose.activity)
+          ))
       ) {
         line.visible = false
 
@@ -30,49 +79,69 @@ export function selectedRoute(path, ground, kind) {
       if (
         line.visible &&
         returning === pose.returning &&
+        lastStop === pose.nextStopAlong &&
         time - lastTime < 0.25
       )
         return stop
 
+      lastStop = pose.nextStopAlong
       lastTime = time
       returning = pose.returning
 
-      const start = pose.distance ?? 0
-      const end = returning ? 0 : path.length
-      const distance = path.closed ? path.length : Math.abs(end - start)
+      const start = pose.distance ?? 0,
+        end = returning ? 0 : path.length
+
       const first = path.at(start)
 
-      const dx = (pose.x ?? first.x) - first.x,
-        dy = (pose.y ?? first.y) - first.y
+      const terminus = path.at(end),
+        person = kind === 'student' || pose.walkingHome
 
-      const vertex = (ahead) => {
-        const d = start + (returning ? -ahead : ahead)
-        const p = path.at(d)
-        // A walker may have stepped aside. Start at their feet and rejoin the path.
-        const offset = Math.max(0, 1 - ahead / 2)
+      let next =
+        (station && !pose.terminal) || person ? [terminus.x, terminus.y] : null
 
-        const x = p.x + dx * offset,
-          y = p.y + dy * offset
+      let intent = { path, s: start, closed: path.closed, next }
 
-        return W(x, y, ground(x, y, d) + 0.24)
-      }
+      if (person && !path.closed) {
+        const pending = returning
+          ? waypoints.filter((p) => p.distance < start - 0.01).reverse()
+          : waypoints.filter((p) => p.distance > start + 0.01)
 
-      const segments = routeDashes(distance, vertex)
+        intent = walkingIntent(pose.x ?? first.x, pose.y ?? first.y, pending)
+      } else if (kind in frontOffset) {
+        const road = pose.road ?? path
+        const backwards = !pose.road && returning
 
-      stop = null
-      if (destination || pose.walkingHome) {
-        const { x, y } = path.at(end)
+        const lane = backwards
+          ? { length: road.length, at: (d) => road.at(road.length - d) }
+          : road
 
-        for (const v of ring(x, y, station ? 3.2 : 1.1, 0, 32)) {
-          v.y = ground(v.x, v.z, end) + 0.24
-          v.toArray(segments, segments.length)
+        const centre =
+          pose.roadAlong ?? (backwards ? road.length - start : start)
+
+        const bumper = centre + frontOffset[kind] * scale
+        const nose = lane.closed ? bumper : Math.min(lane.length, bumper)
+        let target = null
+
+        if (station && !pose.terminal)
+          target = pose.road ? pose.nextStopAlong : lane.length
+
+        intent = vehicleIntent(lane, nose, target)
+        next = intent.next
+      } else if (returning) {
+        intent = {
+          path: { length: start, at: (d) => path.at(start - d) },
+          next,
         }
-
-        if (station) stop = [x, y]
       }
 
-      line.visible = segments.length > 0
-      if (line.visible) drawSegments(line, segments)
+      const data = routeGeometry(intent, person, (x, y, d) =>
+        ground(x, y, returning ? start - d : person ? start + d : d),
+      )
+
+      line.visible = !!data?.points.length
+      if (line.visible) drawSegments(line, data.points)
+
+      stop = station || (destination && !returning) ? next : null
 
       return stop
     },

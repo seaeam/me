@@ -107,3 +107,24 @@ it('顶部沿用小城的地点链接，舞台只保留六个地图工具', asyn
   expect(page.findAll('.tools button')).toHaveLength(6)
   page.unmount()
 })
+
+it('校园复用小城详情面板的状态、动作区和关闭后的焦点', async () => {
+  vi.stubGlobal('matchMedia', () => new EventTarget())
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ type: 'FeatureCollection', features: [] }),
+    })),
+  )
+
+  const page = mount(Campus, { attachTo: document.body })
+
+  await flushPromises()
+  expect(page.get('#card').attributes('hidden')).toBeDefined()
+  expect(page.get('#cardRows').element.tagName).toBe('DL')
+  expect(page.get('#cardFollow').element.parentElement.id).toBe('cardFoot')
+  await page.get('#cardClose').trigger('click')
+  expect(document.activeElement.id).toBe('view')
+  page.unmount()
+})

@@ -1,6 +1,7 @@
 import { planVisit, studentWalk, visitPose } from './visits'
 import { clearRuns, occupies } from './clearance'
-import { roadCars, roadCircuit } from './motor-traffic'
+import { campusDrives } from './road-network'
+import { roadCars, roadCircuit, throughService } from './motor-traffic'
 import { shelterWalk } from './shelter-walk'
 import { showerWindow } from './sport-session'
 import { halfCourtGame } from './court'
@@ -160,11 +161,20 @@ export const activityNames = {
   offball: ['跑位接应', 'Moving off the ball'],
   yielding: ['让行', 'Giving way'],
   givingWay: ['倒车让行', 'Reversing to give way'],
+  dorm: ['寝室自习', 'Studying in residence'],
+  home: ['在家休息', 'At home'],
+  hotel: ['休息', 'Resting'],
+  lab: ['实验学习', 'At the workbench'],
+  office: ['办公', 'At work'],
+  clinic: ['候诊', 'In the waiting room'],
+  gym: ['休息', 'Taking a break'],
   foyer: ['公共空间活动', 'In the common room'],
   enter: ['入场', 'Arriving'],
   leave: ['离场', 'Leaving'],
   closed: ['休息时段', 'Closed for the night'],
   boarding: ['停靠上下客', 'At the stop'],
+  offDuty: ['休息中', 'Off duty'],
+  offCampus: ['已驶离校园', 'Off campus'],
   driving: ['行驶中', 'On the road'],
   waiting: ['候车', 'Waiting for the shuttle'],
   riding: ['乘车中', 'On board'],
@@ -186,7 +196,13 @@ export const activityNames = {
   lunch: ['用餐', 'Having a meal'],
 }
 
-export function makeTraffic({ roads, fields, buildings, elevation = () => 0 }) {
+export function makeTraffic({
+  roads,
+  fields,
+  buildings,
+  boundary,
+  elevation = () => 0,
+}) {
   const items = []
   const counts = {}
 
@@ -227,21 +243,34 @@ export function makeTraffic({ roads, fields, buildings, elevation = () => 0 }) {
   const clearSidewalk = (x, y) =>
     !buildings.some((b) => occupies([x, y], b, 0.48))
 
+  const network = campusDrives(roads, buildings, boundary)
+
+  const pairs = network.paths
+    .flatMap((path, i) => (i % 2 ? [] : [[path, network.paths[i + 1]]]))
+    .sort((a, b) => a[0].length - b[0].length)
+
   drives.slice(0, 5).forEach(({ path }, i) => {
     const shuttle = i % 2 === 0
     const speed = shuttle ? 5.5 : 4
     const dwell = shuttle ? 7 : 12
     const time = (t) => t + i * 11
 
-    const bus = add(shuttle ? 'shuttle' : 'van', path, (t) => {
-      const p = journey(path, time(t), speed, dwell)
+    const pair = boundary && pairs.length ? pairs[(i * 2) % pairs.length] : null
+    const service = pair ? throughService(...pair, speed, dwell) : null
+
+    const bus = add(shuttle ? 'shuttle' : 'van', pair?.[0] ?? path, (t) => {
+      const p = service
+        ? service(time(t))
+        : journey(path, time(t), speed, dwell)
+
+      if (p.hidden) return { ...p, activity: 'offCampus' }
 
       return {
         ...p,
         activity: p.waiting
           ? shuttle
             ? 'boarding'
-            : p.returning
+            : p.atStopNumber === 2 || p.returning
               ? 'delivering'
               : 'loading'
           : 'driving',
@@ -253,18 +282,21 @@ export function makeTraffic({ roads, fields, buildings, elevation = () => 0 }) {
     for (let n = 0; n < 3; n++) {
       const rider = add('rider', path, (t) => {
         const p = bus.pose(t)
+
+        if (p.hidden) return { ...p, activity: 'offDuty', carrier: null }
+
         const boarded = !p.waiting || p.atStop > 4 + n * 0.65
 
         if (boarded)
           return { ...p, hidden: true, activity: 'riding', carrier: bus.id }
 
-        const side = (p.returning ? -1 : 1) * (2.5 + n * 0.6)
+        const side = (p.road ? 1 : p.returning ? -1 : 1) * (2.5 + n * 0.6)
 
         return {
           ...p,
           x: p.x - Math.sin(p.h) * side,
           y: p.y + Math.cos(p.h) * side,
-          activity: p.returning ? 'alighting' : 'waiting',
+          activity: (p.inbound ?? p.returning) ? 'alighting' : 'waiting',
         }
       })
 
@@ -273,21 +305,36 @@ export function makeTraffic({ roads, fields, buildings, elevation = () => 0 }) {
     }
   })
   drives.slice(5, 11).forEach(({ path }, i) => {
-    const circuit = roadCircuit(path)
+    const pair = boundary && pairs.length ? pairs[i % pairs.length] : null
 
-    add('cycle', circuit, (t) => {
-      const distance = (t * 3.8 + i * 26) % circuit.length
+    if (pair) {
+      const cycle = throughService(...pair, 3.8, 3)
 
-      return {
-        ...circuit.at(distance),
-        distance,
-        speed: 3.8,
-        activity: 'cycling',
-      }
-    })
+      add('cycle', pair[0], (t) => {
+        const p = cycle(t + i * 8)
+
+        return {
+          ...p,
+          activity: p.hidden ? 'offCampus' : p.waiting ? 'resting' : 'cycling',
+        }
+      })
+    } else {
+      const circuit = roadCircuit(path)
+
+      add('cycle', circuit, (t) => {
+        const distance = (t * 3.8 + i * 26) % circuit.length
+
+        return {
+          ...circuit.at(distance),
+          distance,
+          speed: 3.8,
+          activity: 'cycling',
+        }
+      })
+    }
   })
 
-  roadCars(drives.slice(5), add)
+  roadCars(network, add)
 
   const walkways = lines
     .filter((r) => !['secondary', 'steps'].includes(r.use))
@@ -309,8 +356,21 @@ export function makeTraffic({ roads, fields, buildings, elevation = () => 0 }) {
     const inset = roadside ? Math.min(5, path.length * 0.1) : 0
 
     for (let n = 0; n < count; n++) {
-      const street = studentWalk(path, n % 2 ? -width : width, inset)
-      const visit = n ? null : planVisit(street, buildings, assigned, elevation)
+      const sidewalk = studentWalk(path, n % 2 ? -width : width, inset)
+
+      // Everyday errands use a section of the street. A class change can
+      // send the next cohort out while the previous one finishes its walk.
+      const leg = Math.min(sidewalk.length, 36 + ((i + n) % 19))
+      const start = ((sidewalk.length - leg) * (n + 0.5)) / count
+
+      let street = { length: leg, at: (d) => sidewalk.at(start + d) }
+
+      let visit =
+        n === 0 ? planVisit(sidewalk, buildings, assigned, elevation) : null
+
+      if (visit) street = sidewalk
+      else visit = planVisit(street, buildings, assigned, elevation)
+
       const walk = visit?.path ?? street
 
       // Visitors start on the approach, so the first arrival is visible during a short visit to the blog.
@@ -328,6 +388,7 @@ export function makeTraffic({ roads, fields, buildings, elevation = () => 0 }) {
           : { ...p, activity: p.waiting ? 'resting' : 'walking' }
       })
 
+      actor.entryClock = 2 * (walk.length / 1.52 + 13) + 13 - offset
       actor.clearSidewalk = clearSidewalk
       if (visit) {
         actor.visit = visit
@@ -380,6 +441,18 @@ export function makeTraffic({ roads, fields, buildings, elevation = () => 0 }) {
       actor.sport = sport
       actor.clearSidewalk = clearSidewalk
     }
+  }
+
+  const shifts = {}
+
+  for (const actor of items) {
+    if (!['car', 'van', 'shuttle', 'cycle', 'student'].includes(actor.kind))
+      continue
+
+    const n = shifts[actor.kind] ?? 0
+
+    shifts[actor.kind] = n + 1
+    actor.service = { rank: ((n + 1) * 0.61803398875) % 1 }
   }
 
   return items

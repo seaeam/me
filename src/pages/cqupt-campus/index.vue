@@ -16,7 +16,7 @@ import {
   palette,
   present,
 } from '../post/components/factory-yard/presentation'
-import { labels, placeName, siteLabel } from './landmarks'
+import { labels, placeName, serviceStopName, siteLabel } from './landmarks'
 import terrain from './terrain.csv?raw'
 import canopy from './cover.txt?raw'
 
@@ -70,6 +70,11 @@ const heightNote = computed(() => {
   const p = active.value
 
   if (!p) return ''
+  if (p.heightSource === 'documented-minimum')
+    return words(
+      '校方资料可确认至少十九层。模型按这一层数绘制，层高与退台比例为估算。',
+      'University records establish at least nineteen storeys. Storey height and setbacks are estimated.',
+    )
   if (p.name === '重庆邮电大学雨红莲')
     return words(
       '外墙的砖缝、多格窗、挑檐和白字铭牌参考了雨红莲的实景照片。屋脊高度和窗距为估算。',
@@ -103,6 +108,112 @@ const heightNote = computed(() => {
     'Mapped footprint. Building height is unverified.',
   )
 })
+
+function floorLabel(n) {
+  return words('第 ' + n + ' 层', n + 'F')
+}
+
+const actions = computed(() => {
+  const p = active.value,
+    v = state.value
+
+  if (!p) return []
+  if (p.mobile)
+    return v.carrier
+      ? [
+          [
+            p.kind === 'ball'
+              ? words('查看持球者', 'Select ball carrier')
+              : words('查看校车', 'Select shuttle'),
+            () => figure.value.locate(v.carrier),
+          ],
+        ]
+      : []
+  if (!v.venueAction) return []
+
+  const next = (v.floorMode + 1) % (v.levels + 1)
+
+  return [
+    ...(v.levels > 1
+      ? [
+          [
+            next
+              ? words('查看', 'View ') + floorLabel(next)
+              : words('整栋剖面', 'Whole building'),
+            () => figure.value.showFloor(next),
+          ],
+        ]
+      : []),
+    [words('查看内部', 'Look inside'), () => figure.value.inspect()],
+  ]
+})
+
+const card = computed(() => {
+  const p = active.value,
+    v = state.value
+
+  if (!p) return null
+
+  const rows = []
+
+  if (p.mobile) {
+    rows.push([
+      words('速度', 'Speed'),
+      v.speed + ' ' + words('千米/时', 'km/h'),
+    ])
+    if (v.visitorFloor)
+      rows.push([words('所在楼层', 'Floor'), floorLabel(v.visitorFloor)])
+    if (v.score != null)
+      rows.push([words('本场得分', 'Points scored'), String(v.score)])
+    if (p.kind === 'runner' && v.lap != null)
+      rows.push([words('圈数', 'Lap'), String(v.lap)])
+    if (v.venue)
+      rows.push([
+        words('地点', 'Place'),
+        placeName({ name: v.venue }, lang.value),
+      ])
+
+    const stop = serviceStopName(p.kind, v.nextStopNumber, lang.value)
+
+    if (stop) rows.push([words('下一站', 'Next stop'), stop])
+    if (v.riders != null)
+      rows.push([words('车上乘客', 'Passengers on board'), String(v.riders)])
+  } else if (v.levels > 1)
+    rows.push([
+      words('楼层', 'Floors'),
+      (v.floorMode
+        ? floorLabel(v.floorMode)
+        : words('整栋', 'Whole building')) +
+        ' · ' +
+        floorLabel(v.levels),
+    ])
+
+  return {
+    kind: p.mobile
+      ? mobileKind(p.kind)
+      : p.kind === 'sport'
+        ? words('运动场地', 'Sports ground')
+        : words('校园建筑', 'Campus building'),
+    title: placeName(p, lang.value),
+    status:
+      activityNames[v.activity ?? v.venueAction]?.[zh.value ? 0 : 1] ??
+      words('运动场地', 'Sports ground'),
+    rows,
+    actions: actions.value.map(([label]) => label),
+    canFollow: !!p.mobile,
+  }
+})
+
+watch(
+  [card, () => state.value.following],
+  () => {
+    if (!document.getElementById('card')) return
+
+    present('card', card.value)
+    present('follow', state.value.following)
+  },
+  { flush: 'post' },
+)
 
 function receiveLocale(event) {
   const { type, locale } = event.data ?? {}
@@ -227,7 +338,9 @@ onMounted(() => {
     /* Storage can be unavailable in embedded pages. */
   }
 
-  bindPanel((command) => {
+  bindPanel((command, value) => {
+    if (command === 'action')
+      actions.value.find(([label]) => label === value)?.[1]()
     if (command === 'pause') figure.value?.togglePause()
     if (command === 'time') figure.value?.skip()
     if (command === 'cardFollow') figure.value?.toggleFollow()
@@ -349,108 +462,36 @@ onBeforeUnmount(() => {
         <div class="tag hover" id="tagHover" hidden></div>
         <div class="tag" id="tagSel" hidden></div>
         <div class="tag stop" id="tagStop" hidden></div>
-        <aside v-if="active" class="card selection" aria-live="polite">
+        <aside
+          class="card selection"
+          id="card"
+          role="region"
+          :aria-label="words('选中详情', 'Selection details')"
+          hidden>
           <div class="head">
-            <span>{{
-              active.mobile
-                ? mobileKind(active.kind)
-                : active.kind === 'sport'
-                  ? words('运动场地', 'Sports ground')
-                  : words('校园建筑', 'Campus building')
-            }}</span><button
+            <span id="cardKind"></span
+            ><button
               id="cardClose"
-              type="button"
-              :aria-label="words('关闭详情', 'Close details')">
+              :aria-label="words('关闭详情', 'Close details')"
+              :title="control('Close (Esc)')">
               ×
             </button>
           </div>
-          <strong class="title">{{ placeName(active, lang) }}</strong>
-          <template v-if="active.mobile">
-            <span class="status">{{ actorState }}</span>
-            <dl>
-              <dt>{{ words('速度', 'Speed') }}</dt>
-              <dd>{{ state.speed }} km/h</dd>
-              <template v-if="state.visitorFloor">
-                <dt>{{ words('所在楼层', 'Floor') }}</dt>
-                <dd>{{ state.visitorFloor }}F</dd>
-              </template>
-              <template v-if="state.score != null">
-                <dt>{{ words('本场得分', 'Points scored') }}</dt>
-                <dd>{{ state.score }}</dd>
-              </template>
-              <template v-if="active.kind === 'runner' && state.lap != null"
-                ><dt>{{ words('圈数', 'Lap') }}</dt>
-                <dd>{{ state.lap }}</dd></template
-              >
-              <template v-if="state.venue"
-                ><dt>{{ words('地点', 'Place') }}</dt>
-                <dd>{{ placeName({ name: state.venue }, lang) }}</dd></template
-              >
-              <template v-if="state.riders != null"
-                ><dt>{{ words('车上乘客', 'Passengers on board') }}</dt>
-                <dd>{{ state.riders }}</dd></template
-              >
-            </dl>
-            <div class="foot">
-              <button
-                v-if="state.carrier"
-                type="button"
-                @click="figure.locate(state.carrier)">
-                {{
-                  active.kind === 'ball'
-                    ? words('查看持球者', 'Select ball carrier')
-                    : words('查看校车', 'Select shuttle')
-                }}
-              </button>
-              <button
-                id="cardFollow"
-                type="button"
-                :aria-pressed="state.following"
-                :title="words('跟随 (F)', 'Follow (F)')">
-                {{
-                  state.following
-                    ? words('取消跟随', 'Stop following')
-                    : words('跟随', 'Follow')
-                }}
-              </button>
-            </div>
-          </template>
-          <template v-else>
-            <span v-if="state.venueAction" class="status">{{
-              activityNames[state.venueAction]?.[zh ? 0 : 1]
-            }}</span>
-            <p>{{ heightNote }}</p>
-            <template v-if="state.venueAction">
-              <dl v-if="state.levels > 1">
-                <dt>{{ words('楼层', 'Floors') }}</dt>
-                <dd>
-                  {{
-                    state.floorMode
-                      ? state.floorMode + 'F'
-                      : words('整栋', 'Whole building')
-                  }}
-                  · {{ state.levels }}F
-                </dd>
-              </dl>
-              <div class="foot">
-                <button
-                  v-if="state.levels > 1"
-                  type="button"
-                  @click="
-                    figure.showFloor((state.floorMode + 1) % (state.levels + 1))
-                  ">
-                  {{
-                    state.floorMode === state.levels
-                      ? words('整栋剖面', 'Whole building')
-                      : words('查看 ', 'View ') + (state.floorMode + 1) + 'F'
-                  }}
-                </button>
-                <button type="button" @click="figure.inspect()">
-                  {{ words('查看内部', 'Look inside') }}
-                </button>
-              </div>
-            </template>
-          </template>
+          <div class="title" id="cardTitle"></div>
+          <div class="status" id="cardStatus"></div>
+          <div class="bar" id="cardBar" hidden>
+            <span></span>
+            <div><i></i></div>
+          </div>
+          <dl id="cardRows"></dl>
+          <div class="foot" id="cardFoot">
+            <button
+              id="cardFollow"
+              aria-pressed="false"
+              :title="control('Follow (F)')">
+              {{ control('Follow') }}
+            </button>
+          </div>
         </aside>
         <p class="note" role="status" v-if="status !== 'ready'">
           <template v-if="status === 'loading'">{{
@@ -491,6 +532,29 @@ onBeforeUnmount(() => {
             </summary>
             <div class="sources">
               <h2>{{ words('模型资料', 'Model sources') }}</h2>
+              <p v-if="active && !active.mobile">{{ heightNote }}</p>
+              <p>
+                <a
+                  href="https://cs.cqupt.edu.cn/__local/D/82/A4/482868D9667507BCA8EC2F56744_CF11C9C5_15A125.pdf?e=.pdf"
+                  >{{
+                    words(
+                      '信科大楼层数依据',
+                      'Source for the tower’s minimum storey count',
+                    )
+                  }}</a
+                >
+                ·
+                <a href="https://m.bjnews.com.cn/detail/159853308815341.html">{{
+                  words(
+                    '校方绘制的主塔与裙楼轮廓',
+                    'University illustration of the tower and podium',
+                  )
+                }}</a>
+                ·
+                <a href="https://m.cetv.cn/p/587460.html">{{
+                  words('太极运动场看台实景', 'Taiji grandstand photograph')
+                }}</a>
+              </p>
               <p>
                 {{
                   words(
@@ -502,8 +566,8 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
-                    '文峰图书馆已投入使用。学习资源中心核准的总建筑面积为 38,088 平方米，公开资料尚不足以核准新馆的占地轮廓。',
-                    'Wenfeng Library has opened. The approved learning resources centre has 38,088 m² of gross floor area. Its footprint still needs verification.',
+                    '文峰图书馆已投入使用。学习资源中心地上七层、地下一层，核准总建筑面积为 38,088 平方米。新馆的占地轮廓仍待核实。',
+                    'Wenfeng Library has opened. The learning resources centre has seven storeys above ground and one below, with 38,088 m² of approved gross floor area. Its footprint still needs verification.',
                   )
                 }}
                 <a
@@ -518,6 +582,16 @@ onBeforeUnmount(() => {
                   target="_blank"
                   rel="noopener"
                   >{{ words('项目批复', 'Project approval') }}</a
+                >
+                ·
+                <a
+                  href="https://jkq.cq.gov.cn/zwxx/jkdt/202605/t20260528_15713135_wap.html"
+                  >{{
+                    words(
+                      '新馆层数依据',
+                      'Source for the new library’s storey count',
+                    )
+                  }}</a
                 >
                 ·
                 <a

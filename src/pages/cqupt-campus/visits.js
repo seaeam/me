@@ -32,7 +32,9 @@ export function planVisit(street, places, assigned, elevation) {
     if (
       !place.id ||
       assigned.has(place.id) ||
-      !['class', 'lunch'].includes(venueKind(place))
+      !['class', 'lunch', 'reading', 'dorm', 'lab', 'office'].includes(
+        venueKind(place),
+      )
     )
       continue
 

@@ -59,14 +59,20 @@ export function walkingSpace(travellers, road, byId, meet) {
 
     return (
       !blocks(t, p, shoulder) &&
-      !road.some((other) => meet(p, shoulder, other.pose, other.size))
+      !road.some(
+        (other) =>
+          !other.pose.hidden && meet(p, shoulder, other.pose, other.size),
+      )
     )
   }
 
   function board() {
     for (const t of passengers) {
       const bus = byId.get(t.actor.vehicleId)
-      const p = t.actor.pose(bus?.clock ?? 0)
+
+      const p = bus?.pose.hidden
+        ? { ...bus.pose, carrier: bus.actor.id }
+        : t.actor.pose(bus?.clock ?? 0)
 
       if (p.hidden) {
         t.spot = null

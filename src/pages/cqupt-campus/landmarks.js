@@ -72,8 +72,11 @@ export function placeName(place, lang) {
   if (place.name) {
     if (lang === 'en') return englishName(place.name)
 
-    return place.name.replace('重庆邮电大学雨红莲', '雨红莲')
+    return place.name
+      .replace(/\s*[(（][A-Za-z][^()（）]*[)）]/g, '')
+      .replace('重庆邮电大学雨红莲', '雨红莲')
   }
+  if (place.description) return place.description[lang === 'en' ? 1 : 0]
   if (place.kind === 'sport')
     return lang === 'en' ? 'Sports ground' : '运动场地'
 
@@ -102,4 +105,82 @@ export function siteLabel(place, lang) {
   return (
     shortNames[place.name]?.[lang === 'en' ? 1 : 0] ?? placeName(place, lang)
   )
+}
+
+// An unlabelled outline gets a description relative to a named landmark.
+// The number only distinguishes outlines sharing that description on this map.
+export function describeUnlabelled(buildings, fields) {
+  const known = [...buildings, ...fields].filter((p) => labels.includes(p.name))
+  const groups = new Map()
+
+  const uses = {
+    dormitory: ['宿舍楼', 'residence hall'],
+    apartments: ['公寓楼', 'apartment building'],
+    house: ['住宅', 'house'],
+    residential: ['住宅楼', 'residential building'],
+    university: ['校舍', 'university building'],
+    swimming: ['游泳池', 'swimming pool'],
+    basketball: ['篮球场', 'basketball court'],
+  }
+
+  for (const place of [...buildings, ...fields]) {
+    if (place.name) continue
+
+    const [x, y] = place.center
+
+    const nearest = known.reduce(
+      (best, p) =>
+        !best ||
+        Math.hypot(x - p.center[0], y - p.center[1]) <
+          Math.hypot(x - best.center[0], y - best.center[1])
+          ? p
+          : best,
+      null,
+    )
+
+    const use = uses[place.use] ?? ['建筑', 'building']
+
+    let cn = use[0],
+      en = use[1]
+
+    if (nearest) {
+      const dx = x - nearest.center[0],
+        dy = y - nearest.center[1]
+
+      const side =
+        Math.abs(dx) > Math.abs(dy)
+          ? dx > 0
+            ? ['东', 'east']
+            : ['西', 'west']
+          : dy > 0
+            ? ['南', 'south']
+            : ['北', 'north']
+
+      cn = siteLabel(nearest, 'zh') + side[0] + '侧' + cn
+      en += ' ' + side[1] + ' of ' + siteLabel(nearest, 'en')
+    }
+    if (!groups.has(cn)) groups.set(cn, [])
+
+    groups.get(cn).push(place)
+    place.description = [cn, en]
+  }
+
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+
+    group.sort((a, b) => a.id.localeCompare(b.id))
+    group.forEach((p, i) => {
+      p.description = p.description.map((text) => text + ' · ' + (i + 1))
+    })
+  }
+}
+
+export function serviceStopName(kind, number, lang) {
+  if (!number) return ''
+  if (kind === 'shuttle')
+    return (lang === 'zh' ? '校车站 ' : 'Shuttle stop ') + number
+  if (kind === 'van')
+    return (lang === 'zh' ? '装卸点 ' : 'Loading bay ') + number
+
+  return ''
 }

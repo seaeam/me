@@ -33,6 +33,9 @@ import {
   HIP_H,
   lookOf,
 } from '../post/components/factory-yard/vendor/yard/models/people'
+import { facadeLights, lightPools } from './campus-lighting'
+import { streetLights, spectatorStand } from './campus-scenery'
+import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
 import { selectedRoute } from './selected-route'
@@ -176,7 +179,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
   const ground = groundDepth(model)
   const trees = forest(model, cover)
 
-  scene.add(ground, ...trees)
+  const lamps = streetLights(model)
+  const pools = lightPools(lamps.posts, model.elevation)
+
+  scene.add(ground, ...trees, lamps.group, pools)
 
   const visits = new Map(
     actors.filter((a) => a.visit).map((a) => [a.visit.place.id, a.visit]),
@@ -195,8 +201,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
     return { ...o, box, anchor: project(place.center, o.top) }
   })
 
+  const windows = places.map(facadeLights)
+  let lightingTick = -1
+
   for (const place of model.fields) {
     const group = fieldPick(place, model.elevation)
+
+    if (place.use.includes('soccer'))
+      group.add(spectatorStand(place, model.elevation))
 
     places.push({
       place,
@@ -224,7 +236,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     places.filter((o) => o.visit).map((o) => [o.place.id, o]),
   )
 
-  const trafficClock = trafficController(actors)
+  const trafficClock = motionFrames(trafficController(actors).at)
 
   const items = actors.map((place) => {
     const { kind, id } = place
@@ -354,10 +366,19 @@ export function createWorld(canvas, model, cover, actors, projection) {
   }
 
   function openFor(o) {
-    const building = o?.shell ? o : (o?.building ?? null)
+    const approach =
+      o?.destination &&
+      o.pose &&
+      !o.pose.hidden &&
+      ((!o.pose.returning && !o.pose.waiting) || o.pose.ramp > 0)
+
+    const building = o?.shell
+      ? o
+      : (o?.building ?? (approach ? o.destination : null))
 
     showBuilding(building)
-    if (o?.destination && building) displayFloor(building, 1)
+    if (o?.destination && building && building.section.shown !== 1)
+      displayFloor(building, 1)
     if (o?.climbing) displayFloor(building, o.floor)
   }
 
@@ -394,6 +415,8 @@ export function createWorld(canvas, model, cover, actors, projection) {
       next,
       selected.destination?.walkHeight ?? model.elevation,
       selected.place.kind,
+      selected.destination?.place,
+      selected.group.scale.x,
     )
     routeGroup.add(route.line)
   }
@@ -420,10 +443,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
       if ((o.building ?? null) !== indoors) {
         o.building = indoors
         o.floor = indoors ? 1 : undefined
-        if (selected === o) openFor(o)
       }
 
       o.pose = pose
+      if (selected === o && o.destination) openFor(o)
       if (o.person && !pose.seated && pose.speed > 0.05)
         o.phase += dt * pose.speed * 4.5
       if (o.vehicle)
@@ -470,6 +493,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
             ? 0
             : Math.min(1, (hour - 18.5) / 2)
 
+    const tick = Math.floor(hour * 12) + 288 * Math.floor(day.elapsed / 360)
+
+    if (tick !== lightingTick) {
+      lightingTick = tick
+      for (const light of windows) light(hour, Math.floor(day.elapsed / 360))
+    }
+
+    pools.userData.setDusk(dusk)
     shade(Math.max(dusk, weather.rain * 0.32 + weather.fog * 0.15))
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
@@ -488,10 +519,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
         camera.zoom >= (o.person ? 4.2 : 1.5) || selected === o || !o.lite
 
       o.group.visible =
-        !p.hidden &&
-        (!o.building || openBuilding === o.building) &&
-        near &&
-        (!o.person || camera.zoom >= 1.5 || selected === o)
+        !p.hidden && near && (!o.person || camera.zoom >= 1.5 || selected === o)
       o.full.visible = full
       if (o.lite) o.lite.visible = !full
       if (o.group.visible && (full || p.carryBall))
@@ -528,7 +556,11 @@ export function createWorld(canvas, model, cover, actors, projection) {
       const x = seat[0] - Math.cos(seat[2]) * offset * 0.68,
         y = seat[1] - Math.sin(seat[2]) * offset * 0.68
 
-      group.position.set(x, openBuilding.base + (moving ? 0 : -0.39), y)
+      group.position.set(
+        x,
+        openBuilding.base + (seat[3] ?? 0) + (moving ? 0 : -0.39),
+        y,
+      )
       group.visible = state.open
       guest.animate(day.elapsed * 5, moving, !moving, false)
       guest.pose.activity = state.action
@@ -540,7 +572,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       const { section, base } = openBuilding
       const { group } = stairGuest
       const p = section.climber.pose(day.elapsed)
-      const open = venueOpen(hour)
+      const open = venueOpen(hour, openBuilding.place)
       const movingFloor = section.floors[p.floor - 1]
 
       if (
@@ -577,7 +609,12 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     const stop = route?.update(selected?.pose, day.elapsed)
 
-    nextStop = stop ? project(stop, model.elevation(...stop)) : null
+    nextStop = stop
+      ? project(
+          stop,
+          (selected.destination?.base ?? model.elevation(...stop)) + 0.24,
+        )
+      : null
 
     const bounds = reticle.update(selected)
 

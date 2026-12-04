@@ -250,26 +250,35 @@ it('学生沿人行路进入示意教室，在室内入座，离开时沿原路�
     ).toBeLessThan(0.22)
 })
 
-it('模拟场馆闭馆时来访学生在坡道前等候，开放后继续同一段行程', async () => {
+it('深夜食堂门口没有等待开门的学生，开放后学生从原路入场', async () => {
   const { trafficController } = await import('../traffic-controller')
-
   const { student } = visitFixture({ name: '测试餐厅', id: 'dining' })
   const sim = trafficController([student])
-  const [atDoor] = sim.at(24, 2)
 
-  expect(atDoor).toMatchObject({ activity: 'closed', indoor: null, speed: 0 })
+  for (let t = 0; t <= 38; t++)
+    expect(sim.at(t, 2)[0]).toMatchObject({ hidden: true, speed: 0 })
 
-  const [still] = sim.at(38, 2)
+  const states = []
 
-  expect([still.x, still.y]).toEqual([atDoor.x, atDoor.y])
+  for (let t = 38.25; t <= 90; t += 0.25) states.push(sim.at(t, 12)[0])
 
-  const [inside] = sim.at(48, 12)
+  expect(states.some((p) => p.activity === 'walking' && !p.hidden)).toBe(true)
+  expect(states.some((p) => p.indoor === 'dining' && p.seated)).toBe(true)
+})
 
-  expect(inside).toMatchObject({
-    indoor: 'dining',
-    activity: 'lunch',
-    seated: true,
-  })
+it.each([
+  ['宁静苑4舍', 'dormitory', 'dorm'],
+  ['文峰图书馆', 'library', 'reading'],
+])('%s 的访客穿过同一门洞入座再走回室外', (name, use, activity) => {
+  const { student } = visitFixture({ name, use })
+
+  expect(student).toBeDefined()
+
+  const poses = Array.from({ length: 180 }, (_, t) => student.pose(t * 0.5))
+  const seated = poses.findIndex((p) => p.seated && p.activity === activity)
+
+  expect(seated).toBeGreaterThan(0)
+  expect(poses.slice(seated).some((p) => p.returning && !p.indoor)).toBe(true)
 })
 
 it('两名学生同时经过路口时留出肩宽，先行的人通过后另一人继续走', async () => {
@@ -391,7 +400,7 @@ it('长路段的人车按长度分布，两股车流会车时留有车宽', () =
   const cars = onLastStreet.filter((a) => a.kind === 'car')
 
   expect(cars.length).toBeGreaterThanOrEqual(5)
-  expect(cars.every((a) => a.path.closed)).toBe(true)
+  expect(cars.every((a) => !a.path.closed)).toBe(true)
 
   const lanes = cars.map((a) => a.pose(0)).filter((p) => p.x > 5 && p.x < 415)
   const forward = lanes.find((p) => Math.cos(p.h) > 0.98)
@@ -614,4 +623,342 @@ it('跟随上课的学生时，铃响前留在原座，课间从座位起身走�
 
   expect(leaving).toMatchObject({ seated: false, activity: 'leave' })
   expect(Math.hypot(leaving.x - seat[0], leaving.y - seat[1])).toBeLessThan(1)
+})
+
+it('普通车沿相连道路穿过校园，从不同边界进出，离场后有空档', () => {
+  const roads = [
+    {
+      use: 'residential',
+      points: [
+        [-105, 0],
+        [0, 0],
+      ],
+    },
+    {
+      use: 'service',
+      points: [
+        [0, 0],
+        [0, 75],
+        [105, 75],
+      ],
+    },
+    {
+      use: 'service',
+      points: [
+        [0, 0],
+        [18, -23],
+      ],
+    },
+  ]
+
+  const boundary = [
+    [-105, -55],
+    [105, -55],
+    [105, 100],
+    [-105, 100],
+    [-105, -55],
+  ]
+
+  const cars = makeTraffic({
+    roads,
+    boundary,
+    fields: [],
+    buildings: [],
+  }).filter((a) => a.kind === 'car')
+
+  expect(cars.length).toBeGreaterThan(0)
+  for (const car of cars) {
+    const start = car.path.at(0),
+      end = car.path.at(car.path.length)
+
+    expect(Math.abs(start.x - end.x)).toBeGreaterThan(200)
+    expect(Math.abs(start.y - end.y)).toBeGreaterThan(70)
+    expect(
+      Array.from({ length: 160 }, (_, i) => car.pose(i)).some((p) => p.hidden),
+    ).toBe(true)
+  }
+})
+
+it('机动车在预见横穿时先停，行人不用在车道中央给车让路', async () => {
+  const { trafficController } = await import('../traffic-controller')
+
+  const actors = [
+    {
+      id: 'van',
+      kind: 'van',
+      pose: (t) => ({ x: -12 + 4 * t, y: 0, h: 0, speed: 4 }),
+    },
+    {
+      id: 'walker',
+      kind: 'student',
+      pose: (t) => ({ x: 0, y: -4 + t, h: Math.PI / 2, speed: 1 }),
+    },
+  ]
+
+  const sim = trafficController(actors)
+
+  let firstStop = null,
+    walkerWaits = 0
+
+  for (let i = 1; i <= 100; i++) {
+    const [car, walker] = sim.at(i / 10)
+
+    if (car.waitingFor && firstStop === null) firstStop = car.x
+    if (walker.waitingFor === 'van') walkerWaits++
+  }
+
+  expect(firstStop).not.toBeNull()
+  expect(firstStop).toBeLessThan(-4)
+  expect(walkerWaits).toBe(0)
+  expect(sim.at(10)[1].y).toBeCloseTo(6)
+})
+
+it('凌晨室外人车稀少，上下课换场比课中有更多学生步行', async () => {
+  const { trafficController } = await import('../traffic-controller')
+
+  const roads = Array.from({ length: 10 }, (_, i) => ({
+    use: 'service',
+    points: [
+      [0, 40 * i],
+      [210, 40 * i],
+    ],
+  }))
+
+  const actors = makeTraffic({ roads, fields: [], buildings: [] })
+
+  const at = (hour) => {
+    const s = trafficController(actors).at(0, hour)
+
+    const count = (k) =>
+      actors.filter((a, i) => a.kind === k && !s[i].hidden).length
+
+    return {
+      people: count('student'),
+      cars: count('car') + count('shuttle') + count('van'),
+    }
+  }
+
+  const rush = at(9.85),
+    quiet = at(9.4),
+    night = at(2)
+
+  expect(rush.people).toBeGreaterThan(quiet.people * 1.45)
+  expect(night.people).toBeLessThanOrEqual(3)
+  expect(night.cars).toBeLessThanOrEqual(1)
+  expect(rush.people).toBeGreaterThan(rush.cars)
+  expect(quiet.people).toBeGreaterThan(quiet.cars)
+})
+
+it('同速同向且留有安全距离时，后车不为前车已经腾出的路面停车', async () => {
+  const { trafficController } = await import('../traffic-controller')
+
+  const fleet = [0, 11].map((x, i) => ({
+    kind: 'car',
+    id: 'car' + i,
+    pose: (t) => ({ x: x + 4 * t, y: 0, h: 0, speed: 4 }),
+  }))
+
+  const sim = trafficController(fleet)
+
+  for (let t = 0.2; t <= 5; t += 0.2) expect(sim.at(t)[0].speed).toBe(4)
+})
+
+it('完整跑过黄昏和夜晚，长路上的学生随后确实抵达目的地', async () => {
+  const { trafficController } = await import('../traffic-controller')
+
+  const actors = makeTraffic({
+    roads: [
+      {
+        use: 'footway',
+        points: [
+          [0, 0],
+          [800, 0],
+        ],
+      },
+    ],
+    fields: [],
+    buildings: [],
+  })
+
+  const sim = trafficController(actors)
+
+  for (let t = 0; t <= 120; t++) sim.at(t, (18 + t / 15) % 24)
+
+  expect(sim.at(120, 2).filter((p) => !p.hidden)).toHaveLength(0)
+})
+
+it('画面在固定交通步之间连续移动，朝向跨越正负半圈时沿短弧插值', async () => {
+  const { motionFrames } = await import('../motion-frames')
+
+  const motion = motionFrames((t) => [
+    {
+      x: t * 4,
+      y: 0,
+      h: t < 0.06 ? Math.PI - 0.04 : -Math.PI + 0.04,
+      distance: t * 4,
+      speed: 4,
+    },
+  ])
+
+  const xs = []
+
+  for (let t = 0; t < 0.22; t += 1 / 120) xs.push(motion.at(t, 10 + t / 15)[0])
+
+  const samples = xs.slice(9)
+
+  expect(samples.every((p, i) => i === 0 || p.x > samples[i - 1].x)).toBe(true)
+  expect(samples.every((p) => Math.abs(p.h) > 3)).toBe(true)
+})
+
+it('校车对向经过小汽车时各占自己的车道，停靠后引导线换到下一段', () => {
+  const roads = [
+    {
+      use: 'residential',
+      points: [
+        [-120, 0],
+        [0, 0],
+        [120, 0],
+      ],
+    },
+  ]
+
+  const boundary = [
+    [-120, -35],
+    [120, -35],
+    [120, 35],
+    [-120, 35],
+    [-120, -35],
+  ]
+
+  const actors = makeTraffic({ roads, boundary, fields: [], buildings: [] })
+
+  const bus = actors.find((a) => a.kind === 'shuttle'),
+    trips = []
+
+  for (let t = 0; t < 230; t += 0.5) {
+    const p = bus.pose(t)
+
+    if (!p.hidden && p.speed > 0 && Math.abs(p.x) < 95) trips.push(p)
+  }
+
+  const east = trips.find((p) => Math.cos(p.h) > 0.95),
+    west = trips.find((p) => Math.cos(p.h) < -0.95)
+
+  expect(Math.abs(east.y - west.y)).toBeGreaterThan(2.6)
+  expect(new Set(trips.map((p) => p.route)).size).toBeGreaterThan(2)
+})
+
+it('初始化同车道的校车和自行车时保留两者实际车身的间距', async () => {
+  const { trafficController, bodiesMeet } =
+    await import('../traffic-controller')
+
+  const make = (kind, speed) => ({
+    kind,
+    id: kind,
+    pose: (t) => ({ x: t * speed, y: 0, h: 0, speed }),
+  })
+
+  const sim = trafficController([make('shuttle', 5.5), make('cycle', 3.8)])
+  const [bus, bike] = sim.at(0)
+
+  expect(bodiesMeet(bus, [5.75, 1.38], bike, [0.96, 0.35])).toBe(false)
+  expect(sim.at(5).every((p) => p.x > 1)).toBe(true)
+})
+
+it('晚间食堂结束营业后熄灯关门，同时段的图书馆仍可阅读', async () => {
+  const { venueActivity } = await import('../venues')
+  const { litWindows } = await import('../campus-lighting')
+
+  const dining = { kind: 'building', id: 'food', name: '滨湖餐厅' },
+    library = { kind: 'building', id: 'lib', name: '数字图书馆' }
+
+  expect(venueActivity(dining, 12, 21.25).open).toBe(false)
+  expect(litWindows(dining, 21.25, 0, 30)).toBe(0)
+  expect(venueActivity(library, 12, 21.25).action).toBe('reading')
+  expect(litWindows(library, 21.25, 0, 30)).toBeGreaterThan(0)
+})
+
+it('暂停跳到凌晨时球场立即散场，白天球员从宿舍走回球场', async () => {
+  const { trafficController } = await import('../traffic-controller')
+
+  const field = {
+    name: '球场',
+    use: 'basketball',
+    frame: [
+      [0, 0],
+      [30, 0],
+      [30, 18],
+      [0, 18],
+    ],
+  }
+
+  const { place } = visitFixture({ name: '宿舍', use: 'dormitory' })
+  const actors = makeTraffic({ roads: [], fields: [field], buildings: [place] })
+  const sim = trafficController(actors)
+
+  expect(sim.at(0, 10).some((p) => p.activity === 'dribbling')).toBe(true)
+  expect(sim.at(0, 2).every((p) => p.hidden)).toBe(true)
+
+  const morning = Array.from({ length: 65 }, (_, t) => sim.at(t / 2, 9))
+
+  expect(
+    morning.some((ps) =>
+      ps.some((p) => p.activity === 'backToCourt' && p.speed > 0),
+    ),
+  ).toBe(true)
+})
+
+it('校车进第一站前、停靠期间和出校园时分别预告本站、下站和无站', async () => {
+  const { throughService } = await import('../motor-traffic')
+
+  const path = { length: 100, at: (x) => ({ x, y: 0, h: 0 }) },
+    trip = throughService(path, path, 1, 5)
+
+  expect([trip(10), trip(25), trip(90)].map((p) => p.nextStopNumber)).toEqual([
+    1,
+    2,
+    null,
+  ])
+})
+
+it('配送车在同一趟车程的两处停靠点依次装车和交货', () => {
+  const roads = [
+    {
+      use: 'service',
+      points: [
+        [-120, 0],
+        [0, 0],
+        [120, 0],
+      ],
+    },
+    {
+      use: 'service',
+      points: [
+        [0, 0],
+        [0, 90],
+      ],
+    },
+  ]
+
+  const boundary = [
+    [-120, -35],
+    [120, -35],
+    [120, 90],
+    [-120, 90],
+    [-120, -35],
+  ]
+
+  const van = makeTraffic({ roads, boundary, fields: [], buildings: [] }).find(
+    (a) => a.kind === 'van',
+  )
+
+  const actions = new Set()
+
+  for (let t = 0; t <= 120; t += 0.5) {
+    const p = van.pose(t)
+
+    if (!p.inbound && p.waiting) actions.add(p.activity)
+  }
+
+  expect([...actions]).toEqual(['loading', 'delivering'])
 })

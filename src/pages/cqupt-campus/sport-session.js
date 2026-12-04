@@ -28,11 +28,12 @@ export function sportSessions(actors) {
 
   const positions = new Map()
 
-  function step(time, dt, hour, space) {
+  function step(time, dt, hour, space, seekHome = false) {
     const { start, end } = showerWindow(time)
     const play = hour >= 7 && hour < 21 && !(time >= start - 22 && time < end)
 
     for (const group of groups.values()) {
+      if (seekHome && !group.away) group.playTime = 0
       if (!group.away) group.playTime += dt
 
       const ball = group.ball?.actor.pose(group.playTime)
@@ -67,6 +68,10 @@ export function sportSessions(actors) {
         (p) => !p.path || p.along >= p.path.length,
       )
 
+      if (seekHome) {
+        for (const person of group.people)
+          person.along = person.path?.length ?? 0
+      }
       if (play && arrived) group.returning = true
       if (!play) group.returning = false
 
@@ -77,11 +82,18 @@ export function sportSessions(actors) {
         const original = actor.pose(group.playTime)
 
         if (!path) {
-          positions.set(person.i, {
+          const resting = {
             ...original,
-            activity: 'resting',
+            activity: 'sheltering',
+            hidden: true,
             speed: 0,
-          })
+            route: null,
+          }
+
+          positions.set(person.i, resting)
+          space.place(person.i, resting)
+          if (actor.id === ball?.carrier) carrier = resting
+
           continue
         }
 

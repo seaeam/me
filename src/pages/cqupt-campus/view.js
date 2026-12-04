@@ -1,3 +1,7 @@
+import {
+  selectionText,
+  nextTagVisible,
+} from '../post/components/factory-yard/vendor/yard/kernel/selection'
 import { displayFloor } from './architecture'
 import { MOUSE, TOUCH } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -10,7 +14,7 @@ import { bounds } from './model'
 import { landmarkFrame, nearestGround, siteAt } from './navigation'
 import { makeProjection } from './projection'
 import { makeGrounds } from './grounds'
-import { labels, placeName } from './landmarks'
+import { labels, placeName, serviceStopName } from './landmarks'
 
 export function mountCampus(
   canvas,
@@ -46,8 +50,6 @@ export function mountCampus(
 
   let hover = null
   let visible = true
-  let lastTime = null
-  let timer = 0
   let night = false
   let ink
 
@@ -152,6 +154,7 @@ export function mountCampus(
       lap: p?.lap,
       score: p?.score,
       carrier: p?.carrier,
+      nextStopNumber: p?.nextStopNumber,
       riders,
     }
 
@@ -194,17 +197,19 @@ export function mountCampus(
   }
 
   function cycle(step) {
-    if (!vehicles.length) return
+    const available = vehicles.filter((o) => !o.pose?.hidden)
 
-    const index = vehicles.indexOf(selected)
+    if (!available.length) return
+
+    const index = available.indexOf(selected)
 
     const o =
-      vehicles[
+      available[
         index < 0
           ? step > 0
             ? 0
-            : vehicles.length - 1
-          : (index + step + vehicles.length) % vehicles.length
+            : available.length - 1
+          : (index + step + available.length) % available.length
       ]
 
     choose(o)
@@ -212,6 +217,13 @@ export function mountCampus(
 
   function updateSimulation() {
     world.update(day.elapsed, day.hour())
+
+    if (
+      selected?.pose?.hidden &&
+      selected.place.kind !== 'rider' &&
+      !selected.pose.walkingHome
+    )
+      choose(null)
 
     const next = transfer.update(world.items)
 
@@ -228,23 +240,9 @@ export function mountCampus(
     publish()
   }
 
-  function animate() {
-    if (!visible || document.hidden || (day.paused && !day.shifting)) return
-
-    const now = performance.now()
-
-    if (lastTime !== null) day.tick((now - lastTime) / 1000)
-
-    lastTime = now
-    updateSimulation()
-    invalidate()
-    timer = setTimeout(animate, 50)
-  }
-
   function resume() {
-    clearTimeout(timer)
-    lastTime = null
-    animate()
+    lastFrame = performance.now()
+    if (visible && !document.hidden) invalidate()
   }
 
   function togglePause() {
@@ -265,7 +263,12 @@ export function mountCampus(
 
     const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000))
 
-    lastFrame = now
+    lastFrame = Math.max(lastFrame, now)
+    if (visible && !document.hidden && (!day.paused || day.shifting)) {
+      day.tick(dt)
+      updateSimulation()
+      invalidate()
+    }
 
     const k = reduced.matches ? 1 : 1 - Math.exp(-dt * 6)
 
@@ -378,10 +381,16 @@ export function mountCampus(
 
     const lang = language()
     const cn = lang === 'zh'
-    const selectedStatus = activityNames[selected?.pose?.activity]?.[cn ? 0 : 1]
+
+    const selectedStatus =
+      activityNames[
+        selected?.pose?.activity ??
+          (selected?.section &&
+            venueActivity(selected.place, day.elapsed, day.hour()).action)
+      ]?.[cn ? 0 : 1]
 
     const caption = (o, detail) =>
-      [placeName(o.place, lang), detail].filter(Boolean).join(' · ')
+      selectionText(placeName(o.place, lang), detail)
 
     function tag(id, anchor, text) {
       present(
@@ -410,7 +419,11 @@ export function mountCampus(
       hovered &&
         caption(
           hovered,
-          venueKind(hovered.place) ? (cn ? '查看内部' : 'Look inside') : '',
+          venueKind(hovered.place) && !hovered.section?.cut.visible
+            ? cn
+              ? '查看内部'
+              : 'Look inside'
+            : '',
         ),
     )
 
@@ -418,17 +431,28 @@ export function mountCampus(
       const sx = x + nextStop[0] * zoom,
         sy = y + nextStop[1] * zoom
 
-      const apart =
-        Math.hypot(
-          nextStop[0] - selected.anchor[0],
-          nextStop[1] - selected.anchor[1],
-        ) * zoom
+      const anchor = [
+        x + selected.anchor[0] * zoom,
+        y + selected.anchor[1] * zoom,
+      ]
 
-      if (sx < 0 || sx > width || sy < 30 || sy > height || apart < 70)
-        nextStop = null
+      if (!nextTagVisible([sx, sy], anchor, width, height)) nextStop = null
     }
 
-    tag('tagStop', nextStop, cn ? '下一站 · 折返点' : 'Next · turnaround')
+    tag(
+      'tagStop',
+      nextStop,
+      selectionText(
+        cn ? '下一站' : 'Next',
+        selected?.destination
+          ? placeName(selected.destination.place, lang)
+          : serviceStopName(
+              selected?.place.kind,
+              selected?.pose?.nextStopNumber,
+              lang,
+            ),
+      ),
+    )
   }
 
   function invalidate() {
@@ -740,7 +764,6 @@ export function mountCampus(
       observer.disconnect()
       controls.dispose()
       cancelAnimationFrame(ticket)
-      clearTimeout(timer)
       visibility.disconnect()
       document.removeEventListener('visibilitychange', resume)
       window.removeEventListener('keydown', key)
