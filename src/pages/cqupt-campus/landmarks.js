@@ -31,6 +31,7 @@ const names = {
   综合服务中心: 'Campus Services Centre',
   住宅楼: 'Residential Building',
   大学城食堂: 'University Town Dining Hall',
+  中心食堂: 'Central Dining Hall',
   '信科大楼(Information Technology Building)':
     'Information Technology Building',
   先进制造工程学院实验中心: 'Advanced Manufacturing Laboratories',
@@ -58,6 +59,7 @@ export const landmarkKeys = {
   学术报告厅: 'R',
   老图书馆: 'L',
   大学城食堂: 'U',
+  中心食堂: 'C',
   腾飞门: 'G',
   第三教学楼: 'T',
   第四教学楼: 'H',
@@ -123,6 +125,7 @@ const shortNames = {
   学术报告厅: ['报告厅', 'Auditorium'],
   老图书馆: ['老图书馆', 'Old Library'],
   大学城食堂: ['大学城食堂', 'University Town'],
+  中心食堂: ['中心食堂', 'Central dining'],
 }
 
 export function siteLabel(place, lang) {

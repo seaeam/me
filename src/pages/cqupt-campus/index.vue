@@ -102,8 +102,10 @@ const heightNote = computed(() => {
     )
   if (p.heightSource === 'published-levels')
     return words(
-      '模型绘出公开资料可确认的三个餐饮楼层，层高为估算。',
-      'The model shows the three documented dining floors. Storey heights are estimated.',
+      '模型绘出公开资料可确认的 ' + p.levels + ' 个餐饮楼层，层高为估算。',
+      'The model shows ' +
+        p.levels +
+        ' documented dining floors. Storey heights are estimated.',
     )
   if (p.heightSource === 'levels')
     return words(
@@ -656,6 +658,32 @@ onBeforeUnmount(() => {
                     'https://www.openstreetmap.org/node/' + active.mapNameNode
                   "
                   >{{ words('查看原地图标注', 'Original map label') }}</a
+                >
+              </p>
+              <p v-if="active?.footprintSource === 'historical-osm'">
+                {{
+                  words(
+                    '食堂的位置与迎新地图一致。外墙沿用 2021 年地图轮廓，改造后的边界和餐位布置待核实。',
+                    'The location agrees with the welcome map. The exterior follows the 2021 footprint. The outline after renovation and the seating layout remain unverified.',
+                  )
+                }}
+                <a
+                  :href="
+                    'https://www.openstreetmap.org/way/' +
+                    active.formerWay +
+                    '/history'
+                  "
+                  >{{ words('历史轮廓', 'Historical footprint') }}</a
+                >
+                ·
+                <a
+                  href="https://scjgj.cq.gov.cn/zz/naq/zwgk/fdzdgknr_146781/xzxk_146787/xzspjg/202508/t20250819_14913828.html"
+                  >{{ words('餐饮许可', 'Food service licence') }}</a
+                >
+                ·
+                <a
+                  href="https://cq.cri.cn/n/20260928/af65329d-687d-48e5-8e36-6ce0a0b8e983.html"
+                  >{{ words('二楼活动报道', 'Second-floor event') }}</a
                 >
               </p>
               <p v-if="active?.footprintSource === 'overture-reconstruction'">

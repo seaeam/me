@@ -261,3 +261,26 @@ it('明理苑与兴业苑沿迎新图的楼序命名，选中的每栋都按学�
     }
   }
 })
+
+it('雨红莲旁的中心食堂按历史轮廓单独点选，两个餐饮楼层共用营业时间', async () => {
+  const { placeName } = await import('../landmarks')
+  const { venueKind, venueOpen } = await import('../venues')
+  const campus = loadCampus()
+  const hall = campus.buildings.find((p) => p.name === '中心食堂')
+
+  expect(hall).toBeDefined()
+  expect(hall.formerWay).toBe(982252508)
+  expect(hall.footprintSource).toBe('historical-osm')
+  expect(hall.rings[0]).toHaveLength(5)
+  expect(placeName(hall, 'en')).toBe('Central Dining Hall')
+  expect(hall.levels).toBe(2)
+  expect(venueKind(hall)).toBe('lunch')
+  expect(venueOpen(12, hall)).toBe(true)
+  expect(venueOpen(23, hall)).toBe(false)
+
+  const red = campus.buildings.find((p) => p.name === '重庆邮电大学雨红莲')
+
+  expect(
+    Math.hypot(red.center[0] - hall.center[0], red.center[1] - hall.center[1]),
+  ).toBeLessThan(55)
+})
