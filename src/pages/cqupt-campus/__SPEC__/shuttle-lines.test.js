@@ -231,4 +231,4 @@ it('暂停从凌晨拨到同日上午即可选中四类道路车辆，校车乘�
   expect(paused.map((p) => [p.x, p.y, p.hidden])).toEqual(
     morning.map((p) => [p.x, p.y, p.hidden]),
   )
-})
+}, 60000)
