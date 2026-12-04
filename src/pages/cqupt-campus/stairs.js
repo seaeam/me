@@ -13,6 +13,7 @@ export function stairBay(place, storey, visit) {
 
   const radius = Math.hypot(length / 2 + 1.2, width / 2 + 0.65)
   const { rings, box, center } = place
+  const target = place.sportsFloors ? rings[0][0] : center
   const sides = rings.flatMap((r) => r.slice(1).map((b, i) => [r[i], b]))
 
   let closest = Infinity,
@@ -20,7 +21,7 @@ export function stairBay(place, storey, visit) {
 
   for (let cx = box.minX + radius; cx <= box.maxX - radius; cx += 3)
     for (let cy = box.minY + radius; cy <= box.maxY - radius; cy += 3) {
-      const d = Math.hypot(cx - center[0], cy - center[1])
+      const d = Math.hypot(cx - target[0], cy - target[1])
 
       if (
         d >= closest ||

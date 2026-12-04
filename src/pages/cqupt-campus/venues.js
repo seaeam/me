@@ -86,13 +86,15 @@ export function venueActivity(place, seconds, hour) {
 
   const action = !open
     ? 'closed'
-    : kind === 'class'
-      ? teachingActivity(hour)
-      : phase < 0.18
-        ? 'enter'
-        : phase > 0.8
-          ? 'leave'
-          : kind
+    : place.sportsFloors
+      ? 'training'
+      : kind === 'class'
+        ? teachingActivity(hour)
+        : phase < 0.18
+          ? 'enter'
+          : phase > 0.8
+            ? 'leave'
+            : kind
 
   return { open, action, phase, completed }
 }

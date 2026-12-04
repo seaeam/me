@@ -36,6 +36,29 @@ it('地图地标共用米制平面坐标，山地高程在相邻采样点之间�
   expect(campus.fields.filter((b) => b.name === '太极运动场')).toHaveLength(1)
 })
 
+it('风雨操场按公开的两个运动楼层建模，并独立保留场馆估高', () => {
+  const source = JSON.parse(
+    readFileSync('public/media/cqupt-campus/campus.geojson', 'utf8'),
+  )
+
+  const atlas = JSON.parse(
+    readFileSync('public/media/cqupt-campus/atlas.geojson', 'utf8'),
+  )
+
+  const campus = makeCampus(
+    source,
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    atlas,
+  )
+
+  const hall = campus.buildings.find((p) => p.name === '风雨操场')
+
+  expect(hall.sportsFloors).toEqual(['table-tennis', 'basketball'])
+  expect(hall.levels).toBe(2)
+  expect(hall.heightSource).toBe('satellite')
+  expect(hall.height).toBe(atlas.matchedHeights[hall.id])
+})
+
 it('信科大楼中文标签不夹英文，并按校方资料能确认的高层建模', async () => {
   const { placeName } = await import('../landmarks')
   const tower = loadCampus().buildings.find((p) => p.id === 'way/1336751002')

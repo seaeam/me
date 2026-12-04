@@ -6,6 +6,7 @@ import { bounds, contains } from './model'
 import { besideStair } from './stairs'
 import { byDoor } from './visit-room'
 import { furnishDorm, hallRoomSizes } from './residence-room'
+import { furnishSportsHall } from './sports-hall'
 
 function desk(p, x, y, z = 0) {
   p.box(x - 0.7, y - 0.38, z + 0.72, 1.4, 0.76, 0.08)
@@ -227,10 +228,16 @@ export function roomInterior(b, kind, stairs, facility) {
 
   const combined = new Map(),
     seats = [],
-    beds = new Map()
+    beds = new Map(),
+    players = []
 
   function add(template, x, y) {
     const middle = toWorld(x, y)
+
+    if (template.practice && !players.length)
+      players.push(
+        ...template.practice((dx, dy) => toWorld(x + dx, y + dy), place, h),
+      )
 
     for (const [name, part] of template.parts) {
       if (!combined.has(name)) combined.set(name, new Part())
@@ -277,12 +284,16 @@ export function roomInterior(b, kind, stairs, facility) {
           : 5.2,
     d = sizes ? 6.4 : kind === 'class' ? 8.55 : kind === 'lunch' ? 3.3 : 4.8
 
-  const templates = (sizes ?? [4]).map((size) => room(kind, w, d, size))
+  const sports = place.sportsFloors?.includes(kind)
 
   const fits = (x, y, ww, dd) => {
-    for (let dx = -ww / 2; dx <= ww / 2 + 0.01; dx += ww / 4)
-      for (let dy = -dd / 2; dy <= dd / 2 + 0.01; dy += dd / 4)
-        if (!good(toWorld(x + dx, y + dy))) return false
+    const nx = sports ? Math.ceil(ww / 1.5) : 4
+    const ny = sports ? Math.ceil(dd / 1.5) : 4
+
+    for (let i = 0; i <= nx; i++)
+      for (let j = 0; j <= ny; j++)
+        if (!good(toWorld(x + ww * (i / nx - 0.5), y + dd * (j / ny - 0.5))))
+          return false
 
     return true
   }
@@ -339,7 +350,12 @@ export function roomInterior(b, kind, stairs, facility) {
       }
   }
 
-  furnishRows(templates, w, d, w + 0.38, d + 1.6)
+  if (sports) furnishSportsHall(kind, bnd, fits, add)
+  else {
+    const templates = (sizes ?? [4]).map((size) => room(kind, w, d, size))
+
+    furnishRows(templates, w, d, w + 0.38, d + 1.6)
+  }
   if (kind === 'class')
     furnishRows([room(kind, 7.7, 6.35)], 7.7, 6.35, 1.65, 1.6)
   // Narrow wings can still accommodate a bench even when a full room cannot fit.
@@ -356,5 +372,5 @@ export function roomInterior(b, kind, stairs, facility) {
   furniture.name = 'inside'
   for (const [name, part] of combined) furniture.add(part.build(name))
 
-  return { furniture, seats, beds }
+  return { furniture, seats, beds, players }
 }

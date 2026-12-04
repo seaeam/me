@@ -499,7 +499,8 @@ export function mountCampus(
   function locate(id, select = true) {
     const o =
       places.find((p) => p.place.id === id) ??
-      world.items.find((p) => p.place.id === id)
+      world.items.find((p) => p.place.id === id) ??
+      world.indoorActor(id)
 
     if (!o) return home()
 

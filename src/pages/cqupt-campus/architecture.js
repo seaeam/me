@@ -434,10 +434,15 @@ function furnish(b) {
       }
     }
 
-  const typical = roomInterior(b, kind, stairs)
+  const [firstFloor, upperFloor] = place.sportsFloors ?? [kind, kind]
+  const typical = roomInterior(b, upperFloor, stairs)
 
   const facility = place.name === '滨湖餐厅' ? 'shop' : place.teachingFacility
-  const ground = facility ? roomInterior(b, kind, stairs, facility) : typical
+
+  const ground =
+    facility || firstFloor !== upperFloor
+      ? roomInterior(b, firstFloor, stairs, facility)
+      : typical
 
   const cut = new Group(),
     floors = [],
@@ -462,7 +467,7 @@ function furnish(b) {
 
   for (let floor = 0; floor < b.levels; floor++) {
     const layer = new Group()
-    const { furniture, seats, beds } = floor ? typical : ground
+    const { furniture, seats, beds, players } = floor ? typical : ground
     const people = Math.min(seats.length, capacity)
 
     layer.name = 'Floor ' + (floor + 1)
@@ -496,6 +501,34 @@ function furnish(b) {
         bed,
         routine,
         animate,
+        layer,
+        floor: floor + 1,
+      })
+    }
+
+    for (const [i, player] of players.entries()) {
+      const group = buildCampusActor(player.kind, i)
+
+      if (player.tableTennis) {
+        if (player.kind === 'ball') group.scale.setScalar(1 / 6)
+        else {
+          const paddle = new Part()
+
+          paddle.box(-0.018, -0.016, -0.79, 0.036, 0.032, 0.15)
+          paddle.cylY(0, -0.015, -0.85, 0.077, 0.03, 12, 'k')
+          group.getObjectByName('armR').add(paddle.build('paddle'))
+        }
+      }
+
+      const start = player.play(0)
+
+      group.position.set(start.x, z + (start.altitude ?? 0), start.y)
+      layer.add(group)
+      visitors.push({
+        ...player,
+        group,
+        seat: [start.x, start.y],
+        animate: limbPose(group),
         layer,
         floor: floor + 1,
       })

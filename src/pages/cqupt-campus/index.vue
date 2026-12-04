@@ -202,6 +202,14 @@ const card = computed(() => {
         floorLabel(v.levels),
     ])
 
+  if (p.sportsFloors)
+    rows.push(
+      [floorLabel(1), words('乒乓球馆', 'Table tennis hall')],
+      [
+        floorLabel(2),
+        words('篮球馆 · 三块球场', 'Basketball hall · three courts'),
+      ],
+    )
   if (p.name === '大学城食堂') {
     rows.push(
       [words('餐饮', 'Dining'), words('千喜鹤美食城', 'Qianxihe Food Court')],
@@ -598,6 +606,24 @@ onBeforeUnmount(() => {
                   "
                   >{{ words('这栋楼的历史地图', 'Building map history') }}</a
                 >
+              </p>
+              <p v-if="active?.sportsFloors">
+                {{
+                  words(
+                    '校方记录了一楼乒乓球馆、二楼篮球馆。体育学院简介列有三块篮球场。球台数量、场地朝向、层高和训练区位置为估算。',
+                    'University records place table tennis on the ground floor and basketball upstairs. The sports department lists three basketball courts. Table count, court orientation, storey heights and training area locations are estimated.',
+                  )
+                }}
+                <a
+                  href="https://www.chinakaoyan.com/info/article/id/468091.shtml"
+                  >{{
+                    words('校方报到通知', 'University registration notice')
+                  }}</a
+                >
+                ·
+                <a href="https://www.gccrcjob.com/detailsgc.aspx?aid=6749">{{
+                  words('体育学院设施简介', 'Sports department facilities')
+                }}</a>
               </p>
               <p v-if="active?.teachingFacility === 'smart-classroom'">
                 {{

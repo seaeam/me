@@ -1427,3 +1427,34 @@ it('选中提示和详情共用地点或活动状态，未提供状态的车辆�
   expect(selectionStatus({ kind: 'student' }, 'walking', 'en')).toBe('Walking')
   expect(selectionStatus({ kind: 'car' }, undefined, 'zh')).toBe('')
 })
+
+it('篮球传接、出手和回球时位置连续，投失的球碰到篮圈边缘', () => {
+  const court = {
+    use: 'basketball',
+    name: '球场',
+    frame: [
+      [0, 0],
+      [30, 0],
+      [30, 18],
+      [0, 18],
+    ],
+  }
+
+  const ball = makeTraffic({ roads: [], buildings: [], fields: [court] }).find(
+    (a) => a.kind === 'ball',
+  )
+
+  for (const t of [3, 3.6, 6, 6.6, 8.3, 9.8, 12]) {
+    const a = ball.pose(t - 0.0001),
+      b = ball.pose(t + 0.0001)
+
+    expect(
+      Math.hypot(a.x - b.x, a.y - b.y, a.altitude - b.altitude),
+    ).toBeLessThan(0.01)
+  }
+
+  const net = ball.pose(9.8),
+    miss = ball.pose(33.8)
+
+  expect(Math.hypot(miss.x - net.x, miss.y - net.y)).toBeCloseTo(0.225, 2)
+})

@@ -138,7 +138,7 @@ export function makeCampus(
     buildings.push({
       ...place,
       height,
-      levels,
+      levels: levels ?? properties.sportsFloors?.length,
       heightSource: tower
         ? 'documented-minimum'
         : properties.height

@@ -339,11 +339,11 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
         const person = {
           place: {
-            name: role[0] + ' ' + (i + 1),
-            english: role[1] + ' ' + (i + 1),
-            kind: 'guest',
+            name: occupant.name ?? role[0] + ' ' + (i + 1),
+            english: occupant.english ?? role[1] + ' ' + (i + 1),
+            kind: occupant.kind ?? 'guest',
             mobile: true,
-            id: place.id + '-guest-' + i,
+            id: occupant.id ?? place.id + '-guest-' + i,
           },
           building: nextBuilding,
           ...occupant,
@@ -551,7 +551,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       guest.pose = positionOccupant(
         guest,
         openBuilding,
-        day.elapsed + i * 2,
+        guest.play ? day.elapsed : day.elapsed + i * 2,
         hour,
       )
 
@@ -559,7 +559,13 @@ export function createWorld(canvas, model, cover, actors, projection) {
       const height = y + layer.position.y
 
       guest.footHeight = Math.max(openBuilding.base + layer.position.y, height)
-      guest.anchor = project([x, z], height + 1.74 * Math.cos(group.rotation.z))
+      guest.anchor = project(
+        [x, z],
+        height +
+          (guest.kind === 'ball'
+            ? 0.12 * group.scale.x
+            : 1.74 * Math.cos(group.rotation.z)),
+      )
     }
 
     if (stairGuest) {
@@ -645,6 +651,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
     update,
     render,
     setSignLocale,
+    indoorActor(id) {
+      return guests.find((guest) => guest.place.id === id)
+    },
     hit,
     setSelected,
     theme(colors) {

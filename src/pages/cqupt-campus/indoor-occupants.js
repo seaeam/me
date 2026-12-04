@@ -113,17 +113,37 @@ export function positionOccupant(person, b, time, hour) {
   const state = venueActivity(b.place, time, hour)
 
   const p =
+    person.play?.(time) ??
     person.routine?.(hour) ??
-    atSeat(person.seat, person.bed ? { action: venueKind(b.place) } : state)
+    atSeat(
+      person.seat,
+      person.bed || state.action === 'training'
+        ? { action: venueKind(b.place) }
+        : state,
+    )
 
   const speed = p.speed ?? 0
-  const hidden = !state.open || (state.action === 'sleeping' && !person.bed)
+
+  const hidden =
+    !state.open ||
+    (person.play && state.action === 'closing') ||
+    (state.action === 'sleeping' && !person.bed)
+
   const group = person.group
 
   group.visible = !hidden
-  group.position.set(p.x, b.base + p.z, p.y)
+  group.position.set(p.x, b.base + (p.altitude ?? p.z ?? 0), p.y)
   group.rotation.set(0, -p.h, p.tilt ?? 0)
   person.animate(time * 5, speed > 0, !!p.seated, false)
 
-  return { activity: p.activity, speed, hidden, venue: b.place.name }
+  if (p.swing != null) group.getObjectByName('armR').rotation.z = p.swing
+
+  return {
+    activity: p.activity,
+    speed,
+    hidden,
+    venue: b.place.name,
+    score: p.score,
+    carrier: p.carrier,
+  }
 }
