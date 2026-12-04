@@ -1518,6 +1518,14 @@ onBeforeUnmount(() => {
                     >Mapzen Terrain Tiles</a
                   >
                   · USGS SRTM
+                  <p>
+                    {{
+                      words(
+                        '运动场周边车道和人行道的坡度按道路中心线和地形高程估算。',
+                        'Street and footway grades around the sports grounds are estimated from mapped road centrelines and terrain elevations.',
+                      )
+                    }}
+                  </p>
                 </li>
                 <li>
                   <a

@@ -135,7 +135,7 @@ export function makeCampus(
     monuments,
     roads,
     boundary,
-    ...campusTerrain(terrain, fields),
+    ...campusTerrain(terrain, fields, roads),
     shuttleLines,
     shuttleSections,
   }

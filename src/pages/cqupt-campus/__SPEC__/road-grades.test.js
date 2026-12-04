@@ -1,0 +1,73 @@
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { makeCampus } from '../model'
+
+const campus = makeCampus(
+  JSON.parse(readFileSync('public/media/cqupt-campus/campus.geojson', 'utf8')),
+  readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+)
+
+const field = campus.fields.find((f) => f.courts)
+
+function surveyLanes() {
+  const { elevation, roads } = campus
+  let peak = 0
+  let camber = 0
+  let distance = 0
+
+  for (const road of roads.filter((r) => r.use === 'service')) {
+    for (const [i, b] of road.points.slice(1).entries()) {
+      const a = road.points[i]
+
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1]
+
+      const length = Math.hypot(dx, dy)
+      const slices = Math.ceil(length)
+
+      for (let k = 1; k <= slices; k++) {
+        const x = a[0] + (dx * k) / slices,
+          y = a[1] + (dy * k) / slices
+
+        if (Math.hypot(x - field.center[0], y - field.center[1]) > 95) continue
+
+        distance += length / slices
+
+        const offsetX = (dy * 1.45) / length,
+          offsetY = (dx * 1.45) / length
+
+        if ((k * length) / slices > 12 && ((slices - k) * length) / slices > 12)
+          camber = Math.max(
+            camber,
+            Math.abs(
+              elevation(x - offsetX, y + offsetY) -
+                elevation(x + offsetX, y - offsetY),
+            ) / 2.9,
+          )
+
+        for (const lane of [-3.35, -1.45, 0, 1.45, 3.35]) {
+          const px = x - (dy * lane) / length,
+            py = y + (dx * lane) / length
+
+          const rise =
+            elevation(px, py) - elevation(px - dx / slices, py - dy / slices)
+
+          peak = Math.max(peak, Math.abs(rise) / (length / slices))
+        }
+      }
+    }
+  }
+
+  return { peak, distance, camber }
+}
+
+it('球场周边的双向车道和人行道从一个台面经过另一个台面时没有陡坎', () => {
+  const { distance, peak } = surveyLanes()
+
+  expect(distance).toBeGreaterThan(400)
+  expect(peak).toBeLessThan(0.2)
+})
+
+it('直路上横跨双向车辙的坡度低于百分之四', () => {
+  expect(surveyLanes().camber).toBeLessThan(0.04)
+})

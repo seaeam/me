@@ -1,46 +1,9 @@
+import { raster } from './terrain-raster'
+import { roadGradePatches } from './road-grades'
+
 export const grid = { x: -500, y: -925, step: 25 }
 
-function raster(samples, x0, y0, step) {
-  const ny = samples.length - 1,
-    nx = samples[0].length - 1
-
-  function at(x, y) {
-    const col = Math.min(nx, Math.max(0, (x - x0) / step))
-    const row = Math.min(ny, Math.max(0, (y - y0) / step))
-    const i = Math.min(nx - 1, Math.floor(col))
-    const j = Math.min(ny - 1, Math.floor(row))
-
-    const u = col - i,
-      v = row - j
-
-    // Interpolate on the same diagonal as the drawn and depth-tested surface.
-    const a = samples[j][i],
-      c = samples[j + 1][i + 1]
-
-    return u >= v
-      ? (1 - u) * a + (u - v) * samples[j][i + 1] + v * c
-      : (1 - v) * a + u * c + (v - u) * samples[j + 1][i]
-  }
-
-  function* cells() {
-    for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++) {
-        const x = x0 + step * i,
-          y = y0 + step * j
-
-        yield [
-          [x, y, samples[j][i]],
-          [x + step, y, samples[j][i + 1]],
-          [x + step, y + step, samples[j + 1][i + 1]],
-          [x, y + step, samples[j + 1][i]],
-        ]
-      }
-  }
-
-  return { at, cells }
-}
-
-export function campusTerrain(table, fields) {
+export function campusTerrain(table, fields, roads = []) {
   const samples = table
     .trim()
     .split(/\r?\n/)
@@ -123,7 +86,7 @@ export function campusTerrain(table, fields) {
     return height / weights
   }
 
-  const fine = raster(
+  const district = raster(
     Array.from({ length: 1 + (y1 - y0) / step }, (_, j) =>
       Array.from({ length: 1 + (x1 - x0) / step }, (_, i) =>
         grade(x0 + i * step, y0 + j * step),
@@ -134,15 +97,26 @@ export function campusTerrain(table, fields) {
     step,
   )
 
+  // A coarse terrace cell can span both lanes of a service road. Refine only
+  // the affected cells; runners, vehicles, route lines and the depth mesh all
+  // sample the same triangles.
+  const lanes = roadGradePatches(
+    { x0, x1, y0, y1, step },
+    sports,
+    roads,
+    raw.at,
+    district.at,
+  )
+
   function elevation(x, y) {
-    return x >= x0 && x <= x1 && y >= y0 && y <= y1
-      ? fine.at(x, y)
-      : raw.at(x, y)
+    if (x < x0 || x > x1 || y < y0 || y > y1) return raw.at(x, y)
+
+    return (lanes.at(x, y) ?? district).at(x, y)
   }
 
   elevation.stepFor = (box) =>
     box.minX <= x1 && box.maxX >= x0 && box.minY <= y1 && box.maxY >= y0
-      ? step
+      ? lanes.stepFor(box)
       : grid.step
 
   function* terrainCells() {
@@ -152,7 +126,12 @@ export function campusTerrain(table, fields) {
       if (x < x0 || x >= x1 || y < y0 || y >= y1) yield cell
     }
 
-    yield* fine.cells()
+    for (const cell of district.cells()) {
+      const patch = lanes.at(cell[0][0], cell[0][1])
+
+      if (patch) yield* patch.cells()
+      else yield cell
+    }
   }
 
   return { samples, elevation, terrainCells }

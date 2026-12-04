@@ -1,0 +1,195 @@
+import { raster } from './terrain-raster'
+
+const driving = new Set(['service', 'residential', 'unclassified', 'secondary'])
+
+function* tilesWithin(area, minX, minY, maxX, maxY) {
+  const { x0, x1, y0, y1, step } = area
+
+  const cols = (x1 - x0) / step,
+    rows = (y1 - y0) / step
+
+  const left = Math.max(0, Math.floor((minX - x0) / step)),
+    top = Math.max(0, Math.floor((minY - y0) / step))
+
+  const right = Math.min(cols - 1, Math.floor((maxX - x0) / step)),
+    bottom = Math.min(rows - 1, Math.floor((maxY - y0) / step))
+
+  for (let j = top; j <= bottom; j++)
+    for (let i = left; i <= right; i++) yield j * cols + i
+}
+
+function indexRoads(roads, area, spacing, elevation) {
+  const tiles = new Map()
+
+  for (const { use, points } of roads) {
+    if (!driving.has(use)) continue
+
+    const edge = (use === 'secondary' ? 5.5 : 3.35) + spacing * Math.SQRT2
+    const apron = edge + 5
+
+    for (let n = 1; n < points.length; n++) {
+      const [x, y] = points[n - 1],
+        [bx, by] = points[n]
+
+      const dx = bx - x,
+        dy = by - y
+
+      const segment = { x, y, dx, dy, squared: dx * dx + dy * dy, edge, apron }
+
+      if (!segment.squared) continue
+
+      const keys = [
+        ...tilesWithin(
+          area,
+          Math.min(x, bx) - apron,
+          Math.min(y, by) - apron,
+          Math.max(x, bx) + apron,
+          Math.max(y, by) + apron,
+        ),
+      ]
+
+      if (!keys.length) continue
+
+      // Follow mapped vertices and carry a grade between DEM samples on
+      // long, uninterrupted sections of roadway.
+      const spans = Math.ceil(Math.sqrt(segment.squared) / 100)
+
+      segment.levels = Array.from({ length: spans + 1 }, (_, i) =>
+        elevation(x + (dx * i) / spans, y + (dy * i) / spans),
+      )
+
+      for (const key of keys) {
+        if (!tiles.has(key)) tiles.set(key, [])
+
+        tiles.get(key).push(segment)
+      }
+    }
+  }
+
+  return tiles
+}
+
+function roadLevel(x, y, sections, base, fade) {
+  let weight = 0,
+    height = 0,
+    influence = 0
+
+  for (const s of sections) {
+    const u = Math.min(
+      1,
+      Math.max(0, ((x - s.x) * s.dx + (y - s.y) * s.dy) / s.squared),
+    )
+
+    const px = s.x + u * s.dx,
+      py = s.y + u * s.dy
+
+    const d = Math.hypot(x - px, y - py)
+
+    if (d >= s.apron) continue
+
+    // Both lanes follow the centreline's longitudinal DEM profile. Overlapping
+    // approaches share a continuous grade at a bend or a junction.
+    const w = (1 - d / s.apron) ** 2
+
+    const along = u * (s.levels.length - 1)
+    const i = Math.min(s.levels.length - 2, Math.floor(along))
+
+    height += w * (s.levels[i] + (along - i) * (s.levels[i + 1] - s.levels[i]))
+    weight += w
+    influence = Math.max(
+      influence,
+      Math.min(1, (s.apron - d) / (s.apron - s.edge)),
+    )
+  }
+
+  return weight ? base + fade * influence * (height / weight - base) : base
+}
+
+export function roadGradePatches(area, sports, roads, raw, terrace) {
+  const { x0, x1, y0, y1, step } = area
+  // 1.25 m resolves the footway between the road and the lower track.
+  const subdivisions = 5
+  const spacing = step / subdivisions
+
+  const cols = (x1 - x0) / step,
+    rows = (y1 - y0) / step
+
+  const patches = new Map()
+
+  const platforms = sports.map(({ courts, box }) => {
+    if (!courts) return box
+
+    const corners = courts.flatMap((c) => c.frame)
+
+    const xs = corners.map((p) => p[0]),
+      ys = corners.map((p) => p[1])
+
+    return {
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      minY: Math.min(...ys),
+      maxY: Math.max(...ys),
+    }
+  })
+
+  for (const [key, sections] of indexRoads(roads, area, spacing, raw)) {
+    const cx = x0 + (key % cols) * step,
+      cy = y0 + Math.floor(key / cols) * step
+
+    let changed = false
+
+    const values = Array.from({ length: subdivisions + 1 }, (_, j) =>
+      Array.from({ length: subdivisions + 1 }, (_, i) => {
+        const x = cx + i * spacing,
+          y = cy + j * spacing
+
+        const base = terrace(x, y)
+
+        if (
+          platforms.some(
+            (t) =>
+              x > t.minX - spacing &&
+              x < t.maxX + spacing &&
+              y > t.minY - spacing &&
+              y < t.maxY + spacing,
+          )
+        )
+          return base
+
+        const fade = Math.min(
+          1,
+          Math.min(x - x0, x1 - x, y - y0, y1 - y) / (step * 4),
+        )
+
+        const level = roadLevel(x, y, sections, base, fade)
+
+        if (Math.abs(level - base) > 1e-8) changed = true
+
+        return level
+      }),
+    )
+
+    if (changed) patches.set(key, raster(values, cx, cy, spacing))
+  }
+
+  return {
+    stepFor(box) {
+      for (const key of tilesWithin(
+        area,
+        box.minX,
+        box.minY,
+        box.maxX,
+        box.maxY,
+      ))
+        if (patches.has(key)) return spacing
+
+      return step
+    },
+    at(x, y) {
+      const i = Math.min(cols - 1, Math.floor((x - x0) / step))
+      const j = Math.min(rows - 1, Math.floor((y - y0) / step))
+
+      return patches.get(j * cols + i)
+    },
+  }
+}
