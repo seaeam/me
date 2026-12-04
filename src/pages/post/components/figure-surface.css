@@ -62,7 +62,6 @@
 .post-figure button {
   font-family: inherit;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -72,9 +71,6 @@
   border-radius: 0.5rem;
 }
 /* Focus stays on the moving mark or the control's own lettering. */
-.article-chart {
-  -webkit-tap-highlight-color: transparent;
-}
 .article-chart :is(button, summary, input, [tabindex]):focus-visible {
   outline: none;
 }

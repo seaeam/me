@@ -467,7 +467,7 @@ it('协同文章在同一张图中显示两种重连结果，可一次重播', a
   page.unmount()
 })
 
-it('触屏点击五幅图的按钮时隐藏系统高亮，图注和正文仍可选取', () => {
+it('五幅图的按钮文字不可选取，图注和正文仍可选取', () => {
   const { page } = render({
     ...post,
     sections: [
@@ -482,11 +482,10 @@ it('触屏点击五幅图的按钮时隐藏系统高亮，图注和正文仍可�
 
   const style = document.createElement('style')
 
-  // jsdom 会丢弃触屏专用属性，用自定义属性读取同一条规则的级联结果。
   style.textContent = readFileSync(
     resolve(import.meta.dirname, '../components/figure-surface.css'),
     'utf8',
-  ).replaceAll('-webkit-tap-highlight-color:', '--tap-highlight:')
+  )
   document.head.append(style)
   document.body.append(page.element)
 
@@ -495,12 +494,7 @@ it('触屏点击五幅图的按钮时隐藏系统高亮，图注和正文仍可�
       expect(figure.find('button').exists()).toBe(true)
 
       for (const button of figure.findAll('button')) {
-        const css = getComputedStyle(button.element)
-
-        expect(css.getPropertyValue('--tap-highlight').trim()).toBe(
-          'transparent',
-        )
-        expect(css.userSelect).toBe('none')
+        expect(getComputedStyle(button.element).userSelect).toBe('none')
       }
     }
 

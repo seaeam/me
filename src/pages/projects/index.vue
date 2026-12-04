@@ -191,7 +191,6 @@ import { projectGroups } from './project-groups'
   display: inline-block;
   border-color: rgb(136 136 136 / 27%);
   transition: border 0.3s ease-in-out;
-  -webkit-tap-highlight-color: transparent;
 }
 .afdian-button:is(:hover, :focus-visible) {
   background: rgb(250 204 21 / 10%);

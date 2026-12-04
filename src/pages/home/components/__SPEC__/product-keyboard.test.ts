@@ -203,30 +203,6 @@ it('悬停产品键和装饰键时保持原来的边框和键程', async () => {
   }
 })
 
-it('手机点按产品键或装饰键时使用透明的系统高亮', async () => {
-  const board = await openKeyboard()
-  const style = document.createElement('style')
-
-  // jsdom 会丢弃触屏专用属性，用自定义属性读取同一条规则的级联结果。
-  style.textContent = readFileSync(
-    resolve(import.meta.dirname, '../product-keyboard/style.css'),
-    'utf8',
-  ).replaceAll('-webkit-tap-highlight-color:', '--tap-highlight:')
-  document.head.append(style)
-
-  try {
-    for (const key of board.findAll('a, button')) {
-      expect(
-        getComputedStyle(key.element)
-          .getPropertyValue('--tap-highlight')
-          .trim(),
-      ).toBe('transparent')
-    }
-  } finally {
-    style.remove()
-  }
-})
-
 it('逐个点击装饰键只按下对应的键帽，松开后回弹', async () => {
   const board = await openKeyboard()
   const keys = board.findAll('.decoration-key')

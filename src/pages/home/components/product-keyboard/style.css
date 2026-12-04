@@ -93,7 +93,6 @@
   border-radius: 7px;
   background: var(--key-side);
   box-shadow: 0 1px 2px #32271920;
-  -webkit-tap-highlight-color: transparent;
   color: #3d3932;
   text-decoration: none;
   font-size: 0.72rem;

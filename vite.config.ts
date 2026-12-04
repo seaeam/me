@@ -60,6 +60,16 @@ export default defineConfig(({ mode, isSsrBuild }) => {
     },
     ssgOptions: { dirStyle: 'nested', htmlFileName: postHtmlFileName },
     plugins: [
+      {
+        name: 'site-document-styles',
+        transformIndexHtml: () => [
+          {
+            tag: 'link',
+            attrs: { rel: 'stylesheet', href: '/styles/touch.css' },
+            injectTo: 'head-prepend',
+          },
+        ],
+      },
       markdownContentPlugin(githubToken),
       githubIssuesApi(githubToken),
       vue(),

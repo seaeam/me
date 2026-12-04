@@ -1,0 +1,4 @@
+/* Apply the site preference even when an embedded widget supplies its own color. */
+* {
+  -webkit-tap-highlight-color: transparent !important;
+}
