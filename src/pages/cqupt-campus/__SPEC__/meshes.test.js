@@ -1697,7 +1697,7 @@ it('从广场看数字图书馆幕墙，晚间阅览时有透光窗格，闭馆�
 })
 
 it.each(['shuttle', 'van'])(
-  '%s 在中途停靠时保留剩余车道，把圆环移到下一站',
+  '%s 在中途停靠时保留剩余车道，圆环指向车辆当前的服务点',
   async (kind) => {
     const { throughService } = await import('../motor-traffic')
     const { selectedRoute } = await import('../selected-route')
@@ -1713,7 +1713,7 @@ it.each(['shuttle', 'van'])(
       24,
     )
 
-    expect(stop).toEqual([67 + (kind === 'shuttle' ? 5.7 : 2.6), 0])
+    expect(stop).toEqual([kind === 'shuttle' ? 23 + 5.7 : 67 + 2.6, 0])
 
     const pos = route.line.geometry.attributes.instanceStart
 

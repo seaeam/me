@@ -376,9 +376,14 @@ it.each([
         direction: 'westbound',
       }
 
-      selection.onState({ ...pose, riders: 2 })
+      const stopName = lang === 'zh' ? '腾飞门' : 'Tengfei Gate'
+
+      selection.onState({ ...pose, riders: 2, atStop: true, stopName })
       await flushPromises()
       expect(page.get('.readout').text()).toContain(aboard)
+      expect(page.get('#cardRows').text()).toContain(
+        (lang === 'zh' ? '本站' : 'At') + stopName,
+      )
       selection.onState({ ...pose, riders: 0 })
       await flushPromises()
       expect(page.get('.readout').text()).toContain(empty)

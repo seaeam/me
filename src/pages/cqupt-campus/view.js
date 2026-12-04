@@ -9,6 +9,7 @@ import {
 import { displayFloor } from './architecture'
 import { MOUSE, TOUCH } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { serviceMarker } from './shuttle-stop'
 import { weekday } from './teaching-day'
 import { venueActivity, venueKind } from './venues'
 import { campusDay, selectionStatus, shuttleSelection } from './simulation'
@@ -153,9 +154,11 @@ export function mountCampus(
   function publish() {
     const venue = selectedVenue()
     const p = selected?.pose
+    const kind = selected?.place.kind
+    const stop = serviceMarker(kind, p)
 
     const riders =
-      selected?.place.kind === 'shuttle'
+      kind === 'shuttle'
         ? world.items.filter((o) => o.pose?.carrier === selected.place.id)
             .length
         : null
@@ -192,8 +195,8 @@ export function mountCampus(
       lap: p?.lap,
       score: p?.score,
       carrier: p?.carrier,
-      nextStopNumber: p?.nextStopNumber,
-      nextStation: p?.nextStation,
+      stopName: serviceStopName(kind, stop?.number, language(), stop?.station),
+      atStop: stop?.atStop,
       inbound: p?.inbound,
       riders,
     }
@@ -205,7 +208,7 @@ export function mountCampus(
       onState(snapshot)
     }
 
-    return snapshot.status
+    return snapshot
   }
 
   function choose(o, handoff = false) {
@@ -418,7 +421,7 @@ export function mountCampus(
 
     world.render(day, hover)
 
-    const selectedStatus = publish()
+    const { status, stopName, atStop } = publish()
 
     const { rain, fog } = day.weather()
 
@@ -475,11 +478,7 @@ export function mountCampus(
       )
     }
 
-    tag(
-      'tagSel',
-      selected?.anchor,
-      selected && caption(selected, selectedStatus),
-    )
+    tag('tagSel', selected?.anchor, selected && caption(selected, status))
 
     const hovered = hover !== selected ? hover : null
 
@@ -497,13 +496,6 @@ export function mountCampus(
         ),
     )
 
-    const stopName = serviceStopName(
-      selected?.place.kind,
-      selected?.pose?.nextStopNumber,
-      lang,
-      selected?.pose?.nextStation,
-    )
-
     if (!stopName) nextStop = null
     if (nextStop) {
       const sx = x + nextStop[0] * zoom,
@@ -517,7 +509,9 @@ export function mountCampus(
       if (!nextTagVisible([sx, sy], anchor, width, height)) nextStop = null
     }
 
-    tag('tagStop', nextStop, selectionText(cn ? '下一站' : 'Next', stopName))
+    const stopLabel = atStop ? (cn ? '本站' : 'At') : cn ? '下一站' : 'Next'
+
+    tag('tagStop', nextStop, selectionText(stopLabel, stopName))
   }
 
   function invalidate() {

@@ -368,7 +368,7 @@ it.each(['student', 'cycle', 'car', 'van', 'shuttle'])(
 )
 
 it.each(['shuttle', 'van'])(
-  '%s 真正到站才切换下一站圆环，进站的最后几帧仍指着当前站',
+  '%s 的停靠圆环与显示帧同步，校车关门后换站，配送车到货即标下一站',
   async (kind) => {
     const { motionFrames } = await import('../motion-frames')
     const { throughService } = await import('../motor-traffic')
@@ -395,7 +395,19 @@ it.each(['shuttle', 'van'])(
 
       expect(stopped.waiting).toBe(true)
       expect(stopped.speed).toBe(0)
-      expect(guide.update(stopped, 0.1)[0]).toBeGreaterThan(arriving[0])
+      for (const t of [0.1, 1, 7.05]) {
+        const [dwell] = frames.at(t)
+        const marker = guide.update(dwell, t)
+
+        expect(dwell.waiting).toBe(true)
+        if (kind === 'shuttle') expect(marker).toEqual(arriving)
+        else expect(marker[0]).toBeGreaterThan(arriving[0])
+      }
+
+      const [departed] = frames.at(7.15)
+
+      expect(departed.waiting).toBe(false)
+      expect(guide.update(departed, 7.15)[0]).toBeGreaterThan(arriving[0])
     } finally {
       guide.dispose()
     }

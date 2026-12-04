@@ -5,6 +5,21 @@ export const doorTravel = 0.45
 
 export const shuttleDwell = 7
 
+// Yard's Metrobus marks its berth through boarding; its delivery truck
+// points to the next bay while freight is being handled.
+export function serviceMarker(kind, pose) {
+  if (!pose || (kind !== 'shuttle' && kind !== 'van')) return null
+
+  const atStop = kind === 'shuttle' && Boolean(pose.atStopNumber)
+
+  return {
+    atStop,
+    along: atStop ? pose.roadAlong : pose.nextStopAlong,
+    number: atStop ? pose.atStopNumber : pose.nextStopNumber,
+    station: atStop ? pose.atStation : pose.nextStation,
+  }
+}
+
 export function stepHeight(activity, distance, length) {
   if (activity === 'boardingShuttle') distance = length - distance
   else if (activity !== 'alighting') return 0

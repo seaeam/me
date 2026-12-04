@@ -365,15 +365,24 @@ it.each([
     { name: '腾飞门', english: 'Tengfei Gate' },
   ],
   ['van', 2, '下一站 · 装卸点 2'],
+  ['shuttle', 2, '本站 · 腾飞门', undefined, 1],
+  ['shuttle', undefined, '本站 · 腾飞门', undefined, 1],
+  ['van', 2, '下一站 · 装卸点 2', undefined, 1],
   ['shuttle', undefined, undefined],
 ])(
   '%s 只为有站名的实际停靠点显示下一站标签',
-  async (kind, number, text, station) => {
+  async (kind, number, text, station, atStopNumber) => {
     const item = {
       place: { id: kind, kind, name: '移动对象', mobile: true },
       destination: kind === 'student' ? { place: { name: '图书馆' } } : null,
       anchor: [4, 10],
-      pose: { speed: 2, nextStopNumber: number, nextStation: station },
+      pose: {
+        speed: atStopNumber ? 0 : 2,
+        nextStopNumber: number,
+        nextStation: station,
+        atStopNumber,
+        atStation: { name: '腾飞门', english: 'Tengfei Gate' },
+      },
     }
 
     const { view, frame, pointer, onState } = await setupScene(item, () => [
@@ -389,7 +398,13 @@ it.each([
 
       if (text) expect(tag.text).toBe(text)
       else expect(tag).toBeNull()
-      if (station) expect(onState.mock.lastCall[0].nextStation).toEqual(station)
+
+      const state = onState.mock.lastCall[0]
+
+      if (text) {
+        expect(state.stopName).toBe(text.split(' · ')[1])
+        expect(state.atStop).toBe(kind === 'shuttle' && Boolean(atStopNumber))
+      } else expect(state.stopName).toBe('')
     } finally {
       view.dispose()
     }

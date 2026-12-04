@@ -1,7 +1,7 @@
 import { clipRouteSegments } from './route-boundary'
 import { contains } from './model'
 import { frontOffset, parkedFront } from './actor-model'
-import { stepHeight } from './shuttle-stop'
+import { serviceMarker, stepHeight } from './shuttle-stop'
 import {
   selectionLine,
   drawSegments,
@@ -121,6 +121,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
       const x = front?.x ?? pose.x ?? 0,
         y = front?.z ?? pose.y ?? 0
 
+      const target = pose.road ? serviceMarker(kind, pose)?.along : undefined
       const still = pose.speed === 0
 
       const moved = Math.max(
@@ -158,7 +159,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
         lastPaused === paused &&
         returning === pose.returning &&
         lastActivity === pose.activity &&
-        lastStop === pose.nextStopAlong &&
+        lastStop === target &&
         still === lastStill &&
         (moved === 0 || subpixel)
       )
@@ -169,7 +170,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
       lastX = x
       lastY = y
       lastStill = still
-      lastStop = pose.nextStopAlong
+      lastStop = target
       lastActivity = pose.activity
       lastTime = time
       returning = pose.returning
@@ -209,16 +210,15 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
 
         const bumper = centre + reach
         const nose = lane.closed ? bumper : Math.min(lane.length, bumper)
-        let target = null
 
-        if (station && !pose.terminal)
-          target = pose.road ? pose.nextStopAlong : lane.length
+        const stopAt =
+          station && !pose.terminal ? (pose.road ? target : lane.length) : null
 
-        intent = vehicleIntent(lane, nose, target)
+        intent = vehicleIntent(lane, nose, stopAt)
         // Scheduled campus poses stop at the centre of the vehicle. A Yard
         // stop ring marks the bumper, including its pitch and heading at rest.
         if (pose.road && intent.next)
-          intent.next = parkedFront(lane.at(target), kind, reach, ground)
+          intent.next = parkedFront(lane.at(stopAt), kind, reach, ground)
 
         intent = joinLane(intent, front, reach)
       } else if (returning) {

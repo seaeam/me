@@ -23,7 +23,6 @@ import {
   landmarkKeys,
   campusShops,
   placeName,
-  serviceStopName,
   siteLabel,
 } from './landmarks'
 import terrain from './terrain.csv?raw'
@@ -351,14 +350,11 @@ const card = computed(() => {
       ])
     }
 
-    const stop = serviceStopName(
-      p.kind,
-      v.nextStopNumber,
-      lang.value,
-      v.nextStation,
-    )
-
-    if (stop) rows.push([words('下一站', 'Next stop'), stop])
+    if (v.stopName)
+      rows.push([
+        v.atStop ? words('本站', 'At') : words('下一站', 'Next stop'),
+        v.stopName,
+      ])
     if (v.riders != null)
       rows.push([words('车上乘客', 'Passengers on board'), String(v.riders)])
   } else if (v.levels > 1)
