@@ -6,6 +6,7 @@ import { bounds, contains } from './model'
 import { besideStair } from './stairs'
 import { byDoor } from './visit-room'
 import { furnishDorm, hallRoomSizes } from './residence-room'
+import { serviceBay } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
 
 function desk(p, x, y, z = 0) {
@@ -187,7 +188,7 @@ function room(kind, w, d, capacity = 4) {
 
 // A room module is rotated to the building's longest facade. Its perimeter,
 // doorway and furniture must all fit inside the shell and avoid the stair bay.
-export function roomInterior(b, kind, stairs, facility) {
+export function roomInterior(b, kind, stairs, facility, services = []) {
   const { place, base, visit } = b
   const [outer, ...holes] = place.rings
 
@@ -286,7 +287,19 @@ export function roomInterior(b, kind, stairs, facility) {
 
   const sports = place.sportsFloors?.includes(kind)
 
+  const reserved = []
+  const placed = []
+
   const fits = (x, y, ww, dd) => {
+    if (
+      reserved.some(
+        (r) =>
+          Math.abs(x - r.x) < (ww + r.w) / 2 + 0.12 &&
+          Math.abs(y - r.y) < (dd + r.d) / 2 + 0.12,
+      )
+    )
+      return false
+
     const nx = sports ? Math.ceil(ww / 1.5) : 4
     const ny = sports ? Math.ceil(dd / 1.5) : 4
 
@@ -296,6 +309,39 @@ export function roomInterior(b, kind, stairs, facility) {
           return false
 
     return true
+  }
+
+  for (const type of services) {
+    const bay = serviceBay(type)
+    const { w, d } = bay
+    let spot
+
+    // Start at opposite ends of the outer wall. The existing door, stair and
+    // courtyard tests apply to the entire bay, including its approach.
+    for (
+      let y = bnd.minY + 0.3 + d / 2;
+      !spot && y < bnd.maxY - d / 2;
+      y += 0.8
+    ) {
+      for (
+        let offset = 0.3 + w / 2;
+        offset < bnd.maxX - bnd.minX - w / 2;
+        offset += 0.8
+      ) {
+        const x = type === 'laundry' ? bnd.maxX - offset : bnd.minX + offset
+
+        if (!fits(x, y, w, d)) continue
+
+        spot = { x, y, w, d }
+        break
+      }
+    }
+
+    if (!spot) continue
+
+    add(bay, spot.x, spot.y)
+    reserved.push(spot)
+    placed.push(type)
   }
 
   const taken = []
@@ -372,5 +418,5 @@ export function roomInterior(b, kind, stairs, facility) {
   furniture.name = 'inside'
   for (const [name, part] of combined) furniture.add(part.build(name))
 
-  return { furniture, seats, beds, players }
+  return { furniture, seats, beds, players, services: placed }
 }

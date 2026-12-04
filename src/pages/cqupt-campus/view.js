@@ -155,6 +155,7 @@ export function mountCampus(
       visitorFloor: selected?.floor,
       venueAction: venue?.action,
       period: venue?.period,
+      services: selected?.section?.services,
       night,
       weather: day.weather().word,
       paused: day.paused,

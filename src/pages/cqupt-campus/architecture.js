@@ -5,6 +5,7 @@ import {
   plane,
 } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { bedsideRoute } from './indoor-occupants'
+import { commonFacilities } from './common-facilities'
 import { roomInterior } from './room-interior'
 import { bounds } from './model'
 import { exteriorDoor, visitRamp, visitTable, wallSpans } from './visit-room'
@@ -315,10 +316,10 @@ export function makeBuilding(place, elevation, visit) {
   }
 }
 
-function furnish(b) {
+function furnish(b, entranceLevel = true) {
   if (b.upper) {
     const section = furnish(b.podium),
-      top = furnish(b.upper)
+      top = furnish(b.upper, false)
 
     for (const [i, layer] of top.floors.entries()) {
       layer.position.y = (b.podium.levels + i) * section.storey
@@ -439,9 +440,11 @@ function furnish(b) {
 
   const facility = place.name === '滨湖餐厅' ? 'shop' : place.teachingFacility
 
+  const services = entranceLevel ? commonFacilities(kind) : []
+
   const ground =
-    facility || firstFloor !== upperFloor
-      ? roomInterior(b, firstFloor, stairs, facility)
+    facility || services.length || firstFloor !== upperFloor
+      ? roomInterior(b, firstFloor, stairs, facility, services)
       : typical
 
   const cut = new Group(),
@@ -557,6 +560,7 @@ function furnish(b) {
     cut,
     floors,
     seats: ground.seats,
+    services: ground.services,
     visitors,
     storey,
     stairs,

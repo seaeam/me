@@ -1675,3 +1675,72 @@ it.each([
 
   route.dispose()
 })
+
+it.each([
+  ['宁静苑4舍', 'dormitory', true, true],
+  ['第四教学楼', 'university', true, false],
+  ['数字图书馆', 'library', true, false],
+  ['工程实验楼', 'university', true, false],
+  ['行政楼', 'university', true, false],
+  ['滨湖餐厅', 'canteen', false, false],
+])(
+  '%s 剖面按用途摆放公共饮水和洗烘设备，设备前留有通道',
+  async (name, use, water, laundry) => {
+    const { Box3, Raycaster, Vector3 } = await import('three')
+    const { makeBuilding, openSection } = await import('../architecture')
+    const { place, student } = visitFixture({ name, use })
+    const b = makeBuilding(place, () => 0, student?.visit)
+
+    openSection(b, true)
+
+    const [ground, upper] = b.section.floors
+
+    for (const [key, expected] of [
+      ['drinking-water', water],
+      ['washer', laundry],
+      ['dryer', laundry],
+    ]) {
+      const part = ground.getObjectByName(key)
+
+      expect(Boolean(part), key).toBe(expected)
+      expect(upper.getObjectByName(key)).toBeUndefined()
+      if (!part) continue
+
+      const bounds = new Box3().setFromObject(part)
+
+      expect(bounds.min.y).toBeCloseTo(b.base, 3)
+
+      const center = bounds.getCenter(new Vector3())
+      // The longest side of this fixture runs north–south; equipment faces
+      // west after rotation. A standing user has room to open a washer door.
+      const furniture = ground.getObjectByName('inside')
+
+      const ray = new Raycaster(
+        new Vector3(bounds.min.x - 0.04, b.base + 0.67, center.z),
+        new Vector3(-1, 0, 0),
+        0,
+        0.85,
+      )
+
+      const hits = ray
+        .intersectObject(furniture, true)
+        .filter((h) => h.object.isMesh && !h.object.isLineSegments2)
+
+      expect(hits, key).toHaveLength(0)
+    }
+
+    if (laundry) {
+      expect(ground.getObjectByName('bunks')).toBeDefined()
+
+      const bounds = (key) =>
+        new Box3().setFromObject(ground.getObjectByName(key))
+
+      expect(bounds('washer').intersectsBox(bounds('dryer'))).toBe(false)
+      expect(
+        bounds('washer').distanceToPoint(
+          bounds('drinking-water').getCenter(new Vector3()),
+        ),
+      ).toBeGreaterThan(1)
+    }
+  },
+)

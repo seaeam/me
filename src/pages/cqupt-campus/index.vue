@@ -209,6 +209,17 @@ const card = computed(() => {
         floorLabel(v.levels),
     ])
 
+  if (v.services?.length && !(v.floorMode > 1)) {
+    const names = v.services
+      .map((s) =>
+        s === 'water'
+          ? words('直饮水设备', 'Drinking water')
+          : words('洗衣机和烘干机', 'Washer and dryer'),
+      )
+      .join(words('、', ' · '))
+
+    rows.push([words('首层公共设施', 'Ground-floor facilities'), names])
+  }
   if (v.period) {
     const { number, start, end } = v.period
 
@@ -630,6 +641,23 @@ onBeforeUnmount(() => {
                     '/history'
                   "
                   >{{ words('这栋楼的历史地图', 'Building map history') }}</a
+                >
+              </p>
+              <p v-if="state.services?.length">
+                {{
+                  words(
+                    '学校入学指南列有直饮水设备，学生公寓另配自助洗衣机和烘干机。模型在首层示意其摆放位置和数量。',
+                    'The student guide lists drinking-water dispensers and self-service washers and dryers in student housing. Their number and ground-floor placement are illustrative.',
+                  )
+                }}
+                <a
+                  href="https://app.gaokaozhitongche.com/newsguide/h/rgxn5p6N"
+                  >{{
+                    words(
+                      '2026 新生入学指南 · 校园生活服务',
+                      'Campus services in the 2026 student guide',
+                    )
+                  }}</a
                 >
               </p>
               <p v-if="active && venueKind(active) === 'class'">
