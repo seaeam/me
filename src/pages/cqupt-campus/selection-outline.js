@@ -11,19 +11,26 @@ export function selectionOutline(ground) {
   const bounds = new Box3()
   let key = ''
 
+  function boundsOf(item) {
+    item.group.updateWorldMatrix(true, false)
+    if (item.place.box && item.top != null) {
+      const { minX, minY, maxX, maxY } = item.place.box
+
+      bounds.min.set(minX, item.base ?? ground(minX, minY), minY)
+      bounds.max.set(maxX, item.top, maxY)
+    } else bounds.setFromObject(item.group)
+
+    return bounds
+  }
+
   return {
     line,
+    boundsOf,
     update(item) {
       line.visible = Boolean(item && !item.pose?.hidden)
       if (!item) return null
 
-      item.group.updateWorldMatrix(true, false)
-      if (item.place.box) {
-        const { minX, minY, maxX, maxY } = item.place.box
-
-        bounds.min.set(minX, item.base ?? ground(minX, minY), minY)
-        bounds.max.set(maxX, item.top ?? ground(maxX, maxY), maxY)
-      } else bounds.setFromObject(item.group)
+      boundsOf(item)
 
       const x = bounds.min.x - 0.8,
         z = bounds.min.z - 0.8

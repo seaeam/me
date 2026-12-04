@@ -1,6 +1,6 @@
 // @ts-nocheck
 import * as THREE from 'three';
-import { selectionLine, drawSegments, corners, routeGeometry, selectionText, nextTagVisible } from './kernel/selection';
+import { selectionLine, drawSegments, corners, topCenter, routeGeometry, selectionText, nextTagVisible } from './kernel/selection';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { platform, DEBUG, REDUCED, canvas, hooks, scene, sky, stage } from './shared';
 import { W } from './kernel/iso';
@@ -134,7 +134,7 @@ hooks.handOff = (from, to) => { if (selected === from) { const f = follow; selec
 // a closed building says it can be opened
 const hoverText = e => { const pk = e?.groups?.[0]?.userData.peek; return e ? selectionText(e.id, pk && !pk.cut?.visible ? 'look inside' : '') : ''; };
 const screenAt = v => { tmp.copy(v).project(camera); return [(tmp.x + 1) / 2 * stage.clientWidth, (1 - tmp.y) / 2 * stage.clientHeight]; };
-function anchorOf(ent) { const b = bounds(ent); return screenAt(v3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2)); }
+function anchorOf(ent) { return screenAt(topCenter(bounds(ent))); }
 function placeAt(id, [x,y], text) { platform.update(id, {x:Math.round(x), y:Math.round(y), text}); }
 function placeTag(id, ent, text) { if (!ent) platform.update(id, null); else placeAt(id, anchorOf(ent), text); }
 // the corners are rebuilt only when the selection's footprint changes size; moving it is a translation

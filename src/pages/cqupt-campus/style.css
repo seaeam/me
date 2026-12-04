@@ -42,6 +42,14 @@ footer a {
 }
 footer.cap {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+footer .readout {
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 summary {
   cursor: pointer;
@@ -76,7 +84,20 @@ summary {
 .sources ul {
   padding-left: 1rem;
 }
+/* Status changes must not resize the map while it follows a moving object. */
+@media (max-width: 900px) {
+  footer.cap {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  footer .readout {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
+}
 @media (max-width: 600px) {
+  footer.cap {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .sites {
     align-items: center;
   }

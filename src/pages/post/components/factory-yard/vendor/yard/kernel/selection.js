@@ -18,6 +18,10 @@ export function drawSegments(line, positions) {
   line.geometry = new LineSegmentsGeometry().setPositions(positions)
 }
 
+export function topCenter(bounds) {
+  return W((bounds.min.x + bounds.max.x) / 2, (bounds.min.z + bounds.max.z) / 2, bounds.max.y)
+}
+
 export function corners(width, depth) {
   const length = Math.min(3, width / 3, depth / 3)
   const points = []

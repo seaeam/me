@@ -332,7 +332,7 @@ export function mountCampus(
     ctx.clearRect(0, 0, width, height)
     paper.draw(ctx, { width, height, ratio, x, y, zoom, ink })
 
-    let nextStop = world.render(day)
+    let nextStop = world.render(day, hover)
 
     // Cutaway occupants take their pose in render, including on the final
     // frame of a paused time change. Publish and forget them after that pose.
@@ -594,8 +594,9 @@ export function mountCampus(
   }
 
   function pointerDown(e) {
-    if (!e.isPrimary || e.button !== 0) {
+    if (!e.isPrimary) {
       down = null
+      moved()
 
       return
     }
@@ -606,6 +607,7 @@ export function mountCampus(
   function pointerUp(e) {
     if (
       !down ||
+      e.button !== 0 ||
       !e.isPrimary ||
       performance.now() - down[2] > 700 ||
       Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5
@@ -631,7 +633,7 @@ export function mountCampus(
 
   function pointerMove(e) {
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) >= 6) {
-      goal = null
+      moved()
       following = false
       publish()
     }
@@ -721,7 +723,7 @@ export function mountCampus(
   }
 
   controls.addEventListener('change', invalidate)
-  controls.addEventListener('start', moved)
+  canvas.addEventListener('wheel', moved, { passive: true })
   window.addEventListener('keydown', key)
   canvas.addEventListener('pointermove', pointerMove)
   canvas.addEventListener('pointerleave', pointerLeave)
@@ -775,6 +777,7 @@ export function mountCampus(
       cancelAnimationFrame(ticket)
       visibility.disconnect()
       document.removeEventListener('visibilitychange', resume)
+      canvas.removeEventListener('wheel', moved)
       window.removeEventListener('keydown', key)
       canvas.removeEventListener('pointermove', pointerMove)
       canvas.removeEventListener('pointerleave', pointerLeave)

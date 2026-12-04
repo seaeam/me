@@ -21,7 +21,7 @@ vi.mock('../../post/components/factory-yard/presentation', () => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('暂停快进到闭馆的最后一帧也清除已离场访客的卡片、跟随和标签', async () => {
+async function setupScene(guest) {
   configure({ colors: {}, locale: 'zh', present() {} })
 
   const { mountCampus } = await import('../view')
@@ -44,20 +44,18 @@ it('暂停快进到闭馆的最后一帧也清除已离场访客的卡片、跟�
   const canvas = document.createElement('canvas')
 
   canvas.setPointerCapture = canvas.releasePointerCapture = () => {}
+  Object.defineProperties(canvas, {
+    clientWidth: { value: 800 },
+    clientHeight: { value: 500 },
+  })
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 500)
 
   const land = document.createElement('canvas')
 
   land.getContext = () => ({ setTransform() {}, clearRect() {} })
 
-  const guest = {
-    place: { id: 'visitor', name: '访客', kind: 'guest', mobile: true },
-    anchor: [10, 10],
-    pose: { activity: 'reading', speed: 0 },
-  }
-
   createWorld.mockReturnValue({
-    items: [],
+    items: [guest],
     places: [],
     theme() {},
     resize() {},
@@ -79,17 +77,36 @@ it('暂停快进到闭馆的最后一帧也清除已离场访客的卡片、跟�
     onState,
   })
 
+  function pointer(type, x = 10, y = 10) {
+    canvas.dispatchEvent(
+      new PointerEvent(type, {
+        button: 0,
+        buttons: type === 'pointerdown' ? 1 : 0,
+        pointerId: 1,
+        pointerType: 'mouse',
+        isPrimary: true,
+        clientX: x,
+        clientY: y,
+      }),
+    )
+  }
+
+  return { view, frame: (time) => draw(time), pointer, onSelect, onState }
+}
+
+it('暂停快进到闭馆的最后一帧也清除已离场访客的卡片、跟随和标签', async () => {
+  const guest = {
+    place: { id: 'visitor', name: '访客', kind: 'guest', mobile: true },
+    anchor: [10, 10],
+    pose: { activity: 'reading', speed: 0 },
+  }
+
+  const { view, frame, pointer, onSelect, onState } = await setupScene(guest)
+
   try {
     view.togglePause()
-    for (const type of ['pointerdown', 'pointerup'])
-      canvas.dispatchEvent(
-        new PointerEvent(type, {
-          button: 0,
-          isPrimary: true,
-          clientX: 10,
-          clientY: 10,
-        }),
-      )
+    pointer('pointerdown')
+    pointer('pointerup')
 
     expect(onSelect).toHaveBeenLastCalledWith(guest.place)
     view.toggleFollow()
@@ -98,13 +115,54 @@ it('暂停快进到闭馆的最后一帧也清除已离场访客的卡片、跟�
 
     for (let jump = 0; jump < 2; jump++) {
       view.skip()
-      draw((time += 101))
+      frame((time += 101))
     }
 
     expect(onState.mock.lastCall[0].clock).toBe('22:00')
     expect(onSelect).toHaveBeenLastCalledWith(null)
     expect(onState.mock.lastCall[0].following).toBe(false)
     expect(present).toHaveBeenCalledWith('tagSel', null)
+  } finally {
+    view.dispose()
+  }
+})
+
+it('校门外悬停再点选车辆时镜头保持在原处，实际拖动才平移', async () => {
+  const car = {
+    place: { id: 'car-1', kind: 'car', name: '小汽车', mobile: true },
+    anchor: [50, 70],
+    pose: { activity: 'driving', speed: 0 },
+  }
+
+  const { view, frame, pointer } = await setupScene(car)
+  let t = performance.now()
+  const tick = () => frame((t += 100))
+
+  const lastTag = (name) =>
+    present.mock.calls
+      .filter(([key, value]) => key === name && value)
+      .at(-1)?.[1]
+
+  try {
+    view.togglePause()
+    view.locate('car-1')
+    tick()
+    view.clearSelection()
+    pointer('pointermove')
+    tick()
+
+    const hover = lastTag('tagHover')
+
+    expect(hover).toBeDefined()
+    pointer('pointerdown')
+    pointer('pointerup')
+    tick()
+    expect(lastTag('tagSel')).toMatchObject({ x: hover.x, y: hover.y })
+    pointer('pointerdown')
+    pointer('pointermove', 30, 50)
+    pointer('pointerup', 30, 50)
+    tick()
+    expect(lastTag('tagSel')).not.toMatchObject({ x: hover.x, y: hover.y })
   } finally {
     view.dispose()
   }

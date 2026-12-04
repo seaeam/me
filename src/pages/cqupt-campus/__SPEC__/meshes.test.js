@@ -3,7 +3,24 @@ import { expect, it } from 'vitest'
 import { visitFixture } from './visit-fixture'
 import { configure } from '../../post/components/factory-yard/platform'
 
-configure({ colors: {}, locale: 'zh', present() {} })
+function configureModels(labels = []) {
+  configure({
+    colors: {},
+    locale: 'zh',
+    present() {},
+    textureCanvas: () => ({
+      getContext: () => ({
+        measureText: (s) => ({ width: s.length * 50 }),
+        clearRect() {},
+        fillText(s) {
+          labels.push(s)
+        },
+      }),
+    }),
+  })
+}
+
+configureModels()
 
 it('校园学生使用小城人物的四肢、坐姿和雨伞模型', async () => {
   const { buildCampusActor } = await import('../actor-model')
@@ -231,20 +248,7 @@ it('数字图书馆正面的双语铭牌、斜顶和挑出墙面的雨棚随外�
   const { Box3 } = await import('three')
   const labels = []
 
-  configure({
-    colors: {},
-    locale: 'zh',
-    present() {},
-    textureCanvas: () => ({
-      getContext: () => ({
-        measureText: (s) => ({ width: s.length * 50 }),
-        clearRect() {},
-        fillText(s) {
-          labels.push(s)
-        },
-      }),
-    }),
-  })
+  configureModels(labels)
 
   const place = {
     name: '数字图书馆',
@@ -1533,3 +1537,33 @@ it('步行到终点且没有待走路段时，目的地标签和圆环同时收�
   expect(route.line.visible).toBe(false)
   expect(marker).toBeNull()
 })
+
+it.each(['shuttle', 'van', 'car', 'cycle', 'student', 'ball'])(
+  '%s 的悬停标签和选中标签都位于模型包围盒顶部的中心',
+  async (kind) => {
+    const { selectionOutline } = await import('../selection-outline')
+
+    const { topCenter } =
+      await import('../../post/components/factory-yard/vendor/yard/kernel/selection')
+
+    const { buildCampusActor } = await import('../actor-model')
+    const { Vector3, Box3 } = await import('three')
+    const group = buildCampusActor(kind)
+
+    group.rotation.set(0.05, 0.83, 0.08)
+    group.position.set(17, 3, 41)
+
+    const item = { group, place: { kind, mobile: true } }
+    const reticle = selectionOutline(() => 0)
+    const extent = new Box3().setFromObject(group)
+    const trueAnchor = extent.getCenter(new Vector3())
+
+    trueAnchor.y = extent.max.y
+    expect(
+      topCenter(reticle.boundsOf(item)).distanceTo(trueAnchor),
+    ).toBeLessThan(1e-7)
+    expect(topCenter(reticle.update(item)).distanceTo(trueAnchor)).toBeLessThan(
+      1e-7,
+    )
+  },
+)

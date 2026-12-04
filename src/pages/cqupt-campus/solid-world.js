@@ -40,6 +40,7 @@ import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
 import { selectedRoute } from './selected-route'
+import { topCenter } from '../post/components/factory-yard/vendor/yard/kernel/selection'
 import { visibleHit } from './picking'
 import {
   buildCampusActor,
@@ -491,7 +492,15 @@ export function createWorld(canvas, model, cover, actors, projection) {
     }
   }
 
-  function render(day) {
+  function anchorAtTop(item, bounds) {
+    const point = topCenter(bounds)
+
+    item.anchor = project([point.x, point.z], point.y)
+
+    return point
+  }
+
+  function render(day, hovered) {
     const hour = day.hour(),
       weather = day.weather()
 
@@ -621,15 +630,18 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     const bounds = reticle.update(selected)
 
-    if (bounds && selected.place.mobile) {
-      const centre = [
-        (bounds.min.x + bounds.max.x) / 2,
-        (bounds.min.z + bounds.max.z) / 2,
-      ]
+    if (bounds) {
+      const top = anchorAtTop(selected, bounds)
 
-      selected.focus = project(centre, (bounds.min.y + bounds.max.y) / 2)
-      selected.anchor = project(centre, bounds.max.y)
+      if (selected.place.mobile)
+        selected.focus = project(
+          [top.x, top.z],
+          (bounds.min.y + bounds.max.y) / 2,
+        )
     }
+
+    if (hovered && hovered !== selected)
+      anchorAtTop(hovered, reticle.boundsOf(hovered))
 
     renderer.render(scene, camera)
 
