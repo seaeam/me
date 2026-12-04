@@ -3,6 +3,8 @@ import { occupies } from './clearance'
 import { contains } from './model'
 import { venueKind } from './venues'
 import { roadSide } from './road-side'
+import { surveyFoundation } from './foundation-survey'
+import { entranceFlight } from './entrance-walk'
 
 // A public room in the simulation gets one invented doorway and one reserved
 // desk. The doorway, furniture and walk are derived together so they agree.
@@ -131,6 +133,8 @@ export function planVisit(street, places, assigned, elevation) {
 
     if (!clear) continue
 
+    const { base } = surveyFoundation(bay.place, elevation)
+
     const path = {
       length: street.length + leg.length,
       at(d) {
@@ -141,6 +145,7 @@ export function planVisit(street, places, assigned, elevation) {
     return {
       ...bay,
       path,
+      flight: entranceFlight(run, base - elevation(...bay.outside)),
       gate: street.length + gate,
       run,
       chairHeading: Math.atan2(bay.u[1], bay.u[0]),
@@ -155,7 +160,7 @@ export function visitPose(p, visit) {
   const ramp = Math.max(0, Math.min(1, (p.distance - visit.gate + run) / run))
   const seated = indoors && p.waiting
 
-  const activity = seated
+  let activity = seated
     ? visit.place.groundFloorUse === 'shop'
       ? 'lobbyWait'
       : venueKind(visit.place)
@@ -166,6 +171,15 @@ export function visitPose(p, visit) {
       : p.waiting
         ? 'resting'
         : 'walking'
+
+  const flight = visit.flight
+  const along = p.distance - visit.gate + visit.run
+
+  if (flight && along > 0 && along < flight.count * flight.going) {
+    const climbing = p.returning ? flight.riser < 0 : flight.riser > 0
+
+    activity = climbing ? 'upSteps' : 'downSteps'
+  }
 
   return {
     ...p,

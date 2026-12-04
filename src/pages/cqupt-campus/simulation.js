@@ -4,6 +4,7 @@ import {
   kmh,
 } from '../post/components/factory-yard/vendor/yard/kernel/road-readout'
 import { planVisit, studentWalk, visitPose } from './visits'
+import { entranceJourney } from './entrance-walk'
 import { clearRuns, occupies } from './clearance'
 import { campusDrives } from './road-network'
 import { roadCars, roadCircuit, throughService } from './motor-traffic'
@@ -149,6 +150,8 @@ const activityNames = {
   lobbyWait: ['门厅等候', 'Waiting in the lobby'],
   ascending: ['上楼', 'Going upstairs'],
   descending: ['下楼', 'Going downstairs'],
+  upSteps: ['上台阶', 'Walking up steps'],
+  downSteps: ['下台阶', 'Walking down steps'],
   dribbling: ['运球', 'Dribbling'],
   passing: ['传球', 'Pass in flight'],
   shooting: ['投篮', 'Shot in the air'],
@@ -500,6 +503,7 @@ export function makeTraffic({
       else visit = planVisit(street, buildings, assigned, elevation)
 
       const walk = visit?.path ?? street
+      const profiles = entranceJourney(visit, 1.52)
 
       // Visitors start on the approach, so the first arrival is visible during a short visit to the blog.
       const offset = visit
@@ -509,14 +513,16 @@ export function makeTraffic({
           : i * 37 + ((n - 1.5) * 2 * (path.length / 1.52 + 13)) / (count - 1)
 
       const actor = add('student', walk, (t) => {
-        const p = journey(walk, t + offset, 1.52, 13)
+        const p = journey(walk, t + offset, 1.52, 13, profiles)
 
         return visit
           ? visitPose(p, visit)
           : { ...p, activity: p.waiting ? 'resting' : 'walking' }
       })
 
-      actor.entryClock = 2 * (walk.length / 1.52 + 13) + 13 - offset
+      const travel = profiles?.[0].duration ?? walk.length / 1.52
+
+      actor.entryClock = 2 * (travel + 13) + 13 - offset
       actor.clearSidewalk = clearSidewalk
       if (visit) {
         actor.visit = visit

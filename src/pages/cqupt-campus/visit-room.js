@@ -2,7 +2,8 @@ import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { dining } from '../post/components/factory-yard/vendor/yard/world/interiors'
 
-const halfDoor = 1.15
+export const halfDoor = 1.15
+
 const head = 2.7
 
 export function exteriorDoor(part, visit, length, base, roof) {
@@ -32,59 +33,6 @@ export function exteriorDoor(part, visit, length, base, roof) {
     W(...local(-halfDoor, 0), base + head),
     W(...local(halfDoor, 0), base + head),
   )
-}
-
-export function visitRamp(visit, base, elevation) {
-  const p = new Part()
-  const ramp = []
-
-  for (const [side, d] of [
-    [-halfDoor, -visit.run],
-    [halfDoor, -visit.run],
-    [halfDoor, 0],
-    [-halfDoor, 0],
-  ]) {
-    const xy = visit.local(side, d)
-
-    ramp.push(W(...xy, (d === 0 ? base : elevation(...xy)) + 0.04))
-  }
-
-  p.poly('deck', ramp)
-  for (const [i, j] of [
-    [0, 1],
-    [1, 2],
-    [3, 0],
-  ])
-    p.seg('line', ramp[i], ramp[j])
-
-  return {
-    group: p.build('visit-ramp'),
-    height(x, y, distance) {
-      if (distance < visit.gate - visit.run || distance === undefined)
-        return elevation(x, y)
-      if (distance >= visit.gate) return base
-
-      const dx = x - visit.door[0],
-        dy = y - visit.door[1]
-
-      const across = Math.max(
-        0,
-        Math.min(1, 0.5 + (dx * visit.u[0] + dy * visit.u[1]) / (2 * halfDoor)),
-      )
-
-      const along = Math.max(
-        0,
-        Math.min(1, 1 + (dx * visit.n[0] + dy * visit.n[1]) / visit.run),
-      )
-
-      // The quad's two triangles meet on its near-left to far-right diagonal.
-      return (
-        (1 - Math.max(across, along)) * ramp[0].y +
-        Math.max(0, across - along) * ramp[1].y +
-        along * ramp[2].y
-      )
-    },
-  }
 }
 
 export function visitTable(visit, base) {

@@ -473,7 +473,7 @@ it('有横坡的示意坡道上，行人脚下和跟随路线所在的高度都�
   const { makeBuilding } = await import('../architecture')
   const { selectedRoute } = await import('../selected-route')
   const { Raycaster, Vector3 } = await import('three')
-  const elevation = (x, y) => y * 0.09
+  const elevation = (x, y) => y * 0.008
 
   const { place, student: actor } = visitFixture({}, elevation)
 

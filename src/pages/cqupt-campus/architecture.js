@@ -10,7 +10,8 @@ import { mezzanineShop } from './campus-shops'
 import { commonFacilities } from './common-facilities'
 import { roomInterior } from './room-interior'
 import { bounds } from './model'
-import { exteriorDoor, visitRamp, visitTable, wallSpans } from './visit-room'
+import { exteriorDoor, visitTable, wallSpans } from './visit-room'
+import { entranceApproach } from './entrance-approach'
 import { stairBay, stairFlight, stairWalk } from './stairs'
 import { flatFace, makeFoundation } from './foundation'
 import { libraryEdge, libraryFront } from './library-front'
@@ -289,9 +290,9 @@ export function makeBuilding(place, elevation, visit) {
 
   group.add(foundation, shell)
 
-  const ramp = visit ? visitRamp(visit, base, elevation) : null
+  const approach = visit ? entranceApproach(visit, base, elevation) : null
 
-  if (ramp) group.add(ramp.group)
+  if (approach) group.add(approach.group)
 
   return {
     place,
@@ -305,7 +306,8 @@ export function makeBuilding(place, elevation, visit) {
     residence: residentialKind(venueKind(place))
       ? residenceWindows(shell, place, base, wallHeight / levels)
       : null,
-    walkHeight: ramp?.height ?? elevation,
+    walkHeight: approach?.height ?? elevation,
+    routeHeight: approach?.surface ?? elevation,
     section: null,
   }
 }
