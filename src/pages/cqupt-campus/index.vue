@@ -1089,8 +1089,8 @@ onBeforeUnmount(() => {
               <p v-if="active && venueKind(active) === 'reading'">
                 {{
                   words(
-                    '模型将图书馆开放时段设为 07:00–22:00，实际开放时间待核实。',
-                    'The simulation opens the library from 07:00 to 22:00. Actual opening hours await verification.',
+                    '模型中的阅览桌每张坐四人，桌边留有取书通道。桌椅数量和摆位为示意。模拟开放时段为 07:00–22:00，实际开放时间待核实。',
+                    'The model seats four readers at each table and leaves an aisle along the shelves. Furniture counts and positions are illustrative. The simulated hours are 07:00–22:00. Current library hours await verification.',
                   )
                 }}
               </p>

@@ -161,8 +161,25 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
       for (let h = 0.14; h < 1.8; h += 0.47)
         shelf.box(xx, y + 0.42, h, 0.17, 0.36, 0.29, 'k')
 
-    desk(piece('reading-desks'), 0, 0.25)
-    seats.push([0, 1.05, -Math.PI / 2, 0])
+    const desks = piece('reading-desks')
+
+    if (kind === 'reading') {
+      const readers = { dine: [] }
+      const length = w - 2.6
+      const middle = 0.72
+
+      dining(desks, readers, 0, middle, 0, length, 4)
+      for (const s of readers.dine) seats.push([...s.at, s.h, 0])
+
+      const book = -length / 4
+
+      desks.box(book - 0.2, middle - 0.34, 0.76, 0.4, 0.27, 0.025, 'k')
+      for (const dx of [-0.185, 0.008])
+        desks.box(book + dx, middle - 0.33, 0.785, 0.177, 0.25, 0.015)
+    } else {
+      desk(desks, 0, 0.25)
+      seats.push([0, 1.05, -Math.PI / 2, 0])
+    }
   } else if (kind === 'lab' || kind === 'office') {
     const p = piece(kind === 'lab' ? 'workbenches' : 'office-desks')
 
