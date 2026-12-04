@@ -702,7 +702,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     const reach = frontOffset[selected?.place.kind]
     const front = reach && selected.group.localToWorld(bumper.set(reach, 0, 0))
-    const stop = route?.update(selected?.pose, day.elapsed, front)
+    const stop = route?.update(selected?.pose, day.elapsed, front, day.paused)
 
     const bounds = reticle.update(selected)
 

@@ -95,6 +95,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
   ])
 
   let lastTime = -Infinity,
+    lastPaused,
     returning,
     lastStop,
     lastActivity,
@@ -102,7 +103,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
 
   return {
     line,
-    update(pose, time, front) {
+    update(pose, time, front, paused = false) {
       if (
         !pose ||
         pose.hidden ||
@@ -141,6 +142,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
       }
       if (
         line.visible &&
+        lastPaused === paused &&
         returning === pose.returning &&
         lastActivity === pose.activity &&
         lastStop === pose.nextStopAlong &&
@@ -148,6 +150,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
       )
         return stop
 
+      lastPaused = paused
       lastStop = pose.nextStopAlong
       lastActivity = pose.activity
       lastTime = time

@@ -100,3 +100,37 @@ it('乘客走向车门时只画剩余步行虚线和小圆环，上车即收起'
   expect(route.line.visible).toBe(false)
   route.dispose()
 })
+
+it.each([
+  ['car', 2.1],
+  ['cycle', 0.9],
+  ['shuttle', 5.7],
+  ['van', 2.6],
+  ['student', 0],
+  ['runner', 0],
+  ['rider', 0],
+])(
+  '%s 在两次路线刷新之间暂停，第一笔虚线停在最后一帧的实际位置',
+  (kind, nose) => {
+    const route = selectedRoute(road, slope, kind)
+
+    const pose = (x) => ({
+      ...road.at(x),
+      distance: x,
+      road,
+      route: road,
+      nextStopAlong: 28,
+      roadAlong: x,
+    })
+
+    route.update(pose(4), 1)
+    route.update(pose(4.8), 1.12, undefined, true)
+
+    const geometry = route.line.geometry
+
+    expect(geometry.attributes.instanceStart.getX(0)).toBeCloseTo(4.8 + nose)
+    route.update(pose(4.8), 1.12, undefined, true)
+    expect(route.line.geometry).toBe(geometry)
+    route.dispose()
+  },
+)
