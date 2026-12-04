@@ -14,7 +14,19 @@ export function selectionLine() {
 }
 
 export function drawSegments(line, positions) {
-  line.geometry.dispose()
+  const geometry = line.geometry
+  const buffer = geometry.attributes.instanceStart?.data
+
+  if (buffer?.array.length === positions.length) {
+    buffer.array.set(positions)
+    buffer.needsUpdate = true
+    geometry.computeBoundingBox()
+    geometry.computeBoundingSphere()
+
+    return
+  }
+
+  geometry.dispose()
   line.geometry = new LineSegmentsGeometry().setPositions(positions)
 }
 

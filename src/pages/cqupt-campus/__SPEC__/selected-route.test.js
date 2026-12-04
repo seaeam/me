@@ -330,3 +330,39 @@ it('长路线分段裁剪和逐笔裁剪一致，保留跨过校界凹口的半�
     dashes.flatMap((segment) => clipRouteSegments(segment, outline)),
   )
 })
+
+it.each(['student', 'cycle', 'car', 'van', 'shuttle'])(
+  '%s 移动一帧且虚线段数不变时，原绘图缓冲直接更新线头',
+  (kind) => {
+    const trace = selectedRoute(road, () => 0, kind)
+
+    const move = (distance, time) =>
+      trace.update(
+        { ...road.at(distance), distance, terminal: true },
+        time,
+        null,
+        false,
+        32,
+      )
+
+    try {
+      move(4.1, 0)
+
+      const geometry = trace.line.geometry
+      const buffer = geometry.attributes.instanceStart.data
+      const first = buffer.array[0]
+      const version = buffer.version
+
+      move(4.12, 1 / 60)
+      expect(trace.line.geometry.attributes.instanceStart.count).toBe(
+        buffer.count,
+      )
+      expect(trace.line.geometry).toBe(geometry)
+      expect(geometry.attributes.instanceEnd.data).toBe(buffer)
+      expect(buffer.version).toBeGreaterThan(version)
+      expect(buffer.array[0] - first).toBeCloseTo(0.02, 4)
+    } finally {
+      trace.dispose()
+    }
+  },
+)
