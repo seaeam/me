@@ -218,13 +218,6 @@ export function mountCampus(
   function updateSimulation() {
     world.update(day.elapsed, day.hour())
 
-    if (
-      selected?.pose?.hidden &&
-      selected.place.kind !== 'rider' &&
-      !selected.pose.walkingHome
-    )
-      choose(null)
-
     const next = transfer.update(world.items)
 
     if (next) choose(next, true)
@@ -236,8 +229,6 @@ export function mountCampus(
       present('night', night)
       updateInk()
     }
-
-    publish()
   }
 
   function resume() {
@@ -342,6 +333,20 @@ export function mountCampus(
     paper.draw(ctx, { width, height, ratio, x, y, zoom, ink })
 
     let nextStop = world.render(day)
+
+    // Cutaway occupants take their pose in render, including on the final
+    // frame of a paused time change. Publish and forget them after that pose.
+    if (
+      selected?.pose?.hidden &&
+      selected.place.kind !== 'rider' &&
+      !selected.pose.walkingHome
+    ) {
+      choose(null)
+      nextStop = null
+    }
+    if (hover?.pose?.hidden) pointerLeave()
+
+    publish()
 
     const { rain, fog } = day.weather()
 
