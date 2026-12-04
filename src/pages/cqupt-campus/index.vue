@@ -839,6 +839,21 @@ onBeforeUnmount(() => {
                 }}
               </p>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
+              <p v-if="active?.ambiguousName">
+                {{
+                  words(
+                    '原地图把多栋公寓都标为“' +
+                      active.ambiguousName +
+                      '”。这栋楼的门牌号待核实，图中用附近地标和方位区分。',
+                    'Several apartment buildings share the map label “' +
+                      placeName({ name: active.ambiguousName }, 'en') +
+                      '”. The building number is unconfirmed. Its label here gives the direction from a nearby landmark.',
+                  )
+                }}
+                <a :href="'https://www.openstreetmap.org/' + active.id">{{
+                  words('查看原地图标注', 'Original map label')
+                }}</a>
+              </p>
               <p v-if="active?.nameSource === 'shuttle-basemap'">
                 {{
                   words(

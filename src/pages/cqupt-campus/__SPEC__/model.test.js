@@ -284,6 +284,67 @@ it('宁静苑一至五舍各对应唯一的楼体与迎新图楼号', async () =
   }
 })
 
+it('延生食堂南侧和明理苑七舍以南的四栋公寓都有独立的宿舍名称', async () => {
+  const { placeName } = await import('../landmarks')
+  const { venueKind } = await import('../venues')
+
+  const campus = loadCampus(
+    JSON.parse(readFileSync('public/media/cqupt-campus/atlas.geojson', 'utf8')),
+  )
+
+  for (const [id, cn, en, number] of [
+    ['way/1336751097', '明理苑8舍', 'Mingli Hall 8', 31],
+    ['gba/58417', '宁静苑6舍', 'Ningjing Hall 6', 32],
+    ['way/1336751098', '宁静苑9舍', 'Ningjing Hall 9', 35],
+    ['way/1336751033', '明理苑9舍', 'Mingli Hall 9', 39],
+  ]) {
+    const place = campus.buildings.find((p) => p.id === id)
+
+    expect(placeName(place, 'zh')).toBe(cn)
+    expect(placeName(place, 'en')).toBe(en)
+    expect(place.formerNumber).toBe(number)
+    expect(venueKind(place)).toBe('dorm')
+  }
+})
+
+it('重复的茶花园楼号不再指向十一处，已核实的紫竹园住宅保留自己的楼号', async () => {
+  const { placeName } = await import('../landmarks')
+  const { venueKind } = await import('../venues')
+  const campus = loadCampus()
+  const home = campus.buildings.find((p) => p.id === 'way/1336751067')
+
+  expect(placeName(home, 'zh')).toBe('紫竹园40幢')
+  expect(placeName(home, 'en')).toBe('Zizhu Garden, Building 40')
+  expect(home.nameSource).toBe('shuttle-basemap')
+  expect(venueKind(home)).toBe('home')
+
+  const unverified = campus.buildings.filter(
+    (p) => p.ambiguousName === '茶花园25栋',
+  )
+
+  expect(unverified).toHaveLength(10)
+  for (const lang of ['zh', 'en']) {
+    const names = unverified.map((p) => placeName(p, lang))
+
+    expect(new Set(names).size).toBe(10)
+    for (const name of names)
+      expect(name).toContain(lang === 'zh' ? '公寓楼' : 'apartment building')
+  }
+
+  expect(campus.buildings.some((p) => p.name === '茶花园25栋')).toBe(false)
+})
+
+it('楼号待核实的公寓以邻近的已命名住宅作为方位参照', async () => {
+  const { placeName } = await import('../landmarks')
+  const { buildings } = loadCampus()
+  const west = buildings.find((p) => p.id === 'way/1336751008')
+  const south = buildings.find((p) => p.id === 'way/1336751069')
+
+  expect(placeName(west, 'zh')).toContain('茶花园24栋西侧公寓楼')
+  expect(placeName(south, 'zh')).toContain('紫竹园40幢南侧公寓楼')
+  expect(placeName(south, 'en')).toContain('south of Zizhu Garden, Building 40')
+})
+
 it('雨红莲旁的中心食堂按历史轮廓单独点选，两个餐饮楼层共用营业时间', async () => {
   const { placeName } = await import('../landmarks')
   const { venueKind, venueOpen } = await import('../venues')

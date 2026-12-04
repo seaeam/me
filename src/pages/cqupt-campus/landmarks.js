@@ -71,10 +71,11 @@ export const landmarkKeys = {
 
 export const labels = Object.keys(landmarkKeys)
 
-const residences = {
+const housingNames = {
   宁静苑: 'Ningjing',
   香樟园: 'Xiangzhang',
   茶花园: 'Chahua',
+  紫竹园: 'Zizhu',
   明志苑: 'Mingzhi',
   明理苑: 'Mingli',
   兴业苑: 'Xingye',
@@ -87,11 +88,16 @@ function englishName(name) {
 
   if (numbered) return 'Building ' + numbered[1]
 
-  const hall = /^(宁静苑|香樟园|茶花园|明志苑|明理苑|兴业苑)(\d+)[栋舍]$/.exec(
-    name,
-  )
+  const building = /^(.*[苑园])(\d+)([栋幢舍])$/.exec(name)
 
-  return hall ? residences[hall[1]] + ' Hall ' + hall[2] : name
+  if (!building || !housingNames[building[1]]) return name
+
+  const [, area, number, unit] = building
+
+  const label =
+    area.endsWith('园') && unit !== '舍' ? ' Garden, Building ' : ' Hall '
+
+  return housingNames[area] + label + number
 }
 
 export function placeName(place, lang) {
@@ -146,6 +152,12 @@ export function siteLabel(place, lang) {
 // The number only distinguishes outlines sharing that description on this map.
 export function describeUnlabelled(buildings, fields) {
   const known = [...buildings, ...fields].filter((p) => labels.includes(p.name))
+
+  const housingLandmarks = [
+    ...known,
+    ...buildings.filter((p) => /园\d+[栋幢]$/.test(p.name)),
+  ]
+
   const groups = new Map()
 
   const uses = {
@@ -162,8 +174,9 @@ export function describeUnlabelled(buildings, fields) {
     if (place.name) continue
 
     const [x, y] = place.center
+    const landmarks = place.ambiguousName ? housingLandmarks : known
 
-    const nearest = known.reduce(
+    const nearest = landmarks.reduce(
       (best, p) =>
         !best ||
         Math.hypot(x - p.center[0], y - p.center[1]) <

@@ -1,7 +1,7 @@
 // Source for the room capacities is linked in the map credits. The furniture
 // arrangements and the mix of room types within a storey are illustrative.
 export const mingliRoomSizes = Object.fromEntries(
-  Array.from({ length: 7 }, (_, i) => ['明理苑' + (i + 1) + '舍', [6]]),
+  Array.from({ length: 9 }, (_, i) => ['明理苑' + (i + 1) + '舍', [6]]),
 )
 
 export const hallRoomSizes = {

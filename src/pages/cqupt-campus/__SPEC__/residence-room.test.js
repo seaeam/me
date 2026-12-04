@@ -16,7 +16,7 @@ it('明理苑六人间把四个上铺和两个下铺分放在通道两侧，保�
     [0, 0],
   ]
 
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 1; i <= 9; i++) {
     const name = '明理苑' + i + '舍'
 
     expect(hallRoomSizes[name]).toEqual([6])
