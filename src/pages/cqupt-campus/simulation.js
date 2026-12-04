@@ -1,3 +1,8 @@
+import { yardText } from '../post/components/factory-yard/i18n'
+import {
+  compass,
+  kmh,
+} from '../post/components/factory-yard/vendor/yard/kernel/road-readout'
 import { planVisit, studentWalk, visitPose } from './visits'
 import { clearRuns, occupies } from './clearance'
 import { campusDrives } from './road-network'
@@ -212,9 +217,19 @@ const activityNames = {
   lunch: ['用餐', 'Having a meal'],
 }
 
-export function selectionStatus(place, activity, lang) {
+export function selectionStatus(place, activity, lang, pose) {
   const i = lang === 'en' ? 1 : 0
 
+  if (
+    (activity === 'driving' || activity === 'cycling') &&
+    Number.isFinite(pose?.speed) &&
+    Number.isFinite(pose.h)
+  ) {
+    return yardText(
+      pose.speed < 0.2 ? 'waiting' : compass(pose.h) + ' · ' + kmh(pose.speed),
+      lang,
+    )
+  }
   if (activityNames[activity]) return activityNames[activity][i]
   if (place?.kind === 'sport') return ['运动场地', 'Sports ground'][i]
   if (place?.kind === 'monument') return ['校门', 'Campus gate'][i]

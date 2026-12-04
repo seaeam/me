@@ -7,7 +7,7 @@ import {
   shallowRef,
   watch,
 } from 'vue'
-import { makeTraffic, selectionStatus } from './simulation'
+import { makeTraffic } from './simulation'
 import { venueKind } from './venues'
 import { makeCampus } from './model'
 import { hallRoomSizes } from './residence-room'
@@ -178,10 +178,7 @@ const card = computed(() => {
   const rows = []
 
   if (p.mobile) {
-    rows.push([
-      words('速度', 'Speed'),
-      v.speed + ' ' + words('千米/时', 'km/h'),
-    ])
+    if (v.speed) rows.push([words('速度', 'Speed'), control(v.speed)])
     if (v.visitorFloor)
       rows.push([words('所在楼层', 'Floor'), floorLabel(v.visitorFloor)])
     if (v.score != null)
@@ -291,7 +288,7 @@ const card = computed(() => {
           ? words('校园地标', 'Campus landmark')
           : words('校园建筑', 'Campus building'),
     title: placeName(p, lang.value),
-    status: selectionStatus(p, v.activity ?? v.venueAction, lang.value),
+    status: v.status,
     rows,
     actions: actions.value.map(([label]) => label),
     canFollow: !!p.mobile,

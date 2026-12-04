@@ -2,6 +2,7 @@ import {
   selectionText,
   nextTagVisible,
 } from '../post/components/factory-yard/vendor/yard/kernel/selection'
+import { kmh } from '../post/components/factory-yard/vendor/yard/kernel/road-readout'
 import { displayFloor } from './architecture'
 import { MOUSE, TOUCH } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -160,8 +161,13 @@ export function mountCampus(
       weather: day.weather().word,
       paused: day.paused,
       following,
-      activity: p?.activity,
-      speed: p ? Math.round(p.speed * 3.6) : 0,
+      status: selectionStatus(
+        selected?.place,
+        p?.activity ?? venue?.action,
+        language(),
+        p,
+      ),
+      speed: Number.isFinite(p?.speed) ? kmh(p.speed) : null,
       venue: p?.venue,
       lap: p?.lap,
       score: p?.score,
@@ -176,6 +182,8 @@ export function mountCampus(
       previousReadout = key
       onState(snapshot)
     }
+
+    return snapshot.status
   }
 
   function choose(o, handoff = false) {
@@ -358,7 +366,7 @@ export function mountCampus(
     }
     if (hover?.pose?.hidden) pointerLeave()
 
-    publish()
+    const selectedStatus = publish()
 
     const { rain, fog } = day.weather()
 
@@ -398,12 +406,6 @@ export function mountCampus(
 
     const lang = language()
     const cn = lang === 'zh'
-
-    const selectedStatus = selectionStatus(
-      selected?.place,
-      selected?.pose?.activity ?? selectedVenue()?.action,
-      lang,
-    )
 
     const caption = (o, detail) =>
       selectionText(placeName(o.place, lang), detail)

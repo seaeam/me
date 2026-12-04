@@ -167,3 +167,48 @@ it('校门外悬停再点选车辆时镜头保持在原处，实际拖动才平�
     view.dispose()
   }
 })
+
+it.each([
+  ['car', 'driving', 0, '向东'],
+  ['shuttle', 'driving', Math.PI / 2, '向南'],
+  ['van', 'driving', -Math.PI / 2, '向北'],
+  ['cycle', 'cycling', Math.PI, '向西'],
+])(
+  '%s 的选中标签与卡片共用 Yard 的方向和实时车速，让行时切回具体状态',
+  async (kind, activity, h, heading) => {
+    const item = {
+      place: { id: kind, kind, name: '测试对象', mobile: true },
+      anchor: [0, 0],
+      pose: { h, activity, speed: 3 },
+    }
+
+    const { view, frame, pointer, onState } = await setupScene(item)
+
+    try {
+      view.togglePause()
+      pointer('pointerdown')
+      pointer('pointerup')
+
+      let t = performance.now()
+
+      frame((t += 100))
+
+      const status = heading + ' · 11 公里/小时'
+
+      expect(onState.mock.lastCall[0].status).toBe(status)
+      expect(present).toHaveBeenCalledWith(
+        'tagSel',
+        expect.objectContaining({ text: '测试对象 · ' + status }),
+      )
+      item.pose = { ...item.pose, activity: 'yielding', speed: 0 }
+      frame((t += 100))
+      expect(onState.mock.lastCall[0].status).toBe('让行')
+      expect(present).toHaveBeenCalledWith(
+        'tagSel',
+        expect.objectContaining({ text: '测试对象 · 让行' }),
+      )
+    } finally {
+      view.dispose()
+    }
+  },
+)

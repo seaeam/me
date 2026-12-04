@@ -1,3 +1,5 @@
+import { clipRouteSegments } from './route-boundary'
+import { contains } from './model'
 import { frontOffset, parkedFront } from './actor-model'
 import {
   selectionLine,
@@ -46,7 +48,14 @@ function joinLane(intent, front, reach) {
   }
 }
 
-export function selectedRoute(path, ground, kind, destination, scale = 1) {
+export function selectedRoute(
+  path,
+  ground,
+  kind,
+  destination,
+  scale = 1,
+  boundary,
+) {
   const line = selectionLine()
   const station = kind === 'shuttle' || kind === 'van'
   const reach = (frontOffset[kind] ?? 0) * scale
@@ -199,13 +208,20 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
         ground(x, y, returning ? start - d : person ? start + d : d),
       )
 
-      line.visible = !!data?.points.length
-      if (line.visible) drawSegments(line, data.points)
+      const points =
+        data && boundary
+          ? clipRouteSegments(data.points, boundary)
+          : data?.points
+
+      line.visible = !!points?.length
+      if (line.visible) drawSegments(line, points)
 
       const marker = data?.next?.p
 
       stop =
-        marker && (station || (destination && !returning))
+        marker &&
+        (!boundary || contains([marker.x, marker.z], boundary)) &&
+        (station || (destination && !returning))
           ? [marker.x, marker.z]
           : null
 

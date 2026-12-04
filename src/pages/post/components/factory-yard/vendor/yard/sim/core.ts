@@ -22,7 +22,7 @@ export const clock = t => hhmm(hourAt(t));
 // 0 by day, 1 by night, easing through dusk (18:30–20:30) and dawn (05:00–07:00)
 const nightOf = h => h < 5 ? 1 : h < 7 ? 1 - ease((h - 5) / 2) : h < 18.5 ? 0 : h < 20.5 ? ease((h - 18.5) / 2) : 1;
 export const night = () => nightOf(hourAt(sim.t));
-export const kmh = v => `${Math.round(v * 3.6)} km/h`;
+export { kmh } from '../kernel/road-readout';
 export const DRIVERS = ['A. Harding', 'S. Okafor', 'M. Rossi', 'J. Park', 'L. Novak', 'R. Silva', 'T. Brandt', 'K. Mensah', 'D. Ferreira'];
 export const STAFF = ['R. Diaz', 'M. Chen', 'O. Baker', 'L. Ferraro'];
 export const NAMES = ['A. Costa', 'B. Ivanova', 'C. Murphy', 'D. Sato', 'E. Lund', 'F. Kaya', 'G. Moreau', 'H. Allen', 'I. Novak', 'J. Smith', 'K. Osei', 'L. Berg',

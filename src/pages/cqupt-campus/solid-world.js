@@ -434,6 +434,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       selected.place.kind,
       selected.destination?.place,
       selected.group.scale.x,
+      model.boundary,
     )
     routeGroup.add(route.line)
   }
