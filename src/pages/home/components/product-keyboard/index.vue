@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
-import signature from '@/assets/brand/signature.svg'
 import { vContentLinks } from '@/directives/content-links'
+import SignatureParticles from './signature-particles.vue'
 import { useIdleKeys } from './idle'
 import './style.css'
 
@@ -48,7 +48,7 @@ onMounted(() => {
           type="button"
           class="decoration-key signature-key"
           aria-label="轻敲 seam 签名键">
-          <img :src="signature" alt="" draggable="false" />
+          <SignatureParticles />
         </button>
       </li>
       <li>

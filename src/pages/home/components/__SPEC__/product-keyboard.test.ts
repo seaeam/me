@@ -8,8 +8,15 @@ import ProductKeyboard from '../product-keyboard/index.vue'
 
 enableAutoUnmount(afterEach)
 
-const html =
-  '<ul><li><a href="/one">One</a></li><li><a href="/two">Two</a></li></ul>'
+const html = `<ul>
+  <li><a href="/one"><img src="/media/products/enter.png" alt="">One</a></li>
+  <li><a href="/two"><img src="/media/products/combos.png" alt="">Two</a></li>
+</ul>`
+
+const keyboardCss = readFileSync(
+  resolve(import.meta.dirname, '../product-keyboard/style.css'),
+  'utf8',
+)
 
 async function openKeyboard() {
   const board = mount(ProductKeyboard, {
@@ -59,7 +66,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('每次进入都随机分配落位顺序和间隔，首尾相隔 800 毫秒', async () => {
+it('每次进入都随机分配落位顺序和间隔，首尾相隔 300 毫秒', async () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0)
 
   async function landingDelays() {
@@ -154,14 +161,30 @@ it('实体键每次按下有一半机会轻敲，不触发点击、抢焦点或�
   }
 })
 
+it('聚焦的产品键显出品牌色，旁边的图标仍为单色', async () => {
+  const board = await openKeyboard()
+  const [first, second] = board.element.querySelectorAll('a')
+  const style = document.createElement('style')
+
+  style.textContent = keyboardCss
+  document.head.append(style)
+
+  try {
+    first.focus()
+    expect(getComputedStyle(first.querySelector('img')!).filter).toBe('none')
+    expect(getComputedStyle(second.querySelector('img')!).filter).toContain(
+      'grayscale(1)',
+    )
+  } finally {
+    style.remove()
+  }
+})
+
 it('悬停产品键和装饰键时保持原来的边框和键程', async () => {
   const board = await openKeyboard()
   const style = document.createElement('style')
 
-  style.textContent = readFileSync(
-    resolve(import.meta.dirname, '../product-keyboard/style.css'),
-    'utf8',
-  )
+  style.textContent = keyboardCss
   document.head.append(style)
 
   try {

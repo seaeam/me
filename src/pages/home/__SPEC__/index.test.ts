@@ -69,6 +69,22 @@ it.each(['no-preference', 'reduce'])(
         if (motion === 'reduce') expect(animation).toBe('')
         else expect(animation).toContain('keycap-seat')
       }
+
+      const dots = board.querySelectorAll('.signature-key svg use')
+
+      expect(dots.length).toBeGreaterThan(1)
+      for (const dot of dots) {
+        const drift = getComputedStyle(dot).animation
+
+        if (motion === 'reduce') expect(drift).toBe('')
+        else expect(drift).toContain('signature-drift')
+      }
+
+      const icon = board.querySelector('.product-key-row img')!
+      const transition = getComputedStyle(icon).transition
+
+      if (motion === 'reduce') expect(transition).toBe('')
+      else expect(transition).toContain('filter')
     } finally {
       style.remove()
       home.remove()
@@ -118,4 +134,25 @@ it('七颗键帽各有独立轴座，装配时每个键位都由自己的轴座�
 
   expect(sockets).not.toContain(null)
   expect(new Set(sockets).size).toBe(7)
+})
+
+it('签名聚拢后，相邻两颗粒子之间仍留有间隙', async () => {
+  const home = await renderHome()
+  const signature = home.querySelector('.signature-key svg')!
+  const diameter = Number(signature.getAttribute('stroke-width'))
+  const layers = Array.from(signature.querySelectorAll('use'))
+
+  const offsets = layers.map((layer) =>
+    Math.abs(Number(layer.getAttribute('stroke-dashoffset'))),
+  )
+
+  const [dash, gap] = layers[0]
+    .getAttribute('stroke-dasharray')!
+    .split(' ')
+    .map(Number)
+
+  offsets.push(dash + gap)
+  for (let i = 1; i < offsets.length; i++) {
+    expect(offsets[i] - offsets[i - 1] - dash - diameter).toBeGreaterThan(1)
+  }
 })

@@ -55,9 +55,9 @@ export function checkKeycapPlacement() {
       throw new Error('每颗键帽应采用同样的下落时长')
     if (
       new Set(starts).size !== tracks.length ||
-      Math.abs(Math.max(...starts) - first - 800) > 0.1
+      Math.abs(Math.max(...starts) - first - 300) > 0.1
     )
-      throw new Error('起落时刻应各不相同，首尾相隔 800 毫秒')
+      throw new Error('起落时刻应各不相同，首尾相隔 300 毫秒')
 
     const high = tracks.map((track) => track.poseAt(first - 1))
     const angles = high.map((pose) => pose.angle)
