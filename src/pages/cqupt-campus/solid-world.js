@@ -486,12 +486,12 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   let lastTime = 0
 
-  function update(time, hour) {
+  function update(time, civil) {
     const dt = Math.max(0, time - lastTime)
 
     lastTime = time
 
-    const positions = trafficClock.at(time, hour)
+    const positions = trafficClock.at(time, civil)
 
     for (const [i, o] of items.entries()) {
       const pose = positions[i]
@@ -584,7 +584,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     if (tick !== lightingTick) {
       lightingTick = tick
-      for (const light of windows) light(hour, day.nightIndex())
+      for (const light of windows) light(day.civilHours(), day.nightIndex())
     }
 
     pools.userData.setDusk(dusk)
@@ -625,7 +625,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
   // Measure moving models before framing them. Visibility is decided later
   // using the final camera, so a followed vehicle can enter the viewport.
   function prepare(day, hovered) {
-    const hour = day.hour()
+    const civil = day.civilHours()
     const { rain } = day.weather()
 
     for (const o of items) {
@@ -646,7 +646,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
         guest,
         openBuilding,
         guest.play ? day.elapsed : day.elapsed + i * 2,
-        hour,
+        civil,
       )
 
       const { x, y, z } = group.position
@@ -666,7 +666,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       const { section, base } = openBuilding
       const { group } = stairGuest
       const p = section.climber.pose(day.elapsed)
-      const open = venueOpen(hour, openBuilding.place, Math.max(2, p.floor))
+      const open = venueOpen(civil, openBuilding.place, Math.max(2, p.floor))
       const movingFloor = section.floors[p.floor - 1]
 
       if (

@@ -170,6 +170,8 @@ it.each([
           locate(id) {
             onSelect(model.buildings.find((b) => b.id === id))
             onState({
+              weekday: 5,
+              clock: '10:00',
               venueAction: 'reading',
               levels: 4,
               floorMode: 0,
@@ -190,6 +192,7 @@ it.each([
         expect(page.get(selector).element.disabled).toBe(false),
       )
       await page.get(selector).trigger('click')
+      expect(page.get('.hi').text()).toContain(lang === 'zh' ? '周六' : 'Sat')
       expect(page.get('#cardRows').text()).toContain(label)
       expect(page.get('#cardRows').text()).toContain(
         lang === 'zh' ? '共 4 层' : '4 floors',

@@ -7,11 +7,13 @@ import {
   MeshBasicMaterial,
 } from 'three'
 import { FILL } from '../post/components/factory-yard/vendor/yard/theme'
-import { lastBell, lastLesson } from './teaching-day'
+import { hourOfDay, lastBell, lastLesson, weekday } from './teaching-day'
 import { closingHour, residentialKind, venueKind } from './venues'
 import { roomHours, roomLit, windowSeed } from './residence-hours'
 
-export function litWindows(place, hour, day, count, floor = 1) {
+export function litWindows(place, civil, day, count, floor = 1) {
+  const hour = hourOfDay(civil)
+
   const kind = venueKind(place),
     home = residentialKind(kind)
 
@@ -25,9 +27,12 @@ export function litWindows(place, hour, day, count, floor = 1) {
     return lit
   }
 
-  const close = closingHour(place, floor)
+  const close = closingHour(place, floor, civil)
 
   if (hour < 6.5 || hour >= close) return 0
+
+  if (kind === 'class' && weekday(civil) >= 5)
+    return Math.ceil(count * 0.25 * Math.min(1, (close - hour) * 4))
 
   if (kind === 'class' && hour >= 19) {
     const end = lastBell(place, floor)
@@ -138,12 +143,12 @@ export function facadeLights(building) {
     mesh.material = [FILL.window, FILL.glass]
   })
 
-  return (hour, day) => {
+  return (civil, day) => {
     const night = windowSeed(building.place.id, day)
 
-    residence?.(hour, night)
+    residence?.(hourOfDay(civil), night)
     for (const { g, count, floor, first, group } of batches) {
-      const n = litWindows(building.place, hour, day, count, floor)
+      const n = litWindows(building.place, civil, day, count, floor)
       const start = night % count
 
       const end = Math.min(count, start + n),

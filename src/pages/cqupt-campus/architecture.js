@@ -516,6 +516,7 @@ function furnish(b, entranceLevel = true) {
         seat,
         bed,
         routine,
+        studySeat: kind === 'class' ? (i + floor) % 4 === 0 : undefined,
         animate,
         layer,
         floor: floor + 1,

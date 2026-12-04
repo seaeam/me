@@ -67,8 +67,31 @@ const minutes = Array.from({ length: 1440 }, (_, m) => {
   return { action, period: next, demand }
 })
 
-export function bellAt(hour) {
-  return minutes[Math.max(0, Math.min(1439, Math.floor(hour * 60 + 1e-8)))]
+// The fictional week opens on Friday morning. Civil hours keep advancing
+// when the clock crosses midnight or the visitor skips ahead while paused.
+export function weekday(civil) {
+  return (((4 + Math.floor(civil / 24)) % 7) + 7) % 7
+}
+
+export function hourOfDay(civil) {
+  return civil < 0 ? ((civil % 24) + 24) % 24 : civil % 24
+}
+
+const weekendStudy = { action: 'selfStudy', period: null, demand: 0.3 }
+const weekendMeal = { action: 'midday', period: null, demand: 0.55 }
+const weekendSupper = { ...weekendMeal, action: 'supper' }
+
+export function bellAt(civil) {
+  const m = Math.min(1439, Math.floor(hourOfDay(civil) * 60 + 1e-8))
+
+  if (weekday(civil) >= 5) {
+    if (m >= 690 && m < 810) return weekendMeal
+    if (m >= 1050 && m < 1140) return weekendSupper
+
+    return weekendStudy
+  }
+
+  return minutes[m]
 }
 
 export function teachingActivity(bell, place, floor) {

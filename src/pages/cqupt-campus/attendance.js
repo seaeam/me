@@ -1,5 +1,5 @@
-import { acceptsVisits } from './venues'
-import { bellAt } from './teaching-day'
+import { acceptsVisits, venueKind } from './venues'
+import { bellAt, hourOfDay, weekday } from './teaching-day'
 
 // All four published campus shuttle lines share these operating hours.
 export const shuttleOpens = 7.5
@@ -8,8 +8,20 @@ const shuttleCloses = 22
 
 // These cohorts belong to the fictional six-minute teaching day. A clock
 // change can seek the timetable; ordinary motion finishes at a trip endpoint.
-export function admits(actor, hour) {
-  if (actor.visit) return acceptsVisits(hour, actor.visit.place)
+export function admits(actor, civil) {
+  const hour = hourOfDay(civil)
+  const weekend = weekday(civil) >= 5
+
+  if (actor.visit) {
+    if (
+      weekend &&
+      venueKind(actor.visit.place) === 'class' &&
+      actor.service?.rank >= 0.5
+    )
+      return false
+
+    return acceptsVisits(civil, actor.visit.place)
+  }
   if (!actor.service) return true
 
   const { rank } = actor.service
@@ -29,18 +41,16 @@ export function admits(actor, hour) {
         ? (hour - 5.75) / 1.25
         : 1
 
-  const demand =
-    actor.kind === 'student'
-      ? bellAt(hour).demand
-      : actor.kind === 'car'
-        ? 0.25
-        : 1
+  if (actor.kind === 'student') return rank < evening * bellAt(civil).demand
+  if (actor.kind === 'car') return rank < evening * (weekend ? 0.15 : 0.25)
 
-  return rank < evening * demand
+  return rank < evening
 }
 
-export function canDepart(actor, hour, pose) {
-  if (!admits(actor, hour)) return false
+export function canDepart(actor, civil, pose) {
+  const hour = hourOfDay(civil)
+
+  if (!admits(actor, civil)) return false
   if (
     !actor.service ||
     !actor.cruise ||

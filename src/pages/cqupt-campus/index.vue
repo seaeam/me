@@ -46,6 +46,7 @@ const routeToggle = ref()
 
 const state = shallowRef({
   clock: '10:00',
+  weekday: 4,
   paused: false,
   night: false,
   following: false,
@@ -56,6 +57,16 @@ const roomSizes = computed(() => hallRoomSizes[active.value?.name])
 const loading = new AbortController()
 const zh = computed(() => lang.value === 'zh')
 const words = (cn, en) => (zh.value ? cn : en)
+
+const weekdays = [
+  ['周一', 'Mon'],
+  ['周二', 'Tue'],
+  ['周三', 'Wed'],
+  ['周四', 'Thu'],
+  ['周五', 'Fri'],
+  ['周六', 'Sat'],
+  ['周日', 'Sun'],
+]
 
 const control = (english) => yardText(english, lang.value)
 
@@ -627,8 +638,10 @@ onBeforeUnmount(() => {
       <div class="cap">
         <h1 class="hi">
           {{ words('重庆邮电大学', 'CQUPT') }} ·
-          <time>{{ state.clock }}</time><span v-if="state.night">
-            · {{ words('夜间', 'night') }}</span
+          <span v-if="weekdays[state.weekday]">{{
+            words(...weekdays[state.weekday]) + ' '
+          }}</span><time>{{ state.clock }}</time
+          ><span v-if="state.night"> · {{ words('夜间', 'night') }}</span
           ><span v-if="state.weather"> · {{ control(state.weather) }}</span>
         </h1>
         <nav class="sites" :aria-label="words('校园地标', 'Campus landmarks')">
@@ -1007,13 +1020,23 @@ onBeforeUnmount(() => {
               <p v-if="active && venueKind(active) === 'class'">
                 {{
                   words(
-                    '节次时间取自掌上重邮课表。各楼层的晚课、自习安排和换课人流为模拟。',
-                    'Bell times follow the CyxbsMobile timetable. Evening room assignments, independent study and foot traffic are simulated.',
+                    '节次时间取自掌上重邮课表。模拟从周五上午开始，工作日按课铃换课，周六、周日安排自习，晚间开放的教室相应减少。楼层排课和人数为示意。',
+                    'Bell times follow the CyxbsMobile timetable. The simulation starts on Friday morning. Students change classes on weekdays and use classrooms for independent study on weekends, with fewer rooms lit in the evening. Room schedules and attendance are illustrative.',
                   )
                 }}
                 <a
                   href="https://github.com/RedrockMobile/CyxbsMobile/blob/a811a37fc633383318faab6710f7284597886a68/cyxbs-pages/course/api/src/commonMain/kotlin/com/cyxbs/pages/course/api/CourseUtils.kt#L25-L57"
                   >{{ words('查看节次时间', 'Timetable source') }}</a
+                >
+                ·
+                <a
+                  href="https://www.cqupt.edu.cn/__local/6/77/35/030BC5BB3EB8D927D67ABDA31ED_023C1745_1C0152.pdf?e=.pdf#page=13"
+                  >{{
+                    words(
+                      '校方对空闲教室开放的说明',
+                      'University report on access to unused classrooms',
+                    )
+                  }}</a
                 >
               </p>
               <p v-if="active && venueKind(active) === 'reading'">

@@ -4,7 +4,7 @@ import { walkingSpace } from './walking-space'
 import { sportSessions } from './sport-session'
 import { approachDistance, sweptLane } from './junction-clearance'
 import { acceptsVisits, venueKind } from './venues'
-import { bellAt, teachingActivity } from './teaching-day'
+import { bellAt, hourOfDay, teachingActivity } from './teaching-day'
 import { doorTravel, shuttleDwell } from './shuttle-stop'
 
 // Reserve the actual oriented body at each step, including the tail of a bus.
@@ -629,7 +629,7 @@ export function trafficController(actors) {
     return true
   }
 
-  let lastHour
+  let lastCivil
 
   function standDown(t, reset = false) {
     if (t.pose.remainingLayover != null) t.clock += t.pose.remainingLayover
@@ -648,24 +648,38 @@ export function trafficController(actors) {
   }
 
   return {
-    at(time, hour = (10 + time / 15) % 24) {
-      const startHour = (hour - (time - elapsed) / 15 + 48) % 24
+    at(time, civil = 10 + time / 15) {
+      // Callers supplying a wall clock can wrap from 23:59 to 00:00.
+      // Keep the same trip and infer the date from elapsed simulation time.
+      if (
+        civil >= 0 &&
+        civil < 24 &&
+        lastCivil !== undefined &&
+        time > elapsed
+      ) {
+        const expected = lastCivil + (time - elapsed) / 15
+
+        civil += 24 * Math.max(0, Math.round((expected - civil) / 24))
+      }
+
+      const startCivil = civil - (time - elapsed) / 15
+      const startHour = hourOfDay(startCivil)
 
       // Seeking six hours repositions off-duty travellers at their origins.
       if (
-        lastHour === undefined ||
-        Math.abs(((startHour - lastHour + 36) % 24) - 12) > 0.18 ||
-        (time === elapsed && lastHour !== hour)
+        lastCivil === undefined ||
+        Math.abs(startCivil - lastCivil) > 0.18 ||
+        (time === elapsed && lastCivil !== civil)
       ) {
         for (const t of road) {
           if (
-            !admits(t.actor, startHour) ||
-            (t.actor.cruise && !canDepart(t.actor, startHour, t.pose))
+            !admits(t.actor, startCivil) ||
+            (t.actor.cruise && !canDepart(t.actor, startCivil, t.pose))
           )
             standDown(t, true)
           else if (t.classVisit && t.pose.seated) {
             const activity = teachingActivity(
-              bellAt(startHour),
+              bellAt(startCivil),
               t.actor.visit.place,
             )
 
@@ -679,16 +693,16 @@ export function trafficController(actors) {
         space.board(0, true)
       }
 
-      lastHour = hour
+      lastCivil = civil
       // Subtracting decimal tick times can leave a fraction of a nanosecond.
       // A second collision decision there would restart a blocked walker’s wait.
       while (time - elapsed > 1e-9) {
         const dt = Math.min(0.15, time - elapsed)
 
-        const clock = (((hour - (time - elapsed - dt) / 15) % 24) + 24) % 24
+        const clock = civil - (time - elapsed - dt) / 15
         const bell = bellAt(clock)
 
-        sports.step(elapsed + dt, dt, clock, space)
+        sports.step(elapsed + dt, dt, hourOfDay(clock), space)
 
         for (const t of road) {
           if (t.actor.service) {

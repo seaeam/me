@@ -6,6 +6,7 @@ import { kmh } from '../post/components/factory-yard/vendor/yard/kernel/road-rea
 import { displayFloor } from './architecture'
 import { MOUSE, TOUCH } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { weekday } from './teaching-day'
 import { venueActivity, venueKind } from './venues'
 import { campusDay, selectionStatus, shuttleSelection } from './simulation'
 import { paperLayer } from './plate'
@@ -140,7 +141,7 @@ export function mountCampus(
       ? venueActivity(
           selected.place,
           day.elapsed,
-          day.hour(),
+          day.civilHours(),
           selected.section.shown,
         )
       : null
@@ -158,6 +159,7 @@ export function mountCampus(
 
     const snapshot = {
       clock: day.clock(),
+      weekday: weekday(day.civilHours()),
       viewId,
       levels: selected?.levels,
       floorMode: selected?.section?.shown,
@@ -251,7 +253,7 @@ export function mountCampus(
   }
 
   function updateSimulation() {
-    world.update(day.elapsed, day.hour())
+    world.update(day.elapsed, day.civilHours())
 
     const next = transfer.update(world.items)
 

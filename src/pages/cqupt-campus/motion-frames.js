@@ -9,15 +9,12 @@ export function motionFrames(sample) {
     phase
 
   return {
-    at(time, hour = (10 + time / 15) % 24) {
-      const clockOffset = (hour - time / 15 + 240) % 24
+    at(time, civil = 10 + time / 15) {
+      const clockOffset = civil - time / 15
       const i = Math.floor(time / step + 1e-8)
 
-      if (
-        !current ||
-        Math.abs(((clockOffset - phase + 36) % 24) - 12) > 0.002
-      ) {
-        current = sample(time, hour)
+      if (!current || Math.abs(clockOffset - phase) > 0.002) {
+        current = sample(time, civil)
         previous = current
         index = i
       }
@@ -29,7 +26,7 @@ export function motionFrames(sample) {
 
         const t = index * step
 
-        current = sample(t, (hour + (t - time) / 15 + 24) % 24)
+        current = sample(t, civil + (t - time) / 15)
       }
 
       const k = Math.max(0, Math.min(1, time / step - index))

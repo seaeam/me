@@ -1,4 +1,11 @@
-import { bellAt, lastBell, lastLesson, teachingActivity } from './teaching-day'
+import {
+  bellAt,
+  hourOfDay,
+  lastBell,
+  lastLesson,
+  teachingActivity,
+  weekday,
+} from './teaching-day'
 
 export function venueKind(place) {
   if (/图书馆/.test(place.name) || place.use === 'library') return 'reading'
@@ -38,30 +45,35 @@ const closing = {
 export const residentialKind = (kind) =>
   ['dorm', 'home', 'hotel'].includes(kind)
 
-export function closingHour(place, floor) {
+export function closingHour(place, floor, civil = 0) {
   const kind = venueKind(place)
 
-  if (kind === 'class')
+  if (kind === 'class' && weekday(civil) < 5)
     return Math.max(closing.class, lastBell(place, floor) + 0.25)
 
   return closing[kind] ?? 22
 }
 
-export function venueOpen(hour, place, floor) {
-  return hour >= 7 && hour < closingHour(place, floor)
+export function venueOpen(civil, place, floor) {
+  const hour = hourOfDay(civil)
+
+  return hour >= 7 && hour < closingHour(place, floor, civil)
 }
 
 // Allow a quarter-hour for the last occupants to leave after admission ends.
-export function acceptsVisits(hour, place, floor) {
-  return hour >= 7 && hour < closingHour(place, floor) - 0.25
+export function acceptsVisits(civil, place, floor) {
+  const hour = hourOfDay(civil)
+
+  return hour >= 7 && hour < closingHour(place, floor, civil) - 0.25
 }
 
 // Each public venue runs a fictional programme shared by its visitors.
-export function venueActivity(place, seconds, hour, floor) {
+export function venueActivity(place, seconds, civil, floor) {
+  const hour = hourOfDay(civil)
   const kind = venueKind(place)
   const period = kind === 'lunch' ? 24 : 32
   const phase = (seconds % period) / period
-  const open = venueOpen(hour, place, floor)
+  const open = venueOpen(civil, place, floor)
   const completed = Math.floor(seconds / period)
 
   if (residentialKind(kind))
@@ -71,16 +83,16 @@ export function venueActivity(place, seconds, hour, floor) {
       phase,
       completed,
     }
-  if (open && !acceptsVisits(hour, place, floor))
+  if (open && !acceptsVisits(civil, place, floor))
     return {
       open,
       action: 'closing',
-      phase: 1 - (closingHour(place, floor) - hour) / 0.25,
+      phase: 1 - (closingHour(place, floor, civil) - hour) / 0.25,
       completed,
     }
 
   if (open && kind === 'class') {
-    const bell = bellAt(hour)
+    const bell = bellAt(civil)
 
     const period =
       bell.period && bell.period.number <= lastLesson(place, floor)

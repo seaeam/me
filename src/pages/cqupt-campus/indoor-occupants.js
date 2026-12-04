@@ -1,4 +1,5 @@
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+import { hourOfDay, weekday } from './teaching-day'
 import { venueActivity, venueKind } from './venues'
 
 function turn(from, to, progress) {
@@ -106,8 +107,9 @@ function atSeat(seat, state) {
   }
 }
 
-export function positionOccupant(person, b, time, hour) {
-  const state = venueActivity(b.place, time, hour, person.floor)
+export function positionOccupant(person, b, time, civil) {
+  const hour = hourOfDay(civil)
+  const state = venueActivity(b.place, time, civil, person.floor)
 
   const p =
     person.play?.(time) ??
@@ -123,6 +125,7 @@ export function positionOccupant(person, b, time, hour) {
 
   const hidden =
     !state.open ||
+    (person.studySeat === false && weekday(civil) >= 5) ||
     (person.play && state.action === 'closing') ||
     (state.action === 'sleeping' && !person.bed)
 
