@@ -787,6 +787,21 @@ it('完整跑过黄昏和夜晚，长路上的学生随后确实抵达目的地'
   expect(sim.at(120, 2).filter((p) => !p.hidden)).toHaveLength(0)
 })
 
+it('停靠线路的全程里程与屏幕车身逐帧同步', async () => {
+  const { motionFrames } = await import('../motion-frames')
+
+  const motion = motionFrames((t) => [
+    { x: 30 + 4 * t, y: 0, h: 0, distance: 4 * t, roadAlong: 30 + 4 * t },
+  ])
+
+  motion.at(0)
+
+  const [pose] = motion.at(0.075)
+
+  expect(pose.x).toBeCloseTo(30.1)
+  expect(pose.roadAlong).toBeCloseTo(pose.x)
+})
+
 it('画面在固定交通步之间连续移动，朝向跨越正负半圈时沿短弧插值', async () => {
   const { motionFrames } = await import('../motion-frames')
 

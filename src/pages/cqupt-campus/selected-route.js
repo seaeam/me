@@ -7,6 +7,45 @@ import {
   vehicleIntent,
 } from '../post/components/factory-yard/vendor/yard/kernel/selection'
 
+// Yard tracks the nose on the lane. A campus vehicle rotates about its
+// centre, so on a bend or slope its rendered bumper can be off that line.
+function joinLane(intent, front, reach) {
+  const { path, s, closed } = intent
+  const end = closed ? s + path.length : path.length
+
+  if (!front || end <= s) return intent
+
+  const nominal = path.at(s)
+
+  if (Math.hypot(front.x - nominal.x, front.z - nominal.y) < 0.001)
+    return intent
+
+  const join = Math.min(s + reach, end)
+  const target = path.at(join)
+
+  const dx = target.x - front.x,
+    dy = target.y - front.z
+
+  const approach = Math.hypot(dx, dy)
+
+  return {
+    ...intent,
+    s: 0,
+    closed: false,
+    path: {
+      length: approach + end - join,
+      at(d) {
+        if (d >= approach) return path.at(join + d - approach)
+
+        return {
+          x: front.x + (dx * d) / approach,
+          y: front.z + (dy * d) / approach,
+        }
+      },
+    },
+  }
+}
+
 export function selectedRoute(path, ground, kind, destination, scale = 1) {
   const line = selectionLine()
   const station = kind === 'shuttle' || kind === 'van'
@@ -59,7 +98,7 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
 
   return {
     line,
-    update(pose, time) {
+    update(pose, time, front) {
       if (
         !pose ||
         pose.hidden ||
@@ -118,14 +157,15 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
         const centre =
           pose.roadAlong ?? (backwards ? road.length - start : start)
 
-        const bumper = centre + frontOffset[kind] * scale
+        const reach = frontOffset[kind] * scale
+        const bumper = centre + reach
         const nose = lane.closed ? bumper : Math.min(lane.length, bumper)
         let target = null
 
         if (station && !pose.terminal)
           target = pose.road ? pose.nextStopAlong : lane.length
 
-        intent = vehicleIntent(lane, nose, target)
+        intent = joinLane(vehicleIntent(lane, nose, target), front, reach)
         next = intent.next
       } else if (returning) {
         intent = {

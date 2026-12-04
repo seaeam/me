@@ -60,8 +60,11 @@ export function motionFrames(sample) {
           a.distance != null &&
           b.distance != null &&
           Math.abs(b.distance - a.distance) < 5
-        )
+        ) {
           p.distance = a.distance + (b.distance - a.distance) * k
+          if (b.roadAlong != null)
+            p.roadAlong = b.roadAlong + (p.distance - b.distance)
+        }
         if (a.altitude != null && b.altitude != null)
           p.altitude = a.altitude + (b.altitude - a.altitude) * k
 

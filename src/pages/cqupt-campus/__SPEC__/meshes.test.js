@@ -1029,3 +1029,52 @@ it.each([
     10 + nose,
   )
 })
+
+it.each(['shuttle', 'van', 'car', 'cycle'])(
+  '%s 转弯时从画面里的车头起笔，虚线沿剩余车道到达原来的站点或出口',
+  async (kind) => {
+    const { selectedRoute } = await import('../selected-route')
+    const { frontOffset } = await import('../actor-model')
+
+    const { Path } =
+      await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+    const lane = new Path(
+      [
+        [0, 0],
+        [15, 0],
+        [15, 48],
+      ],
+      3,
+    )
+
+    const centre = 14.5
+    const pose = lane.at(centre)
+
+    const front = {
+      x: pose.x + Math.cos(pose.h) * frontOffset[kind],
+      z: pose.y + Math.sin(pose.h) * frontOffset[kind],
+    }
+
+    const service = kind === 'shuttle' || kind === 'van'
+    const target = lane.at(38)
+    const route = selectedRoute(lane, () => 0, kind)
+
+    const stop = route.update(
+      { ...pose, roadAlong: centre, road: lane, nextStopAlong: 38 },
+      0,
+      front,
+    )
+
+    const starts = route.line.geometry.attributes.instanceStart
+    const ends = route.line.geometry.attributes.instanceEnd
+
+    expect(starts.getX(0)).toBeCloseTo(front.x, 5)
+    expect(starts.getZ(0)).toBeCloseTo(front.z, 5)
+    expect(
+      Math.hypot(ends.getX(0) - front.x, ends.getZ(0) - front.z),
+    ).toBeCloseTo(0.8)
+    expect(starts.getX(starts.count - (service ? 33 : 1))).toBeCloseTo(15)
+    expect(stop).toEqual(service ? [target.x, target.y] : null)
+  },
+)

@@ -40,7 +40,12 @@ import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
 import { selectedRoute } from './selected-route'
 import { visibleHit } from './picking'
-import { buildCampusActor, limbPose, placeRoadVehicle } from './actor-model'
+import {
+  buildCampusActor,
+  frontOffset,
+  limbPose,
+  placeRoadVehicle,
+} from './actor-model'
 import { makeBuilding, openSection, displayFloor } from './architecture'
 import { grid, bounds, contains } from './model'
 import { occupies } from './clearance'
@@ -392,6 +397,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
   }
 
   let currentPath, routeOwner
+  const bumper = new Vector3()
 
   function syncRoute() {
     const p = selected?.pose
@@ -607,7 +613,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     syncRoute()
 
-    const stop = route?.update(selected?.pose, day.elapsed)
+    const reach = frontOffset[selected?.place.kind]
+    const front = reach && selected.group.localToWorld(bumper.set(reach, 0, 0))
+    const stop = route?.update(selected?.pose, day.elapsed, front)
 
     nextStop = stop
       ? project(
