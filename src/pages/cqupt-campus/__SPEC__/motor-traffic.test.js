@@ -3,14 +3,17 @@ import { roadCars, throughService } from '../motor-traffic'
 import { Path } from '../../post/components/factory-yard/vendor/yard/kernel/path'
 import { admits } from '../attendance'
 
-it('校车按公布的运营时段从七点半开班，二十二点起停止发车', () => {
-  const bus = { kind: 'shuttle', service: { rank: 0.01 } }
+it.each([0.01, 0.99])(
+  '校车按公布时段开收班，不受晚间客流系数 %s 影响',
+  (rank) => {
+    const bus = { kind: 'shuttle', service: { rank } }
 
-  expect(admits(bus, 7 + 29 / 60)).toBe(false)
-  expect(admits(bus, 7.5)).toBe(true)
-  expect(admits(bus, 21 + 59 / 60)).toBe(true)
-  expect(admits(bus, 22)).toBe(false)
-})
+    expect(admits(bus, 7 + 29 / 60)).toBe(false)
+    expect(admits(bus, 7.5)).toBe(true)
+    expect(admits(bus, 21 + 59 / 60)).toBe(true)
+    expect(admits(bus, 22)).toBe(false)
+  },
+)
 
 it.each([
   ['校车', 5.5, 7, 100],
@@ -83,7 +86,7 @@ it.each([
   const shuttle = {
     id: 'bus',
     kind: 'shuttle',
-    service: { rank: 0.001 },
+    service: { rank: 0.99 },
     cruise: 4,
     entryClock: -offset,
     path: lane,

@@ -14,11 +14,8 @@ export function admits(actor, hour) {
 
   const { rank } = actor.service
 
-  if (
-    actor.kind === 'shuttle' &&
-    (hour < shuttleOpens || hour >= shuttleCloses)
-  )
-    return false
+  if (actor.kind === 'shuttle')
+    return hour >= shuttleOpens && hour < shuttleCloses
 
   if (hour < 5.75 || hour >= 23)
     return actor.kind === 'student'
