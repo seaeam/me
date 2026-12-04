@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { vehicleIntent } from '../kernel/selection';
 import { hooks, scene } from '../shared';
 import { pose } from '../kernel/part';
 import { rand, rng } from '../kernel/math';
@@ -74,7 +75,7 @@ export class Car {
     return { kind:`${this.van ? 'Van' : 'Car'} · ${ROLE[this.role]}`, title:this.id, status:this.status(), rows };
   }
   readout() { return `${this.id} · ${this.status()}`.toLowerCase(); }
-  route() { const st = !this.at && this.stops[this.si], q = st && this.path.at(st.s); return { path:this.path, s:this.s, closed:this.path.closed, next:q && [q.x, q.y], stop:st?.name }; }
+  route() { const st = !this.at && this.stops[this.si]; return vehicleIntent(this.path, this.s, st?.s, st?.name); }
   remove() { sim.cars.splice(sim.cars.indexOf(this), 1); for (const g of this.groups) g.removeFromParent(); hooks.forget(this); }
 }
 export const LOOPS = [

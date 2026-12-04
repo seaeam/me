@@ -1,15 +1,13 @@
 // @ts-nocheck
 import * as THREE from 'three';
-import { selectionLine, drawSegments, corners, routeDashes } from './kernel/selection';
+import { selectionLine, drawSegments, corners, routeGeometry, selectionText, nextTagVisible } from './kernel/selection';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { platform, DEBUG, REDUCED, canvas, hooks, scene, sky, stage } from './shared';
 import { W } from './kernel/iso';
 import { LINE, applyTheme, shade } from './theme';
 import { pose, setSignLocale, setTextFar, v3 } from './kernel/part';
 import { clamp } from './kernel/math';
-import { Path } from './kernel/path';
 import { RACK, SHELF, WORLD, zAt } from './layout';
-import { ring } from './world/ground';
 import { PROTO, STEP, clock, conveyor, hourAt, night, shift, sim } from './sim/core';
 import { SPOTS } from './sim/cars';
 import { BUS_STOPS } from './sim/trucks';
@@ -134,7 +132,7 @@ hooks.lookInside = ent => { const pk = ent.groups[0].userData.peek, [x0, x1, y0,
 // following, go with them
 hooks.handOff = (from, to) => { if (selected === from) { const f = follow; select(to); setFollow(f); } };
 // a closed building says it can be opened
-const hoverText = e => { const pk = e?.groups?.[0]?.userData.peek; return e ? `${e.id}${pk && !pk.cut?.visible ? ' · look inside' : ''}` : ''; };
+const hoverText = e => { const pk = e?.groups?.[0]?.userData.peek; return e ? selectionText(e.id, pk && !pk.cut?.visible ? 'look inside' : '') : ''; };
 const screenAt = v => { tmp.copy(v).project(camera); return [(tmp.x + 1) / 2 * stage.clientWidth, (1 - tmp.y) / 2 * stage.clientHeight]; };
 function anchorOf(ent) { const b = bounds(ent); return screenAt(v3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2)); }
 function placeAt(id, [x,y], text) { platform.update(id, {x:Math.round(x), y:Math.round(y), text}); }
@@ -153,14 +151,9 @@ function updateReticle() {
 // the selection's route: dashes ahead of it (a whole loop for loop vehicles) and a ring at its next stop
 let routeNext = null;
 function drawRoute() {
-  const r = selected?.route?.();
-  const path = r && (r.path ?? new Path(r.pts, 0.01));
-  if (!r || !path.length) { routeLine.visible = false; routeNext = null; return; }
-  const z = 0.24, s0 = r.s ?? 0, s1 = r.closed ? s0 + path.length : path.length;
-  const s = routeDashes(s1 - s0, d => { const p = path.at(s0 + d); return W(p.x, p.y, z); });
-  routeNext = r.next ? { p:W(r.next[0], r.next[1], z), stop:r.stop } : null;
-  if (r.next) { const rr = selected.isPerson ? 1.1 : 3.2; for (const v of ring(r.next[0], r.next[1], rr, z, 32)) s.push(v.x, v.y, v.z); }
-  drawSegments(routeLine, s); routeLine.visible = true;
+  const data = routeGeometry(selected?.route?.(), selected?.isPerson);
+  routeNext = data?.next ?? null; routeLine.visible = !!data;
+  if (data) drawSegments(routeLine, data.points);
 }
 // A closed building opens up while it, or something inside it, is selected. Homes draw their section (and are told
 // to show who is in) the first time they open.
@@ -272,7 +265,7 @@ function tick(now) {
   // a selection that has changed its model (a car off a tower's shared part) gets its highlight again
   if (selected && selected.groups?.[0] !== liveG) { liveG = selected.groups?.[0]; setLive(selected, true); }
   if (hoverDirty && pointer) { hoverDirty = false; hovered = hit(...pointer); platform.update('over',!!hovered); }
-  placeTag('tagSel', selected, selected ? `${selected.id} · ${selected.info().status}` : '');
+  placeTag('tagSel', selected, selected ? selectionText(selected.id, selected.info().status) : '');
   placeTag('tagHover', hovered !== selected ? hovered : null, hoverText(hovered));
   updateReticle();
   if ((cardT -= dt) <= 0) {
@@ -281,7 +274,7 @@ function tick(now) {
   platform.update('clock',clock(sim.t));
   // the next stop's name, when it is on screen and clear of the selection's own tag
   const sp = routeNext?.stop && screenAt(routeNext.p), sa = sp && anchorOf(selected);
-  if (sp && sp[0] > 0 && sp[0] < stage.clientWidth && sp[1] > 30 && sp[1] < stage.clientHeight && Math.hypot(sp[0] - sa[0], sp[1] - sa[1]) > 70) placeAt('tagStop', sp, `next · ${routeNext.stop}`);
+  if (nextTagVisible(sp, sa, stage.clientWidth, stage.clientHeight)) placeAt('tagStop', sp, `next · ${routeNext.stop}`);
   else platform.update('tagStop',null);
   if (!lost) { renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera);
     // the sky over it, in the same depth, with nothing cut off at the plate's edges

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { walkingIntent } from '../kernel/selection';
 import { hooks, scene } from '../shared';
 import { pose } from '../kernel/part';
 import { clamp, wrap } from '../kernel/math';
@@ -101,8 +102,7 @@ export class Person {
   }
   // where the person is still going: the walk legs left
   route() {
-    const pts = [[this.x, this.y], ...this.steps.filter(s => s.do === 'walk' && typeof s.to !== 'function').map(s => s.to)];
-    return pts.length < 2 ? null : { pts, next:pts[pts.length - 1] };
+    return walkingIntent(this.x, this.y, this.steps);
   }
   readout() { return `${this.id} · ${this.status()}`.toLowerCase(); }
   status() { return this.label || 'standing'; }

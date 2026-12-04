@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { vehicleIntent } from '../kernel/selection';
 import { scene } from '../shared';
 import { pose } from '../kernel/part';
 import { clamp, ease } from '../kernel/math';
@@ -142,7 +143,7 @@ export class Truck {
     const tail = this.model === 'bus' ? `${this.pax} on board` : this.model === 'van' && this.at?.name === 'shop' ? `${this.boxes} boxes left` : `${this.loaded()}/${this.slots.length} pallets`;
     return `${this.id} · ${this.status()} · ${tail}`.toLowerCase();
   }
-  route() { const h = this.upcoming(), q = this.path.at(h.s); return { path:this.path, s:this.s, closed:true, next:[q.x, q.y], stop:h.stop }; }
+  route() { const h = this.upcoming(); return vehicleIntent(this.path, this.s, h.s, h.stop, true); }
 }
 export const holdOn = (path, x, y, o) => ({ s:path.project(x, y), ...o });
 export const settledAt = settled;
