@@ -905,6 +905,44 @@ function yardFaces() {
   return { ctx, faces }
 }
 
+it('两座厂房的坡面共用屋脊，右端山墙与两坡和侧墙共边', () => {
+  const { ctx, faces } = yardFaces()
+
+  mockYardSheets(ctx)
+  factoryPainter(yardContext(), 1360, 328, 1)
+
+  const gables = [...new Set(faces)].filter((face) => face.length === 3)
+  const quads = faces.filter((face) => face.length === 4)
+
+  type Pixel = (typeof faces)[number][number]
+
+  const contains = (face: Pixel[], [x, y]: Pixel) =>
+    face.some(([u, v]) => x === u && y === v)
+
+  const adjacent = (a: Pixel, b: Pixel) =>
+    quads.find((face) => contains(face, a) && contains(face, b))
+
+  expect(gables).toHaveLength(2)
+  for (const gable of gables) {
+    const [front, ridge, back] = [...gable].sort(([a], [b]) => a - b)
+
+    expect(ridge[1]).toBeLessThan(Math.min(front[1], back[1]))
+
+    const wall = adjacent(front, back)!
+
+    expect(wall.some(([x, y]) => x === front[0] && y > front[1])).toBe(true)
+    expect(wall.some(([x, y]) => x === back[0] && y > back[1])).toBe(true)
+
+    const frontSlope = adjacent(front, ridge)!
+    const backSlope = adjacent(back, ridge)!
+    const crest = frontSlope.filter((point) => contains(backSlope, point))
+
+    expect(crest).toHaveLength(2)
+    expect(contains(crest, ridge)).toBe(true)
+    expect(Math.min(...crest.map(([x]) => x))).toBeLessThan(front[0])
+  }
+})
+
 it('厂房窗洞与每扇装卸门的门框之间都有墙面', () => {
   const { ctx, faces } = yardFaces()
 

@@ -370,39 +370,35 @@ export function factoryPainter(
 
   function shed(x: number, z: number, bays: number) {
     const bay = 4.8,
-      d = 26,
+      d = 18,
       w = bay * bays
 
     const doorWidth = 3.8
     const doorTrim = 0.25
     const doors = [x + w * 0.17, x + w * 0.61]
 
-    box(x, z, w, d, 0, 4.4)
+    const eave = 4.4
+    const ridge = 6.8
+    const mid = z + d / 2
+    const right = x + w
+    const rear = z + d
+    const nearEave: Point = [right, z, eave]
+    const farEave: Point = [right, rear, eave]
+    const ridgeEnd: Point = [right, mid, ridge]
+    const ridgeStart: Point = [x, mid, ridge]
+
+    box(x, z, w, d, 0, eave)
+    face([ridgeStart, ridgeEnd, farEave, [x, rear, eave]])
+    face([[x, z, eave], nearEave, ridgeEnd, ridgeStart])
+    face([nearEave, farEave, ridgeEnd], 0.05)
+
     for (let i = 0; i < bays; i++) {
-      const a = x + i * bay,
-        b = a + bay
+      const a = x + i * bay
 
-      face([
-        [a, z, 4.4],
-        [b, z, 4.4],
-        [b, z, 7.3],
-      ])
-      face([
-        [a, z, 4.4],
-        [b, z, 7.3],
-        [b, z + d, 7.3],
-        [a, z + d, 4.4],
-      ])
+      if (i > 0) edge([a, z, eave], [a, mid, ridge], 0.81, 0.72)
+
       for (let j = 0.6; j < bay; j += 0.68)
-        edge(
-          [a + j, z, 4.4 + (2.9 * j) / bay],
-          [a + j, z + d, 4.4 + (2.9 * j) / bay],
-          0.29,
-          0.5,
-        )
-
-      for (let j = 0.32; j < bay; j += 0.55)
-        edge([a + j, z, 4.5], [a + j, z, 4.4 + (2.9 * j) / bay], 0.43, 0.55)
+        edge([a + j, z, eave], [a + j, mid, ridge], 0.29, 0.5)
 
       for (let j = 0.4; j < bay - 0.6; j += 1.13) {
         const l = a + j
@@ -448,8 +444,11 @@ export function factoryPainter(
     }
 
     edge([x - 1, z - 1, 0.15], [x + w + 0.4, z - 1, 0.15], 0.71)
-    for (let j = 1; j < d; j += 1.15)
-      edge([x + w, z + j, 0.18], [x + w, z + j, 4.1], 0.42, 0.58)
+    for (let j = 1; j < d; j += 1.15) {
+      const top = eave + (ridge - eave) * (1 - Math.abs((2 * j) / d - 1))
+
+      edge([right, z + j, 0.18], [right, z + j, top - 0.16], 0.42, 0.58)
+    }
   }
 
   function stack(x: number, z: number, h: number) {
