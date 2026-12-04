@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { makeCampus } from '../model'
+import { contains, makeCampus } from '../model'
 import { makeTraffic } from '../simulation'
 
 const geo = (name) =>
@@ -153,3 +153,72 @@ it('从清晨连续运行，四条校车都能离开首站、到达下一站并�
   expect([...arrivals].sort()).toEqual([1, 2, 3, 4])
   expect(buses.filter(([i]) => !poses[i].hidden)).toEqual([])
 }, 20000)
+
+it('暂停从凌晨拨到同日上午即可选中四类道路车辆，校车乘客与车辆同步', async () => {
+  const { trafficController, bodiesMeet } =
+    await import('../traffic-controller')
+
+  const { motionFrames } = await import('../motion-frames')
+
+  const campus = model(),
+    actors = makeTraffic(campus)
+
+  const clock = motionFrames(trafficController(actors).at)
+
+  clock.at(1, 10)
+
+  const overnight = clock.at(1, 28)
+
+  const size = {
+    shuttle: [5.75, 1.38],
+    van: [2.65, 1.12],
+    car: [2.2, 1.02],
+    cycle: [0.96, 0.35],
+    student: [0.31, 0.31],
+  }
+
+  const morning = clock.at(1, 34)
+
+  const active = actors.flatMap((a, i) =>
+    !morning[i].hidden && size[a.kind] ? [{ a, p: morning[i], i }] : [],
+  )
+
+  for (const kind of ['shuttle', 'van', 'car', 'cycle']) {
+    expect(
+      active.some(
+        ({ a, i }) =>
+          a.kind === kind &&
+          overnight[i].hidden &&
+          contains([morning[i].x, morning[i].y], campus.boundary),
+      ),
+    ).toBe(true)
+  }
+
+  for (const { a, p, i } of active) {
+    if (!overnight[i].hidden || a.kind === 'student') continue
+
+    const contact = active.find(
+      (other) =>
+        other.i !== i &&
+        bodiesMeet(p, size[a.kind], other.p, size[other.a.kind]),
+    )
+
+    expect(contact?.a.id, a.id).toBeUndefined()
+  }
+
+  const riders = morning.filter((p) => p.carrier && p.activity === 'riding')
+
+  expect(riders.length).toBeGreaterThan(0)
+  for (const p of riders) {
+    const bus = morning[actors.findIndex((a) => a.id === p.carrier)]
+
+    expect(bus.hidden).toBeFalsy()
+    expect([p.x, p.y]).toEqual([bus.x, bus.y])
+  }
+
+  const paused = clock.at(1, 34)
+
+  expect(paused.map((p) => [p.x, p.y, p.hidden])).toEqual(
+    morning.map((p) => [p.x, p.y, p.hidden]),
+  )
+})

@@ -253,7 +253,7 @@ export function mountCampus(
   }
 
   function updateSimulation() {
-    world.update(day.elapsed, day.civilHours())
+    world.update(day.elapsed, day.civilHours(), day.paused && !day.shifting)
 
     const next = transfer.update(world.items)
 

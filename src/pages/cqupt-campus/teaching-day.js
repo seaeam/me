@@ -1,3 +1,5 @@
+export const simulationStartHour = 10
+
 // Bell times in Redrock's public CyxbsMobile timetable. Which rooms have
 // lessons, and how many people change buildings on each bell, are simulated.
 const starts = [

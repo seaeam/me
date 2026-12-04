@@ -134,3 +134,30 @@ it('周末教学楼剖面保留自习的学生，周一恢复原来的整班座�
   expect(occupants(58.5, 'selfStudy')).toEqual(saturday)
   expect(occupants(82.5, 'class')).toEqual(friday)
 })
+
+it('周末恢复已在座的访客时，动作跟随教室当前的自习安排', () => {
+  const { student } = visitFixture()
+  const normalPose = student.pose
+  let seated
+
+  for (let t = 0; t < 150; t += 0.25) {
+    const p = normalPose(t)
+
+    if (p.seated) {
+      seated = p
+      break
+    }
+  }
+
+  expect(seated).toBeDefined()
+  student.pose = () => seated
+  student.service.rank = 0.1
+
+  const sim = trafficController([student])
+
+  expect(sim.at(0, 28)[0].hidden).toBe(true)
+  expect(sim.at(0, 34)[0]).toMatchObject({
+    seated: true,
+    activity: 'selfStudy',
+  })
+})

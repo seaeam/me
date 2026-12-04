@@ -13,6 +13,7 @@ import { shuttleRoads } from './shuttle-lines'
 import { doorTravel, shuttleDwell } from './shuttle-stop'
 import { serviceStopName } from './landmarks'
 import { shuttleOpens } from './attendance'
+import { simulationStartHour } from './teaching-day'
 import { shelterWalk } from './shelter-walk'
 import { showerWindow } from './sport-session'
 import { stadiumLayout } from './athletics'
@@ -40,7 +41,7 @@ export function campusDay(reducedMotion = false) {
       target += 6
     },
     civilHours() {
-      return 10 + this.elapsed / 15 + shift
+      return simulationStartHour + this.elapsed / 15 + shift
     },
     hour() {
       return this.civilHours() % 24
@@ -319,7 +320,7 @@ export function makeTraffic({
 
     // The opening view is 10:00. Its shuttles have already left their gates.
     const shift = section
-      ? (10 - shuttleOpens) * 15 - (section.lineNumber - 1) * 5
+      ? (simulationStartHour - shuttleOpens) * 15 - (section.lineNumber - 1) * 5
       : i * 11
 
     const time = (t) => t + shift

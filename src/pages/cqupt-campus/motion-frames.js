@@ -1,3 +1,5 @@
+import { simulationStartHour } from './teaching-day'
+
 // Physics owns whole ticks. The display follows one tick behind so a slow
 // simulation and a fast screen share the same positions, gait and heading.
 export function motionFrames(sample) {
@@ -9,12 +11,12 @@ export function motionFrames(sample) {
     phase
 
   return {
-    at(time, civil = 10 + time / 15) {
+    at(time, civil = simulationStartHour + time / 15, restore) {
       const clockOffset = civil - time / 15
       const i = Math.floor(time / step + 1e-8)
 
-      if (!current || Math.abs(clockOffset - phase) > 0.002) {
-        current = sample(time, civil)
+      if (restore || !current || Math.abs(clockOffset - phase) > 0.002) {
+        current = sample(time, civil, restore)
         previous = current
         index = i
       }

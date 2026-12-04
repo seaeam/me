@@ -486,12 +486,12 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   let lastTime = 0
 
-  function update(time, civil) {
+  function update(time, civil, restore) {
     const dt = Math.max(0, time - lastTime)
 
     lastTime = time
 
-    const positions = trafficClock.at(time, civil)
+    const positions = trafficClock.at(time, civil, restore)
 
     for (const [i, o] of items.entries()) {
       const pose = positions[i]

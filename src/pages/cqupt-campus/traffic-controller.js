@@ -4,7 +4,12 @@ import { walkingSpace } from './walking-space'
 import { sportSessions } from './sport-session'
 import { approachDistance, sweptLane } from './junction-clearance'
 import { acceptsVisits, venueKind } from './venues'
-import { bellAt, hourOfDay, teachingActivity } from './teaching-day'
+import {
+  bellAt,
+  hourOfDay,
+  simulationStartHour,
+  teachingActivity,
+} from './teaching-day'
 import { doorTravel, shuttleDwell } from './shuttle-stop'
 
 // Reserve the actual oriented body at each step, including the tail of a bus.
@@ -631,6 +636,38 @@ export function trafficController(actors) {
 
   let lastCivil
 
+  // A paused clock jump has no physics ticks to dispatch a new shift. Restore
+  // eligible travellers on their seeded journeys after the clock settles.
+  function restoreShift(t, civil, time) {
+    const scheduled = t.actor.lineNumber && t.actor.kind === 'shuttle'
+
+    const clock = scheduled
+      ? (hourOfDay(civil) - simulationStartHour) * 15
+      : time
+
+    if (scheduled && clock < t.actor.entryClock) return
+
+    const p = t.actor.pose(clock)
+
+    if (!canDepart(t.actor, civil, p)) return
+    if (
+      !p.hidden &&
+      (space.blocks(t, p) ||
+        road.some(
+          (other) =>
+            other !== t &&
+            !other.pose.hidden &&
+            bodiesMeet(p, t.size, other.pose, other.size),
+        ))
+    )
+      return
+
+    t.clock = clock
+    t.offDuty = false
+    t.waited = 0
+    t.pose = p
+  }
+
   function standDown(t, reset = false) {
     if (t.pose.remainingLayover != null) t.clock += t.pose.remainingLayover
     else if (reset && t.actor.entryClock != null) t.clock = t.actor.entryClock
@@ -648,7 +685,13 @@ export function trafficController(actors) {
   }
 
   return {
-    at(time, civil = 10 + time / 15) {
+    at(
+      time,
+      civil = simulationStartHour + time / 15,
+      restore = time === elapsed &&
+        civil !== lastCivil &&
+        lastCivil !== undefined,
+    ) {
       // Callers supplying a wall clock can wrap from 23:59 to 00:00.
       // Keep the same trip and infer the date from elapsed simulation time.
       if (
@@ -665,19 +708,24 @@ export function trafficController(actors) {
       const startCivil = civil - (time - elapsed) / 15
       const startHour = hourOfDay(startCivil)
 
-      // Seeking six hours repositions off-duty travellers at their origins.
+      // Change shifts at the requested wall time, including when physics is paused.
       if (
+        restore ||
         lastCivil === undefined ||
         Math.abs(startCivil - lastCivil) > 0.18 ||
         (time === elapsed && lastCivil !== civil)
       ) {
         for (const t of road) {
-          if (
-            !admits(t.actor, startCivil) ||
-            (t.actor.cruise && !canDepart(t.actor, startCivil, t.pose))
-          )
+          if (!admits(t.actor, startCivil)) {
             standDown(t, true)
-          else if (t.classVisit && t.pose.seated) {
+            continue
+          }
+          if (restore && t.offDuty) restoreShift(t, startCivil, time)
+          else if (t.actor.cruise && !canDepart(t.actor, startCivil, t.pose)) {
+            standDown(t, true)
+            continue
+          }
+          if (!t.offDuty && t.classVisit && t.pose.seated) {
             const activity = teachingActivity(
               bellAt(startCivil),
               t.actor.visit.place,
