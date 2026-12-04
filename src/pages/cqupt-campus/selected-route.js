@@ -6,12 +6,11 @@ import {
   selectionLine,
   drawSegments,
   routeGeometry,
-  walkingIntent,
   vehicleIntent,
 } from '../post/components/factory-yard/vendor/yard/kernel/selection'
 
-// Yard tracks the nose on the lane. A campus vehicle rotates about its
-// centre, so on a bend or slope its rendered bumper can be off that line.
+// A bumper can swing off the lane on a bend, and a walker can step aside.
+// Join the mapped route from the position actually shown on screen.
 function joinLane(intent, front, reach) {
   const { path, s, closed } = intent
   const end = closed ? s + path.length : path.length
@@ -35,6 +34,10 @@ function joinLane(intent, front, reach) {
     ...intent,
     s: 0,
     closed: false,
+    // Ground height on an entrance stair also depends on progress along the
+    // original walk. The short approach has its own arc length.
+    distanceAt: (d) =>
+      d >= approach ? join + d - approach : s + (join - s) * (d / approach),
     path: {
       length: approach + end - join,
       at(d) {
@@ -66,34 +69,6 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
   const line = selectionLine()
   const station = kind === 'shuttle' || kind === 'van'
   const reach = (frontOffset[kind] ?? 0) * scale
-
-  // Sample the centre of each bend once. Collinear points collapse to the
-  // actual destination, just as a Yard walk has only its pending walk steps.
-  const waypoints = []
-
-  if (!path.closed && ['student', 'runner', 'player', 'rider'].includes(kind)) {
-    for (let d = 0; d < path.length + 2; d += 2) {
-      const distance = Math.min(d, path.length),
-        p = path.at(distance)
-
-      const step = { distance, do: 'walk', to: [p.x, p.y] }
-
-      const a = waypoints.at(-2)?.to,
-        b = waypoints.at(-1)?.to
-
-      if (
-        a &&
-        b &&
-        (b[0] - a[0]) * (p.x - b[0]) + (b[1] - a[1]) * (p.y - b[1]) > 0 &&
-        Math.abs((b[0] - a[0]) * (p.y - b[1]) - (b[1] - a[1]) * (p.x - b[0])) <
-          0.015
-      )
-        waypoints.pop()
-
-      waypoints.push(step)
-      if (distance === path.length) break
-    }
-  }
 
   const idle = new Set([
     'resting',
@@ -210,11 +185,18 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
       let intent = { path, s: start, closed: path.closed, next }
 
       if (person && !path.closed) {
-        const pending = returning
-          ? waypoints.filter((p) => p.distance < start - 0.01).reverse()
-          : waypoints.filter((p) => p.distance > start + 0.01)
+        // The simulator already has the remaining walk in metres, including
+        // its curved doorway approaches. Yard can draw that path directly.
+        const leg = {
+          length: Math.abs(end - start),
+          at: (d) => path.at(returning ? start - d : start + d),
+        }
 
-        intent = walkingIntent(pose.x ?? first.x, pose.y ?? first.y, pending)
+        intent = joinLane(
+          { path: leg, s: 0, next },
+          { x: pose.x ?? first.x, z: pose.y ?? first.y },
+          0.8,
+        )
       } else if (kind in frontOffset) {
         const backwards = !pose.road && returning
 
@@ -250,7 +232,8 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
         intent.next = null
 
       const data = routeGeometry(intent, person, (x, y, d) => {
-        const at = returning ? start - d : person ? start + d : d
+        const along = intent.distanceAt?.(d) ?? d
+        const at = returning ? start - along : person ? start + along : along
         const step = kind === 'rider' ? stepHeight(pose.activity, at, end) : 0
 
         return ground(x, y, at) + step

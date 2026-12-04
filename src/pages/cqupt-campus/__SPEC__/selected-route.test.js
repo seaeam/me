@@ -433,3 +433,93 @@ it.each(['student', 'rider', 'cycle', 'car', 'van', 'shuttle'])(
     }
   },
 )
+
+it.each(['student', 'rider', 'runner', 'player'])(
+  '%s 往返经过短弯和门厅转角时，每一笔都按实际行走里程落在路径上',
+  async (kind) => {
+    const { Path } =
+      await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+    const walk = new Path(
+      [
+        [0, 0],
+        [3.6, 0],
+        [3.6, 1.35],
+        [6.5, 1.35],
+        [6.5, 8.4],
+      ],
+      0.25,
+    )
+
+    const guide = selectedRoute(walk, (x, y, s) => s * 0.08, kind)
+
+    try {
+      for (const returning of [false, true]) {
+        const start = returning ? walk.length - 0.31 : 0.31
+
+        guide.update(
+          {
+            ...walk.at(start),
+            distance: start,
+            route: walk,
+            returning,
+            walkingHome: true,
+          },
+          Number(returning),
+        )
+
+        const direction = returning ? -1 : 1
+        const remaining = returning ? start : walk.length - start
+        const first = guide.line.geometry.getAttribute('instanceStart')
+        const last = guide.line.geometry.getAttribute('instanceEnd')
+
+        for (let i = 0; i < first.count - 32; i++) {
+          for (const [points, offset] of [
+            [first, 0],
+            [last, 0.8],
+          ]) {
+            const along =
+              start + direction * Math.min(remaining, i * 1.6 + offset)
+
+            const target = walk.at(along)
+
+            expect(
+              Math.hypot(points.getX(i) - target.x, points.getZ(i) - target.y),
+            ).toBeLessThan(0.0001)
+            expect(points.getY(i)).toBeCloseTo(along * 0.08 + 0.24, 5)
+          }
+        }
+
+        expect(first.count - 32).toBe(Math.ceil(remaining / 1.6))
+      }
+    } finally {
+      guide.dispose()
+    }
+  },
+)
+
+it('学生在入口侧身让行后，目的地圆环仍落在实际楼层的高度', () => {
+  const walk = { length: 5, at: (d) => ({ x: d, y: 0 }) }
+  const guide = selectedRoute(walk, (x, y, distance) => distance, 'student')
+
+  try {
+    for (const returning of [false, true]) {
+      const start = returning ? 3 : 2
+
+      guide.update(
+        { distance: start, x: start, y: 0.7, returning },
+        Number(returning),
+      )
+
+      const first = guide.line.geometry.getAttribute('instanceStart')
+
+      expect(first.getZ(0)).toBeCloseTo(0.7)
+      expect(first.getY(0)).toBeCloseTo(start + 0.24)
+      expect(first.getY(first.count - 32)).toBeCloseTo(
+        (returning ? 0 : walk.length) + 0.24,
+      )
+    }
+  } finally {
+    guide.dispose()
+  }
+})
