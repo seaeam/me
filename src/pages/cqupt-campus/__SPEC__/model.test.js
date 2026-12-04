@@ -46,6 +46,20 @@ it('信科大楼中文标签不夹英文，并按校方资料能确认的高层�
   expect(tower.heightSource).toBe('documented-minimum')
 })
 
+it('二教南侧的老图书馆和数字图书馆分别标名，旧馆按阅览场所开放', async () => {
+  const { placeName, labels } = await import('../landmarks')
+  const { venueKind } = await import('../venues')
+  const { buildings } = loadCampus()
+  const old = buildings.find((b) => b.id === 'way/1004917475')
+  const digital = buildings.find((b) => b.name === '数字图书馆')
+
+  expect(placeName(old, 'zh')).toBe('老图书馆')
+  expect(placeName(old, 'en')).toBe('Old Library')
+  expect(venueKind(old)).toBe('reading')
+  expect(labels).toContain(old.name)
+  expect(digital.id).not.toBe(old.id)
+})
+
 it('未标校名的各栋房屋有独立的双语位置描述，已标楼名优先', async () => {
   const { placeName } = await import('../landmarks')
   const missing = loadCampus().buildings.filter((b) => !b.name)

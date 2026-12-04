@@ -1,6 +1,7 @@
 const names = {
   宿舍: 'Residence hall',
   数字图书馆: 'Digital Library',
+  老图书馆: 'Old Library',
   太极运动场: 'Taiji Sports Ground',
   风华体育场: 'Fenghua Stadium',
   重庆邮电大学雨红莲: 'Yuhonglian',
@@ -33,23 +34,26 @@ const names = {
   实验楼C栋: 'Laboratory Building C',
 }
 
-export const labels = [
-  '第九教学楼',
-  '重庆邮电大学雨红莲',
-  '数字图书馆',
-  '太极运动场',
-  '滨湖餐厅',
-  '长波楼',
-  '风华体育场',
-  '第八教学楼',
-  '桂花篮球场',
-  '第二教学楼',
-  '灯光篮球场',
-  '风雨操场',
-  '宜伦楼',
-  '莘莘美食城',
-  '学术报告厅',
-]
+export const landmarkKeys = {
+  第九教学楼: '1',
+  重庆邮电大学雨红莲: '2',
+  数字图书馆: '3',
+  太极运动场: '4',
+  滨湖餐厅: '5',
+  长波楼: '6',
+  风华体育场: '7',
+  第八教学楼: '8',
+  桂花篮球场: '9',
+  第二教学楼: 'P',
+  灯光篮球场: 'E',
+  风雨操场: 'V',
+  宜伦楼: 'O',
+  莘莘美食城: 'S',
+  学术报告厅: 'R',
+  老图书馆: 'L',
+}
+
+export const labels = Object.keys(landmarkKeys)
 
 const residences = {
   宁静苑: 'Ningjing',
@@ -99,6 +103,7 @@ const shortNames = {
   宜伦楼: ['宜伦楼', 'Yilun'],
   莘莘美食城: ['莘莘', 'Food court'],
   学术报告厅: ['报告厅', 'Auditorium'],
+  老图书馆: ['老图书馆', 'Old Library'],
 }
 
 export function siteLabel(place, lang) {

@@ -14,7 +14,7 @@ import { bounds } from './model'
 import { landmarkFrame, nearestGround, siteAt } from './navigation'
 import { makeProjection } from './projection'
 import { makeGrounds } from './grounds'
-import { labels, placeName, serviceStopName } from './landmarks'
+import { labels, landmarkKeys, placeName, serviceStopName } from './landmarks'
 
 export function mountCampus(
   canvas,
@@ -689,7 +689,9 @@ export function mountCampus(
       home,
     }
 
-    const place = markers['123456789pevosr'.indexOf(e.key.toLowerCase())]
+    const place = markers.find(
+      (m) => landmarkKeys[m.place.name] === e.key.toUpperCase(),
+    )
 
     const act =
       shortcuts[e.key.toLowerCase()] ??

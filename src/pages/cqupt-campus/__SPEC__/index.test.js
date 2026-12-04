@@ -89,6 +89,9 @@ it('校园对象到达而绘图器还未就绪时，地点按钮会等待', asyn
   await vi.waitFor(() =>
     expect(page.get('.sites button').attributes('disabled')).toBeDefined(),
   )
+  expect(page.get('button[aria-label="老图书馆"]').attributes('title')).toBe(
+    '老图书馆 (L)',
+  )
   page.unmount()
   error.mockRestore()
   vi.doUnmock('../view')

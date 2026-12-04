@@ -16,7 +16,13 @@ import {
   palette,
   present,
 } from '../post/components/factory-yard/presentation'
-import { labels, placeName, serviceStopName, siteLabel } from './landmarks'
+import {
+  labels,
+  landmarkKeys,
+  placeName,
+  serviceStopName,
+  siteLabel,
+} from './landmarks'
 import terrain from './terrain.csv?raw'
 import canopy from './cover.txt?raw'
 
@@ -368,11 +374,11 @@ onBeforeUnmount(() => {
         </h1>
         <nav class="sites" :aria-label="words('校园地标', 'Campus landmarks')">
           <button
-            v-for="(p, i) in featured"
+            v-for="p in featured"
             :key="p.id"
             :disabled="!figure"
             type="button"
-            :title="placeName(p, lang) + ' (' + '123456789PEVOSR'[i] + ')'"
+            :title="placeName(p, lang) + ' (' + landmarkKeys[p.name] + ')'"
             :aria-label="placeName(p, lang)"
             :aria-current="state.viewId === p.id"
             @click="figure.locate(p.id, false)">
@@ -602,6 +608,21 @@ onBeforeUnmount(() => {
                 >
               </p>
               <ul>
+                <li>
+                  <a
+                    href="https://www.cqupt.edu.cn/__local/6/77/35/030BC5BB3EB8D927D67ABDA31ED_023C1745_1C0152.pdf?e=.pdf#page=12"
+                    >{{
+                      words(
+                        '校方记载的老图书馆与数字图书馆',
+                        'University record of the Old Library and Digital Library',
+                      )
+                    }}</a
+                  >
+                  ·
+                  <a href="https://www.openstreetmap.org/way/1004917475">{{
+                    words('老图书馆的地图轮廓', 'Mapped library footprint')
+                  }}</a>
+                </li>
                 <li>
                   <a
                     href="https://k.sina.cn/article_7054766337_p1a47f310100100wp87.html?from=edu"
