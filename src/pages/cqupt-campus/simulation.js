@@ -329,16 +329,19 @@ export function makeTraffic({
     const pair = boundary && pairs.length ? pairs[i % pairs.length] : null
 
     if (pair) {
-      const cycle = throughService(...pair, 3.8, 3)
+      const cycle = throughService(...pair, 3.8, 0)
 
-      add('cycle', pair[0], (t) => {
+      const cyclist = add('cycle', pair[0], (t) => {
         const p = cycle(t + i * 8)
 
         return {
           ...p,
-          activity: p.hidden ? 'offCampus' : p.waiting ? 'resting' : 'cycling',
+          activity: p.hidden ? 'offCampus' : 'cycling',
         }
       })
+
+      cyclist.cruise = 3.8
+      cyclist.entryClock = -i * 8
     } else {
       const circuit = roadCircuit(path)
 

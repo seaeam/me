@@ -65,6 +65,40 @@ it('同一座图书馆的模拟借阅会依次经过入场、阅读与离场', a
   expect(venueActivity(library, 32, 3).open).toBe(false)
 })
 
+it('通勤自行车经过沿途站点，驶出校界后才结束行程', () => {
+  const roads = Array.from({ length: 6 }, (_, i) => ({
+    use: 'service',
+    points: [
+      [0, i * 10],
+      [100, i * 10],
+    ],
+  }))
+
+  const actors = makeTraffic({
+    roads,
+    buildings: [],
+    fields: [],
+    boundary: [
+      [0, -5],
+      [100, -5],
+      [100, 60],
+      [0, 60],
+      [0, -5],
+    ],
+  })
+
+  const cycle = actors.find((a) => a.kind === 'cycle')
+  const poses = Array.from({ length: 120 }, (_, i) => cycle.pose(i))
+
+  expect(poses.some((p) => p.hidden)).toBe(true)
+  expect(poses.some((p) => p.inbound && !p.hidden)).toBe(true)
+  for (const p of poses.filter((p) => !p.hidden)) {
+    expect(p.nextStopNumber).toBeNull()
+    expect(p.speed).toBeGreaterThan(0)
+    expect(p.activity).toBe('cycling')
+  }
+})
+
 it('暂停快进时宿舍亮窗跨午夜仍属同一晚，次日晚间换班', () => {
   const day = campusDay(true)
 
@@ -799,6 +833,62 @@ it('转弯后的会车预约按本车道里程落在交叉路口', async () => {
   }
 })
 
+it('同一路口的两条对向直行车道可以同时通行，横向车辆等两车通过再进入', async () => {
+  const { trafficController, bodiesMeet } =
+    await import('../traffic-controller')
+
+  const journey = (id, kind, speed, distance, at) => {
+    const path = {
+      length: 120,
+      junctions: [{ key: 'crossing', distance: 55 }],
+      at,
+    }
+
+    return {
+      id,
+      kind,
+      path,
+      pose(t) {
+        const s = distance + speed * t
+
+        return { ...at(s), distance: s, speed, activity: 'driving' }
+      },
+    }
+  }
+
+  const actors = [
+    journey('east', 'shuttle', 4, 41, (s) => ({ x: s - 55, y: 1.45, h: 0 })),
+    journey('west', 'van', 2.5, 40, (s) => ({
+      x: 55 - s,
+      y: -1.45,
+      h: Math.PI,
+    })),
+    journey('north', 'car', 4, 29, (s) => ({
+      x: 0,
+      y: s - 55,
+      h: Math.PI / 2,
+    })),
+  ]
+
+  const sim = trafficController(actors)
+  let waited = false
+
+  for (let i = 1; i <= 150; i++) {
+    const [east, west, north] = sim.at(i / 10, 10)
+
+    expect(east.waitingFor).toBeUndefined()
+    expect(west.waitingFor).toBeUndefined()
+    if (north.waitingFor) waited = true
+
+    expect(bodiesMeet(north, [2.2, 1.02], east, [5.75, 1.38])).toBe(false)
+    expect(bodiesMeet(north, [2.2, 1.02], west, [2.65, 1.12])).toBe(false)
+    if (north.y >= 0) expect(west.x).toBeLessThan(-3)
+    if (i === 150) expect(north.y).toBeGreaterThan(0)
+  }
+
+  expect(waited).toBe(true)
+})
+
 it('只用已通行的人行道路段测量边线，端点也能正常起步', async () => {
   const { studentWalk } = await import('../visits')
 
@@ -900,6 +990,38 @@ it('同速同向且留有安全距离时，后车不为前车已经腾出的路�
 
   for (let t = 0.2; t <= 5; t += 0.2) expect(sim.at(t)[0].speed).toBe(4)
 })
+
+it('校园末班车在当日运行结束后驶离，凌晨三点路上行人多于车辆', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { makeCampus } = await import('../model')
+  const { trafficController } = await import('../traffic-controller')
+
+  const geo = (name) =>
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/' + name + '.geojson', 'utf8'),
+    )
+
+  const campus = makeCampus(
+    geo('campus'),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    geo('atlas'),
+  )
+
+  const actors = makeTraffic(campus)
+  const sim = trafficController(actors)
+  let poses
+
+  for (let i = 0; i <= 1700; i++) poses = sim.at(i * 0.15)
+
+  const outdoors = actors.filter((_, i) => !poses[i].hidden && !poses[i].indoor)
+
+  expect(outdoors.filter((a) => a.kind === 'shuttle')).toHaveLength(0)
+  expect(outdoors.filter((a) => a.kind === 'cycle')).toHaveLength(0)
+  expect(outdoors.filter((a) => a.kind === 'student').length).toBeGreaterThan(
+    outdoors.filter((a) => ['car', 'shuttle', 'cycle', 'van'].includes(a.kind))
+      .length,
+  )
+}, 15000)
 
 it('完整跑过黄昏和夜晚，长路上的学生随后确实抵达目的地', async () => {
   const { trafficController } = await import('../traffic-controller')

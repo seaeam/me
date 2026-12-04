@@ -139,7 +139,9 @@ export function throughService(outbound, inbound, speed, dwell) {
   }
 
   for (const [direction, road] of [outbound, inbound].entries()) {
-    const stops = serviceStops(road)
+    const stops = dwell
+      ? serviceStops(road)
+      : [{ along: 0 }, { along: road.length }]
 
     for (let i = 1; i < stops.length; i++) {
       const start = stops[i - 1].along,

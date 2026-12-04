@@ -42,10 +42,17 @@ export function admits(actor, hour) {
 
 export function canDepart(actor, hour, distance = 0) {
   if (!admits(actor, hour)) return false
-  if (!actor.service || actor.kind !== 'car' || actor.service.rank < 0.003)
+  if (
+    !actor.service ||
+    !actor.cruise ||
+    (actor.kind === 'car' && actor.service.rank < 0.003)
+  )
     return true
 
+  const lastArrival = actor.kind === 'cycle' ? 23 : 21.75
+
   return (
-    hour + (1.6 * (actor.path.length - distance)) / (actor.cruise * 15) < 21.75
+    hour + (1.6 * (actor.path.length - distance)) / (actor.cruise * 15) <
+    lastArrival
   )
 }

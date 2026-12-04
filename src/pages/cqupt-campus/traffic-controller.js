@@ -1,6 +1,7 @@
 import { admits, canDepart } from './attendance'
 import { walkingSpace } from './walking-space'
 import { sportSessions } from './sport-session'
+import { approachDistance, sweptLane } from './junction-clearance'
 import { acceptsVisits, teachingActivity, venueKind } from './venues'
 
 // Reserve the actual oriented body at each step, including the tail of a bus.
@@ -236,6 +237,21 @@ export function trafficController(actors) {
 
   const junctions = new Map()
   const gateMeter = new Map()
+  const laneBoxes = new WeakMap()
+
+  function crossingBox(gate, path, size) {
+    if (!laneBoxes.has(path)) laneBoxes.set(path, new Map())
+
+    const lane = laneBoxes.get(path)
+
+    if (!lane.has(gate)) lane.set(gate, new Map())
+
+    const sizes = lane.get(gate)
+
+    if (!sizes.has(size)) sizes.set(size, sweptLane(path, gate.distance, size))
+
+    return sizes.get(size)
+  }
 
   function junctionBlocker(t, next) {
     const path = next.road ?? t.actor.path
@@ -248,21 +264,32 @@ export function trafficController(actors) {
     for (const gate of gates) {
       const gap = gate.distance - (next.roadAlong ?? next.distance)
 
-      if (gap > 15 || gap < -6) continue
+      if (gap > approachDistance(t.size[0]) || gap < -6) continue
 
-      const owner = junctions.get(gate.key)
+      if (!junctions.has(gate.key)) junctions.set(gate.key, new Map())
 
-      if (owner && owner.t !== t && !owner.t.pose.hidden) {
-        const toCentre =
-          owner.distance - (owner.t.pose.roadAlong ?? owner.t.pose.distance)
+      const owners = junctions.get(gate.key)
+      const box = crossingBox(gate, path, t.size)
+
+      for (const [other, held] of owners) {
+        if (other === t) continue
+
+        const p = other.pose
+        const toCentre = held.distance - (p.roadAlong ?? p.distance)
 
         if (
-          toCentre >= -7 &&
-          toCentre <= 16 &&
-          !(toCentre > 6 && owner.t.pose.waitingFor)
-        )
-          return owner.t
+          p.hidden ||
+          (p.road ?? other.actor.path) !== held.path ||
+          toCentre < -7 ||
+          toCentre > approachDistance(other.size[0]) + 1 ||
+          (toCentre > 6 && p.waitingFor)
+        ) {
+          owners.delete(other)
+          continue
+        }
+        if (bodiesMeet(box, box.size, held.box, held.box.size)) return other
       }
+
       if (gap > 4) {
         const exit = path.at(gate.distance + 8)
 
@@ -277,12 +304,12 @@ export function trafficController(actors) {
         if (stopped) return stopped
       }
 
-      approaching.push(gate)
+      approaching.push({ owners, box, distance: gate.distance })
     }
 
     // Acquire adjacent junctions together, once their exits are clear.
-    for (const g of approaching)
-      junctions.set(g.key, { t, distance: g.distance })
+    for (const { owners, box, distance } of approaching)
+      owners.set(t, { box, distance, path })
 
     return null
   }
@@ -499,8 +526,12 @@ export function trafficController(actors) {
         for (const t of road) {
           if (
             !admits(t.actor, startHour) ||
-            (t.actor.kind === 'car' &&
-              !canDepart(t.actor, startHour, t.pose.distance))
+            (t.actor.cruise &&
+              !canDepart(
+                t.actor,
+                startHour,
+                t.pose.roadAlong ?? t.pose.distance,
+              ))
           )
             standDown(t, true)
         }
@@ -550,7 +581,7 @@ export function trafficController(actors) {
               standDown(t)
               continue
             } else if (
-              t.actor.kind === 'car' &&
+              t.actor.cruise &&
               t.pose.hidden &&
               !admission(t, clock)
             ) {
