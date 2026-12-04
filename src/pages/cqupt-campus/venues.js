@@ -110,13 +110,15 @@ export function venueActivity(place, seconds, civil, floor) {
 
   const action = !open
     ? 'closed'
-    : place.sportsFloors
-      ? 'training'
-      : phase < 0.18
-        ? 'enter'
-        : phase > 0.8
-          ? 'leave'
-          : kind
+    : floor === 1 && place.groundFloorUse === 'shop'
+      ? 'shopOpen'
+      : place.sportsFloors
+        ? 'training'
+        : phase < 0.18
+          ? 'enter'
+          : phase > 0.8
+            ? 'leave'
+            : kind
 
   return { open, action, phase, completed }
 }

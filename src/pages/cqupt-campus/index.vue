@@ -177,6 +177,11 @@ const heightNote = computed(() => {
       '校方报道列有 626 寝室。模型据室号推定至少六层，层高为估算。',
       'The university reports a room numbered 626. The model infers at least six storeys from that number. Storey height is estimated.',
     )
+  if (p.levelsSource === 'dining-licence')
+    return words(
+      '餐饮许可记载莘莘美食城位于兴业苑食堂三楼。模型绘出三层，层高为估算。',
+      'The food service licence places Shenshen Food Court on the third floor of Xingye Dining Hall. The model shows three storeys with estimated heights.',
+    )
   if (p.levelsSource === 'published-minimum')
     return words(
       '公开资料可确认至少六层。模型按六层绘制，层高为估算。',
@@ -416,6 +421,12 @@ const card = computed(() => {
     rows.push([
       words('餐饮', 'Dining'),
       words('千喜鹤美食城', 'Qianxihe Food Court'),
+    ])
+
+  if (p.name === '莘莘美食城')
+    rows.push([
+      words('所在楼宇', 'Building'),
+      words('兴业苑食堂（三楼餐饮）', 'Xingye Dining Hall (food court on 3F)'),
     ])
 
   const shop = campusShops[p.name]
@@ -996,7 +1007,25 @@ onBeforeUnmount(() => {
                     'The student guide lists drinking-water dispensers and self-service washers and dryers in student housing. Their number and ground-floor placement are illustrative.',
                   )
                 }}</template>
-                <template v-if="active?.name === '滨湖餐厅'">{{
+                <template v-if="active?.name === '莘莘美食城'"
+                  >{{
+                    words(
+                      '入学指南记载新世纪超市位于兴业苑食堂一楼。店面位置、面积和货架排列为示意，营业时段按模型中的楼宇作息模拟。',
+                      'The student guide places New Century Supermarket on the ground floor of Xingye Dining Hall. Its footprint, position and shelving are illustrative. Opening hours follow the simulated building schedule.',
+                    )
+                  }}
+                  <a
+                    href="https://scjgj.cq.gov.cn/zz/naq/zwgk/fdzdgknr_146781/xzxk_146787/xzspjg/202509/t20250904_14968259.html"
+                    >{{
+                      words(
+                        '兴业苑食堂三楼餐饮许可',
+                        'Third-floor food service licence',
+                      )
+                    }}</a
+                  >
+                  ·
+                </template>
+                <template v-else-if="active?.name === '滨湖餐厅'">{{
                   words(
                     '便利店在模型中绘于底层，所在楼层及货架排列为示意。',
                     'The shop is shown on the ground floor. Its floor and shelving layout are illustrative.',

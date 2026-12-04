@@ -21,6 +21,20 @@ export function shopFittings(w, d) {
   p.box(-x - 1.51, -y - 0.85, 0, 1.28, 0.62, 0.88)
   p.box(-x - 0.99, -y - 0.7, 0.88, 0.32, 0.2, 0.24, 'k')
 
+  // In a larger supermarket, two gondolas flank the main aisle.
+  if (w >= 8) {
+    for (const dx of [-w / 4, w / 4]) {
+      for (const shelf of [0.15, 0.68, 1.21]) {
+        p.box(dx - 0.35, -d / 4, shelf, 0.7, d / 2, 0.07)
+        for (let dy = -d / 4 + 0.16; dy < d / 4 - 0.3; dy += 0.46)
+          for (const side of [-0.28, 0.02])
+            p.box(dx + side, dy, shelf + 0.07, 0.24, 0.31, 0.29, 'g')
+      }
+
+      p.box(dx - 0.04, -d / 4, 0, 0.08, d / 2, 1.38)
+    }
+  }
+
   // Three low walls and a glazed storefront face the public aisle.
   p.box(x, y, 0, w, 0.1, 1.2)
   for (const dx of [x, -x - 0.1]) p.box(dx, y, 0, 0.1, d, 1.2)

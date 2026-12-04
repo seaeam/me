@@ -145,6 +145,8 @@ const actors = {
 }
 
 const activityNames = {
+  shopOpen: ['营业中', 'Open for shopping'],
+  lobbyWait: ['门厅等候', 'Waiting in the lobby'],
   ascending: ['上楼', 'Going upstairs'],
   descending: ['下楼', 'Going downstairs'],
   dribbling: ['运球', 'Dribbling'],

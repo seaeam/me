@@ -356,11 +356,13 @@ export function roomInterior(
   for (const type of facility === 'shop' ? ['shop', ...services] : services) {
     const shop = type === 'shop'
 
+    const shopWidth = kind === 'shop' ? 8.4 : 4.8
+
     const bay = shop
       ? {
-          w: 4.8,
-          d: 4.8,
-          parts: [['convenience-store', shopFittings(4.8, 4.8)]],
+          w: shopWidth,
+          d: shopWidth,
+          parts: [['convenience-store', shopFittings(shopWidth, shopWidth)]],
         }
       : serviceBay(type)
 
@@ -524,7 +526,7 @@ export function roomInterior(
   }
 
   if (sports) furnishSportsHall(kind, bnd, fits, add)
-  else {
+  else if (kind !== 'shop') {
     const templates = (sizes ?? [4]).map((size) =>
       room(kind, w, d, size, loftDesks),
     )
@@ -536,7 +538,7 @@ export function roomInterior(
   if (kind === 'class')
     furnishRows([room(kind, 7.7, 6.35)], 7.7, 6.35, 1.65, 1.6)
   // Narrow wings can still accommodate a bench even when a full room cannot fit.
-  if (!seats.length) {
+  if (!seats.length && kind !== 'shop') {
     const small = room('foyer', 3, 2)
 
     for (let y = bnd.minY + 1.2; y < bnd.maxY - 1; y += 2.4)

@@ -436,7 +436,10 @@ function furnish(b, entranceLevel = true) {
       }
     }
 
-  const [firstFloor, upperFloor] = place.sportsFloors ?? [kind, kind]
+  const [firstFloor, upperFloor] = place.sportsFloors ?? [
+    place.groundFloorUse ?? kind,
+    kind,
+  ]
 
   const typical = roomInterior(
     b,

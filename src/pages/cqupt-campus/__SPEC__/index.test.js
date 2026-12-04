@@ -152,6 +152,14 @@ it.each([
     'kiosk',
   ],
   ['zh', '大学城食堂', '查看超市', '晶星超市（二、三楼之间）', 'shop'],
+  ['zh', '莘莘美食城', '查看超市', '新世纪超市（一楼）', 'shop'],
+  [
+    'en',
+    'Shenshen Food Court',
+    'View shop',
+    'New Century Supermarket (1F)',
+    'shop',
+  ],
   [
     'en',
     'University Town Dining Hall',
@@ -214,6 +222,16 @@ it.each([
       )
       await page.get('button[data-action="' + action + '"]').trigger('click')
       expect(inspect).toHaveBeenCalledWith(target)
+      if (landmark === '莘莘美食城' || landmark === 'Shenshen Food Court') {
+        expect(page.get('#cardRows').text()).toContain(
+          lang === 'zh' ? '兴业苑食堂' : 'Xingye Dining Hall',
+        )
+        expect(page.get('.sources').text()).toContain(
+          lang === 'zh' ? '三楼' : 'third floor',
+        )
+        expect(page.find('a[href*="14968259.html"]').exists()).toBe(true)
+      }
+
       expect(
         page
           .find(

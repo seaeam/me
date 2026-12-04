@@ -35,6 +35,7 @@ const { makeBuilding, openSection } = await import('../architecture')
 
 it.each([
   ['明理苑8舍', 1],
+  ['莘莘美食城', 1],
   ['大学城食堂', 2.5],
   ['滨湖餐厅', 1],
 ])('%s 的商店位于第 %s 层，货架前的通道与楼面等高', (name, level) => {
@@ -94,6 +95,12 @@ it.each([
     expect(Math.hypot(x - visit.door[0], y - visit.door[1])).toBeLessThan(12)
     expect(floors[0].getObjectByName('bunks')).toBeDefined()
   }
+  if (name === '莘莘美食城') {
+    expect(place.levels).toBe(3)
+    expect(place.use).toBe('canteen')
+    expect(floors[0].getObjectByName('dining-tables')).toBeUndefined()
+    expect(floors[2].getObjectByName('dining-tables')).toBeDefined()
+  }
   if (name === '大学城食堂') {
     const landing = [stairs.x + stairs.length, stairs.y + stairs.width / 2]
 
@@ -102,4 +109,28 @@ it.each([
     expect(floors[2].getObjectByName('gallery-rail')).toBeDefined()
     expect(floors.every((f) => f.getObjectByName('dining-tables'))).toBe(true)
   }
+})
+
+it('兴业苑食堂的首层显示商店营业，坐在门厅的访客等候，三楼仍显示用餐', async () => {
+  const { venueActivity } = await import('../venues')
+  const { visitPose } = await import('../visits')
+  const { selectionStatus } = await import('../simulation')
+  const place = model.buildings.find((b) => b.name === '莘莘美食城')
+  const visit = traffic.find((a) => a.visit?.place === place).visit
+  const action = venueActivity(place, 12, 12, 1).action
+
+  expect(selectionStatus(place, action, 'zh')).toBe('营业中')
+  expect(selectionStatus(place, action, 'en')).toBe('Open for shopping')
+  expect(venueActivity(place, 12, 12, 3).action).toBe('lunch')
+  expect(venueActivity(place, 12, 23, 1).action).toBe('closed')
+
+  const visitor = visitPose(
+    { distance: visit.path.length, waiting: true },
+    visit,
+  )
+
+  expect(visitor.seated).toBe(true)
+  expect(selectionStatus({ kind: 'student' }, visitor.activity, 'zh')).toBe(
+    '门厅等候',
+  )
 })

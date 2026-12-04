@@ -43,6 +43,10 @@ const names = {
 }
 
 export const campusShops = {
+  莘莘美食城: {
+    label: ['新世纪超市（一楼）', 'New Century Supermarket (1F)'],
+    level: 1,
+  },
   明理苑8舍: {
     label: ['学惠GO超市（一楼）', 'Xuehui GO Market (1F)'],
     level: 1,

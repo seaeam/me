@@ -156,7 +156,9 @@ export function visitPose(p, visit) {
   const seated = indoors && p.waiting
 
   const activity = seated
-    ? venueKind(visit.place)
+    ? visit.place.groundFloorUse === 'shop'
+      ? 'lobbyWait'
+      : venueKind(visit.place)
     : indoors
       ? p.returning
         ? 'leave'
