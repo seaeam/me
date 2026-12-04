@@ -180,6 +180,20 @@ summary {
   }
 }
 @media (max-width: 600px) {
+  /* The bottom card occupies up to 55% of the stage. Wrap the controls
+     into the next column before they reach the card's scrolling content. */
+  .stage:has(.card:not([hidden])) .tools {
+    display: flex;
+    flex-flow: column wrap;
+    align-content: space-between;
+    right: 10px;
+    max-height: calc(45% - 10px);
+    pointer-events: none;
+  }
+  .stage:has(.card:not([hidden])) .tools button {
+    flex: none;
+    pointer-events: auto;
+  }
   footer.cap {
     grid-template-columns: minmax(0, 1fr);
   }
