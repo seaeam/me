@@ -142,7 +142,12 @@ const heightNote = computed(() => {
   const p = active.value
 
   if (!p) return ''
-  if (p.kind === 'monument')
+  if (p.id === 'chongwen-gate')
+    return words(
+      '崇文门是老校门。横廊、双高柱和临街校名参照 2020 年照片绘制。位置依据拍摄方向及崇文门站估算，柱距和檐高为示意。',
+      'Chongwen Gate is the old campus entrance. Its canopy, twin piers and street-facing university name follow a 2020 photograph. The camera bearing and the shuttle stop locate the gate approximately. Pier spacing and canopy height are estimates.',
+    )
+  if (p.id === 'tengfei-gate')
     return words(
       '双弧梁、斜柱和三角校徽参考腾飞门的实景照片。位置参照公开地图和照片估算，跨度与高度为示意。',
       'The twin curved beams, inclined pier and triangular crest follow the Tengfei Gate photograph. Placement is estimated from the photograph and public map. The span and height are illustrative.',
@@ -1180,7 +1185,25 @@ onBeforeUnmount(() => {
                   >{{ words('重邮课堂现场报道', 'Campus classroom report') }}</a
                 >
               </p>
-              <p v-if="active?.kind === 'monument'">
+              <p v-if="active?.id === 'chongwen-gate'">
+                <a
+                  href="https://commons.wikimedia.org/wiki/File:Chongwen_Gate_Chongqing_University_of_Posts_and_Telecommunications.jpg"
+                  >{{
+                    words(
+                      '崇文门实景照片 · Junyi Lou 摄',
+                      'Chongwen Gate photograph by Junyi Lou',
+                    )
+                  }}</a
+                >
+                ·
+                <a href="https://cykkgs.cqupt.edu.cn/article/68">{{
+                  words(
+                    '校方公布的崇文路门址',
+                    'University notice identifying the gate on Chongwen Road',
+                  )
+                }}</a>
+              </p>
+              <p v-if="active?.id === 'tengfei-gate'">
                 <a
                   href="https://commons.wikimedia.org/wiki/File:Tengfei_Gate_Chongqing_University_of_Posts_and_Telecommunications.jpg"
                   >{{

@@ -41,6 +41,7 @@ import {
   swimmingPools,
 } from './campus-scenery'
 import { tengfeiGate } from './tengfei-gate'
+import { chongwenGate } from './chongwen-gate'
 import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
@@ -217,8 +218,11 @@ export function createWorld(canvas, model, cover, actors, projection) {
   const windows = places.map(facadeLights)
   let lightingTick = -1
 
-  for (const place of model.monuments)
-    places.push(tengfeiGate(place, model.elevation, project))
+  for (const place of model.monuments) {
+    const gate = place.id === 'chongwen-gate' ? chongwenGate : tengfeiGate
+
+    places.push(gate(place, model.elevation, project))
+  }
 
   for (const place of model.fields) {
     if (place.basins) {

@@ -1,5 +1,6 @@
 const names = {
   宿舍: 'Residence hall',
+  崇文门: 'Chongwen Gate',
   腾飞门: 'Tengfei Gate',
   数字图书馆: 'Digital Library',
   老图书馆: 'Old Library',
@@ -80,6 +81,7 @@ export const landmarkKeys = {
   中心食堂: 'C',
   经济管理学院: 'J',
   腾飞门: 'G',
+  崇文门: 'B',
   第三教学楼: 'T',
   第四教学楼: 'H',
   第五教学楼: 'W',

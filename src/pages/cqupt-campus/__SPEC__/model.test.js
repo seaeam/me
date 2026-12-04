@@ -483,3 +483,21 @@ it('风华运动场按校方场馆名称进入地标导航，保留独立英文�
   expect(placeName(field, 'en')).toBe('Fenghua Stadium')
   expect(labels).toContain(field.name)
 })
+
+it('崇文门位于同名站附近，与腾飞门分别定位并显示各自的中英文名', async () => {
+  const { placeName, landmarkKeys } = await import('../landmarks')
+  const campus = loadCampus()
+  const gate = campus.monuments.find((p) => p.name === '崇文门')
+  const first = campus.monuments.find((p) => p.name === '腾飞门')
+
+  expect(gate).toBeDefined()
+  expect(placeName(gate, 'en')).toBe('Chongwen Gate')
+  expect(landmarkKeys[gate.name]).toMatch(/^[A-Z]$/)
+  expect(landmarkKeys[gate.name]).not.toBe(landmarkKeys[first.name])
+
+  const stop = campus.shuttleLines.flat().find((s) => s.name === gate.name)
+
+  expect(
+    Math.hypot(...gate.center.map((n, i) => n - stop.center[i])),
+  ).toBeLessThan(35)
+})

@@ -1,7 +1,7 @@
-import { Box3, Group } from 'three'
+import { Group } from 'three'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
-import { bounds } from './model'
+import { gateLandmark } from './gate-landmark'
 
 // Cross sections follow the photographed cantilever, from the raised tips
 // down to the plinth. All dimensions are illustrative metres.
@@ -225,20 +225,5 @@ export function tengfeiGate(place, ground, project) {
   )
   group.position.set(cx, base, cy)
 
-  const { min, max } = new Box3().setFromObject(group)
-
-  const points = [min.x, max.x].flatMap((x) =>
-    [min.z, max.z].flatMap((y) =>
-      [min.y, max.y].map((h) => project([x, y], h)),
-    ),
-  )
-
-  return {
-    place,
-    group,
-    base,
-    top: max.y,
-    box: bounds(points),
-    anchor: project(place.center, max.y),
-  }
+  return gateLandmark(place, group, base, project)
 }

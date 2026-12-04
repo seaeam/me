@@ -2196,3 +2196,67 @@ it('球门立在两端球门线上，净宽 7.32 米、净高 2.44 米，球网�
     expect(side * ((net.max.x + net.min.x) / 2 - x)).toBeGreaterThan(0.5)
   }
 })
+
+it('崇文门中央可以步行穿过雨棚，两座高柱高出横廊，临街面保留校名', async () => {
+  const { Box3, Raycaster, Vector3 } = await import('three')
+  const { chongwenGate } = await import('../chongwen-gate')
+  const labels = []
+
+  configureModels(labels)
+  try {
+    const place = { name: '崇文门', center: [50, 12] }
+    const ground = (x, y) => 15 + 0.06 * (x - 50) - 0.02 * (y - 12)
+    const gate = chongwenGate(place, ground, ([x, y], h) => [x, y - h])
+
+    gate.group.updateMatrixWorld(true)
+
+    const surfaces = []
+
+    gate.group.traverse((node) => {
+      if (node.isMesh && !node.isLineSegments2) surfaces.push(node)
+    })
+
+    function hit(a, b) {
+      const from = gate.group.localToWorld(new Vector3(...a))
+      const to = gate.group.localToWorld(new Vector3(...b))
+      const direction = to.clone().sub(from)
+
+      return new Raycaster(
+        from,
+        direction.clone().normalize(),
+        0,
+        direction.length(),
+      ).intersectObjects(surfaces)
+    }
+
+    expect(hit([0, 1.7, 7], [0, 1.7, -7])).toHaveLength(0)
+
+    const lintel = hit([0, 15, 1], [0, 0, 1])[0]
+
+    expect(lintel.point.y - gate.base).toBeGreaterThan(4)
+
+    const towers = gate.group.getObjectByName('tiled-piers')
+
+    expect(towers.children).toHaveLength(2)
+    for (const pier of towers.children) {
+      const box = new Box3().setFromObject(pier)
+
+      expect(box.max.y - lintel.point.y).toBeGreaterThan(2)
+
+      const centre = box.getCenter(new Vector3())
+
+      expect(box.min.y).toBeLessThanOrEqual(ground(centre.x, centre.z))
+    }
+
+    for (const x of [-6.55, 7.6]) {
+      const wing = hit([x, 1.8, 7], [x, 1.8, -7])[0]
+
+      expect(wing?.object.userData.fill).toBe('glass')
+    }
+
+    expect(labels).toContain('重庆邮电大学')
+    expect(gate.box.maxX).toBeGreaterThan(gate.box.minX)
+  } finally {
+    configureModels()
+  }
+})
