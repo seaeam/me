@@ -22,6 +22,48 @@ const road = { length: 40, at: (x) => ({ x, y: 0, h: 0 }) }
 const slope = (x) => x * 0.2
 
 it.each([
+  ['student', 0],
+  ['rider', 0],
+  ['runner', 0],
+  ['player', 0],
+  ['cycle', 0.9],
+  ['car', 2.1],
+  ['van', 2.6],
+  ['shuttle', 5.7],
+])('%s 减速至停稳时每帧对齐实际位置，重新起步时立即接上', (kind, nose) => {
+  const route = selectedRoute(road, () => 0, kind)
+
+  function move(x, speed, time) {
+    route.update(
+      {
+        ...road.at(x),
+        route: road,
+        distance: x,
+        activity: 'yielding',
+        speed,
+        terminal: true,
+        walkingHome: kind === 'player',
+      },
+      time,
+    )
+    expect(route.line.geometry.attributes.instanceStart.getX(0)).toBeCloseTo(
+      x + nose,
+    )
+  }
+
+  move(10, 1, 0)
+  move(10.04, 0, 0.05)
+  move(10.06, 0, 0.07)
+
+  const stopped = route.line.geometry
+
+  move(10.06, 0, 1)
+  expect(route.line.geometry).toBe(stopped)
+  move(10.08, 0.2, 1.02)
+  route.dispose()
+})
+
+it.each([
   ['car', 2.1],
   ['cycle', 0.9],
   ['shuttle', 5.7],

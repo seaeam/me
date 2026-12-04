@@ -109,6 +109,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
 
   let lastTime = -Infinity,
     lastPaused,
+    lastRest,
     returning,
     lastStop,
     lastActivity,
@@ -139,6 +140,13 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
       const end = pose.returning ? 0 : path.length
       const along = pose.roadAlong ?? start
 
+      // The final physics sample can report zero speed while the display is
+      // still interpolating its last few centimetres to the stopping point.
+      const rest =
+        pose.speed === 0
+          ? [front?.x ?? pose.x, front?.z ?? pose.y, along].join('|')
+          : null
+
       const remaining =
         pose.returning && !pose.road ? along : road.length - along
 
@@ -166,11 +174,13 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
         returning === pose.returning &&
         lastActivity === pose.activity &&
         lastStop === pose.nextStopAlong &&
-        time - lastTime < 0.25
+        lastRest === rest &&
+        (rest !== null || time - lastTime < 0.25)
       )
         return stop
 
       lastPaused = paused
+      lastRest = rest
       lastStop = pose.nextStopAlong
       lastActivity = pose.activity
       lastTime = time
