@@ -504,6 +504,14 @@ it.each([
       )
       item.pose = { ...item.pose, activity: 'yielding', speed: 0 }
       frame((t += 100))
+      expect(onState.mock.lastCall[0].direction).toBe(
+        {
+          向东: 'eastbound',
+          向南: 'southbound',
+          向北: 'northbound',
+          向西: 'westbound',
+        }[heading],
+      )
       expect(onState.mock.lastCall[0].status).toBe('让行')
       expect(present).toHaveBeenCalledWith(
         'tagSel',

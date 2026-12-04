@@ -2,7 +2,10 @@ import {
   selectionText,
   nextTagVisible,
 } from '../post/components/factory-yard/vendor/yard/kernel/selection'
-import { kmh } from '../post/components/factory-yard/vendor/yard/kernel/road-readout'
+import {
+  compass,
+  kmh,
+} from '../post/components/factory-yard/vendor/yard/kernel/road-readout'
 import { displayFloor } from './architecture'
 import { MOUSE, TOUCH } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -179,6 +182,10 @@ export function mountCampus(
         language(),
         p,
       ),
+      direction:
+        Number.isFinite(p?.h) && vehicles.includes(selected)
+          ? compass(p.h)
+          : null,
       speed: Number.isFinite(p?.speed) ? kmh(p.speed) : null,
       venue: p?.venue,
       destination: p?.destination,

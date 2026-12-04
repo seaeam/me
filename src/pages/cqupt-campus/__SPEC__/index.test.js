@@ -331,3 +331,71 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
     vi.doUnmock('../view')
   }
 })
+
+it.each([
+  ['zh', '车上 2 人', '车上 0 人', '方向', '向西'],
+  ['en', '2 on board', '0 on board', 'Direction', 'westbound'],
+])(
+  '%s 版底栏随选中校车更新人数，换乘骑行者后显示其实际朝向',
+  async (lang, aboard, empty, label, west) => {
+    const { readFileSync } = await import('node:fs')
+
+    window.history.replaceState({}, '', '?lang=' + lang)
+    vi.stubGlobal('matchMedia', () => new EventTarget())
+    vi.stubGlobal('fetch', async (url) => ({
+      ok: true,
+      json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+    }))
+
+    let selection
+
+    vi.doMock('../view', () => ({
+      mountCampus(canvas, land, model, cover, events) {
+        selection = events
+
+        return { dispose() {} }
+      },
+    }))
+
+    const page = mount(Campus, { attachTo: document.body })
+
+    try {
+      await vi.waitFor(() => expect(selection).toBeDefined())
+      selection.onSelect({
+        kind: 'shuttle',
+        mobile: true,
+        name: '校车 1',
+        english: 'Shuttle 1',
+      })
+
+      const pose = {
+        clock: '12:00',
+        weekday: 0,
+        paused: true,
+        status: lang === 'zh' ? '让行' : 'Giving way',
+        direction: 'westbound',
+      }
+
+      selection.onState({ ...pose, riders: 2 })
+      await flushPromises()
+      expect(page.get('.readout').text()).toContain(aboard)
+      selection.onState({ ...pose, riders: 0 })
+      await flushPromises()
+      expect(page.get('.readout').text()).toContain(empty)
+      selection.onSelect({
+        kind: 'cycle',
+        mobile: true,
+        name: '骑行者 1',
+        english: 'Cyclist 1',
+      })
+      selection.onState(pose)
+      await flushPromises()
+      expect(page.get('.readout').text()).not.toContain(empty)
+      expect(page.get('#cardRows').text()).toContain(label + west)
+    } finally {
+      page.unmount()
+      vi.doUnmock('../view')
+      window.history.replaceState({}, '', '/')
+    }
+  },
+)

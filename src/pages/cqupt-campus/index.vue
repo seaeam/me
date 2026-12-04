@@ -312,6 +312,8 @@ const card = computed(() => {
   const rows = []
 
   if (p.mobile) {
+    if (v.direction)
+      rows.push([words('方向', 'Direction'), control(v.direction)])
     if (v.speed) rows.push([words('速度', 'Speed'), control(v.speed)])
     if (v.visitorFloor)
       rows.push([words('所在楼层', 'Floor'), floorLabel(v.visitorFloor)])
@@ -495,6 +497,19 @@ const card = computed(() => {
     actions: actions.value.map(([label]) => label),
     canFollow: !!p.mobile,
   }
+})
+
+const readout = computed(() => {
+  const p = active.value
+
+  if (!p) return words('未选中物件', 'nothing selected')
+
+  const parts = [placeName(p, lang.value), card.value.status]
+
+  if (p.kind === 'shuttle' && state.value.riders != null)
+    parts.push(control(state.value.riders + ' on board'))
+
+  return parts.filter(Boolean).join(' · ')
 })
 
 watch(
@@ -1549,13 +1564,7 @@ onBeforeUnmount(() => {
         </div>
         <span class="hi readout"
           >{{ state.paused ? words('已暂停 · ', 'paused · ') : ''
-          }}{{
-            active
-              ? [placeName(active, lang), card.status]
-                  .filter(Boolean)
-                  .join(' · ')
-              : words('未选中物件', 'nothing selected')
-          }}</span
+          }}{{ readout }}</span
         >
       </footer>
     </figure>
