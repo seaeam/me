@@ -10,7 +10,7 @@ import {
 import { makeTraffic } from './simulation'
 import { venueKind } from './venues'
 import { makeCampus } from './model'
-import { hallRoomSizes } from './residence-room'
+import { hallRoomSizes, mingliRoomSizes } from './residence-room'
 import { yardText } from '../post/components/factory-yard/i18n'
 import { configure } from '../post/components/factory-yard/platform'
 import {
@@ -99,6 +99,16 @@ const heightNote = computed(() => {
     return words(
       '场地轮廓取自公开地图，划线为示意。',
       'Mapped field outline with illustrative markings.',
+    )
+  if (p.storeyPhoto)
+    return words(
+      '宿管会外观照片上可辨至少六层。模型绘出六层，层高为估算。',
+      'At least six storeys can be distinguished in the residence photograph. The model shows six, with estimated storey heights.',
+    )
+  if (p.name === '明理苑2舍')
+    return words(
+      '校方报道列有 626 寝室。模型据室号推定至少六层，层高为估算。',
+      'The university reports a room numbered 626. The model infers at least six storeys from that number. Storey height is estimated.',
     )
   if (p.levelsSource === 'published-minimum')
     return words(
@@ -309,7 +319,9 @@ const card = computed(() => {
     const sizes = roomSizes.value
 
     rows.push([
-      words('房型', 'Room types'),
+      mingliRoomSizes[p.name]
+        ? words('示例房型', 'Modelled room type')
+        : words('房型', 'Room types'),
       zh.value
         ? sizes.map((n) => n + ' 人间').join('、')
         : new Intl.ListFormat('en-GB').format(sizes.map(String)) + ' beds',
@@ -852,7 +864,43 @@ onBeforeUnmount(() => {
                   }}</a
                 >
               </p>
-              <p v-if="roomSizes">
+              <p v-if="mingliRoomSizes[active?.name]">
+                {{
+                  words(
+                    '红岩网校 2019 年迎新指南记录了明理苑的六人间和独立卫浴。示例寝室按照片将两组上下铺和两组上床下桌沿墙布置。房间尺寸、卫浴位置和各层房型分布为估算。',
+                    'Redrock’s 2019 welcome guide documents six-bed rooms with private bathrooms at Mingli. Its photographs show a bunk and a loft with desks on each side. Room dimensions, bathroom location and the distribution of room types across floors are illustrative.',
+                  )
+                }}
+                <a
+                  href="https://github.com/RedrockTeam/welcome-2019-PC/blob/d890ed7a05814c9fc833a66ae1f9fbdd47815b8e/src/components/strategy/xsssCarousel/mingliyuan.vue"
+                  >{{ words('明理苑住宿指南', 'Mingli residence guide') }}</a
+                >
+                ·
+                <a
+                  href="https://github.com/RedrockTeam/welcome-2019-PC/blob/d890ed7a05814c9fc833a66ae1f9fbdd47815b8e/src/assets/img/Strategy/xueshengsushe/ml5.jpg"
+                  >{{ words('寝室实景照片', 'Room photograph') }}</a
+                >
+                <template v-if="active.storeyPhoto">
+                  ·
+                  <a
+                    :href="
+                      'https://github.com/RedrockTeam/welcome-2019-PC/blob/d890ed7a05814c9fc833a66ae1f9fbdd47815b8e/src/assets/img/Strategy/xueshengsushe/' +
+                      active.storeyPhoto
+                    "
+                    >{{ words('楼栋实景照片', 'Building photograph') }}</a
+                  >
+                </template>
+                <template v-else-if="active.name === '明理苑2舍'">
+                  ·
+                  <a
+                    href="https://news.cqupt.edu.cn/#/xwzx/article/27cebd10840111f1b876d5bf54c80b9d"
+                    >{{
+                      words('校方寝室报道', 'University residence report')
+                    }}</a
+                  >
+                </template>
+              </p>
+              <p v-else-if="roomSizes">
                 {{
                   words(
                     '各舍房型取自公开批复。每层的房间排列和家具位置为示意。',

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { makeCampus } from '../model'
 
-function loadCampus() {
+function loadCampus(atlas) {
   const source = readFileSync(
     'public/media/cqupt-campus/campus.geojson',
     'utf8',
@@ -10,7 +10,7 @@ function loadCampus() {
 
   const terrain = readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8')
 
-  return makeCampus(JSON.parse(source), terrain)
+  return makeCampus(JSON.parse(source), terrain, atlas)
 }
 
 it('保留九教的内院和地图记录的六层高度依据', () => {
@@ -318,4 +318,20 @@ it('体育学院归在风雨操场，选场馆仍显示场馆用途', async () =
   expect(placeName({ name: halls[0].department }, 'en')).toBe(
     'School of Physical Education',
   )
+})
+
+it('明理苑一、二、六舍的模型保留外观照片和校方寝室报道能支持的至少六层', () => {
+  const atlas = JSON.parse(
+    readFileSync('public/media/cqupt-campus/atlas.geojson', 'utf8'),
+  )
+
+  const campus = loadCampus(atlas)
+
+  for (const n of [1, 2, 6]) {
+    const hall = campus.buildings.find((p) => p.name === '明理苑' + n + '舍')
+
+    expect(hall.levels).toBeGreaterThanOrEqual(6)
+    expect(hall.height).toBeGreaterThanOrEqual(6 * 3)
+    expect(hall.levelsSource).toBe('published-minimum')
+  }
 })

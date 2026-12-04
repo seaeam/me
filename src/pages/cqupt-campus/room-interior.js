@@ -5,7 +5,12 @@ import { bench } from '../post/components/factory-yard/vendor/yard/world/ground'
 import { bounds, contains } from './model'
 import { besideStair } from './stairs'
 import { byDoor } from './visit-room'
-import { furnishDorm, hallRoomSizes } from './residence-room'
+import {
+  furnishDorm,
+  furnishMingliDorm,
+  hallRoomSizes,
+  mingliRoomSizes,
+} from './residence-room'
 import { serviceBay } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
 
@@ -19,7 +24,7 @@ function desk(p, x, y, z = 0) {
   p.box(x - 0.21, y + 0.58, z, 0.42, 0.08, 0.4)
 }
 
-function room(kind, w, d, capacity = 4) {
+function room(kind, w, d, capacity = 4, loftDesks = false) {
   const parts = new Map(),
     seats = [],
     berths = []
@@ -58,7 +63,9 @@ function room(kind, w, d, capacity = 4) {
     p.box(0.62, -y - th, 0, w * 0.5 - 0.62, th, h)
   }
   if (kind === 'dorm') {
-    const dorm = furnishDorm(piece, w, d, capacity)
+    const dorm = loftDesks
+      ? furnishMingliDorm(piece, w, d)
+      : furnishDorm(piece, w, d, capacity)
 
     seats.push(...dorm.seats)
     berths.push(...dorm.berths)
@@ -296,14 +303,26 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
 
   const sizes = kind === 'dorm' ? hallRoomSizes[place.name] : undefined
 
-  const w = sizes
-      ? 6.6
-      : kind === 'class'
-        ? 12.4
-        : kind === 'lunch'
-          ? 4.2
-          : 5.2,
-    d = sizes ? 6.4 : kind === 'class' ? 8.55 : kind === 'lunch' ? 3.3 : 4.8
+  const loftDesks = kind === 'dorm' && Boolean(mingliRoomSizes[place.name])
+
+  const w = loftDesks
+      ? 4.8
+      : sizes
+        ? 6.6
+        : kind === 'class'
+          ? 12.4
+          : kind === 'lunch'
+            ? 4.2
+            : 5.2,
+    d = loftDesks
+      ? 6.9
+      : sizes
+        ? 6.4
+        : kind === 'class'
+          ? 8.55
+          : kind === 'lunch'
+            ? 3.3
+            : 4.8
 
   const sports = place.sportsFloors?.includes(kind)
 
@@ -418,9 +437,13 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
 
   if (sports) furnishSportsHall(kind, bnd, fits, add)
   else {
-    const templates = (sizes ?? [4]).map((size) => room(kind, w, d, size))
+    const templates = (sizes ?? [4]).map((size) =>
+      room(kind, w, d, size, loftDesks),
+    )
 
     furnishRows(templates, w, d, w + 0.38, d + 1.6)
+    // End walls and entrance facilities can offset a whole row on a narrow wing.
+    if (loftDesks) furnishRows(templates, w, d, 0.8, 0.8)
   }
   if (kind === 'class')
     furnishRows([room(kind, 7.7, 6.35)], 7.7, 6.35, 1.65, 1.6)
