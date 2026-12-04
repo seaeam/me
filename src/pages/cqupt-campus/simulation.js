@@ -504,29 +504,42 @@ export function makeTraffic({
       else visit = planVisit(street, buildings, assigned, elevation)
 
       const walk = visit?.path ?? street
-      const profiles = entranceJourney(visit, 1.52)
+
+      const speed = 1.52,
+        dwell = 13
+
+      const profiles = entranceJourney(visit, speed)
+      const travel = profiles?.[0].duration ?? walk.length / speed
+      const legTime = travel + dwell
 
       // Visitors start on the approach, so the first arrival is visible during a short visit to the blog.
       const offset = visit
-        ? Math.max(0, (street.length - 12) / 1.52 + 13)
+        ? Math.max(0, (street.length - 12) / speed + dwell)
         : n < 2
           ? (i * 37 + n * 51) % (path.length * 1.15)
-          : i * 37 + ((n - 1.5) * 2 * (path.length / 1.52 + 13)) / (count - 1)
+          : i * 37 +
+            ((n - 1.5) * 2 * (path.length / speed + dwell)) / (count - 1)
 
       const actor = add('student', walk, (t) => {
-        const p = journey(walk, t + offset, 1.52, 13, profiles)
+        const p = journey(walk, t + offset, speed, dwell, profiles)
 
         return visit
           ? visitPose(p, visit)
           : { ...p, activity: p.waiting ? 'resting' : 'walking' }
       })
 
-      const travel = profiles?.[0].duration ?? walk.length / 1.52
-
-      actor.entryClock = 2 * (travel + 13) + 13 - offset
+      actor.entryClock = 2 * legTime + dwell - offset
       actor.clearSidewalk = clearSidewalk
       if (visit) {
         actor.visit = visit
+        actor.returnDelay = (p) => {
+          if (p.seated) return Math.max(0, dwell - p.atStop)
+          if (p.returning || p.waiting) return 0
+
+          // The return profile retraces the outward one in reverse time,
+          // including the slower stair flight and the level landing.
+          return dwell + 2 * (legTime - p.atStop)
+        }
         assigned.add(visit.place.id)
       }
     }

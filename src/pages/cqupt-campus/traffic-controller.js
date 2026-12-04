@@ -799,11 +799,7 @@ export function trafficController(actors) {
           if (t.actor.visit && !acceptsVisits(clock, t.actor.visit.place)) {
             // The displayed "yielding" pose can hide the journey's actual
             // direction. Read its clock to reverse once, even at a blocked door.
-            const p = t.actor.pose(t.clock)
-
-            if (p.seated) t.clock += Math.max(0, 13 - p.atStop)
-            else if (!p.returning && !p.waiting)
-              t.clock += 13 + (2 * (t.actor.path.length - p.distance)) / 1.52
+            t.clock += t.actor.returnDelay(t.actor.pose(t.clock))
           } else if (t.classVisit && t.pose.seated) {
             if (lesson === 'class' || lesson === 'shortBreak') {
               if (t.pose.activity !== lesson)
@@ -816,7 +812,7 @@ export function trafficController(actors) {
               lesson === 'midday' ||
               lesson === 'supper'
             )
-              t.clock += Math.max(0, 13 - t.pose.atStop)
+              t.clock += t.actor.returnDelay(t.pose)
           }
 
           const nominal = t.actor.pose(t.clock + dt)

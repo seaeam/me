@@ -169,3 +169,49 @@ it.each([
     expect(seen.size).toBe(2)
   },
 )
+
+it.each([
+  ['数字图书馆', 22, (x, y) => y * 0.09],
+  ['滨湖餐厅', 21, (x) => Math.max(0, 44 - x) * 0.3],
+])(
+  '%s 停止入场时就在脚下的踏步折返，按原来的台阶步速走回街上',
+  async (name, close, ground) => {
+    const { trafficController } = await import('../traffic-controller')
+    const { student } = visitFixture({ name }, ground)
+    const sim = trafficController([student])
+    const tick = 0.05
+
+    const turn = Array.from({ length: 1500 }, (_, i) => i * tick).find((t) => {
+      const p = student.pose(t)
+
+      return !p.returning && p.ramp > 0.25 && p.ramp < 0.4
+    })
+
+    expect(turn).toBeDefined()
+
+    const civil = (t) => close - 0.25 + (t - turn - tick / 2) / 15
+    let p
+
+    for (let i = 0; i <= Math.round(turn / tick); i++)
+      [p] = sim.at(i * tick, civil(i * tick))
+
+    expect(p.returning).toBe(false)
+
+    const onStair = p.distance
+
+    for (let i = 1; i <= Math.round(turn / tick); i++) {
+      const t = turn + i * tick
+      const [back] = sim.at(t, civil(t))
+      const outward = student.pose(turn - i * tick)
+
+      expect(back.returning).toBe(true)
+      expect(back.hidden).toBeFalsy()
+      expect(back.distance).toBeCloseTo(outward.distance, 5)
+      expect(Math.hypot(back.x - outward.x, back.y - outward.y)).toBeLessThan(
+        0.001,
+      )
+      expect(back.speed).toBeCloseTo(outward.speed, 5)
+      expect(back.distance).toBeLessThan(onStair)
+    }
+  },
+)
