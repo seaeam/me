@@ -2,6 +2,7 @@ import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import { occupies } from './clearance'
 import { contains } from './model'
 import { venueKind } from './venues'
+import { roadSide } from './road-side'
 
 // A public room in the simulation gets one invented doorway and one reserved
 // desk. The doorway, furniture and walk are derived together so they agree.
@@ -9,18 +10,7 @@ const inset = 2.8
 const run = 4
 
 export function studentWalk(path, offset, inset = 0) {
-  return {
-    length: path.length - 2 * inset,
-    at(distance) {
-      const p = path.at(inset + distance)
-
-      return {
-        ...p,
-        x: p.x - Math.sin(p.h) * offset,
-        y: p.y + Math.cos(p.h) * offset,
-      }
-    },
-  }
+  return roadSide(path, offset, inset, path.length - inset)
 }
 
 export function planVisit(street, places, assigned, elevation) {

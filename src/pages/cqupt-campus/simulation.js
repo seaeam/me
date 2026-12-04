@@ -366,8 +366,12 @@ export function makeTraffic({
     const width = roadside ? 3.35 : 2.65
     const inset = roadside ? Math.min(5, path.length * 0.1) : 0
 
+    const sidewalks = [width, -width].map((offset) =>
+      studentWalk(path, offset, inset),
+    )
+
     for (let n = 0; n < count; n++) {
-      const sidewalk = studentWalk(path, n % 2 ? -width : width, inset)
+      const sidewalk = sidewalks[n % 2]
 
       // Everyday errands use a section of the street. A class change can
       // send the next cohort out while the previous one finishes its walk.

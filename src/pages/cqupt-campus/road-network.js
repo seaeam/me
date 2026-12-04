@@ -1,5 +1,6 @@
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import { occupies } from './clearance'
+import { roadSide } from './road-side'
 
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -52,45 +53,21 @@ function outgoingLane(nodes, extend) {
   const points = nodes.map((n) => n.point)
   const centre = new Path(points, 5)
   const overrun = extend ? 10 : 0
+  const lane = roadSide(centre, 1.45, -overrun, centre.length + overrun)
   const junctions = []
-  let along = 0
 
-  for (let i = 1; i < nodes.length - 1; i++) {
-    if (nodes[i].links.size < 3) continue
+  for (const node of nodes.slice(1, -1)) {
+    if (node.links.size < 3) continue
 
-    const point = points[i]
+    const position = centre.nearest(...node.point)
 
-    let best = Infinity,
-      nearest = along
-
-    for (let d = along; d <= centre.length; d += 2) {
-      const at = centre.at(d),
-        error = Math.hypot(at.x - point[0], at.y - point[1])
-
-      if (error < best) {
-        best = error
-        nearest = d
-      } else if (best < 6 && error > best + 2) break
-    }
-
-    along = nearest
-    junctions.push({ key: point.join(','), distance: along + overrun })
+    junctions.push({
+      key: node.point.join(','),
+      distance: lane.distanceAt(position),
+    })
   }
 
-  return {
-    junctions,
-    closed: false,
-    length: centre.length + 2 * overrun,
-    at(d) {
-      const p = centre.at(d - overrun)
-
-      return {
-        ...p,
-        x: p.x - 1.45 * Math.sin(p.h),
-        y: p.y + 1.45 * Math.cos(p.h),
-      }
-    },
-  }
+  return { ...lane, junctions }
 }
 
 // Adjacent mapped ways share their surveyed vertices. Drop edges without

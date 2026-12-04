@@ -722,6 +722,101 @@ it('普通车沿相连道路穿过校园，从不同边界进出，离场后有�
   }
 })
 
+it('道路转弯内外侧，行人和过境车辆的里程等于实际走过的距离', async () => {
+  const { Path } =
+    await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+  const { studentWalk } = await import('../visits')
+  const { campusDrives } = await import('../road-network')
+
+  const road = [
+    [0, 0],
+    [55, 0],
+    [55, 60],
+  ]
+
+  const centre = new Path(road, 1.2)
+  const walks = [-3.35, 3.35].map((w) => studentWalk(centre, w))
+  const { paths } = campusDrives([{ use: 'service', points: road }], [], null)
+
+  expect(paths).toHaveLength(2)
+  for (const p of [...walks, ...paths]) {
+    let last = p.at(0)
+
+    for (let d = 0.1; d < p.length; d += 0.1) {
+      const cur = p.at(d),
+        dx = cur.x - last.x,
+        dy = cur.y - last.y
+
+      const metres = Math.hypot(dx, dy)
+
+      expect(metres).toBeLessThanOrEqual(0.10001)
+      expect(metres).toBeGreaterThan(0.092)
+      expect(dx * Math.cos(cur.h) + dy * Math.sin(cur.h)).toBeGreaterThan(0.088)
+      last = cur
+    }
+  }
+})
+
+it('转弯后的会车预约按本车道里程落在交叉路口', async () => {
+  const { campusDrives } = await import('../road-network')
+
+  const roads = [
+    {
+      use: 'service',
+      points: [
+        [0, 0],
+        [55, 0],
+        [55, 45],
+        [55, 85],
+      ],
+    },
+    {
+      use: 'service',
+      points: [
+        [55, 45],
+        [85, 45],
+      ],
+    },
+  ]
+
+  const { paths } = campusDrives(roads, [], null)
+
+  const through = paths.filter((p) => {
+    const a = p.at(0),
+      b = p.at(p.length)
+
+    return Math.abs(a.x - b.x) > 50 && Math.abs(a.y - b.y) > 80
+  })
+
+  expect(through).toHaveLength(2)
+  for (const lane of through) {
+    const gate = lane.junctions.find((g) => g.key === '55,45')
+    const p = lane.at(gate.distance)
+
+    expect(p.y).toBeCloseTo(45, 4)
+    expect(Math.abs(p.x - 55)).toBeCloseTo(1.45, 4)
+  }
+})
+
+it('只用已通行的人行道路段测量边线，端点也能正常起步', async () => {
+  const { studentWalk } = await import('../visits')
+
+  const street = {
+    length: 30,
+    at(x) {
+      if (x < 0 || x > 30) throw new RangeError('outside the mapped section')
+
+      return { x, y: 0, h: 0 }
+    },
+  }
+
+  const walk = studentWalk(street, 3.35)
+
+  expect(walk.length).toBeCloseTo(30)
+  expect(walk.at(0)).toMatchObject({ x: 0, y: 3.35 })
+})
+
 it('机动车在预见横穿时先停，行人不用在车道中央给车让路', async () => {
   const { trafficController } = await import('../traffic-controller')
 
