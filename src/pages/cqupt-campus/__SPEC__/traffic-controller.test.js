@@ -159,3 +159,73 @@ it('前方转弯会扫过人行路线时提前停车，让学生连续走过车�
   expect(stopped).toBe(true)
   expect(vehicle.x).toBeGreaterThan(5)
 })
+
+it.each([
+  ['车头', 5.3],
+  ['车尾', -5.3],
+  ['车身中段', 0.2],
+])('学生横穿时遇到已停稳的校车%s，能从近端绕过并回到原路', (_, x) => {
+  const parked = {
+    id: 'bus',
+    kind: 'shuttle',
+    pose: () => ({ x: 0, y: 0, h: 0, speed: 0, activity: 'boarding' }),
+  }
+
+  const walker = {
+    id: 'walker',
+    kind: 'student',
+    pose: (t) => ({
+      x,
+      y: -5 + t,
+      h: Math.PI / 2,
+      speed: 1,
+      activity: 'walking',
+    }),
+  }
+
+  const sim = trafficController([parked, walker])
+  let last
+  let crossed = false
+
+  for (let i = 0; i <= 700; i++) {
+    const [bus, p] = sim.at(i * 0.05)
+
+    expect(bodiesMeet(bus, [5.75, 1.38], p, [0.31, 0.31])).toBe(false)
+    if (last) expect(Math.hypot(p.x - last.x, p.y - last.y)).toBeLessThan(0.08)
+    if (Math.abs(p.y) < 0.5 && Math.sign(x) * p.x > 5.75) crossed = true
+
+    last = p
+  }
+
+  expect(crossed).toBe(true)
+  expect(last.y).toBeGreaterThan(5)
+  expect(last.x).toBeCloseTo(x)
+})
+
+it('物理时刻的浮点尾差不会清零排队时间，过街人仍可绕过停车', () => {
+  const bus = {
+    id: 'bus',
+    kind: 'shuttle',
+    pose: () => ({ x: 0, y: 0, h: 0, speed: 0 }),
+  }
+
+  const walker = {
+    id: 'walker',
+    kind: 'student',
+    pose: (t) => ({ x: 5.3, y: -5 + t, h: Math.PI / 2, speed: 1 }),
+  }
+
+  const sim = trafficController([bus, walker])
+
+  let pedestrian
+
+  for (let i = 0; i <= 150; i++) {
+    const t = i * 0.15
+
+    sim.at(t)
+    pedestrian = sim.at(t + 1e-12)[1]
+  }
+
+  expect(pedestrian.y).toBeGreaterThan(5)
+  expect(pedestrian.x).toBeCloseTo(5.3)
+})

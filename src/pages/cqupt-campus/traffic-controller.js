@@ -383,10 +383,22 @@ export function trafficController(actors) {
 
     const [ox, oy] = t.offset
     const walker = blocker.actor.kind === 'student'
-    const heading = walker ? nominal.h : blocker.pose.h
 
-    const dx = -Math.sin(heading),
-      dy = Math.cos(heading)
+    // Step across the walking route towards the nearer free end. Stepping
+    // sideways relative to a bus would send a crossing walker back and forth.
+    const dx = -Math.sin(nominal.h),
+      dy = Math.cos(nominal.h)
+
+    const relative = nominal.h - blocker.pose.h
+
+    const clearance = walker
+      ? 1.5
+      : Math.max(
+          4,
+          Math.abs(Math.sin(relative)) * blocker.size[0] +
+            Math.abs(Math.cos(relative)) * blocker.size[1] +
+            0.7,
+        )
 
     // Keep the chosen side until the walkers have passed. Try the other side
     // only when starting the manoeuvre, for instance next to a retaining wall.
@@ -407,7 +419,7 @@ export function trafficController(actors) {
       const sx = ox + side * dx * dt,
         sy = oy + side * dy * dt
 
-      if (Math.hypot(sx, sy) > (walker ? 1.5 : 4)) continue
+      if (Math.hypot(sx, sy) > clearance) continue
 
       const p = {
         ...nominal,
@@ -633,7 +645,9 @@ export function trafficController(actors) {
       }
 
       lastHour = hour
-      while (elapsed < time) {
+      // Subtracting decimal tick times can leave a fraction of a nanosecond.
+      // A second collision decision there would restart a blocked walker’s wait.
+      while (time - elapsed > 1e-9) {
         const dt = Math.min(0.15, time - elapsed)
 
         const clock = (((hour - (time - elapsed - dt) / 15) % 24) + 24) % 24
