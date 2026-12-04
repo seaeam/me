@@ -371,3 +371,30 @@ it('校车底图上可逐栋辨认的十三处楼号对应独立轮廓，中文�
   expect(destination.center[0]).toBeGreaterThan(terminal.center[0])
   expect(destination.center[1]).toBeGreaterThan(terminal.center[1])
 })
+
+it('两个室外田径场的跑道和内场在各自的平台上，与相邻泳池保留独立高程', () => {
+  const { fields, elevation } = loadCampus()
+  const sports = fields.filter((f) => f.use.includes('soccer') || f.basins)
+  const levels = sports.map((f) => elevation(...f.center))
+
+  expect(sports).toHaveLength(3)
+  expect(new Set(levels.map(Math.round)).size).toBe(3)
+  for (const [i, field] of sports.entries()) {
+    for (const [x, y] of field.rings[0]) {
+      for (const t of [0.25, 0.5, 0.75, 1]) {
+        const p = field.center.map((v, k) => v + ((k ? y : x) - v) * t)
+
+        expect(elevation(...p), field.name).toBeCloseTo(levels[i], 5)
+      }
+    }
+  }
+})
+
+it('风华运动场按校方场馆名称进入地标导航，保留独立英文名', async () => {
+  const { labels, placeName } = await import('../landmarks')
+  const field = loadCampus().fields.find((p) => p.id === 'way/277744172')
+
+  expect(placeName(field, 'zh')).toBe('风华运动场')
+  expect(placeName(field, 'en')).toBe('Fenghua Stadium')
+  expect(labels).toContain(field.name)
+})

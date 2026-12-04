@@ -5,6 +5,7 @@ import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import { lampPost } from '../post/components/factory-yard/vendor/yard/world/ground'
 import { occupies } from './clearance'
 import { flatFace, makeFoundation } from './foundation'
+import { stadiumLayout } from './athletics'
 import { courtAxes } from './court'
 import { contains } from './model'
 
@@ -175,6 +176,58 @@ export function spectatorStand(field, elevation) {
   )
 
   return group
+}
+
+export function footballGoals(field, elevation) {
+  const { halfLength, point } = stadiumLayout(field)
+  const goals = new Group()
+
+  for (const side of [-1, 1]) {
+    const [x, y] = point(side * halfLength, 0)
+    const back = point(side * (halfLength + 1), 0)
+
+    const goal = new Group(),
+      posts = new Part(),
+      net = new Part()
+
+    for (const lateral of [-3.72, 3.72]) {
+      posts.cylZ(0, lateral, 0, 0.06, 2.5, 12)
+      net.seg('line', W(0, lateral, 2.5), W(0.75, lateral, 2.5))
+      net.seg('line', W(0.75, lateral, 2.5), W(2, lateral, 0.05))
+      for (let row = 1; row <= 8; row++) {
+        const t = row / 8
+
+        net.seg(
+          'detail',
+          W(0, lateral, 2.5 * (1 - t)),
+          W(0.75 + 1.25 * t, lateral, 2.5 - 2.45 * t),
+        )
+      }
+    }
+
+    posts.cylY(0, -3.72, 2.5, 0.06, 7.44, 12)
+    for (let col = 0; col <= 24; col++) {
+      const v = -3.72 + (7.44 * col) / 24
+
+      net.seg('detail', W(0, v, 2.5), W(0.75, v, 2.5))
+      net.seg('detail', W(0.75, v, 2.5), W(2, v, 0.05))
+    }
+
+    for (let row = 0; row <= 8; row++) {
+      const t = row / 8,
+        depth = 0.75 + 1.25 * t,
+        height = 2.5 - 2.45 * t
+
+      net.seg('detail', W(depth, -3.72, height), W(depth, 3.72, height))
+    }
+
+    goal.position.copy(W(x, y, elevation(x, y)))
+    goal.rotation.y = -Math.atan2(back[1] - y, back[0] - x)
+    goal.add(posts.build('posts'), net.build('net'))
+    goals.add(goal)
+  }
+
+  return goals
 }
 
 export function swimmingPools(field, elevation) {

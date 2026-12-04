@@ -1106,6 +1106,11 @@ onBeforeUnmount(() => {
                 <a href="https://m.cetv.cn/p/587460.html">{{
                   words('太极运动场看台实景', 'Taiji grandstand photograph')
                 }}</a>
+                ·
+                <a
+                  href="https://www.cqgh.org/web/article/1471948156494479360/web/content_1471948156494479360.html"
+                  >{{ words('风华运动场实景', 'Fenghua track photograph') }}</a
+                >
               </p>
               <p>
                 {{

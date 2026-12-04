@@ -34,7 +34,12 @@ import {
   lookOf,
 } from '../post/components/factory-yard/vendor/yard/models/people'
 import { facadeLights, lightPools } from './campus-lighting'
-import { streetLights, spectatorStand, swimmingPools } from './campus-scenery'
+import {
+  streetLights,
+  spectatorStand,
+  footballGoals,
+  swimmingPools,
+} from './campus-scenery'
 import { tengfeiGate } from './tengfei-gate'
 import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
@@ -53,7 +58,8 @@ import {
   placeRoadVehicle,
 } from './actor-model'
 import { makeBuilding, openSection, displayFloor } from './architecture'
-import { grid, bounds, contains } from './model'
+import { bounds, contains } from './model'
+import { grid } from './terrain'
 import { occupies } from './clearance'
 import { positionOccupant } from './indoor-occupants'
 import { venueKind, venueOpen } from './venues'
@@ -69,27 +75,21 @@ function faceMesh(vertices, indices, material) {
 }
 
 function groundDepth(model) {
-  const { samples } = model
-
   const vertices = [],
-    indices = [],
-    cols = samples[0].length
+    indices = []
 
-  for (let j = 0; j < samples.length; j++)
-    for (let i = 0; i < cols; i++) {
-      const x = grid.x + i * grid.step,
-        y = grid.y + j * grid.step
+  for (const cell of model.terrainCells()) {
+    const [a, , c] = cell
 
-      vertices.push(x, samples[j][i] - 0.035, y)
-      if (j + 1 === samples.length || i + 1 === cols) continue
+    if (!contains([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], model.boundary))
+      continue
 
-      const k = j * cols + i
+    const k = vertices.length / 3
 
-      if (!contains([x + grid.step / 2, y + grid.step / 2], model.boundary))
-        continue
+    for (const [x, y, h] of cell) vertices.push(x, h - 0.035, y)
 
-      indices.push(k, k + cols + 1, k + 1, k, k + cols, k + cols + 1)
-    }
+    indices.push(k, k + 2, k + 1, k, k + 3, k + 2)
+  }
 
   const surface = faceMesh(
     vertices,
@@ -239,7 +239,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
     const group = fieldPick(place, model.elevation)
 
     if (place.use.includes('soccer'))
-      group.add(spectatorStand(place, model.elevation))
+      group.add(
+        spectatorStand(place, model.elevation),
+        footballGoals(place, model.elevation),
+      )
 
     places.push({
       place,

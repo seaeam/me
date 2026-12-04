@@ -15,6 +15,7 @@ import { serviceStopName } from './landmarks'
 import { shuttleOpens } from './attendance'
 import { shelterWalk } from './shelter-walk'
 import { showerWindow } from './sport-session'
+import { stadiumLayout } from './athletics'
 import { halfCourtGame } from './court'
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 
@@ -128,34 +129,6 @@ function journey(path, time, speed, dwell, profiles) {
 
 function route(points) {
   return new Path(points, 1.2)
-}
-
-function oval(frame) {
-  const [a, b, , d] = frame
-
-  const dx = [b[0] - a[0], b[1] - a[1]],
-    dy = [d[0] - a[0], d[1] - a[1]]
-
-  if (Math.hypot(...dx) < Math.hypot(...dy)) return oval([a, d, frame[2], b])
-
-  const ratio = Math.hypot(...dy) / Math.hypot(...dx)
-  const points = []
-
-  for (const [cx, theta] of [
-    [1 - 0.48 * ratio, -Math.PI / 2],
-    [0.48 * ratio, Math.PI / 2],
-  ]) {
-    for (let i = 0; i <= 24; i++) {
-      const t = theta + (i * Math.PI) / 24
-
-      const u = cx + 0.42 * ratio * Math.cos(t),
-        v = 0.5 + 0.42 * Math.sin(t)
-
-      points.push([a[0] + dx[0] * u + dy[0] * v, a[1] + dx[1] * u + dy[1] * v])
-    }
-  }
-
-  return new Path([...points, points[0]], 0.2, true)
 }
 
 const actors = {
@@ -550,9 +523,11 @@ export function makeTraffic({
   })
   for (const f of fields.filter((f) => f.use.includes('soccer'))) {
     const base = items.length
-    const track = oval(f.frame)
+    const stadium = stadiumLayout(f)
 
-    for (let n = 0; n < 7; n++)
+    for (let n = 0; n < 7; n++) {
+      const track = stadium.lane(n + 0.5)
+
       add('runner', track, (t) => {
         const speed = 2.5 + (n % 3) * 0.25
         const offset = t * speed + (track.length * n) / 7
@@ -567,6 +542,7 @@ export function makeTraffic({
           venue: f.name,
         }
       })
+    }
 
     registerSport(f, base)
   }

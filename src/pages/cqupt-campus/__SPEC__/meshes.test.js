@@ -822,7 +822,7 @@ it('路灯立于道路外侧，使用小城的夜灯材质，交叉口不立灯�
 it('太极长边的带顶看台和风华的主席台使用可见的阶梯、通道和顶棚', async () => {
   const { spectatorStand } = await import('../campus-scenery')
 
-  for (const name of ['太极运动场', '风华体育场']) {
+  for (const name of ['太极运动场', '风华运动场']) {
     const field = {
       use: 'soccer',
       name,
@@ -1908,5 +1908,40 @@ it('经管楼的五楼会议室、六楼阅览室分别与本层办公室共存'
     expect(Boolean(floor.getObjectByName('reading-desks'))).toBe(i === 5)
     expect(Boolean(floor.getObjectByName('shelves'))).toBe(i === 5)
     expect(floor.getObjectByName('office-desks')).toBeDefined()
+  }
+})
+
+it('球门立在两端球门线上，净宽 7.32 米、净高 2.44 米，球网向场外展开', async () => {
+  const { footballGoals } = await import('../campus-scenery')
+  const { stadiumLayout } = await import('../athletics')
+  const { Box3 } = await import('three')
+
+  const field = {
+    name: '太极运动场',
+    frame: [
+      [0, 0],
+      [184, 0],
+      [184, 140],
+      [0, 140],
+    ],
+  }
+
+  const { point, halfLength } = stadiumLayout(field)
+  const goals = footballGoals(field, () => 25)
+
+  goals.updateMatrixWorld(true)
+  expect(goals.children).toHaveLength(2)
+  for (const [i, goal] of goals.children.entries()) {
+    const side = i ? 1 : -1
+    const [x, y] = point(side * halfLength, 0)
+    const frame = new Box3().setFromObject(goal.getObjectByName('posts'))
+    const net = new Box3().setFromObject(goal.getObjectByName('net'))
+
+    expect((frame.max.x + frame.min.x) / 2).toBeCloseTo(x)
+    expect(frame.min.y).toBeCloseTo(25)
+    expect(frame.max.y - 0.12).toBeCloseTo(25 + 2.44)
+    expect(frame.max.z - frame.min.z - 0.24).toBeCloseTo(7.32)
+    expect((net.min.z + net.max.z) / 2).toBeCloseTo(y)
+    expect(side * ((net.max.x + net.min.x) / 2 - x)).toBeGreaterThan(0.5)
   }
 })

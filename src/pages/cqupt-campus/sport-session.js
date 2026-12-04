@@ -8,6 +8,7 @@ export function showerWindow(time) {
 }
 
 export function sportSessions(actors) {
+  const walkSpeed = 1.6
   const groups = new Map()
 
   for (const [i, actor] of actors.entries()) {
@@ -42,6 +43,7 @@ export function sportSessions(actors) {
         group.away = true
         group.returning = false
         group.departure = time
+        group.returnSeconds = 0
         for (const [index, person] of group.people.entries()) {
           const p = person.actor.pose(group.playTime)
 
@@ -49,6 +51,10 @@ export function sportSessions(actors) {
           person.along = 0
           person.wait = index * 0.85
           person.side = 0
+          group.returnSeconds = Math.max(
+            group.returnSeconds,
+            (person.path?.length ?? 0) / walkSpeed,
+          )
         }
       }
       if (!group.away) {
@@ -72,7 +78,10 @@ export function sportSessions(actors) {
         for (const person of group.people)
           person.along = person.path?.length ?? 0
       }
-      if (play && arrived) group.returning = true
+      // One campus hour is 15 simulation seconds. Leave the residence only
+      // when everyone can reach the venue and finish one play before dusk.
+      if (play && arrived && group.returnSeconds + 12 <= (21 - hour) * 15)
+        group.returning = true
       if (!play) group.returning = false
 
       let carrier
@@ -97,7 +106,6 @@ export function sportSessions(actors) {
           continue
         }
 
-        const speed = 1.6
         const wait = time < group.departure + person.wait
         const previous = person.along
 
@@ -107,7 +115,7 @@ export function sportSessions(actors) {
               0,
               Math.min(
                 path.length,
-                previous + (group.returning ? -1 : 1) * dt * speed,
+                previous + (group.returning ? -1 : 1) * dt * walkSpeed,
               ),
             )
 
@@ -166,7 +174,7 @@ export function sportSessions(actors) {
         const pose = {
           ...p,
           h: p === last ? last.h : p.h + (group.returning ? Math.PI : 0),
-          speed: person.along === previous ? 0 : speed,
+          speed: person.along === previous ? 0 : walkSpeed,
           route: home ? null : path,
           distance: person.along,
           returning: group.returning,

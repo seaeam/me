@@ -1,5 +1,6 @@
+import { markStadium } from './athletics'
 import { courtAxes } from './court'
-import { grid } from './model'
+import { grid } from './terrain'
 import { path, subdivide } from './projection'
 
 function trace(ctx, shape, color, width) {
@@ -11,15 +12,20 @@ function trace(ctx, shape, color, width) {
 function makeField(field, ground, elevated) {
   const commands = []
   const baskets = new Path2D()
-  const { ab, bc, columns, rows, point } = courtAxes(field.frame)
+  const { columns, rows, point } = courtAxes(field.frame)
 
-  function strip(points, fill, stroke = false) {
-    const coords = points.map(([u, v]) => point(u, v))
-
+  function draw(coords, fill, stroke = false) {
     const shape = path([subdivide(coords).map(ground)], !stroke)
 
     commands.push({ shape, color: fill, stroke })
   }
+
+  const strip = (points, fill, stroke) =>
+    draw(
+      points.map(([u, v]) => point(u, v)),
+      fill,
+      stroke,
+    )
 
   const rect = (x, y, w, h, color, line = false) =>
     strip(
@@ -44,50 +50,7 @@ function makeField(field, ground, elevated) {
   const chalk = 'line'
 
   if (turf) {
-    // Both major grounds include a track. Oval lanes frame a striped pitch.
-    const ratio = Math.min(ab, bc) / Math.max(ab, bc)
-
-    for (let lane = 0; lane < 7; lane++) {
-      const r = 0.46 - lane * 0.011
-      const points = []
-
-      for (const [center, start] of [
-        [1 - 0.48 * ratio, -Math.PI / 2],
-        [0.48 * ratio, Math.PI / 2],
-      ]) {
-        for (let i = 0; i <= 24; i++) {
-          const t = start + (i * Math.PI) / 24
-
-          points.push([center + Math.cos(t) * r * ratio, 0.5 + Math.sin(t) * r])
-        }
-      }
-
-      points.push(points[0])
-      strip(points, chalk, true)
-    }
-
-    for (let i = 0; i < 10; i++)
-      rect(0.17 + 0.066 * i, 0.22, 0.066, 0.56, i % 2 ? 'grass' : 'ground')
-
-    rect(0.17, 0.22, 0.66, 0.56, chalk, true)
-    strip(
-      [
-        [0.5, 0.22],
-        [0.5, 0.78],
-      ],
-      chalk,
-      true,
-    )
-    for (const x of [0.17, 0.74]) rect(x, 0.36, 0.09, 0.28, chalk, true)
-
-    strip(
-      Array.from({ length: 33 }, (_, i) => [
-        0.5 + 0.085 * ratio * Math.cos((i * Math.PI) / 16),
-        0.5 + 0.085 * Math.sin((i * Math.PI) / 16),
-      ]),
-      chalk,
-      true,
-    )
+    markStadium(field, draw)
   } else if (pool) {
     for (let i = 1; i < 8; i++)
       strip(
@@ -257,27 +220,18 @@ export function makeGrounds(model, cover, { project }) {
     }
   }
 
-  for (let j = 0; j < samples.length - 1; j++)
-    for (let i = 0; i < samples[0].length - 1; i++) {
-      const x = grid.x + i * grid.step,
-        y = grid.y + j * grid.step
+  for (const [a, b, c, d] of model.terrainCells()) {
+    const type =
+      cover[Math.floor(((a[1] + c[1]) / 2 - grid.y) / 10)]?.[
+        Math.floor(((a[0] + c[0]) / 2 - grid.x) / 10)
+      ]
 
-      const a = [x, y, samples[j][i]],
-        b = [x + 25, y, samples[j][i + 1]],
-        c = [x + 25, y + 25, samples[j + 1][i + 1]],
-        d = [x, y + 25, samples[j + 1][i]]
+    const color =
+      type === 'W' ? 'sea' : type === 'T' || type === 'G' ? 'grass' : 'ground'
 
-      const type =
-        cover[Math.floor((y - grid.y + 12) / 10)]?.[
-          Math.floor((x - grid.x + 12) / 10)
-        ]
-
-      const color =
-        type === 'W' ? 'sea' : type === 'T' || type === 'G' ? 'grass' : 'ground'
-
-      paintTriangle([a, b, c], color)
-      paintTriangle([a, c, d], color)
-    }
+    paintTriangle([a, b, c], color)
+    paintTriangle([a, c, d], color)
+  }
 
   const roads = model.roads.map((r) => ({
     shape: path([subdivide(r.points).map(ground)], false),
