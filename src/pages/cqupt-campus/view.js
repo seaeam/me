@@ -54,6 +54,7 @@ export function mountCampus(
   let lastFrame = performance.now()
 
   let hover = null
+  let pendingHover = null
   let stationAnchors = []
   let stationFocus
   let stationFrame = null
@@ -285,6 +286,13 @@ export function mountCampus(
   function draw(now) {
     ticket = 0
     if (!width || !height) return
+
+    // Pick against the last displayed frame, then track that object's new pose.
+    if (pendingHover) {
+      hover = hit(...pendingHover)
+      pendingHover = null
+      canvas.classList.toggle('over', Boolean(hover))
+    }
 
     const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000))
 
@@ -756,14 +764,15 @@ export function mountCampus(
 
     down = null
 
-    choose(hit(e))
+    pendingHover = null
+    choose(hit(e.clientX, e.clientY))
   }
 
-  function hit(e) {
+  function hit(clientX, clientY) {
     const rect = canvas.getBoundingClientRect()
 
-    const px = e.clientX - rect.left,
-      py = e.clientY - rect.top
+    const px = clientX - rect.left,
+      py = clientY - rect.top
 
     return world.hit(px, py, width, height)
   }
@@ -776,16 +785,12 @@ export function mountCampus(
     }
     if (e.pointerType === 'touch' || e.buttons) return
 
-    const next = hit(e)
-
-    if (next !== hover) {
-      hover = next
-      canvas.classList.toggle('over', Boolean(next))
-      invalidate()
-    }
+    pendingHover = [e.clientX, e.clientY]
+    invalidate()
   }
 
   function pointerLeave() {
+    pendingHover = null
     hover = null
     canvas.classList.remove('over')
     invalidate()

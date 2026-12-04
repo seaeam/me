@@ -74,7 +74,7 @@ async function setupScene(guest, placeActor = () => {}, rim, card) {
     dispose() {},
     update() {},
     setSelected() {},
-    hit: () => guest,
+    hit: vi.fn(() => guest),
     prepare(day) {
       guest.pose.hidden = day.hour() >= 22
 
@@ -125,6 +125,56 @@ async function setupScene(guest, placeActor = () => {}, rim, card) {
     onStopPositions,
   }
 }
+
+it('快速划过行人和车辆时，每帧只拾取鼠标最后指向的对象', async () => {
+  const car = {
+    place: { id: 'car', kind: 'car', name: '小汽车', mobile: true },
+    anchor: [10, 8],
+    pose: { speed: 2 },
+  }
+
+  const walker = {
+    place: { id: 'student', kind: 'student', name: '学生', mobile: true },
+    anchor: [2, 8],
+    pose: { speed: 1 },
+  }
+
+  const { view, frame, pointer } = await setupScene(car)
+  const hit = createWorld.mock.results.at(-1).value.hit
+
+  hit.mockImplementation((x) => (x < 20 ? walker : car))
+
+  const tag = () =>
+    present.mock.calls.findLast(([key]) => key === 'tagHover')?.[1]
+
+  try {
+    const now = performance.now()
+
+    view.togglePause()
+    pointer('pointermove', 6, 10)
+    pointer('pointermove', 14, 10)
+    pointer('pointermove', 28, 10)
+    frame(now + 20)
+    expect(hit.mock.calls).toEqual([[28, 10, 800, 500]])
+    expect(tag()?.text).toBe('小汽车')
+    pointer('pointermove', 6, 10)
+    pointer('pointerleave')
+    frame(now + 40)
+    expect(hit).toHaveBeenCalledTimes(1)
+    expect(tag()).toBeNull()
+    pointer('pointermove', 6, 10)
+    frame(now + 60)
+    expect(tag()?.text).toBe('学生')
+    pointer('pointerdown', 28, 10)
+    pointer('pointerup', 28, 10)
+    frame(now + 80)
+    expect(
+      present.mock.calls.findLast(([key]) => key === 'tagSel')?.[1]?.text,
+    ).toContain('小汽车')
+  } finally {
+    view.dispose()
+  }
+})
 
 it('全线站点按真实地形投影，定位任一站并缩放后仍对准地图', async () => {
   const guest = {
