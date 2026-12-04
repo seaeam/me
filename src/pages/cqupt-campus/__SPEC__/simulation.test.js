@@ -1009,6 +1009,14 @@ it('校园末班车在当日运行结束后驶离，凌晨三点路上行人多�
 
   const actors = makeTraffic(campus)
   const sim = trafficController(actors)
+  const morning = sim.at(0)
+
+  for (const kind of ['shuttle', 'van', 'cycle', 'car'])
+    expect(
+      actors.some((a, i) => a.kind === kind && !morning[i].hidden),
+      kind,
+    ).toBe(true)
+
   let poses
 
   for (let i = 0; i <= 1700; i++) poses = sim.at(i * 0.15)

@@ -51,7 +51,10 @@ export function canDepart(actor, hour, distance = 0) {
 
   const lastArrival = actor.kind === 'car' ? 21.75 : 23
   const driving = (actor.path.length - distance) / actor.cruise
-  const trip = 1.6 * driving + (actor.scheduledDwell ?? 0)
+  // Reserve time for traffic before dispatch. When seeking the clock, a bus
+  // or van already on its route follows its remaining scheduled journey.
+  const allowance = distance > 0 && actor.scheduledDwell ? 1 : 1.6
+  const trip = allowance * driving + (actor.scheduledDwell ?? 0)
 
   return hour + trip / 15 < lastArrival
 }
