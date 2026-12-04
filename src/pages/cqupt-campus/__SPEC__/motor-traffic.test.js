@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { throughService } from '../motor-traffic'
+import { roadCars, throughService } from '../motor-traffic'
+import { Path } from '../../post/components/factory-yard/vendor/yard/kernel/path'
 import { admits } from '../attendance'
 
 it('校车按公布的运营时段从七点半开班，二十二点起停止发车', () => {
@@ -137,5 +138,70 @@ it.each(['shuttle', 'van'])(
     }
 
     throw Error('未见次日返程发车')
+  },
+)
+
+it.each([
+  ['car', 4.5, 0],
+  ['shuttle', 5.5, 7],
+  ['van', 4, 12],
+  ['cycle', 3.8, 0],
+])(
+  '%s 入急弯前减速，弯中控制横向加速度，回到直道后逐步提速',
+  (kind, cruise, dwell) => {
+    const points = [
+      [0, 0],
+      [35, 0],
+      [35, 45],
+    ]
+
+    const lane = new Path(points, 4)
+    const back = new Path(points.toReversed(), 4)
+
+    lane.stations = back.stations = []
+
+    let trip
+
+    if (kind === 'car') {
+      let actor
+
+      roadCars(
+        { paths: [lane], metres: 60 },
+        (_, path, pose) => (actor = { path, pose }),
+      )
+      trip = (t) => actor.pose(actor.entryClock + t)
+    } else {
+      trip = throughService(lane, back, cruise, dwell)
+    }
+
+    const dt = 0.04
+    let p = trip(0)
+
+    const before = [],
+      turning = [],
+      after = []
+
+    for (let i = 1; i <= 2000 && p.distance < 56; i++) {
+      const q = trip(i * dt)
+      const accel = (q.speed - p.speed) / dt
+
+      expect(accel).toBeGreaterThanOrEqual(-2.501)
+      expect(accel).toBeLessThanOrEqual(1.601)
+      expect(q.distance - p.distance).toBeCloseTo(
+        ((q.speed + p.speed) * dt) / 2,
+        2,
+      )
+      if (q.distance > 30 && q.distance < 31) before.push(q.speed)
+      if (q.h > 0.1 && q.h < 1.45) turning.push(q.speed ** 2 / 4)
+      if (q.distance > 40 && q.distance < 42) after.push(q.speed)
+
+      p = q
+    }
+
+    expect(p.distance).toBeGreaterThanOrEqual(56)
+    expect(Math.min(...before)).toBeLessThan(cruise - 0.2)
+    expect(Math.max(...turning)).toBeLessThanOrEqual(2)
+    expect(Math.max(...after)).toBeGreaterThan(Math.sqrt(2 * 4))
+    expect(p.speed).toBeCloseTo(cruise)
   },
 )

@@ -1,3 +1,5 @@
+import { drivingProfile } from './driving-profile'
+
 // Two sides of the same mapped road form a circuit. At a turnaround the
 // tangent stays continuous, so vehicles do not jump into the opposing lane.
 export function roadCircuit(path) {
@@ -41,7 +43,9 @@ export function roadCars({ paths, metres }, add) {
 
     const speed = 4.5 + (index % 3) * 0.35
 
-    const driving = path.length / speed,
+    const profile = drivingProfile(path, speed)
+
+    const driving = profile.duration,
       layover = Math.max(15, driving * 0.22)
 
     const period = driving + layover
@@ -52,12 +56,13 @@ export function roadCars({ paths, metres }, add) {
       const actor = add('car', path, (t) => {
         const clock = (t + phase) % period
         const hidden = clock >= driving
-        const distance = Math.min(path.length, clock * speed)
+        const { distance, speed: velocity } = profile.at(clock)
 
         return {
           ...path.at(distance),
           distance,
-          speed: hidden ? 0 : speed,
+          speed: hidden ? 0 : velocity,
+          secondsToExit: hidden ? driving : driving - clock,
           hidden,
           activity: hidden ? 'offCampus' : 'driving',
         }
@@ -134,39 +139,6 @@ function serviceStops(road) {
   return stops
 }
 
-// Integrate the speed profile along the lane. Where stops are close, the
-// vehicle starts braking before it reaches its usual cruising speed.
-function serviceLeg(length, cruise, leavingStop, approachingStop) {
-  const acceleration = 1.6,
-    braking = 2.5
-
-  const ramp =
-    (leavingStop ? 1 / acceleration : 0) + (approachingStop ? 1 / braking : 0)
-
-  const peak = ramp ? Math.min(cruise, Math.sqrt((2 * length) / ramp)) : cruise
-  const up = leavingStop ? peak / acceleration : 0
-  const down = approachingStop ? peak / braking : 0
-  const running = Math.max(0, length / peak - (up + down) / 2)
-  const duration = up + running + down
-
-  return {
-    duration,
-    at(t) {
-      if (t < up)
-        return { distance: (acceleration * t * t) / 2, speed: acceleration * t }
-      if (t < up + running || !down)
-        return { distance: peak * (t - up / 2), speed: peak }
-
-      const remaining = Math.max(0, duration - t)
-
-      return {
-        distance: length - (braking * remaining * remaining) / 2,
-        speed: braking * remaining,
-      }
-    },
-  }
-}
-
 // A service crosses the campus, stopping at the kerb. The opposite trip
 // starts after an off-map layover, on the other side of the same roads.
 export function throughService(outbound, inbound, speed, dwell) {
@@ -202,8 +174,8 @@ export function throughService(outbound, inbound, speed, dwell) {
         at: (d) => road.at(start + d),
       }
 
-      const leg = serviceLeg(
-        route.length,
+      const leg = drivingProfile(
+        route,
         speed,
         stops[i - 1].number,
         stops[i].number,

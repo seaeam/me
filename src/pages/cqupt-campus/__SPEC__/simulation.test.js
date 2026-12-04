@@ -1483,3 +1483,44 @@ it('篮球传接、出手和回球时位置连续，投失的球碰到篮圈边�
 
   expect(Math.hypot(miss.x - net.x, miss.y - net.y)).toBeCloseTo(0.225, 2)
 })
+
+it.each(['shuttle', 'van', 'cycle'])(
+  '%s 在没有校界的局部路段掉头或往返时也会为弯道减速',
+  (kind) => {
+    const traffic = makeTraffic({
+      roads: Array.from({ length: 6 }, (_, i) => ({
+        use: 'service',
+        points: [
+          [i * 100, 0],
+          [i * 100 + 40, 0],
+          [i * 100 + 40, 50],
+        ],
+      })),
+      buildings: [],
+      fields: [],
+    })
+
+    const actor = traffic.find((a) => a.kind === kind)
+    const turns = []
+    let p = actor.pose(0)
+
+    for (let i = 1; i <= 3000; i++) {
+      const q = actor.pose(i * 0.04)
+
+      if (!p.waiting && !q.waiting) {
+        const d = q.h - p.h
+
+        const angularSpeed =
+          Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / 0.04
+
+        if (angularSpeed > 0.2)
+          turns.push((angularSpeed * (p.speed + q.speed)) / 2)
+      }
+
+      p = q
+    }
+
+    expect(turns.length).toBeGreaterThan(10)
+    expect(Math.max(...turns)).toBeLessThan(2.5)
+  },
+)

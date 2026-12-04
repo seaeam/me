@@ -7,6 +7,7 @@ import { planVisit, studentWalk, visitPose } from './visits'
 import { clearRuns, occupies } from './clearance'
 import { campusDrives } from './road-network'
 import { roadCars, roadCircuit, throughService } from './motor-traffic'
+import { drivingProfile } from './driving-profile'
 import { shuttlePassengers } from './shuttle-passengers'
 import { shuttleRoads } from './shuttle-lines'
 import { doorTravel, shuttleDwell } from './shuttle-stop'
@@ -99,14 +100,17 @@ export function shuttleSelection() {
   }
 }
 
-function journey(path, time, speed, dwell) {
-  const travel = path.length / speed
-  const leg = travel + dwell
-  const t = time % (2 * leg)
-  const returning = t >= leg
-  const local = t % leg
+function journey(path, time, speed, dwell, profiles) {
+  const outbound = (profiles?.[0].duration ?? path.length / speed) + dwell
+  const inbound = (profiles?.[1].duration ?? path.length / speed) + dwell
+  const period = outbound + inbound
+  const t = time % period
+  const returning = t >= outbound
+  const local = returning ? t - outbound : t
   const waiting = local < dwell
-  const distance = Math.max(0, (local - dwell) * speed)
+  const running = Math.max(0, local - dwell)
+  const motion = profiles?.[Number(returning)].at(running)
+  const distance = motion?.distance ?? running * speed
   const along = returning ? path.length - distance : distance
   const p = path.at(along)
 
@@ -117,8 +121,8 @@ function journey(path, time, speed, dwell) {
     returning,
     waiting,
     atStop: local,
-    lap: Math.floor(time / (2 * leg)),
-    speed: waiting ? 0 : speed,
+    lap: Math.floor(time / period),
+    speed: waiting ? 0 : (motion?.speed ?? speed),
   }
 }
 
@@ -356,10 +360,20 @@ export function makeTraffic({
 
     const service = pair ? throughService(...pair, speed, dwell) : null
 
+    const profiles = service
+      ? null
+      : [
+          drivingProfile(path, speed),
+          drivingProfile(
+            { length: path.length, at: (d) => path.at(path.length - d) },
+            speed,
+          ),
+        ]
+
     const bus = add(shuttle ? 'shuttle' : 'van', pair?.[0] ?? path, (t) => {
       const p = service
         ? service(time(t))
-        : journey(path, time(t), speed, dwell)
+        : journey(path, time(t), speed, dwell, profiles)
 
       if (p.hidden) return { ...p, activity: 'offCampus' }
 
@@ -450,13 +464,17 @@ export function makeTraffic({
     } else {
       const circuit = roadCircuit(path)
 
+      const profile = drivingProfile(circuit, 3.8)
+
       add('cycle', circuit, (t) => {
-        const distance = (t * 3.8 + i * 26) % circuit.length
+        const { distance, speed } = profile.at(
+          (t + (i * 26) / 3.8) % profile.duration,
+        )
 
         return {
           ...circuit.at(distance),
           distance,
-          speed: 3.8,
+          speed,
           activity: 'cycling',
         }
       })
