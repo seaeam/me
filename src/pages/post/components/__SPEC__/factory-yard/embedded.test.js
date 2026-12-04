@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
-import { startEmbedded } from '../embedded'
+import { startEmbedded } from '../../factory-yard/embedded'
 
 function mountMap() {
   const worker = Object.assign(new EventTarget(), {
@@ -37,7 +37,7 @@ function mountMap() {
   canvas.transferControlToOffscreen = () => surface
   document.body.replaceChildren(canvas)
 
-  const loading = startEmbedded(canvas, () => worker)
+  const loading = startEmbedded(canvas, 'zh', () => worker)
 
   const report = (data) =>
     worker.dispatchEvent(new MessageEvent('message', { data }))
@@ -75,7 +75,7 @@ it('后台未就绪时文章仍能响应点击，地图就绪后才接通控件'
   expect(onClick).toHaveBeenCalledOnce()
   expect(ready).not.toHaveBeenCalled()
   expect(worker.postMessage).toHaveBeenCalledWith(
-    expect.objectContaining({ type: 'init', canvas: surface }),
+    expect.objectContaining({ type: 'init', canvas: surface, locale: 'zh' }),
     [surface],
   )
   report({ type: 'ready' })
@@ -101,4 +101,29 @@ it('滚出文章中的地图时停止调度后台画面', async () => {
     visible: true,
   })
   window.dispatchEvent(new Event('pagehide'))
+})
+
+it('翻译导航引起换行时，将更新后的画布尺寸与语言一起交给原后台', async () => {
+  const { loading, report, worker } = mountMap()
+
+  report({ type: 'ready' })
+
+  const setLanguage = await loading
+  const stage = document.querySelector('canvas').parentElement
+
+  vi.spyOn(stage, 'clientWidth', 'get').mockReturnValue(810)
+  vi.spyOn(stage, 'clientHeight', 'get').mockReturnValue(500)
+  try {
+    setLanguage('en')
+    expect(worker.postMessage).toHaveBeenLastCalledWith({
+      type: 'locale',
+      locale: 'en',
+      width: 810,
+      height: 500,
+    })
+    expect(worker.terminate).not.toHaveBeenCalled()
+  } finally {
+    vi.restoreAllMocks()
+    window.dispatchEvent(new Event('pagehide'))
+  }
 })

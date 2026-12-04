@@ -5,7 +5,7 @@ const createWorker = () =>
 
 // Keep real HTML controls in the figure. Only input, viewport measurements
 // and small HUD updates cross the thread boundary; the scene stays put.
-export function startEmbedded(canvas, makeWorker = createWorker) {
+export function startEmbedded(canvas, locale, makeWorker = createWorker) {
   if (!canvas.transferControlToOffscreen)
     return Promise.reject(
       new Error(
@@ -54,7 +54,7 @@ export function startEmbedded(canvas, makeWorker = createWorker) {
           lifetime.signal,
         )
         bindInput(canvas, send, lifetime.signal)
-        resolve()
+        resolve((locale) => send('locale', { locale, ...viewport() }))
       }
     })
 
@@ -86,6 +86,7 @@ export function startEmbedded(canvas, makeWorker = createWorker) {
     worker.postMessage(
       {
         type: 'init',
+        locale,
         canvas: surface,
         ...viewport(),
         dpr: devicePixelRatio,

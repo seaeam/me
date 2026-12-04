@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import UnoCSS from 'unocss/vite'
+import { factoryYardEntry } from './build/factory-yard-entry'
 import { githubIssuesApi } from './build/github-issues-api'
 import { postHtmlFileName } from './build/post-html-file-name'
 import { markdownContentPlugin } from './build/render-markdown'
@@ -31,7 +32,7 @@ function githubCredential(mode: string) {
   }
 }
 
-export default defineConfig(({ mode, isSsrBuild }) => {
+export default defineConfig(({ mode }) => {
   const githubToken = githubCredential(mode)
 
   return {
@@ -47,11 +48,6 @@ export default defineConfig(({ mode, isSsrBuild }) => {
         },
       },
     },
-    build: isSsrBuild
-      ? undefined
-      : {
-          rollupOptions: { input: { yard: 'factory-yard/index.html' } },
-        },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -70,6 +66,7 @@ export default defineConfig(({ mode, isSsrBuild }) => {
           },
         ],
       },
+      factoryYardEntry(),
       markdownContentPlugin(githubToken),
       githubIssuesApi(githubToken),
       vue(),

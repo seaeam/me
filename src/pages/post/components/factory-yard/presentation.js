@@ -1,4 +1,7 @@
+import { setYardText } from './i18n/document'
+
 const byId = (id) => document.getElementById(id)
+
 let nightTimer
 
 export function palette() {
@@ -41,13 +44,13 @@ function showCard(card) {
     cardTitle: card.title,
     cardStatus: card.status,
   }))
-    byId(id).textContent = value
+    setYardText(byId(id), value)
 
   const bar = byId('cardBar')
 
   bar.hidden = !card.bar
   if (card.bar) {
-    bar.querySelector('span').textContent = card.bar.label
+    setYardText(bar.querySelector('span'), card.bar.label)
     bar.querySelector('i').style.width =
       Math.max(0, Math.min(1, card.bar.v / card.bar.max)) * 100 + '%'
   }
@@ -57,8 +60,8 @@ function showCard(card) {
       const term = document.createElement('dt'),
         detail = document.createElement('dd')
 
-      term.textContent = label
-      detail.textContent = value
+      setYardText(term, label)
+      setYardText(detail, value)
 
       return [term, detail]
     }),
@@ -75,7 +78,8 @@ function showCard(card) {
       const button = document.createElement('button')
 
       button.className = 'act'
-      button.textContent = label
+      button.dataset.action = label
+      setYardText(button, label)
       foot.append(button)
     }
   }
@@ -113,7 +117,8 @@ export function present(key, value) {
     case 'paused': {
       const button = byId('pause')
 
-      button.setAttribute('aria-label', value ? 'Resume' : 'Pause')
+      setYardText(button, value ? 'Resume' : 'Pause', 'ariaLabel')
+      setYardText(button, value ? 'Resume (Space)' : 'Pause (Space)', 'title')
       button.setAttribute('aria-pressed', String(value))
       button
         .querySelector('path')
@@ -128,7 +133,8 @@ export function present(key, value) {
 
       tag.hidden = !value
       if (!value) return
-      if (tag.textContent !== value.text) tag.textContent = value.text
+
+      setYardText(tag, value.text)
 
       const stage = byId('stage')
       const hw = tag.offsetWidth / 2 + 6
@@ -143,11 +149,11 @@ export function present(key, value) {
     }
     case 'note':
       byId(key).hidden = !value
-      if (value) byId(key).textContent = value
+      if (value) setYardText(byId('noteText'), value)
 
       return
     default:
-      byId(key).textContent = value
+      setYardText(byId(key), value)
   }
 }
 
@@ -185,7 +191,7 @@ export function bindPanel(send, signal) {
       if (b.id === 'theme') return toggleTheme()
       if (b.hasAttribute('data-view'))
         return send('site', Number(b.dataset.view))
-      if (b.classList.contains('act')) return send('action', b.textContent)
+      if (b.classList.contains('act')) return send('action', b.dataset.action)
       if (b.id === 'cardClose') byId('view').focus()
       if (b.id) send(b.id)
     },

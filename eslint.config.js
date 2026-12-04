@@ -12,7 +12,7 @@ export default defineConfig([
     'dist/**',
     '.vite-ssg-temp/**',
     '.taste-skill/**',
-    'vendor/factory-yard/**',
+    'src/pages/post/components/factory-yard/vendor/**',
   ]),
   js.configs.recommended,
   {
@@ -31,7 +31,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/**/*.{js,ts,vue}', 'factory-yard/**/*.js'],
+    files: ['src/**/*.{js,ts,vue}'],
     languageOptions: { globals: globals.browser },
   },
   {

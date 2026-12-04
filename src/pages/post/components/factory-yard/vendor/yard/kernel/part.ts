@@ -99,13 +99,35 @@ export class Part {
 // From far away (a few pixels a metre) lettering is a smudge: small text is left out there, a draw call each saved
 export const TEXT_MESHES = []; let textFar = false;
 export const setTextFar = far => { textFar = far; for (const m of TEXT_MESHES) m.visible = !far || m.userData.textSize >= 3; };
-// Text drawn flat on a plane: a canvas glyph texture (white) tinted by its token colour.
-function textMesh({ M, str, x, y, size, k, anchor, lift }) {
-  const font = `500 ${TEX_PX}px ${css('--mono')}`;
+const signPainters = [];
+export function setSignLocale(locale) {
+  if (platform.locale === locale) return;
+  platform.locale = locale;
+  for (const paint of signPainters) paint(locale);
+}
+
+// Both languages share one plane and one GPU texture, including cloned signs.
+// Reserve the wider label and paint at the original anchor in either language.
+function signTexture(str, anchor) {
+  const zh = platform.text(str, 'zh'), font = `500 ${TEX_PX}px ${css('--mono')}`;
   const c = platform.textureCanvas(), g = c.getContext('2d'); g.font = font;
-  c.width = Math.ceil(g.measureText(str).width) + 8; c.height = Math.round(TEX_PX * 1.25);
-  g.font = font; g.fillStyle = '#fff'; g.fillText(str, 4, TEX_PX * 0.95);
+  c.width = Math.ceil(Math.max(g.measureText(str).width, g.measureText(zh).width)) + 8;
+  c.height = Math.round(TEX_PX * 1.25);
+  g.font = font; g.fillStyle = '#fff';
+  g.textAlign = anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left';
+  const x = anchor === 'middle' ? c.width / 2 : anchor === 'end' ? c.width - 4 : 4;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = gfx.aniso;
+  const paint = locale => {
+    g.clearRect(0, 0, c.width, c.height);
+    g.fillText(locale === 'zh' ? zh : str, x, TEX_PX * 0.95);
+    tex.needsUpdate = true;
+  };
+  paint(platform.locale);
+  if (zh !== str) signPainters.push(paint);
+  return tex;
+}
+function textMesh({ M, str, x, y, size, k, anchor, lift }) {
+  const tex = signTexture(str, anchor), c = tex.image;
   const s = size / TEX_PX, w = c.width * s, h = c.height * s;
   const x0 = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x - 4 * s, top = y - TEX_PX * 0.95 * s;
   const geo = new THREE.PlaneGeometry(w, h).scale(1, -1, 1).translate(x0 + w / 2, top + h / 2, 0).applyMatrix4(M);

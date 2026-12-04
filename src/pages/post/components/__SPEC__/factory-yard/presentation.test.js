@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import { bindPanel } from '../presentation'
+import { bindPanel } from '../../factory-yard/presentation'
 
 it('触摸地图或关闭详情时不显示画布焦点框，换回键盘时恢复', () => {
   vi.stubGlobal('matchMedia', () => new EventTarget())
@@ -11,9 +12,13 @@ it('触摸地图或关闭详情时不显示画布焦点框，换回键盘时恢�
   const close = document.createElement('button')
   const lifetime = new AbortController()
 
-  style.textContent = readFileSync('factory-yard/style.css', 'utf8').replace(
-    "@import '../vendor/factory-yard/plate.css';",
-    () => readFileSync('vendor/factory-yard/plate.css', 'utf8'),
+  const source = resolve(import.meta.dirname, '../../factory-yard')
+
+  style.textContent = readFileSync(
+    resolve(source, 'style.css'),
+    'utf8',
+  ).replace("@import './vendor/plate.css';", () =>
+    readFileSync(resolve(source, 'vendor/plate.css'), 'utf8'),
   )
   canvas.id = 'view'
   canvas.tabIndex = 0

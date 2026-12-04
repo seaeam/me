@@ -1,12 +1,28 @@
 <script setup lang="ts">
-defineProps<{ locale: 'zh' | 'en' }>()
+import { computed, ref, watch } from 'vue'
+
+const props = defineProps<{ locale: 'zh' | 'en' }>()
+const mapUrl = computed(() => '/factory-yard/?lang=' + props.locale)
+const initialUrl = mapUrl.value
+const frame = ref<HTMLIFrameElement>()
+
+function syncLocale() {
+  frame.value?.contentWindow?.postMessage(
+    { type: 'yard-locale', locale: props.locale },
+    window.location.origin,
+  )
+}
+
+watch(() => props.locale, syncLocale)
 </script>
 
 <template>
   <figure class="yard-figure">
     <iframe
+      ref="frame"
       loading="lazy"
-      src="/factory-yard/"
+      :src="initialUrl"
+      @load="syncLocale"
       :title="
         locale === 'zh'
           ? 'Factory Yard 互动地图'
@@ -17,7 +33,7 @@ defineProps<{ locale: 'zh' | 'en' }>()
         >Factory Yard ·
         <a href="https://github.com/Khalidabdi1/factory">Khalid Abdi</a></span
       >
-      <a href="/factory-yard/" target="_blank" rel="noopener">
+      <a :href="mapUrl" target="_blank" rel="noopener">
         {{ locale === 'zh' ? '在新窗口打开地图' : 'Open map in a new window' }}
         <i class="i-ph-arrow-up-right" aria-hidden="true" />
       </a>

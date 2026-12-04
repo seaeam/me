@@ -1,12 +1,13 @@
 import { configure, platform } from './platform'
 import { bindPanel, palette, present } from './presentation'
 
-export async function startStandalone(canvas) {
+export async function startStandalone(canvas, locale = 'en') {
   const stage = document.getElementById('stage')
 
   configure({
     canvas,
     input: canvas,
+    locale,
     stage,
     keys: window,
     colors: palette(),
@@ -19,5 +20,5 @@ export async function startStandalone(canvas) {
     present,
   })
   bindPanel((key, value) => platform.command?.(key, value))
-  await import('../vendor/factory-yard/yard/index')
+  await import('./vendor/yard/index')
 }

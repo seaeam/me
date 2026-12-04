@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { platform } from '../../../factory-yard/platform';
+import { platform } from '../../platform';
 import * as THREE from 'three';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 

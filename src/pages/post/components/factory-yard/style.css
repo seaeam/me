@@ -1,14 +1,14 @@
-@import '../vendor/factory-yard/plate.css';
+@import './vendor/plate.css';
 
 @font-face {
   font-family: 'DM Mono';
-  src: url('../src/assets/fonts/dm-mono-latin-400.woff2') format('woff2');
+  src: url('@/assets/fonts/dm-mono-latin-400.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
   font-family: 'DM Mono';
-  src: url('../src/assets/fonts/dm-mono-latin-500.woff2') format('woff2');
+  src: url('@/assets/fonts/dm-mono-latin-500.woff2') format('woff2');
   font-weight: 500;
   font-display: swap;
 }

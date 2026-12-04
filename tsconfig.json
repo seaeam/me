@@ -14,6 +14,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["vite/client"]
   },
+  "exclude": ["src/pages/post/components/factory-yard/vendor"],
   "include": [
     "src/**/*",
     "api/**/*.ts",

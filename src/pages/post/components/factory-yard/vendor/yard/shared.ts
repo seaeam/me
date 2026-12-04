@@ -1,6 +1,6 @@
 // @ts-nocheck
 import * as THREE from 'three';
-import { platform } from '../../../factory-yard/platform';
+import { platform } from '../../platform';
 
 // Page elements, flags and the scene every module shares.
 export { platform };

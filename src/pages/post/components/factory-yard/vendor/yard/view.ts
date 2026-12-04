@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { platform, DEBUG, REDUCED, canvas, hooks, noop, scene, sky, stage } from './shared';
 import { W } from './kernel/iso';
 import { LINE, applyTheme, shade } from './theme';
-import { pose, setTextFar, v3 } from './kernel/part';
+import { pose, setSignLocale, setTextFar, v3 } from './kernel/part';
 import { clamp } from './kernel/math';
 import { Path } from './kernel/path';
 import { RACK, SHELF, WORLD, zAt } from './layout';
@@ -52,12 +52,14 @@ function frame(w, h, [x0, x1, y0, y1, ...zr], [z0, z1] = zr.length ? zr : [0, 12
   const c = b.getCenter(v3(0, 0, 0)).applyMatrix4(camera.matrixWorld);
   return { zoom:Math.min(w / (b.max.x - b.min.x), h / (b.max.y - b.min.y)) * 0.94, target:c.addScaledVector(ISO, -c.y / ISO.y) };
 }
-function resize() {
+function resize({ preserveZoom = false } = {}) {
   const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false);
   Object.assign(camera, { left:-w / 2, right:w / 2, top:h / 2, bottom:-h / 2 });
   const f = frame(w, h, WB, [-4, 50]); fitZoom = f.zoom; HOME = f.target; baseZoom = frame(w, h, [WORLD.x0, 1000, WORLD.y0, WORLD.y1], [-4, 50]).zoom;
-  controls.minZoom = fitZoom * 0.6; controls.maxZoom = baseZoom * 36;
+  if (!preserveZoom) {
+    controls.minZoom = fitZoom * 0.6; controls.maxZoom = baseZoom * 36;
+  }
   if (!sized) { sized = true; const v = w < 600 ? frame(w, h, VIEWS[0]) : f; camera.zoom = v.zoom; moveTarget(v.target); }
   camera.zoom = clamp(camera.zoom, controls.minZoom, controls.maxZoom); camera.updateProjectionMatrix();
   for (const m of Object.values(LINE)) m.resolution.set(w, h);
@@ -220,7 +222,7 @@ function markNight(n) {
 let lost = false;
 canvas.addEventListener('webglcontextlost', () => { lost = true; platform.update('note','Redrawing the figure…'); console.warn('Factory Yard: WebGL context lost'); });
 canvas.addEventListener('webglcontextrestored', () => { lost = false; platform.update('note',null); applyTheme(); resize(); console.warn('Factory Yard: WebGL context restored'); });
-const commands = { zoomIn:() => zoomBy(1.4), zoomOut:() => zoomBy(1/1.4), home:resetView, site:goView, pause:togglePause, time:skipTime, cardClose:() => select(null), cardFollow:() => setFollow(!follow), action:label => cardActs.find(a=>a[0]===label)?.[1](), palette:colors=>{ platform.colors=colors; applyTheme(); } };
+const commands = { locale:setSignLocale, zoomIn:() => zoomBy(1.4), zoomOut:() => zoomBy(1/1.4), home:resetView, site:goView, pause:togglePause, time:skipTime, cardClose:() => select(null), cardFollow:() => setFollow(!follow), action:label => cardActs.find(a=>a[0]===label)?.[1](), palette:colors=>{ platform.colors=colors; applyTheme(); } };
 platform.command = (key,value) => commands[key]?.(value);
 platform.keys.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;

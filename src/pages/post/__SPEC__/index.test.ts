@@ -107,14 +107,45 @@ it.each(['zh', 'en'] as const)(
     const entry = frame.attributes('src')
 
     expect(frame.attributes('loading')).toBe('lazy')
-    expect(entry).toBe('/factory-yard/')
+    expect(entry).toBe('/factory-yard/?lang=' + locale)
     expect(frame.attributes('title')).toContain('Factory Yard')
-    expect(page.get('a[href="/factory-yard/"]').attributes('target')).toBe(
-      '_blank',
-    )
+    expect(page.get(`a[href="${entry}"]`).attributes('target')).toBe('_blank')
     page.unmount()
   },
 )
+
+it('切换译文时沿用打开的地图，只更新新窗口的入口语言', async () => {
+  const article = {
+    ...post,
+    slug: 'factory-yard',
+    sections: [{ figure: 'factory-yard' as const }],
+  }
+
+  const { page } = render({ ...article, locale: 'zh' })
+  const iframe = page.get('iframe')
+  const frame = iframe.element
+  const postMessage = vi.fn()
+
+  Object.defineProperty(frame, 'contentWindow', { value: { postMessage } })
+
+  await page.setProps({ post: { ...article, locale: 'en' } })
+  expect(postMessage).toHaveBeenCalledWith(
+    { type: 'yard-locale', locale: 'en' },
+    window.location.origin,
+  )
+  postMessage.mockClear()
+  await iframe.trigger('load')
+  expect(postMessage).toHaveBeenCalledWith(
+    { type: 'yard-locale', locale: 'en' },
+    window.location.origin,
+  )
+  expect(page.get('iframe').element).toBe(frame)
+  expect(frame.getAttribute('src')).toBe('/factory-yard/?lang=zh')
+  expect(page.get('figcaption a[target="_blank"]').attributes('href')).toBe(
+    '/factory-yard/?lang=en',
+  )
+  page.unmount()
+})
 
 it('详情页展示传入文章的标题、发布日期和编译好的正文', () => {
   const { page } = render(post)

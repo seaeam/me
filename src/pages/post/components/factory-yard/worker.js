@@ -1,5 +1,5 @@
 import { configure, platform } from './platform'
-import monoFont from '../src/assets/fonts/dm-mono-latin-500.woff2?url'
+import monoFont from '@/assets/fonts/dm-mono-latin-500.woff2?url'
 
 const stage = { clientWidth: 0, clientHeight: 0 }
 const keys = new EventTarget()
@@ -50,6 +50,13 @@ function present(key, value) {
   changes.set(key, value)
 }
 
+function resizeStage({ width, height }, preserveZoom = false) {
+  if (width === stage.clientWidth && height === stage.clientHeight) return
+
+  Object.assign(stage, { clientWidth: width, clientHeight: height })
+  resized?.({ preserveZoom })
+}
+
 self.addEventListener('message', async ({ data }) => {
   switch (data.type) {
     case 'init':
@@ -63,6 +70,7 @@ self.addEventListener('message', async ({ data }) => {
         )
         configure({
           canvas: data.canvas,
+          locale: data.locale,
           input,
           stage,
           keys,
@@ -77,19 +85,21 @@ self.addEventListener('message', async ({ data }) => {
           },
           present,
         })
-        await import('../vendor/factory-yard/yard/index')
+        await import('./vendor/yard/index')
         self.postMessage({ type: 'ready' })
       } catch (error) {
         self.postMessage({ type: 'error', message: error.message })
       }
 
       break
+    case 'locale':
+      // Translated captions can wrap. Apply their layout before the observer's
+      // matching resize arrives, while retaining the reader's camera zoom.
+      resizeStage(data, true)
+      platform.command('locale', data.locale)
+      break
     case 'resize':
-      Object.assign(stage, {
-        clientWidth: data.width,
-        clientHeight: data.height,
-      })
-      resized?.()
+      resizeStage(data)
       break
     case 'visibility':
       visible = data.visible
