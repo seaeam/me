@@ -21,6 +21,7 @@ import {
 import {
   labels,
   landmarkKeys,
+  campusShops,
   placeName,
   serviceStopName,
   siteLabel,
@@ -271,6 +272,9 @@ const actions = computed(() => {
           ],
         ]
       : []),
+    ...(v.hasShop
+      ? [[words('查看超市', 'View shop'), () => figure.value.inspect('shop')]]
+      : []),
     ...(v.services?.includes('student-kiosk')
       ? [
           [
@@ -408,24 +412,15 @@ const card = computed(() => {
     rows.push([floorLabel(Number(floor)), name])
   }
 
-  if (p.name === '大学城食堂') {
-    rows.push(
-      [words('餐饮', 'Dining'), words('千喜鹤美食城', 'Qianxihe Food Court')],
-      [
-        words('配套', 'Shop'),
-        words(
-          '晶星超市（二、三楼之间）',
-          'Jingxing Market (between 2F and 3F)',
-        ),
-      ],
-    )
-  }
-  if (p.name === '滨湖餐厅') {
+  if (p.name === '大学城食堂')
     rows.push([
-      words('配套', 'Shop'),
-      words('亲亲便利店', 'Qinqin Convenience Store'),
+      words('餐饮', 'Dining'),
+      words('千喜鹤美食城', 'Qianxihe Food Court'),
     ])
-  }
+
+  const shop = campusShops[p.name]
+
+  if (shop) rows.push([words('配套', 'Shop'), words(...shop.label)])
 
   if (v.hasTeachingRoom)
     rows.push([
@@ -989,13 +984,36 @@ onBeforeUnmount(() => {
                   }}</a
                 >
               </p>
-              <p v-if="state.services?.length">
-                {{
+              <p
+                v-if="
+                  state.services?.length ||
+                  active?.use === 'canteen' ||
+                  campusShops[active?.name]
+                ">
+                <template v-if="state.services?.length">{{
                   words(
                     '学校入学指南列有直饮水设备，学生公寓另配自助洗衣机和烘干机。模型在首层示意其摆放位置和数量。',
                     'The student guide lists drinking-water dispensers and self-service washers and dryers in student housing. Their number and ground-floor placement are illustrative.',
                   )
-                }}
+                }}</template>
+                <template v-if="active?.name === '滨湖餐厅'">{{
+                  words(
+                    '便利店在模型中绘于底层，所在楼层及货架排列为示意。',
+                    'The shop is shown on the ground floor. Its floor and shelving layout are illustrative.',
+                  )
+                }}</template>
+                <template v-else-if="active?.name === '大学城食堂'">{{
+                  words(
+                    '指南把晶星超市列在二、三楼之间。模型将店面接在楼梯的半层平台，店铺尺寸和陈设为示意。',
+                    'The guide places Jingxing Market between the second and third floors. The model connects it to the stair landing. Its dimensions and fittings are illustrative.',
+                  )
+                }}</template>
+                <template v-else-if="active?.name === '明理苑8舍'">{{
+                  words(
+                    '指南把学惠GO超市列在一楼。店面在模型中朝向入口大厅，具体位置、尺寸和陈设为示意。',
+                    'The guide places Xuehui GO Market on the ground floor. The model faces the shop toward the lobby. Its position, dimensions and fittings are illustrative.',
+                  )
+                }}</template>
                 <a
                   href="https://app.gaokaozhitongche.com/newsguide/h/rgxn5p6N"
                   >{{
@@ -1144,23 +1162,7 @@ onBeforeUnmount(() => {
                   }}</a
                 >
               </p>
-              <p v-if="active?.use === 'canteen'">
-                <template v-if="active.name === '滨湖餐厅'">{{
-                  words(
-                    '便利店在模型中绘于底层，所在楼层及货架排列为示意。',
-                    'The shop is shown on the ground floor. Its floor and shelving layout are illustrative.',
-                  )
-                }}</template>
-                <a
-                  href="https://app.gaokaozhitongche.com/newsguide/h/rgxn5p6N"
-                  >{{
-                    words(
-                      '餐厅与商店资料 · 2026 新生入学指南',
-                      'Dining and shops in the 2026 student guide',
-                    )
-                  }}</a
-                >
-              </p>
+
               <p v-if="mingliRoomSizes[active?.name]">
                 {{
                   words(

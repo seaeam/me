@@ -163,6 +163,7 @@ export function mountCampus(
       viewId,
       levels: selected?.levels,
       floorMode: selected?.section?.shown,
+      hasShop: Boolean(selected?.section?.shop),
       hasTeachingRoom: Boolean(selected?.section?.teachingRoom),
       visitorFloor: selected?.floor,
       venueAction: venue?.action,
@@ -660,21 +661,33 @@ export function mountCampus(
     const { section, base, place } = selected
     let outline = place.rings[0]
 
-    if (target === 'classroom' || target === 'kiosk') {
-      outline = target === 'kiosk' ? section.kioskBay : section.teachingRoom
-      if (!outline) return
+    let bottom = base
 
-      displayFloor(selected, 1)
+    if (target) {
+      let level = 1
+
+      if (target === 'shop') {
+        if (!section.shop) return
+
+        outline = section.shop.corners
+        level = section.shop.level
+        bottom += (level - 1) * section.storey
+      } else {
+        outline = target === 'kiosk' ? section.kioskBay : section.teachingRoom
+        if (!outline) return
+      }
+
+      displayFloor(selected, Math.floor(level))
       publish()
     }
 
     const highest = section.shown > 0 ? section.shown : section.floors.length
     const offset = section.floors[highest - 1].position.y
-    const z = base + offset + section.storey
+    const z = target === 'shop' ? bottom + 2.4 : base + offset + section.storey
 
     const b = bounds(
       outline.flatMap((p) => [
-        projection.project(p, base),
+        projection.project(p, bottom),
         projection.project(p, z),
       ]),
     )

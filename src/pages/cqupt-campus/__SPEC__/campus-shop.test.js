@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { Raycaster, Vector3 } from 'three'
+import { expect, it } from 'vitest'
+import { configure } from '../../post/components/factory-yard/platform'
+import { contains, makeCampus } from '../model'
+import { makeTraffic } from '../simulation'
+
+configure({
+  colors: {},
+  locale: 'zh',
+  present() {},
+  textureCanvas: () => ({
+    getContext: () => ({
+      measureText: (s) => ({ width: 50 * s.length }),
+      clearRect() {},
+      fillText() {},
+    }),
+  }),
+})
+
+const data = (name) =>
+  JSON.parse(
+    readFileSync('public/media/cqupt-campus/' + name + '.geojson', 'utf8'),
+  )
+
+const model = makeCampus(
+  data('campus'),
+  readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+  data('atlas'),
+)
+
+const traffic = makeTraffic(model)
+const { makeBuilding, openSection } = await import('../architecture')
+
+it.each([
+  ['明理苑8舍', 1],
+  ['大学城食堂', 2.5],
+  ['滨湖餐厅', 1],
+])('%s 的商店位于第 %s 层，货架前的通道与楼面等高', (name, level) => {
+  const place = model.buildings.find((p) => p.name === name)
+  const visit = traffic.find((a) => a.visit?.place === place).visit
+  const building = makeBuilding(place, model.elevation, visit)
+
+  openSection(building, true)
+  building.group.updateMatrixWorld(true)
+
+  const { floors, stairs, storey, shop } = building.section
+  const index = Math.floor(level) - 1
+
+  expect(floors.map((f) => !!f.getObjectByName('convenience-store'))).toEqual(
+    floors.map((_, i) => i === index),
+  )
+  expect(shop.level).toBe(level)
+
+  const [back, right, , front] = shop.corners
+
+  const at = (u, v) =>
+    back.map((n, i) => n + u * (right[i] - n) + v * (front[i] - n))
+
+  const deck = building.base + (level - 1) * storey
+  const fixtures = []
+
+  for (const floor of floors) {
+    for (const item of floor.children) {
+      if (item.name === 'person') continue
+
+      item.traverse((o) => {
+        if (o.userData.fill) fixtures.push(o)
+      })
+    }
+  }
+
+  function surface([x, y]) {
+    const ray = new Raycaster(
+      new Vector3(x, deck + 2.2, y),
+      new Vector3(0, -1, 0),
+      0,
+      2.3,
+    )
+
+    return ray.intersectObjects(fixtures, false)[0]?.point.y
+  }
+
+  for (const q of shop.corners) expect(contains(q, place.rings[0])).toBe(true)
+
+  for (const u of [0.44, 0.5, 0.56])
+    for (const v of [0.34, 0.65, 0.94, 1, 1.07])
+      expect(surface(at(u, v))).toBeCloseTo(deck, 3)
+
+  if (name === '明理苑8舍') {
+    const [x, y] = at(0.5, 1)
+
+    expect(Math.hypot(x - visit.door[0], y - visit.door[1])).toBeLessThan(12)
+    expect(floors[0].getObjectByName('bunks')).toBeDefined()
+  }
+  if (name === '大学城食堂') {
+    const landing = [stairs.x + stairs.length, stairs.y + stairs.width / 2]
+
+    expect(at(0.5, 1)[0]).toBeCloseTo(landing[0])
+    expect(at(0.5, 1)[1]).toBeCloseTo(landing[1])
+    expect(floors[2].getObjectByName('gallery-rail')).toBeDefined()
+    expect(floors.every((f) => f.getObjectByName('dining-tables'))).toBe(true)
+  }
+})

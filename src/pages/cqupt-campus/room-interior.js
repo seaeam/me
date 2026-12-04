@@ -11,9 +11,10 @@ import {
   hallRoomSizes,
   mingliRoomSizes,
 } from './residence-room'
-import { kioskByLobby, serviceBay } from './common-facilities'
+import { bayByLobby, serviceBay } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
 import { discussionRoom, teachingEquipment } from './smart-classroom'
+import { shopFittings } from './campus-shops'
 import { placeLectureHall } from './lecture-hall'
 
 function desk(p, x, y, z = 0) {
@@ -133,23 +134,6 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
       p.box(dx, y + 0.35, 0.94, 0.57, 0.51, 0.075, 'k')
 
     p.box(x + 0.34, y + 1.13, 0.98, w - 0.68, 0.07, 0.44, 'g')
-  } else if (kind === 'shop') {
-    const p = piece('convenience-store')
-
-    // Wall shelves, a glazed drinks cabinet and a till leave an open central aisle.
-    for (const z of [0.12, 0.58, 1.04, 1.5]) {
-      p.box(x + 0.2, y + 0.18, z, w - 0.42, 0.43, 0.06)
-      for (let dx = x + 0.31; dx < -x - 0.55; dx += 0.4)
-        p.box(dx, y + 0.23, z + 0.06, 0.24, 0.29, 0.26, 'g')
-    }
-
-    for (const dx of [x + 0.2, -x - 0.29])
-      p.box(dx, y + 0.18, 0, 0.07, 0.44, 1.75)
-
-    p.box(x + 0.2, y + 0.81, 0, 0.65, 1.22, 1.74)
-    p.box(x + 0.85, y + 0.88, 0.16, 0.04, 1.07, 1.45, 'g')
-    p.box(-x - 1.51, -y - 0.85, 0, 1.28, 0.62, 0.88)
-    p.box(-x - 0.99, -y - 0.7, 0.88, 0.32, 0.2, 0.24, 'k')
   } else if (kind === 'lunch' || kind === 'meeting-room') {
     const meeting = kind === 'meeting-room'
     const patrons = { dine: [] }
@@ -208,7 +192,14 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
 
 // A room module is rotated to the building's longest facade. Its perimeter,
 // doorway and furniture must all fit inside the shell and avoid the stair bay.
-export function roomInterior(b, kind, stairs, facility, services = []) {
+export function roomInterior(
+  b,
+  kind,
+  stairs,
+  facility,
+  services = [],
+  opening,
+) {
   const { place, base, visit } = b
   const [outer, ...holes] = place.rings
 
@@ -325,6 +316,18 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
   const sports = place.sportsFloors?.includes(kind)
 
   const reserved = []
+
+  if (opening) {
+    const { minX, maxX, minY, maxY } = bounds(opening.map(toLocal))
+
+    reserved.push({
+      x: (minX + maxX) / 2,
+      y: (minY + maxY) / 2,
+      w: maxX - minX,
+      d: maxY - minY,
+    })
+  }
+
   const placed = []
 
   const fits = (x, y, ww, dd, spacing = sports ? 1.5 : 0) => {
@@ -348,21 +351,30 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
     return true
   }
 
-  let kioskBay
+  let kioskBay, shopCorners
 
-  for (const type of services) {
-    const bay = serviceBay(type)
+  for (const type of facility === 'shop' ? ['shop', ...services] : services) {
+    const shop = type === 'shop'
+
+    const bay = shop
+      ? {
+          w: 4.8,
+          d: 4.8,
+          parts: [['convenience-store', shopFittings(4.8, 4.8)]],
+        }
+      : serviceBay(type)
+
     const { w, d } = bay
     let spot
 
-    if (type === 'student-kiosk') {
-      const foyer = toLocal(visit?.local(0, 1.4) ?? origin)
+    const nearDoor = type === 'student-kiosk' || shop
 
-      const turns = visit
-        ? [-3.4, 3.4].map((side) => toLocal(visit.local(side, 1.4)))
-        : []
+    if (nearDoor && visit) {
+      const foyer = toLocal(visit.local(0, 1.4))
 
-      spot = kioskByLobby(
+      const turns = [-3.4, 3.4].map((side) => toLocal(visit.local(side, 1.4)))
+
+      spot = bayByLobby(
         foyer,
         w,
         fits,
@@ -371,32 +383,18 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
 
           return (
             walkable(p) &&
-            !(visit && byVisitTable(visit, ...p)) &&
+            !byVisitTable(visit, ...p) &&
             !reserved.some(
               (r) => Math.abs(x - r.x) < r.w / 2 && Math.abs(y - r.y) < r.d / 2,
             )
           )
         },
         turns,
+        shop ? w / 2 + 0.75 : w / 4,
       )
       if (!spot) continue
 
       reserved.push(...spot.aisle)
-
-      const cosine = Math.cos(spot.angle),
-        sine = Math.sin(spot.angle)
-
-      kioskBay = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([u, v]) =>
-        toWorld(
-          spot.x + (u * cosine * w - v * sine * d) / 2,
-          spot.y + (u * sine * w + v * cosine * d) / 2,
-        ),
-      )
     }
 
     // Start at opposite ends of the outer wall. The existing door, stair and
@@ -422,9 +420,29 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
 
     if (!spot) continue
 
+    if (nearDoor) {
+      const cosine = Math.cos(spot.angle ?? 0),
+        sine = Math.sin(spot.angle ?? 0)
+
+      const corners = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([u, v]) =>
+        toWorld(
+          spot.x + (u * cosine * w - v * sine * d) / 2,
+          spot.y + (u * sine * w + v * cosine * d) / 2,
+        ),
+      )
+
+      if (shop) shopCorners = corners
+      else kioskBay = corners
+    }
+
     addParts(bay.parts, spot.x, spot.y, h + (spot.angle ?? 0))
     reserved.push(spot)
-    placed.push(type)
+    if (!shop) placed.push(type)
   }
 
   const taken = []
@@ -479,8 +497,6 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
 
         let layout = rooms[taken.length % rooms.length]
 
-        if (facility === 'shop' && taken.length === 1)
-          layout = room('shop', w, d)
         if (
           facility &&
           facility !== 'shop' &&
@@ -542,6 +558,7 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
     players,
     services: placed,
     kioskBay,
+    shopCorners,
     teachingRoom,
     classrooms,
   }

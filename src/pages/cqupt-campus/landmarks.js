@@ -42,6 +42,18 @@ const names = {
   实验楼C栋: 'Laboratory Building C',
 }
 
+export const campusShops = {
+  明理苑8舍: {
+    label: ['学惠GO超市（一楼）', 'Xuehui GO Market (1F)'],
+    level: 1,
+  },
+  大学城食堂: {
+    label: ['晶星超市（二、三楼之间）', 'Jingxing Market (between 2F and 3F)'],
+    level: 2.5,
+  },
+  滨湖餐厅: { label: ['亲亲便利店', 'Qinqin Convenience Store'], level: 1 },
+}
+
 export const landmarkKeys = {
   第九教学楼: '1',
   重庆邮电大学雨红莲: '2',

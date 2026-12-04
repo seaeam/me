@@ -135,19 +135,33 @@ it('校园复用小城详情面板的状态、动作区和关闭后的焦点', a
 })
 
 it.each([
-  ['zh', '老图书馆', '查看学术报告厅', '学术报告厅'],
-  ['en', 'Old Library', 'View lecture hall', 'Academic lecture hall'],
-  ['zh', '数字图书馆', '查看自助服务终端', '学生自助服务终端', true],
+  ['zh', '老图书馆', '查看学术报告厅', '学术报告厅', 'classroom'],
+  [
+    'en',
+    'Old Library',
+    'View lecture hall',
+    'Academic lecture hall',
+    'classroom',
+  ],
+  ['zh', '数字图书馆', '查看自助服务终端', '学生自助服务终端', 'kiosk'],
   [
     'en',
     'Digital Library',
     'View student kiosk',
     'Student self-service kiosk',
-    true,
+    'kiosk',
+  ],
+  ['zh', '大学城食堂', '查看超市', '晶星超市（二、三楼之间）', 'shop'],
+  [
+    'en',
+    'University Town Dining Hall',
+    'View shop',
+    'Jingxing Market (between 2F and 3F)',
+    'shop',
   ],
 ])(
-  '%s 版的 %s 详情定位首层已绘制的设施',
-  async (lang, library, action, label, kiosk = false) => {
+  '%s 版的 %s 详情定位已绘制的室内设施',
+  async (lang, landmark, action, label, target) => {
     const { readFileSync } = await import('node:fs')
 
     window.history.replaceState({}, '', '?lang=' + lang)
@@ -175,8 +189,9 @@ it.each([
               venueAction: 'reading',
               levels: 4,
               floorMode: 0,
-              hasTeachingRoom: !kiosk,
-              services: kiosk ? ['water', 'student-kiosk'] : [],
+              hasTeachingRoom: target === 'classroom',
+              hasShop: target === 'shop',
+              services: target === 'kiosk' ? ['water', 'student-kiosk'] : [],
             })
           },
         }
@@ -186,7 +201,7 @@ it.each([
     const page = mount(Campus, { attachTo: document.body })
 
     try {
-      const selector = 'button[aria-label="' + library + '"]'
+      const selector = 'button[aria-label="' + landmark + '"]'
 
       await vi.waitFor(() =>
         expect(page.get(selector).element.disabled).toBe(false),
@@ -198,10 +213,16 @@ it.each([
         lang === 'zh' ? '共 4 层' : '4 floors',
       )
       await page.get('button[data-action="' + action + '"]').trigger('click')
-      expect(inspect).toHaveBeenCalledWith(kiosk ? 'kiosk' : 'classroom')
+      expect(inspect).toHaveBeenCalledWith(target)
       expect(
         page
-          .find(kiosk ? 'a[href*="7411104.html"]' : 'a[href*="cqzgd.gov.cn"]')
+          .find(
+            {
+              kiosk: 'a[href*="7411104.html"]',
+              classroom: 'a[href*="cqzgd.gov.cn"]',
+              shop: 'a[href*="rgxn5p6N"]',
+            }[target],
+          )
           .exists(),
       ).toBe(true)
     } finally {

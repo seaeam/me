@@ -571,54 +571,63 @@ it('乘客步行离场且未登车时关闭详情和跟随', async () => {
   }
 })
 
-it('从整栋剖面选看智慧教室会切到底层，并将视图对准这间教室', async () => {
-  const guest = {
-    place: {
-      id: 'school',
-      name: '教学楼',
-      kind: 'building',
-      rings: [
-        [
-          [-30, -30],
-          [30, -30],
-          [30, 30],
-          [-30, 30],
+it.each([
+  ['classroom', 1, 2],
+  ['shop', 2, 7.2],
+])(
+  '选看 %s 时切换楼层并把相机对准设施高度',
+  async (target, floor, centreHeight) => {
+    const guest = {
+      place: {
+        id: 'school',
+        name: '教学楼',
+        kind: 'building',
+        rings: [
+          [
+            [-30, -30],
+            [30, -30],
+            [30, 30],
+            [-30, 30],
+          ],
         ],
-      ],
-    },
-    pose: {},
-    anchor: [0, 0],
-    base: 0,
-    section: {
-      shown: 0,
-      storey: 4,
-      floors: [{ position: { y: 0 } }, { position: { y: 4 } }],
-      teachingRoom: [
-        [6, 12],
-        [18, 12],
-        [18, 20],
-        [6, 20],
-      ],
-    },
-  }
+      },
+      pose: {},
+      anchor: [0, 0],
+      base: 0,
+      section: {
+        shown: 0,
+        storey: 4,
+        floors: [{ position: { y: 0 } }, { position: { y: 4 } }],
+        teachingRoom: [
+          [6, 12],
+          [18, 12],
+          [18, 20],
+          [6, 20],
+        ],
+      },
+    }
 
-  const { view, frame, pointer, onState } = await setupScene(guest)
+    guest.section.shop = { level: 2.5, corners: guest.section.teachingRoom }
+    guest.section.floors.push({ position: { y: 8 } })
 
-  pointer('pointerdown')
-  pointer('pointerup')
-  view.inspect('classroom')
-  expect(onState.mock.lastCall[0].floorMode).toBe(1)
-  expect(guest.section.floors[1].visible).toBe(false)
-  frame(performance.now() + 200)
+    const { view, frame, pointer, onState } = await setupScene(guest)
 
-  const { camera } = createWorld.mock.lastCall[4]
-  const { Vector3 } = await import('three')
-  const centre = new Vector3(12, 2, 16).project(camera)
+    pointer('pointerdown')
+    pointer('pointerup')
+    view.inspect(target)
+    expect(onState.mock.lastCall[0].floorMode).toBe(floor)
+    expect(guest.section.floors[floor].visible).toBe(false)
+    frame(performance.now() + 200)
 
-  expect(centre.x).toBeCloseTo(0)
-  expect(centre.y).toBeCloseTo(0)
-  view.dispose()
-})
+    const { camera } = createWorld.mock.lastCall[4]
+    const { Vector3 } = await import('three')
+    const centre = new Vector3(12, centreHeight, 16).project(camera)
+
+    expect(centre.x).toBeCloseTo(0)
+    expect(centre.y).toBeCloseTo(0)
+    view.dispose()
+  },
+)
 
 it.each([
   [12, 300, 776, 188],

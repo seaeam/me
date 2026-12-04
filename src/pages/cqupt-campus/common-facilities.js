@@ -20,9 +20,8 @@ function clearAisle(start, end, clear) {
   return aisle
 }
 
-// Face the printer toward the entrance. A narrow lobby can require a turn
-// around the reception table, so reserve the walk as well as the printer bay.
-export function kioskByLobby(entry, width, fits, clear, turns) {
+// Face the facility toward the entrance and reserve its approach around reception.
+export function bayByLobby(entry, width, fits, clear, turns, approachDistance) {
   const [cx, cy] = entry
   const approaches = [{ start: entry, aisle: [] }]
 
@@ -49,8 +48,8 @@ export function kioskByLobby(entry, width, fits, clear, turns) {
         Math.round((Math.atan2(-dy, -dx) - quarter) / quarter) * quarter
 
       const standing = [
-        x - (Math.sin(angle) * width) / 4,
-        y + (Math.cos(angle) * width) / 4,
+        x - Math.sin(angle) * approachDistance,
+        y + Math.cos(angle) * approachDistance,
       ]
 
       for (const approach of approaches) {

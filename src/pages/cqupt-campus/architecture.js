@@ -5,6 +5,8 @@ import {
   plane,
 } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { bedsideRoute } from './indoor-occupants'
+import { campusShops } from './landmarks'
+import { mezzanineShop } from './campus-shops'
 import { commonFacilities } from './common-facilities'
 import { roomInterior } from './room-interior'
 import { bounds } from './model'
@@ -308,6 +310,21 @@ export function makeBuilding(place, elevation, visit) {
   }
 }
 
+function trimOpening(part, hole, z) {
+  for (let i = 1; i < hole.length; i++) {
+    const a = hole[i - 1],
+      end = hole[i]
+
+    part.poly('body', [
+      W(...a, z),
+      W(...end, z),
+      W(...end, z - 0.19),
+      W(...a, z - 0.19),
+    ])
+    part.seg('line', W(...a, z), W(...end, z))
+  }
+}
+
 function furnish(b, entranceLevel = true) {
   if (b.upper) {
     const section = furnish(b.podium),
@@ -341,22 +358,14 @@ function furnish(b, entranceLevel = true) {
 
   const solidGround = new Part()
 
-  flatFace(section, stairs ? [...rings, stairs.hole] : rings, z, 'deck')
-  if (stairs) {
-    flatFace(solidGround, [stairs.hole], z, 'deck')
-    for (let i = 1; i < stairs.hole.length; i++) {
-      const a = stairs.hole[i - 1],
-        end = stairs.hole[i]
+  const market = campusShops[place.name]
 
-      upperWall.poly('body', [
-        W(...a, z),
-        W(...end, z),
-        W(...end, z - 0.19),
-        W(...a, z - 0.19),
-      ])
-      upperWall.seg('line', W(...a, z), W(...end, z))
-    }
-  }
+  const mezzanine =
+    market?.level === 2.5 && stairs && b.levels >= 3
+      ? mezzanineShop(place, stairs, z)
+      : null
+
+  if (stairs) flatFace(solidGround, [stairs.hole], z, 'deck')
 
   for (const ring of rings)
     for (let i = 1; i < ring.length; i++) {
@@ -428,14 +437,22 @@ function furnish(b, entranceLevel = true) {
     }
 
   const [firstFloor, upperFloor] = place.sportsFloors ?? [kind, kind]
-  const typical = roomInterior(b, upperFloor, stairs)
 
-  const facility = place.name === '滨湖餐厅' ? 'shop' : place.teachingFacility
+  const typical = roomInterior(
+    b,
+    upperFloor,
+    stairs,
+    undefined,
+    [],
+    mezzanine?.corners,
+  )
+
+  const facility = market?.level === 1 ? 'shop' : place.teachingFacility
 
   const services = entranceLevel ? commonFacilities(kind, place) : []
 
   const ground =
-    facility || services.length || firstFloor !== upperFloor
+    mezzanine || facility || services.length || firstFloor !== upperFloor
       ? roomInterior(b, firstFloor, stairs, facility, services)
       : typical
 
@@ -446,6 +463,21 @@ function furnish(b, entranceLevel = true) {
   cut.name = 'cut'
 
   // Share geometry between levels with the same layout.
+  let gallerySlab, galleryWall
+
+  if (mezzanine) {
+    const deck = new Part().put(section, 0, 0)
+    const wall = new Part().put(upperWall, 0, 0)
+
+    flatFace(deck, [...rings, mezzanine.hole], z, 'deck')
+    trimOpening(wall, mezzanine.hole, z)
+    gallerySlab = deck.build('storey')
+    galleryWall = wall.build('upper-wall')
+  }
+
+  flatFace(section, stairs ? [...rings, stairs.hole] : rings, z, 'deck')
+  if (stairs) trimOpening(upperWall, stairs.hole, z)
+
   const slab = section.build('storey')
 
   const closedWall = visit || stairs ? upperWall.build('upper-wall') : null
@@ -479,8 +511,15 @@ function furnish(b, entranceLevel = true) {
 
     layer.name = 'Floor ' + (floor + 1)
     layer.position.y = floor * storey
-    layer.add(slab.clone(), furniture.clone())
-    if (floor && closedWall) layer.add(closedWall.clone())
+
+    const gallery = floor === 2 && mezzanine
+
+    layer.add(gallery ? gallerySlab : slab.clone(), furniture.clone())
+    if (floor && closedWall)
+      layer.add(gallery ? galleryWall : closedWall.clone())
+    if (floor === 1 && mezzanine)
+      layer.add(mezzanine.platform, mezzanine.fittings)
+    if (gallery) layer.add(mezzanine.rail)
     if (!floor && visit) layer.add(visitTable(visit, z))
     if (!floor && stairs) layer.add(solidGround.build('ground-slab'))
     if (flight && floor < b.levels - 1) layer.add(flight.clone())
@@ -575,6 +614,9 @@ function furnish(b, entranceLevel = true) {
     floors,
     teachingRoom: ground.teachingRoom,
     kioskBay: ground.kioskBay,
+    shop: ground.shopCorners
+      ? { level: 1, corners: ground.shopCorners }
+      : mezzanine && { level: mezzanine.level, corners: mezzanine.corners },
     seats: ground.seats,
     services: ground.services,
     visitors,
