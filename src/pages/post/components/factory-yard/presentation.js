@@ -145,6 +145,19 @@ export function present(key, value) {
         Math.max(tag.offsetHeight + 16, Math.min(stage.clientHeight, value.y)) +
         'px'
 
+      if (key === 'tagStop') {
+        const label = tag.getBoundingClientRect()
+        const panel = byId('card').getBoundingClientRect()
+
+        const covered =
+          label.left < panel.right &&
+          label.right > panel.left &&
+          label.top < panel.bottom &&
+          label.bottom > panel.top
+
+        tag.style.visibility = covered ? 'hidden' : ''
+      }
+
       return
     }
     case 'note':
