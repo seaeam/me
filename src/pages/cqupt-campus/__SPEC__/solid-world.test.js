@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { configure } from '../../post/components/factory-yard/platform'
 import { makeProjection } from '../projection'
 import { campusDay } from '../simulation'
+import { visitFixture } from './visit-fixture'
 
 vi.mock('three', async (original) => ({
   ...(await original()),
@@ -13,17 +14,15 @@ vi.mock('three', async (original) => ({
   },
 }))
 
-it('校园总览可见骑行中的自行车，近景和远景的前后车灯都随黄昏点亮', async () => {
+async function makeWorld(actors, buildings = []) {
   configure({ colors: {}, locale: 'zh', present() {} })
   vi.stubGlobal('Path2D', class {})
 
-  const context = vi
-    .spyOn(HTMLCanvasElement.prototype, 'getContext')
-    .mockReturnValue({})
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({})
 
   const model = {
     roads: [],
-    buildings: [],
+    buildings,
     monuments: [],
     fields: [],
     boundary: [
@@ -37,7 +36,6 @@ it('校园总览可见骑行中的自行车，近景和远景的前后车灯都�
     terrainCells: () => [],
   }
 
-  const pose = () => ({ x: 0, y: 0, h: 0, speed: 2, activity: 'cycling' })
   const projection = makeProjection()
   const { createWorld } = await import('../solid-world')
 
@@ -45,9 +43,24 @@ it('校园总览可见骑行中的自行车，近景和远景的前后车灯都�
     document.createElement('canvas'),
     model,
     [],
-    [{ kind: 'cycle', id: 'cycle-1', pose }],
+    actors,
     projection,
   )
+
+  return { world, projection }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('校园总览可见骑行中的自行车，近景和远景的前后车灯都随黄昏点亮', async () => {
+  const pose = () => ({ x: 0, y: 0, h: 0, speed: 2, activity: 'cycling' })
+
+  const { world, projection } = await makeWorld([
+    { kind: 'cycle', id: 'cycle-1', pose },
+  ])
 
   try {
     const clock = campusDay()
@@ -88,7 +101,24 @@ it('校园总览可见骑行中的自行车，近景和远景的前后车灯都�
     expect(bike.group.visible).toBe(false)
   } finally {
     world.dispose()
-    context.mockRestore()
-    vi.unstubAllGlobals()
   }
+})
+
+it('离开带亮窗的校园时释放渲染器，保留与小城共用的窗户材质', async () => {
+  const { place } = visitFixture({ name: '中心食堂' })
+  const { world } = await makeWorld([], [place])
+
+  const { FILL } =
+    await import('../../post/components/factory-yard/vendor/yard/theme')
+
+  const { WebGLRenderer } = await import('three')
+  const renderer = vi.spyOn(WebGLRenderer.prototype, 'dispose')
+  const lit = vi.spyOn(FILL.window, 'dispose')
+  const dark = vi.spyOn(FILL.glass, 'dispose')
+
+  world.dispose()
+
+  expect(renderer).toHaveBeenCalledOnce()
+  expect(lit).not.toHaveBeenCalled()
+  expect(dark).not.toHaveBeenCalled()
 })

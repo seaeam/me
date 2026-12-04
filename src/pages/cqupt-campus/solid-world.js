@@ -786,7 +786,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
       scene.traverse((o) => {
         if (o.geometry) geometries.add(o.geometry)
-        if (o.material) materials.add(o.material)
+        if (Array.isArray(o.material)) {
+          for (const material of o.material) materials.add(material)
+        } else if (o.material) materials.add(o.material)
       })
       geometries.forEach((g) => g.dispose())
 
