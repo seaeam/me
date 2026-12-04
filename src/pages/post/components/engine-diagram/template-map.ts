@@ -16,7 +16,6 @@ export const templateMap: RouteAtlas = {
       nodes: [
         {
           title: { zh: '已发布资源', en: 'Published resources' },
-          point: [150, 73],
           tag: 'catalog',
           proof: 'catalog',
           icon: 'i-ph-database',
@@ -34,7 +33,6 @@ export const templateMap: RouteAtlas = {
         },
         {
           title: { zh: '简历正文', en: 'Résumé content' },
-          point: [424, 85],
           tag: 'SQL',
           proof: 'document',
           icon: 'i-ph-identification-card',
@@ -58,7 +56,6 @@ export const templateMap: RouteAtlas = {
       nodes: [
         {
           title: { zh: '读取与校验', en: 'Load and validate' },
-          point: [98, 179],
           tag: 'schema',
           proof: 'schema',
           icon: 'i-ph-shield-check',
@@ -71,7 +68,6 @@ export const templateMap: RouteAtlas = {
         },
         {
           title: { zh: '字段映射', en: 'Field projection' },
-          point: [464, 190],
           tag: 'item.title',
           proof: 'projection',
           icon: 'i-ph-tree-structure',
@@ -84,15 +80,14 @@ export const templateMap: RouteAtlas = {
         },
       ],
       links: [
-        { from: 0, to: 0, inlet: -0.15 },
-        { from: 1, to: 0, inlet: 0.15 },
+        { from: 0, to: 0, inlet: -0.06 },
+        { from: 1, to: 0, inlet: 0.06 },
       ],
     },
     {
       nodes: [
         {
           title: 'DeclarativeRenderer',
-          point: [294, 264],
           tag: 'renderer',
           proof: 'renderer',
           icon: 'i-ph-brackets-curly',
@@ -112,16 +107,15 @@ export const templateMap: RouteAtlas = {
         },
       ],
       links: [
-        { from: 0, to: 0, outlet: -0.15 },
+        { from: 0, to: 0, outlet: -0.06 },
         { from: 0, to: 1 },
-        { from: 0, to: 2, outlet: 0.15 },
+        { from: 0, to: 2, outlet: 0.06 },
       ],
     },
     {
       nodes: [
         {
           title: { zh: '编辑预览', en: 'Editor preview' },
-          point: [108, 392],
           tag: 'preview',
           proof: 'preview',
           icon: 'i-ph-layout',
@@ -134,7 +128,6 @@ export const templateMap: RouteAtlas = {
         },
         {
           title: { zh: '分页与打印', en: 'Pagination and print' },
-          point: [295, 426],
           tag: 'print',
           proof: 'print',
           icon: 'i-ph-printer',
@@ -147,7 +140,6 @@ export const templateMap: RouteAtlas = {
         },
         {
           title: { zh: '历史与分享', en: 'History and sharing' },
-          point: [488, 394],
           tag: 'snapshot',
           proof: 'snapshot',
           icon: 'i-ph-clock-counter-clockwise',

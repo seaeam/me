@@ -62,6 +62,7 @@ it.each([
   ['gresume-templates', 'harbour'],
   ['resume-inline-comments', 'tidal'],
   ['tools-recommend', 'summit'],
+  ['factory-yard', 'factory'],
 ])('%s 展示原有的专属页头 %s', (slug, scene) => {
   const { page } = render({ ...post, slug })
 
@@ -91,6 +92,29 @@ it('每篇收录的文章都有配好的页头', () => {
     page.unmount()
   }
 })
+
+it.each(['zh', 'en'] as const)(
+  '%s 读者能在正文操作 Yard，也能打开独立地图',
+  (locale) => {
+    const { page } = render({
+      ...post,
+      slug: 'factory-yard',
+      locale,
+      sections: [{ figure: 'factory-yard' }],
+    })
+
+    const frame = page.get('iframe')
+    const entry = frame.attributes('src')
+
+    expect(frame.attributes('loading')).toBe('lazy')
+    expect(entry).toBe('/factory-yard/')
+    expect(frame.attributes('title')).toContain('Factory Yard')
+    expect(page.get('a[href="/factory-yard/"]').attributes('target')).toBe(
+      '_blank',
+    )
+    page.unmount()
+  },
+)
 
 it('详情页展示传入文章的标题、发布日期和编译好的正文', () => {
   const { page } = render(post)

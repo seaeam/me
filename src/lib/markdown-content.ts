@@ -9,6 +9,7 @@ export interface GitHubProjectProps {
 }
 
 export const blogFigures = [
+  'factory-yard',
   'staggered-record',
   'templates',
   'pipeline',

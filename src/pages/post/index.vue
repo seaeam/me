@@ -12,6 +12,7 @@ import MarkdownBody from '@/components/markdown-body/index.vue'
 import ArticleContents from './components/article-contents/index.vue'
 import CommentFigure from './components/comment-figure/index.vue'
 import CollaborationFigure from './components/collaboration-figure/index.vue'
+import FactoryYard from './components/factory-yard/index.vue'
 import EngineDiagram from './components/engine-diagram/index.vue'
 import StaggeredRecord from './components/staggered-record/index.vue'
 import TemplateSystemFigure from './components/template-system-figure/index.vue'
@@ -109,8 +110,11 @@ function followHeading(event: MouseEvent) {
       @pointerleave="contents?.endPreview()">
       <MarkdownBody :content="post">
         <template #figure="{ figure }">
+          <FactoryYard
+            v-if="figure === 'factory-yard'"
+            :locale="post.locale ?? 'zh'" />
           <StaggeredRecord
-            v-if="figure === 'staggered-record'"
+            v-else-if="figure === 'staggered-record'"
             :locale="post.locale ?? 'zh'" />
           <TemplateSystemFigure
             v-else-if="

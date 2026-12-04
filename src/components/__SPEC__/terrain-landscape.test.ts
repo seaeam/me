@@ -2,8 +2,11 @@
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import TerrainLandscape from '../terrain-landscape/index.vue'
-import { buildTerrain, type Scene } from '../terrain-landscape/scene'
+import { buildTerrain, isWater, type Scene } from '../terrain-landscape/scene'
 import { terrainMotion } from '../terrain-landscape/motion'
+import * as motion from '../terrain-landscape/motion'
+import { factoryPainter } from '../terrain-landscape/factory'
+import { yardRangePainter } from '../terrain-landscape/factory-range'
 import { harbourSkyline } from '../terrain-landscape/harbour'
 import { sampleRidge } from '../terrain-landscape/engraved'
 import { groundHeight, riverCenter } from '../terrain-landscape/height'
@@ -719,4 +722,406 @@ it('高楼的倒影随水面错动，只有散开的窗点出现在水下', () =
 
   expect(still.length).toBeGreaterThan(30)
   expect(points(1)).not.toEqual(still)
+})
+
+it('货场粒子绘景独立于海港的水面', () => {
+  expect(isWater('factory')).toBe(false)
+})
+
+it('货场按山景的节奏显现，滚回页头时从左侧重新展开', () => {
+  const yard = terrainMotion()
+  const hills = terrainMotion()
+
+  for (const delta of [0, 300, 725, 1025]) {
+    expect(yard.advance(delta, 'factory')).toMatchObject({
+      arrival: 1,
+      reveal: hills.advance(delta, 'basin').reveal,
+    })
+  }
+
+  yard.enter()
+  expect(yard.advance(0, 'factory')).toMatchObject({ arrival: 1, reveal: 0 })
+})
+
+function yardContext(methods: Partial<CanvasRenderingContext2D> = {}) {
+  const noop = () => {}
+
+  return new Proxy(methods, {
+    get: (target, key) => Reflect.get(target, key) ?? noop,
+  }) as CanvasRenderingContext2D
+}
+
+function mockYardSheets(ctx: CanvasRenderingContext2D) {
+  vi.stubGlobal(
+    'Path2D',
+    class {
+      moveTo() {}
+      lineTo() {}
+      closePath() {}
+    },
+  )
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx)
+}
+
+it('货场逐步显现时使用完整线稿的同一组图层', () => {
+  const sheets: CanvasImageSource[] = []
+  const opacity: number[] = []
+
+  const ctx = yardContext({
+    drawImage(sheet) {
+      sheets.push(sheet)
+      opacity.push(ctx.globalAlpha)
+    },
+  })
+
+  mockYardSheets(yardContext())
+
+  const draw = factoryPainter(ctx, 1360, 328, 1)
+
+  draw(0, 0, 0, 1)
+
+  const settled = sheets.slice()
+
+  expect(settled.length).toBeGreaterThan(4)
+  for (const reveal of [0.05, 0.35, 0.97, 0.99]) {
+    sheets.length = opacity.length = 0
+    draw(0, 0, 0, reveal)
+    expect(sheets).toHaveLength(settled.length)
+    sheets.forEach((sheet, i) => expect(sheet).toBe(settled[i]))
+    expect(opacity.every((alpha) => alpha === 1)).toBe(true)
+  }
+})
+
+it.each([390, 1360])('货场在 %i 像素宽的页头从左向右展开', (width) => {
+  const clearRect = vi.fn()
+  const drawImage = vi.fn()
+
+  mockYardSheets(yardContext())
+
+  const draw = factoryPainter(
+    yardContext({ clearRect, drawImage }),
+    width,
+    200,
+    1,
+  )
+
+  draw(0, 0, 0, 0)
+  expect(clearRect).toHaveBeenCalledWith(0, 0, width, 200)
+  expect(drawImage).not.toHaveBeenCalled()
+
+  let previous = 0
+
+  for (const reveal of [0.2, 0.5]) {
+    clearRect.mockClear()
+    draw(0, 0, 0, reveal)
+
+    const [left, top, span, height] = clearRect.mock.lastCall!
+
+    expect(left).toBeGreaterThan(previous)
+    expect(left).toBeLessThan(width)
+    expect([top, left + span, height]).toEqual([0, width, 200])
+    previous = left
+  }
+
+  clearRect.mockClear()
+  draw(0, 0, 0, 1)
+  expect(clearRect.mock.calls).toEqual([[0, 0, width, 200]])
+  expect(drawImage).toHaveBeenCalled()
+})
+
+it('手机与桌面绘制相同的货场线稿和粒子', () => {
+  function marks(width: number, height: number) {
+    let segments = 0
+    let dots = 0
+
+    mockYardSheets(
+      yardContext({
+        lineTo() {
+          segments++
+        },
+        fillRect() {
+          dots++
+        },
+      }),
+    )
+    factoryPainter(yardContext(), width, height, 1)(0, 0, 0, 1)
+
+    return { segments, dots }
+  }
+
+  expect(marks(390, 196)).toEqual(marks(1360, 328))
+})
+
+it('货场两侧的坡面有密集的可见等高线，中央谷口留白', () => {
+  const columns = [320, 1240, 800]
+  const crossings = columns.map(() => new Set<number>())
+  let previous = [0, 0]
+
+  const ctx = yardContext({
+    moveTo(x, y) {
+      previous = [x, y]
+    },
+    lineTo(x, y) {
+      const [left, top] = previous
+
+      columns.forEach((column, i) => {
+        if (left <= column && column < x) {
+          const level = top + ((y - top) * (column - left)) / (x - left)
+
+          crossings[i].add(Math.round(level))
+        }
+      })
+    },
+  })
+
+  mockYardSheets(ctx)
+  yardRangePainter(yardContext(), 1360, 328, 184, 1360, 750, 1, 1)(0, 0)
+  expect(crossings[0].size).toBeGreaterThanOrEqual(24)
+  expect(crossings[1].size).toBeGreaterThanOrEqual(20)
+  expect(crossings[2].size).toBeLessThan(4)
+})
+
+function yardFaces() {
+  type Pixel = [number, number]
+
+  const faces: Pixel[][] = []
+  let path: Pixel[] = []
+
+  const ctx = yardContext({
+    beginPath() {
+      path = []
+    },
+    moveTo(x, y) {
+      path.push([x, y])
+    },
+    lineTo(x, y) {
+      path.push([x, y])
+    },
+    fill() {
+      if (path.length >= 3) faces.push(path)
+    },
+  })
+
+  return { ctx, faces }
+}
+
+it('厂房窗洞与每扇装卸门的门框之间都有墙面', () => {
+  const { ctx, faces } = yardFaces()
+
+  mockYardSheets(ctx)
+  factoryPainter(yardContext(), 1360, 328, 1)
+
+  // Read openings on each front wall back from their perspective projection.
+  for (const z of [59, 79]) {
+    const facade = faces
+      .filter((face) => face.length === 4)
+      .map((face) =>
+        face.map(([u, v]) => {
+          const ratio = (u - 1360 * 0.65) / (328 * 2.05)
+          const x = (ratio * z) / (1 - 0.18 * ratio)
+          const h = 7.4 - ((v - 328 * 0.56) * (z + 0.18 * x)) / (328 * 2.05)
+
+          return { x, h }
+        }),
+      )
+
+    const openings = (sill: number, head: number) =>
+      facade.filter(
+        ([a, b, c, d]) =>
+          [a, b].every((p) => Math.abs(p.h - sill) < 0.001) &&
+          [c, d].every((p) => Math.abs(p.h - head) < 0.001),
+      )
+
+    const doors = openings(0, 2.95)
+    const windows = openings(1.9, 3.4)
+
+    expect(doors).toHaveLength(2)
+    expect(windows.length).toBeGreaterThan(4)
+    for (const [left, right] of windows)
+      for (const [jamb, end] of doors)
+        expect(Math.max(jamb.x - right.x, left.x - end.x)).toBeGreaterThan(0.25)
+  }
+})
+
+it('货列最前端的低车鼻向驾驶室逐级加宽，两侧有斜切面', () => {
+  const { ctx, faces } = yardFaces()
+
+  mockYardSheets(yardContext())
+  factoryPainter(ctx, 1360, 328, 1)(0, 0, 0, 1)
+
+  // At the opening position the locomotive is closest to the viewer.
+  // Its raised hood has a chamfer on either side, ahead of the cab windows.
+  const hood = faces.find(
+    (face) => face.length === 6 && Math.min(...face.map(([x]) => x)) > 990,
+  )
+
+  expect(hood).toBeDefined()
+
+  const [a, b, c, , , f] = hood!
+
+  expect(b[0] - a[0]).toBeGreaterThan(5)
+  expect(c[0] - f[0]).toBeGreaterThan(b[0] - a[0])
+  expect(Math.min(a[1], b[1])).toBeGreaterThan(Math.max(c[1], f[1]))
+})
+
+it('鼠标在页头之外移动时，货场与页脚接收相同的视口坐标', () => {
+  const camera = terrainMotion()
+  const point = vi.spyOn(camera, 'point')
+
+  vi.spyOn(motion, 'terrainMotion').mockReturnValue(camera)
+  mockYardSheets(yardContext())
+
+  const pointer = new PointerEvent('pointermove', {
+    pointerType: 'mouse',
+    clientX: window.innerWidth * 0.75,
+    clientY: window.innerHeight * 0.75,
+  })
+
+  for (const scene of [undefined, 'factory'] as const) {
+    const view = mountLandscape(scene)
+
+    view.intersect(true)
+    point.mockClear()
+    window.dispatchEvent(pointer)
+    view.wrapper.unmount()
+    expect(point).toHaveBeenCalledWith(0.5, 0.5)
+  }
+})
+
+it.each(['summit', 'factory'] as const)(
+  '%s 连续移动鼠标时每个 60 Hz 显示帧都更新',
+  (scene) => {
+    mockYardSheets(yardContext())
+
+    const view = mountLandscape(scene === 'summit' ? undefined : scene)
+
+    try {
+      view.intersect(true)
+      for (const now of [0, 2100, 2150]) view.tick(now)
+
+      for (let frame = 1; frame <= 3; frame++) {
+        window.dispatchEvent(
+          new PointerEvent('pointermove', {
+            pointerType: 'mouse',
+            clientX: window.innerWidth * (0.8 + frame * 0.04),
+            clientY: window.innerHeight * 0.85,
+          }),
+        )
+        view.clear.mockClear()
+        view.tick(2150 + (frame * 1000) / 60)
+        expect(view.clear).toHaveBeenCalledWith(0, 0, 360, 180)
+      }
+    } finally {
+      view.wrapper.unmount()
+    }
+  },
+)
+
+it('货场横移时远山在固定视线上出现新的坡面和遮挡', () => {
+  const profile = new Map<number, number[]>()
+
+  const ctx = yardContext({
+    lineTo(x, y) {
+      if (x < 150 || x > 450 || y > 140) return
+
+      const levels = profile.get(x) ?? []
+
+      levels.push(y)
+      profile.set(x, levels)
+    },
+  })
+
+  mockYardSheets(ctx)
+
+  const draw = factoryPainter(ctx, 1360, 328, 1)
+
+  function view(pan: number) {
+    profile.clear()
+    draw(0, pan, 0, 1)
+
+    return new Map(profile)
+  }
+
+  const left = view(-1)
+  const right = view(1)
+  const common = [...left.keys()].filter((x) => right.has(x))
+
+  expect(common.length).toBeGreaterThan(20)
+  expect(common.some((x) => left.get(x)!.length !== right.get(x)!.length)).toBe(
+    true,
+  )
+
+  const changes = common.map(
+    (x) => Math.min(...left.get(x)!) - Math.min(...right.get(x)!),
+  )
+
+  expect(Math.max(...changes) - Math.min(...changes)).toBeGreaterThan(8)
+})
+
+it.each([390, 1360])(
+  '货场在 %i 像素宽时前景的视差方向与位移和页脚相同',
+  (width) => {
+    const height = Math.ceil((width * 328) / 1360)
+    const transform = vi.fn()
+
+    mockYardSheets(yardContext())
+
+    const paint = factoryPainter(yardContext({ transform }), width, height, 1)
+
+    paint(0, 1, 1, 1)
+
+    const ground = transform.mock.calls.find(([, , shear]) => shear !== 0)!
+    const scale = width / 1360
+    const footer = buildTerrain('summit', width, height, 1, true)
+    const nearest = footer.rows.at(-1)!.distance
+
+    expect((ground[2] * 328 + ground[4]) * scale).toBeCloseTo(
+      (-0.34 * footer.focal) / nearest,
+      5,
+    )
+    expect(((ground[3] - 1) * 328 + ground[5]) * scale).toBeCloseTo(
+      (0.052 * footer.focal) / nearest,
+      5,
+    )
+    for (const [, , shear, , dx, dy] of transform.mock.calls) {
+      if (shear !== 0) continue
+
+      expect(dx).toBeLessThan(0)
+      expect(dy).toBeGreaterThan(0)
+    }
+  },
+)
+
+it('货场近轨和远山对同一次鼠标移动产生不同视差，镜头停下后列车继续行进', () => {
+  const transform = vi.fn()
+  const wheels = vi.fn()
+  const ctx = yardContext({ transform, ellipse: wheels })
+
+  mockYardSheets(yardContext())
+
+  const height = 328
+  const draw = factoryPainter(ctx, 1360, height, 1)
+
+  draw(0, 0, 0, 1)
+  transform.mockClear()
+  wheels.mockClear()
+  draw(0, 1, 0, 1)
+
+  const distant = transform.mock.calls[0]
+
+  expect(distant[2]).toBe(0)
+
+  const rails = transform.mock.calls.find(([, , shear]) => shear !== 0)
+
+  expect(rails).toBeDefined()
+
+  const foregroundShift = rails![2] * height + rails![4]
+
+  expect(Math.abs(foregroundShift)).toBeGreaterThan(Math.abs(distant[4]) + 10)
+
+  const firstWheel = wheels.mock.calls[0].slice(0, 2)
+
+  wheels.mockClear()
+  draw(3, 1, 0, 1)
+  expect(wheels.mock.calls[0].slice(0, 2)).not.toEqual(firstWheel)
 })

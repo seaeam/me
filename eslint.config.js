@@ -8,7 +8,12 @@ import tseslint from 'typescript-eslint'
 const testFilePattern = '*.{test,spec}.{ts,js,tsx,jsx,mts,cts,mjs,cjs}'
 
 export default defineConfig([
-  globalIgnores(['dist/**', '.vite-ssg-temp/**', '.taste-skill/**']),
+  globalIgnores([
+    'dist/**',
+    '.vite-ssg-temp/**',
+    '.taste-skill/**',
+    'vendor/factory-yard/**',
+  ]),
   js.configs.recommended,
   {
     files: ['**/*.{ts,vue}'],
@@ -26,7 +31,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/**/*.{js,ts,vue}'],
+    files: ['src/**/*.{js,ts,vue}', 'factory-yard/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
   {

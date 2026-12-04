@@ -238,22 +238,24 @@ it('可以把失败场景倒回到重试时点', async () => {
   ])
 })
 
-it('可以从解释器沿输入线路追溯字段映射', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'architecture', locale: 'en' },
-  })
+it.each(['architecture', 'collaboration-architecture'] as const)(
+  '%s 的概览与节点说明只展示文字，图上直接切换和取消选择',
+  async (kind) => {
+    const figure = mount(EngineDiagram, { props: { kind, locale: 'zh' } })
+    const note = figure.get('.atlas-note')
+    const overview = note.text()
+    const [first, second] = figure.findAll('.map-node')
 
-  await figure
-    .findAll('.map-node')
-    .find((b) => b.text().includes('DeclarativeRenderer'))!
-    .trigger('click')
-  await figure
-    .get('button[aria-label="Input · Field projection"]')
-    .trigger('click')
-  expect(figure.get('[aria-live]').text()).toContain(
-    'project_experience/p1/projectName',
-  )
-})
+    expect(note.findAll('button, summary, a')).toHaveLength(0)
+    await first.trigger('click')
+    expect(note.text()).not.toBe(overview)
+    expect(note.findAll('button, summary, a')).toHaveLength(0)
+    await second.trigger('click')
+    expect(second.attributes('aria-pressed')).toBe('true')
+    await second.trigger('click')
+    expect(note.text()).toBe(overview)
+  },
+)
 
 it('触屏滚页时 WebKit 合成的鼠标进入事件不能改掉已固定的线路', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -274,32 +276,6 @@ it('触屏滚页时 WebKit 合成的鼠标进入事件不能改掉已固定的�
     expect(figure.get('[aria-live]').text()).toBe(detail)
   } finally {
     vi.unstubAllGlobals()
-  }
-})
-
-it('用键盘沿输入线路跳转后，焦点跟随到目标节点', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'architecture', locale: 'en' },
-    attachTo: document.body,
-  })
-
-  try {
-    await figure
-      .findAll('.map-node')
-      .find((b) => b.text().includes('DeclarativeRenderer'))!
-      .trigger('click')
-
-    const jump = figure.get<HTMLButtonElement>(
-      'button[aria-label="Input · Field projection"]',
-    )
-
-    jump.element.focus()
-    await jump.trigger('click', { detail: 0 })
-    expect(document.activeElement).toBe(
-      figure.get('.map-node[aria-pressed=true]').element,
-    )
-  } finally {
-    figure.unmount()
   }
 })
 
@@ -345,12 +321,9 @@ it('从概览开始追踪后，可以用方向键走到下一层并回溯', asyn
   })
 
   try {
-    await figure
-      .get('button[aria-label="从已发布资源开始追踪"]')
-      .trigger('click', { detail: 0 })
+    const nodes = figure.findAll<HTMLButtonElement>('.map-node')
 
-    const nodes = figure.findAll('.map-node')
-
+    nodes[0].element.focus()
     expect(document.activeElement).toBe(nodes[0].element)
     await nodes[0].trigger('keydown', { key: 'ArrowDown' })
     expect(document.activeElement).toBe(nodes[2].element)
@@ -364,48 +337,18 @@ it('从概览开始追踪后，可以用方向键走到下一层并回溯', asyn
   }
 })
 
-it('图例和图面指向同一节点，返回索引后可继续选择另一条支路', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'collaboration-architecture', locale: 'zh' },
-    attachTo: document.body,
-  })
-
-  try {
-    await figure
-      .get('button[aria-label="定位到会话频道"]')
-      .trigger('click', { detail: 0 })
-
-    const pin = figure.get('.map-node[aria-pressed=true]')
-
-    expect(pin.text()).toContain('会话频道')
-    expect(document.activeElement).toBe(pin.element)
-    expect(figure.get('[aria-live]').text()).toContain('yjs-update')
-    await figure
-      .get('button[aria-label="返回节点索引"]')
-      .trigger('click', { detail: 0 })
-    expect(figure.find('.map-node[aria-pressed=true]').exists()).toBe(false)
-    expect(document.activeElement?.getAttribute('aria-label')).toBe(
-      '定位到会话频道',
-    )
-  } finally {
-    figure.unmount()
-  }
-})
-
 it('沿输入回溯时按访问顺序显示经过的节点，离开线路后清除', async () => {
   const figure = mount(EngineDiagram, {
     props: { kind: 'architecture', locale: 'en' },
   })
 
   await figure.get('button[aria-label="DeclarativeRenderer"]').trigger('click')
-  await figure
-    .get('button[aria-label="Input · Field projection"]')
-    .trigger('click')
+  await figure.get('button[aria-label="Field projection"]').trigger('click')
 
   const route = figure.get('[aria-label="Last connection"]')
 
   expect(route.text()).toContain('DeclarativeRenderer → Field projection')
-  await figure.get('button[aria-label="Back to node index"]').trigger('click')
+  await figure.get('button[aria-label="Field projection"]').trigger('click')
   expect(figure.find('[aria-label="Last connection"]').exists()).toBe(false)
 })
 

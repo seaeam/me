@@ -1,0 +1,56 @@
+@import '../vendor/factory-yard/plate.css';
+
+@font-face {
+  font-family: 'DM Mono';
+  src: url('../src/assets/fonts/dm-mono-latin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Mono';
+  src: url('../src/assets/fonts/dm-mono-latin-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+:root {
+  --font-dm-mono: 'DM Mono';
+}
+.note {
+  align-content: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+.note button {
+  padding: 0.5rem 1rem;
+}
+@media (max-width: 600px) {
+  body {
+    padding: 4px;
+  }
+  figure {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    padding: 10px;
+    gap: 6px;
+  }
+  .sites {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+    width: 100%;
+  }
+  .sites button {
+    flex: none;
+    min-height: 36px;
+  }
+  .cap {
+    font-size: 11px;
+  }
+  .tools {
+    gap: 4px;
+  }
+  .tools button {
+    width: 36px;
+    height: 36px;
+  }
+}

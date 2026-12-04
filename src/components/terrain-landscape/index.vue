@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { landscapeCamera } from './camera'
 import { buildTerrain, isWater, type Scene } from './scene'
+import { factoryPainter } from './factory'
 import { terrainMotion } from './motion'
 import { terrainPainter } from './paint'
 
@@ -47,14 +49,18 @@ onMounted(() => {
     )
 
     const particles =
-      isWater(props.scene) || (props.scene === 'canyon' && !compactRiver)
+      props.scene === 'factory' ||
+      isWater(props.scene) ||
+      (props.scene === 'canyon' && !compactRiver)
 
     // 镜头静止后，刻线场景无需重绘；水面粒子仍随时间闪动。
-    const movement =
-      ((Math.abs(panX - lastX) * (props.scene === 'basin' ? 0.18 : 0.34) +
-        Math.abs(panY - lastY) * 0.052) *
-        focal) /
-      5.68
+    const shift = landscapeCamera(
+      panX - lastX,
+      panY - lastY,
+      props.scene === 'basin',
+    )
+
+    const movement = ((Math.abs(shift.x) + Math.abs(shift.y)) * focal) / 5.68
 
     if (!particles && reveal === lastReveal && movement < 0.2) return
 
@@ -94,17 +100,23 @@ onMounted(() => {
       canvas.height = Math.round(height * ratio)
       ctx!.setTransform(ratio, 0, 0, ratio, 0, 0)
 
-      const terrain = buildTerrain(
-        props.scene,
-        width,
-        height,
-        ratio,
-        props.footer,
-      )
+      if (props.scene === 'factory') {
+        paint = factoryPainter(ctx!, width, height, ratio)
+        compactRiver = false
+      } else {
+        const terrain = buildTerrain(
+          props.scene,
+          width,
+          height,
+          ratio,
+          props.footer,
+        )
 
-      focal = terrain.focal
-      compactRiver = terrain.compactRiver
-      paint = terrainPainter(ctx!, terrain)
+        focal = terrain.focal
+        compactRiver = terrain.compactRiver
+        paint = terrainPainter(ctx!, terrain)
+      }
+
       geometryKey = key
       lastReveal = -1
     }
@@ -197,7 +209,8 @@ onUnmounted(() => dispose?.())
   [data-scene='summit'],
   [data-scene='basin'],
   [data-scene='canyon'],
-  [data-scene='harbour']
+  [data-scene='harbour'],
+  [data-scene='factory']
 ) {
   filter: var(--dot-filter);
 }
@@ -213,6 +226,9 @@ onUnmounted(() => dispose?.())
   }
 }
 @media (max-width: 640px) {
+  .blog-post .post-header:has([data-scene='factory']) {
+    padding-bottom: clamp(4.5rem, 21vw, 7.5rem);
+  }
   .post-header .terrain-landscape {
     inset: auto 0 0;
     height: clamp(7rem, 31vw, 11rem);

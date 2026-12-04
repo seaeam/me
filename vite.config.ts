@@ -31,10 +31,27 @@ function githubCredential(mode: string) {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, isSsrBuild }) => {
   const githubToken = githubCredential(mode)
 
   return {
+    worker: {
+      format: 'es',
+      rollupOptions: {
+        output: {
+          // Both the bootstrap and the engine read the initialized host.
+          // Keep the engine from importing the worker entry again in WebKit.
+          manualChunks(id) {
+            if (id.endsWith('/factory-yard/platform.js')) return 'yard-platform'
+          },
+        },
+      },
+    },
+    build: isSsrBuild
+      ? undefined
+      : {
+          rollupOptions: { input: { yard: 'factory-yard/index.html' } },
+        },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

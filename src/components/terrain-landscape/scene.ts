@@ -1,9 +1,11 @@
+import { focalLength, footerBand, landscapeFov, landscapeNear } from './camera'
 import { coastHeight, coastNoise, harbourIsland } from './coast'
 import { groundHeight, riverCenter, smooth, type Land } from './height'
 
-export type Scene = Land | 'tidal' | 'harbour'
+export type Scene = Land | 'tidal' | 'harbour' | 'factory'
 
 const articleScenes = new Map<string, Scene>([
+  ['factory-yard', 'factory'],
   ['gresume-collaboration', 'basin'],
   ['gresume-template-system', 'canyon'],
   ['gresume-templates', 'harbour'],
@@ -107,7 +109,7 @@ function forest(
 }
 
 export function buildTerrain(
-  scene: Scene,
+  scene: Exclude<Scene, 'factory'>,
   width: number,
   height: number,
   ratio = 2,
@@ -124,15 +126,15 @@ export function buildTerrain(
 
   // 官网页脚展示的是宽画布的下半幅。缩短整个相机画幅会改变山峰的位置。
   const band = footer
-    ? Math.max(height, Math.min(820, Math.max(260, width * 0.52)))
+    ? footerBand(width, height)
     : scene === 'canyon'
       ? riverBand
       : scene === 'summit'
         ? Math.min(height, Math.max(170, width * 0.195))
         : height
 
-  const fov = water ? 30 : basin ? 44 : 50
-  const focal = band / (2 * Math.tan((fov * Math.PI) / 360))
+  const fov = water ? 30 : basin ? 44 : landscapeFov
+  const focal = focalLength(band, fov)
 
   const bottomCrop = water
     ? 0.47
@@ -144,7 +146,7 @@ export function buildTerrain(
 
   const horizon = height - band * bottomCrop
   const eye = water ? 1.7 : basin ? 0.62 : scene === 'canyon' ? 0.72 : 0.74
-  const near = water ? 46 : basin ? 1.9 : 1.7
+  const near = water ? 46 : basin ? 1.9 : landscapeNear
   const far = water ? 235 : basin ? 13.5 : 12.5
 
   const count = water
@@ -212,7 +214,7 @@ export function buildTerrain(
         const d = distance * (1 + (random() - 0.5) * 0.012)
 
         const altitude =
-          scene === 'harbour'
+          scene !== 'tidal'
             ? (harbourIsland((left + (j + jitter[j]) * step) / width, d) *
                 height *
                 d) /
@@ -222,7 +224,7 @@ export function buildTerrain(
         const cover = coastNoise(x * 0.048 + 3.1, -d * 0.048 - 7.4)
 
         connected[j] = Number(
-          scene === 'harbour'
+          scene !== 'tidal'
             ? cover < 0.3 + 0.65 * smooth(0.4, 7, altitude)
             : cover < 0.1 + 0.78 * smooth(3.5, 24, altitude),
         )

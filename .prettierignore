@@ -7,3 +7,5 @@ public/
 src/assets/
 package-lock.json
 pnpm-lock.yaml
+# Preserve upstream formatting in the vendored simulation and plate styles.
+vendor/factory-yard/

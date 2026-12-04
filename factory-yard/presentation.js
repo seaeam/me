@@ -1,0 +1,209 @@
+const byId = (id) => document.getElementById(id)
+let nightTimer
+
+export function palette() {
+  const style = getComputedStyle(document.documentElement)
+
+  const tokens = [
+    'body',
+    'deck',
+    'detail',
+    'glass',
+    'grass',
+    'ground',
+    'ink',
+    'ko',
+    'ko-deck',
+    'ko-line',
+    'line',
+    'live',
+    'mono',
+    'road',
+    'sand',
+    'sea',
+    'snow',
+  ]
+
+  return Object.fromEntries(
+    tokens.map((name) => [
+      '--' + name,
+      style.getPropertyValue('--' + name).trim(),
+    ]),
+  )
+}
+
+function showCard(card) {
+  byId('card').hidden = !card
+  if (!card) return
+
+  for (const [id, value] of Object.entries({
+    cardKind: card.kind,
+    cardTitle: card.title,
+    cardStatus: card.status,
+  }))
+    byId(id).textContent = value
+
+  const bar = byId('cardBar')
+
+  bar.hidden = !card.bar
+  if (card.bar) {
+    bar.querySelector('span').textContent = card.bar.label
+    bar.querySelector('i').style.width =
+      Math.max(0, Math.min(1, card.bar.v / card.bar.max)) * 100 + '%'
+  }
+
+  byId('cardRows').replaceChildren(
+    ...card.rows.flatMap(([label, value]) => {
+      const term = document.createElement('dt'),
+        detail = document.createElement('dd')
+
+      term.textContent = label
+      detail.textContent = value
+
+      return [term, detail]
+    }),
+  )
+
+  const foot = byId('cardFoot')
+  const actions = JSON.stringify(card.actions)
+
+  if (foot.dataset.acts !== actions) {
+    foot.dataset.acts = actions
+    for (const button of foot.querySelectorAll('.act')) button.remove()
+
+    for (const label of card.actions) {
+      const button = document.createElement('button')
+
+      button.className = 'act'
+      button.textContent = label
+      foot.append(button)
+    }
+  }
+
+  byId('cardFollow').hidden = !card.canFollow
+  foot.hidden = !card.canFollow && !card.actions.length
+}
+
+export function present(key, value) {
+  switch (key) {
+    case 'card':
+      return showCard(value)
+    case 'site':
+      document
+        .querySelectorAll('.sites button')
+        .forEach((button, index) =>
+          button.setAttribute('aria-current', String(index === value)),
+        )
+
+      return
+    case 'follow':
+      return byId('cardFollow').setAttribute('aria-pressed', String(value))
+    case 'over':
+      return byId('view').classList.toggle('over', value)
+    case 'night':
+      document.documentElement.classList.add('turning')
+      document.documentElement.classList.toggle('after-dark', value)
+      clearTimeout(nightTimer)
+      nightTimer = setTimeout(
+        () => document.documentElement.classList.remove('turning'),
+        1300,
+      )
+
+      return
+    case 'paused': {
+      const button = byId('pause')
+
+      button.setAttribute('aria-label', value ? 'Resume' : 'Pause')
+      button.setAttribute('aria-pressed', String(value))
+      button
+        .querySelector('path')
+        .setAttribute('d', value ? 'M5 3.5v9l7-4.5z' : 'M5.5 3.5v9M10.5 3.5v9')
+
+      return
+    }
+    case 'tagSel':
+    case 'tagHover':
+    case 'tagStop': {
+      const tag = byId(key)
+
+      tag.hidden = !value
+      if (!value) return
+      if (tag.textContent !== value.text) tag.textContent = value.text
+
+      const stage = byId('stage')
+      const hw = tag.offsetWidth / 2 + 6
+
+      tag.style.left =
+        Math.max(hw, Math.min(stage.clientWidth - hw, value.x)) + 'px'
+      tag.style.top =
+        Math.max(tag.offsetHeight + 16, Math.min(stage.clientHeight, value.y)) +
+        'px'
+
+      return
+    }
+    case 'note':
+      byId(key).hidden = !value
+      if (value) byId(key).textContent = value
+
+      return
+    default:
+      byId(key).textContent = value
+  }
+}
+
+export function bindPanel(send, signal) {
+  const colors = () => send('palette', palette())
+
+  function toggleTheme() {
+    const root = document.documentElement
+
+    const current =
+      root.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+
+    root.dataset.theme = current === 'light' ? 'dark' : 'light'
+    try {
+      localStorage.setItem('factory-yard-theme', root.dataset.theme)
+    } catch {
+      /* Private mode. */
+    }
+
+    colors()
+  }
+
+  document.addEventListener(
+    'click',
+    (event) => {
+      const b = event.target.closest('button')
+
+      if (!b) return
+      if (b.id === 'theme') return toggleTheme()
+      if (b.hasAttribute('data-view'))
+        return send('site', Number(b.dataset.view))
+      if (b.classList.contains('act')) return send('action', b.textContent)
+      if (b.id === 'cardClose') byId('view').focus()
+      if (b.id) send(b.id)
+    },
+    { signal },
+  )
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        event.key.toLowerCase() === 't' &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey
+      ) {
+        event.preventDefault()
+        toggleTheme()
+      }
+    },
+    { signal },
+  )
+  matchMedia('(prefers-color-scheme: light)').addEventListener(
+    'change',
+    colors,
+    { signal },
+  )
+}

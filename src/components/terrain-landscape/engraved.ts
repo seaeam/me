@@ -1,3 +1,4 @@
+import { landscapeCamera } from './camera'
 import { noise, riverBank, riverCenter, smooth } from './height'
 import { randomSource, type Terrain } from './scene'
 
@@ -24,7 +25,11 @@ function traceCrown(
   }
 }
 
-export function sampleRidge(row: Row, column: number, cameraOffset: number) {
+export function sampleRidge(
+  row: Pick<Row, 'field' | 'sections' | 'padding'>,
+  column: number,
+  cameraOffset: number,
+) {
   const sample = (column + row.padding + cameraOffset) * row.sections
   const index = Math.floor(sample)
   const fraction = sample - index
@@ -82,8 +87,7 @@ export function engravedPainter(
   }
 
   return (time: number, panX: number, panY: number) => {
-    const cameraX = panX * (basin ? 0.18 : 0.34)
-    const cameraY = basin ? 0 : panY * 0.052
+    const { x: cameraX, y: cameraY } = landscapeCamera(panX, panY, basin)
 
     skyline.fill(height + 2)
     ctx.lineCap = 'round'

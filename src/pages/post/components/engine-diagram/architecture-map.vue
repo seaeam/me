@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
+import { computed, ref, shallowRef, useId, watch } from 'vue'
 import { useFigureSelection } from '../use-figure-selection'
 import TemplateSpecimen from './template-specimen.vue'
 import SyncReceipts from './sync-receipts.vue'
@@ -9,11 +9,30 @@ import './route-atlas.css'
 
 const props = defineProps<{ map: RouteAtlas; locale: 'zh' | 'en' }>()
 const board = ref<HTMLElement>()
-const indexList = ref<HTMLDetailsElement>()
 const duplex = computed(() => props.map.plate === 'duplex')
 const arrowId = useId()
 const { active, selected, controls, pin } = useFigureSelection()
-const nodes = computed(() => props.map.rows.flatMap((row) => row.nodes))
+
+// Each node row shares its column centres with the wire band below it.
+function columnX(index: number, count: number, port = 0) {
+  return ((index + 0.5 + port) * 600) / count
+}
+
+const stations = computed(() =>
+  props.map.rows.flatMap((row, level) =>
+    row.nodes.map((node, column) => ({
+      node,
+      position: node.point
+        ? { left: node.point[0] / 6 + '%', top: node.point[1] / 5 + '%' }
+        : {
+            left: columnX(column, row.nodes.length) / 6 + '%',
+            gridRow: level * 2 + 1,
+          },
+    })),
+  ),
+)
+
+const nodes = computed(() => stations.value.map(({ node }) => node))
 
 const current = computed(() =>
   active.value === null ? null : nodes.value[active.value],
@@ -23,45 +42,50 @@ function local(text: LocalizedText) {
   return typeof text === 'string' ? text : text[props.locale]
 }
 
-function position(node: AtlasNode) {
-  if (!node.point) return
+const wireRows = computed(() =>
+  props.map.rows.slice(0, -1).map((row, level) => {
+    const next = props.map.rows[level + 1]
 
-  return { left: node.point[0] / 6 + '%', top: node.point[1] / 5 + '%' }
-}
+    return (row.links ?? []).map((link) => {
+      const source = row.nodes[link.from]
+      const target = next.nodes[link.to]
 
-const wires = computed(() =>
-  props.map.rows.flatMap((row, level) =>
-    (row.links ?? []).map((link) => ({
-      ...link,
-      key: `${level}-${link.from}-${link.to}`,
-      source: row.nodes[link.from],
-      target: props.map.rows[level + 1].nodes[link.to],
-      level,
-    })),
-  ),
+      const [x, y] = source.point ?? [
+        columnX(link.from, row.nodes.length, link.outlet),
+        0,
+      ]
+
+      const [endX, endY] = target.point ?? [
+        columnX(link.to, next.nodes.length, link.inlet),
+        500,
+      ]
+
+      const midX = (x + endX) / 2
+      const midY = (y + endY) / 2
+
+      const path = duplex.value
+        ? `M${x} ${y} H${x + 22} C${midX} ${y} ${midX} ${endY} ${endX - 30} ${endY} H${endX}`
+        : `M${x} 0 C${x} 240 ${endX} 240 ${endX} 380 V${endY}`
+
+      return {
+        ...link,
+        key: `${level}-${link.from}-${link.to}`,
+        source,
+        target,
+        path,
+        endX,
+        endY,
+        midX,
+        midY,
+      }
+    })
+  }),
 )
 
-const segments = computed(() =>
-  wires.value.flatMap((wire) => {
-    const start = wire.source.point
-    const end = wire.target.point
+const wires = computed(() => wireRows.value.flat())
 
-    if (!start || !end) return []
-
-    const horizontal = duplex.value
-    const x = start[0] + (horizontal ? 0 : (wire.outlet ?? 0) * 58)
-    const y = start[1] + (horizontal ? 0 : 18)
-    const endX = end[0] + (horizontal ? 0 : (wire.inlet ?? 0) * 58)
-    const endY = end[1]
-    const midX = (x + endX) / 2
-    const midY = (y + endY) / 2
-
-    const path = horizontal
-      ? `M${x} ${y} H${x + 22} C${midX} ${y} ${midX} ${endY} ${endX - 30} ${endY} H${endX}`
-      : `M${x} ${y} C${x} ${midY + 5} ${endX} ${midY - 5} ${endX} ${endY - 34} V${endY}`
-
-    return [{ wire, path, endX, endY, midX, midY }]
-  }),
+const wireLayers = computed(() =>
+  duplex.value ? [wires.value] : wireRows.value,
 )
 
 const previous = shallowRef<AtlasNode | null>(null)
@@ -84,40 +108,16 @@ const crossing = computed(() => {
   return wire ? { from, to, wire, reverse: wire.source === to } : null
 })
 
-const ports = computed(() =>
-  wires.value.flatMap((wire) => {
-    if (wire.target === current.value)
-      return [{ node: wire.source, incoming: true }]
-    if (wire.source === current.value)
-      return [{ node: wire.target, incoming: false }]
-
-    return []
-  }),
-)
-
-const neighbors = computed(() => new Set(ports.value.map((port) => port.node)))
-
 function lit(source: AtlasNode, target: AtlasNode) {
   return current.value === source || current.value === target
 }
 
-function follow(node: AtlasNode, event: MouseEvent) {
-  const index = nodes.value.indexOf(node)
-
-  pin(index)
-  if (indexList.value) indexList.value.open = false
-  if (!event.detail) focusStation(index)
-}
-
-async function showIndex(event: MouseEvent) {
-  const index = active.value
-
-  pin(null)
-  if (indexList.value) indexList.value.open = true
-  if (index === null) return
-
-  await nextTick()
-  if (!event.detail) indexList.value?.querySelectorAll('button')[index]?.focus()
+function isNeighbor(node: AtlasNode) {
+  return wires.value.some(
+    ({ source, target }) =>
+      (source === current.value && target === node) ||
+      (target === current.value && source === node),
+  )
 }
 
 function walk(event: KeyboardEvent, node: AtlasNode) {
@@ -153,23 +153,6 @@ function walk(event: KeyboardEvent, node: AtlasNode) {
 
   pin(index)
   focusStation(index)
-}
-
-function indexLabel(node: AtlasNode) {
-  const title = local(node.title)
-
-  if (props.map.rows[0].nodes.includes(node))
-    return props.locale === 'zh'
-      ? '从' + title + '开始追踪'
-      : 'Trace from ' + title
-
-  return props.locale === 'zh' ? '定位到' + title : 'Locate ' + title
-}
-
-function direction(incoming: boolean) {
-  if (incoming) return props.locale === 'zh' ? '输入' : 'Input'
-
-  return props.locale === 'zh' ? '输出' : 'Output'
 }
 
 function focusStation(index: number) {
@@ -286,16 +269,19 @@ function toggleTrace(index: number) {
           }"
           :style="{ '--flight': linkTravelMs + 'ms' }">
           <svg
+            v-for="(row, level) in wireLayers"
+            :key="level"
             class="atlas-wires"
+            :style="{ gridRow: level * 2 + 2 }"
             role="group"
             :aria-label="locale === 'zh' ? '数据流向' : 'Data flow'">
-            <defs>
+            <defs v-if="level === 0">
               <path
                 :id="arrowId"
                 :d="duplex ? 'M-6 -3.5 V3.5 L0 0 Z' : 'M-3.5 -6 H3.5 L0 0 Z'" />
             </defs>
             <g
-              v-for="{ wire, path, endX, endY } in segments"
+              v-for="wire in row"
               :key="wire.key"
               :class="{ mirror: wire.label }"
               :data-highlighted="lit(wire.source, wire.target)"
@@ -306,7 +292,7 @@ function toggleTrace(index: number) {
                 }}{{ wire.label ? ' · ' + local(wire.label) : '' }}
               </title>
               <svg viewBox="0 0 600 500" preserveAspectRatio="none">
-                <path class="atlas-line" :d="path" />
+                <path class="atlas-line" :d="wire.path" />
                 <path
                   v-if="
                     launching
@@ -326,26 +312,26 @@ function toggleTrace(index: number) {
                     returning: !launching && crossing?.reverse,
                   }"
                   pathLength="100"
-                  :d="path" />
+                  :d="wire.path" />
               </svg>
               <use
                 class="atlas-arrow"
                 :href="'#' + arrowId"
-                :x="endX / 6 + '%'"
-                :y="endY / 5 + '%'"
+                :x="wire.endX / 6 + '%'"
+                :y="wire.endY / 5 + '%'"
                 fill="currentColor" />
             </g>
           </svg>
-          <template v-for="{ wire, midX, midY } in segments" :key="wire.key">
+          <template v-for="wire in wires" :key="wire.key">
             <span
               v-if="wire.label"
               class="atlas-delay"
-              :style="{ left: midX / 6 + '%', top: midY / 5 + '%' }"
+              :style="{ left: wire.midX / 6 + '%', top: wire.midY / 5 + '%' }"
               >{{ local(wire.label) }}</span
             >
           </template>
           <button
-            v-for="(node, index) in nodes"
+            v-for="({ node, position }, index) in stations"
             :key="index"
             class="map-node station"
             type="button"
@@ -353,10 +339,10 @@ function toggleTrace(index: number) {
             :aria-label="local(node.title)"
             :class="{
               current: current === node,
-              neighbor: neighbors.has(node),
+              neighbor: isNeighbor(node),
               renderer: node.tag === 'renderer',
             }"
-            :style="position(node)"
+            :style="position"
             :aria-pressed="index === selected"
             @keydown="walk($event, node)"
             v-on="controls(index)">
@@ -379,65 +365,18 @@ function toggleTrace(index: number) {
         :form="receivers[1]"
         :editor="receivers[2]" />
     </div>
-    <div class="atlas-note">
-      <div class="atlas-note-text" aria-live="polite" aria-atomic="true">
-        <strong
-          v-if="crossing"
-          class="atlas-itinerary"
-          :aria-label="locale === 'zh' ? '经过的节点' : 'Last connection'"
-          >{{ local(crossing.from.title) }} →
-          {{ local(crossing.to.title) }}</strong
-        >
-        <strong v-else>{{ local(current?.title ?? map.title) }}</strong>
-        <p :key="active ?? 'overview'">
-          {{ local(current?.detail ?? map.overview) }}
-        </p>
-      </div>
-      <div v-if="current" class="ports">
-        <button
-          v-for="port in ports"
-          :key="local(port.node.title)"
-          type="button"
-          :aria-label="
-            direction(port.incoming) + ' · ' + local(port.node.title)
-          "
-          @click="follow(port.node, $event)">
-          <i
-            :class="
-              port.incoming ? 'i-ph-arrow-up-left' : 'i-ph-arrow-down-right'
-            "
-            aria-hidden="true" />
-          {{ local(port.node.title) }}
-        </button>
-      </div>
-      <div class="atlas-directory">
-        <details v-show="!current" ref="indexList">
-          <summary>
-            {{ locale === 'zh' ? '节点索引' : 'Node index' }}
-            <i class="i-ph-caret-down" aria-hidden="true" />
-          </summary>
-          <ol class="starts">
-            <li v-for="(node, index) in nodes" :key="index">
-              <button
-                type="button"
-                :aria-label="indexLabel(node)"
-                @click="follow(node, $event)">
-                <i :class="node.icon" aria-hidden="true" />{{
-                  local(node.title)
-                }}
-              </button>
-            </li>
-          </ol>
-        </details>
-        <button
-          v-if="current"
-          type="button"
-          class="atlas-return"
-          :aria-label="locale === 'zh' ? '返回节点索引' : 'Back to node index'"
-          @click="showIndex">
-          {{ locale === 'zh' ? '返回节点索引' : 'Back to node index' }}
-        </button>
-      </div>
+    <div class="atlas-note" aria-live="polite" aria-atomic="true">
+      <strong
+        v-if="crossing"
+        class="atlas-itinerary"
+        :aria-label="locale === 'zh' ? '经过的节点' : 'Last connection'"
+        >{{ local(crossing.from.title) }} →
+        {{ local(crossing.to.title) }}</strong
+      >
+      <strong v-else>{{ local(current?.title ?? map.title) }}</strong>
+      <p :key="active ?? 'overview'">
+        {{ local(current?.detail ?? map.overview) }}
+      </p>
     </div>
   </div>
 </template>

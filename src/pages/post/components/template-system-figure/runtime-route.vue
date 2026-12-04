@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
-import { focusRouteNode } from '../use-figure-selection'
 import { templateSystemMap } from './template-system-map'
 import type { LocalizedText } from '../engine-diagram/map-types'
 
@@ -37,32 +36,13 @@ const wires = templateSystemMap.rows.flatMap((row, level) =>
   }),
 )
 
-const board = ref<HTMLElement>()
 const selected = ref(nodes.indexOf(levels[2][0]))
 const current = computed(() => nodes[selected.value])
-
-const ports = computed(() =>
-  [
-    {
-      label: { zh: '输入', en: 'Inputs' },
-      nodes: wires.filter((w) => w.to === current.value).map((w) => w.from),
-    },
-    {
-      label: { zh: '输出', en: 'Outputs' },
-      nodes: wires.filter((w) => w.from === current.value).map((w) => w.to),
-    },
-  ].filter((port) => port.nodes.length),
-)
-
-function follow(index: number, event: MouseEvent) {
-  selected.value = index
-  focusRouteNode(event, board.value, index)
-}
 </script>
 
 <template>
   <div class="route-workbench">
-    <div ref="board" class="route-board">
+    <div class="route-board">
       <svg
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
@@ -121,25 +101,13 @@ function follow(index: number, event: MouseEvent) {
         }}</span>
       </button>
     </div>
-    <div class="route-inspector">
-      <div aria-live="polite">
-        <div class="route-symbol">
-          <i :class="current.icon" aria-hidden="true" />
-        </div>
-        <h3>{{ local(current.title) }}</h3>
-        <code>{{ current.fields.map(local).join(' · ') }}</code>
-        <p :key="selected">{{ local(current.detail) }}</p>
+    <div class="route-inspector" aria-live="polite">
+      <div class="route-symbol">
+        <i :class="current.icon" aria-hidden="true" />
       </div>
-      <div v-for="port in ports" :key="port.label.en" class="route-port">
-        <small>{{ port.label[locale] }}</small>
-        <button
-          v-for="node in port.nodes"
-          :key="node.x + '-' + node.y"
-          type="button"
-          @click="follow(nodes.indexOf(node), $event)">
-          {{ local(node.title) }} ↗
-        </button>
-      </div>
+      <h3>{{ local(current.title) }}</h3>
+      <code>{{ current.fields.map(local).join(' · ') }}</code>
+      <p :key="selected">{{ local(current.detail) }}</p>
     </div>
   </div>
 </template>
@@ -288,31 +256,10 @@ path {
   font-size: 0.72rem;
 }
 .route-inspector p {
-  margin: 0.65rem 0 1rem;
+  margin: 0.65rem 0 0;
   line-height: 1.65;
   font-size: 0.88rem;
   animation: fig-reveal 0.28s ease-out;
-}
-.route-port {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.22rem 0.5rem;
-  border-top: 1px solid var(--rule);
-  padding: 0.5rem 0;
-}
-.route-port small {
-  color: var(--fig-muted);
-  font-size: 0.7rem;
-}
-.route-port button {
-  background: none;
-  border: 0;
-  color: inherit;
-  font-size: 0.75rem;
-  text-decoration: underline;
-  text-underline-offset: 0.2rem;
-  padding: 0.24rem;
 }
 @media (max-width: 640px) {
   .route-workbench {

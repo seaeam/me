@@ -60,12 +60,3 @@ export function useFigureSelection(initial: number | null = null) {
 
   return { active, selected, controls, pin }
 }
-
-// Keyboard activation should leave focus on the destination when its link disappears.
-export function focusRouteNode(
-  event: MouseEvent,
-  board: HTMLElement | undefined,
-  index: number,
-) {
-  if (event.detail === 0) board?.querySelectorAll('button')[index]?.focus()
-}
