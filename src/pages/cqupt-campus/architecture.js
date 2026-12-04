@@ -458,7 +458,14 @@ function furnish(b, entranceLevel = true) {
 
   for (let floor = 0; floor < b.levels; floor++) {
     const layer = new Group()
-    const { furniture, seats, beds, players } = floor ? typical : ground
+    const room = place.floorFacilities?.[floor + 1]
+
+    const { furniture, seats, beds, players } = room
+      ? roomInterior(b, kind, stairs, room, floor ? [] : services)
+      : floor
+        ? typical
+        : ground
+
     const people = Math.min(seats.length, capacity)
 
     layer.name = 'Floor ' + (floor + 1)

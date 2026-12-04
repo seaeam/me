@@ -35,7 +35,18 @@ function room(kind, w, d, capacity = 4) {
 
   const classroom = kind === 'class' || kind === 'smart-classroom'
 
-  if (classroom || ['dorm', 'home', 'hotel', 'lab', 'office'].includes(kind)) {
+  if (
+    classroom ||
+    [
+      'dorm',
+      'home',
+      'hotel',
+      'lab',
+      'office',
+      'meeting-room',
+      'reading-room',
+    ].includes(kind)
+  ) {
     const p = piece('partitions'),
       th = 0.12,
       h = 1.28
@@ -139,12 +150,21 @@ function room(kind, w, d, capacity = 4) {
     p.box(x + 0.85, y + 0.88, 0.16, 0.04, 1.07, 1.45, 'g')
     p.box(-x - 1.51, -y - 0.85, 0, 1.28, 0.62, 0.88)
     p.box(-x - 0.99, -y - 0.7, 0.88, 0.32, 0.2, 0.24, 'k')
-  } else if (kind === 'lunch') {
+  } else if (kind === 'lunch' || kind === 'meeting-room') {
+    const meeting = kind === 'meeting-room'
     const patrons = { dine: [] }
 
-    dining(piece('dining-tables'), patrons, 0, 0, 0, Math.min(w - 1.0, 2.6), 4)
+    dining(
+      piece(meeting ? 'meeting-table' : 'dining-tables'),
+      patrons,
+      0,
+      0,
+      0,
+      Math.min(w - 1, meeting ? 3.6 : 2.6),
+      meeting ? 8 : 4,
+    )
     for (const s of patrons.dine) seats.push([...s.at, s.h, 0])
-  } else if (kind === 'reading') {
+  } else if (kind === 'reading' || kind === 'reading-room') {
     const shelf = piece('shelves')
 
     for (const h of [0.08, 0.55, 1.02, 1.49, 1.96])
@@ -388,8 +408,8 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
 
         if (facility === 'shop' && taken.length === 1)
           layout = room('shop', w, d)
-        if (facility === 'smart-classroom' && !taken.length)
-          layout = room('smart-classroom', w, d)
+        if (facility && facility !== 'shop' && !taken.length)
+          layout = room(facility, w, d)
 
         add(layout, x, y)
         taken.push({ x, y, w, d })

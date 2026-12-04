@@ -9,6 +9,7 @@ export function venueKind(place) {
   if (place.kind !== 'building') return null
   if (/宿舍|苑.*舍/.test(place.name) || place.use === 'dormitory') return 'dorm'
   if (/宾馆/.test(place.name)) return 'hotel'
+  if (place.use === 'college_office') return 'office'
   if (/实验|信科|学院/.test(place.name)) return 'lab'
   if (/医院/.test(place.name) || place.use === 'hospital') return 'clinic'
   if (/风雨操场|体育馆/.test(place.name)) return 'gym'

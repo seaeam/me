@@ -1808,3 +1808,29 @@ it('从上方分别点中两块水平水面，中间和外圈点中高于水面�
 
   expect(hit(0.92, 0.85)).toBeUndefined()
 })
+
+it('经管楼的五楼会议室、六楼阅览室分别与本层办公室共存', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { makeCampus } = await import('../model')
+  const { makeBuilding, openSection } = await import('../architecture')
+
+  const source = JSON.parse(
+    readFileSync('public/media/cqupt-campus/campus.geojson', 'utf8'),
+  )
+
+  const terrain = readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8')
+  const campus = makeCampus(source, terrain)
+
+  const hall = makeBuilding(
+    campus.buildings.find((p) => p.name === '经济管理学院'),
+    campus.elevation,
+  )
+
+  openSection(hall, true)
+  for (const [i, floor] of hall.section.floors.entries()) {
+    expect(Boolean(floor.getObjectByName('meeting-table'))).toBe(i === 4)
+    expect(Boolean(floor.getObjectByName('reading-desks'))).toBe(i === 5)
+    expect(Boolean(floor.getObjectByName('shelves'))).toBe(i === 5)
+    expect(floor.getObjectByName('office-desks')).toBeDefined()
+  }
+})

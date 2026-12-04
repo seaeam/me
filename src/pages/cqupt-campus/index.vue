@@ -100,6 +100,11 @@ const heightNote = computed(() => {
       '场地轮廓取自公开地图，划线为示意。',
       'Mapped field outline with illustrative markings.',
     )
+  if (p.levelsSource === 'published-minimum')
+    return words(
+      '公开资料可确认至少六层。模型按六层绘制，层高为估算。',
+      'Public records establish at least six storeys. The model shows six, with estimated storey heights.',
+    )
   if (p.heightSource === 'published-levels')
     return words(
       '模型绘出公开资料可确认的 ' + p.levels + ' 个餐饮楼层，层高为估算。',
@@ -251,6 +256,12 @@ const card = computed(() => {
   if (p.basins)
     rows.push([words('室外标准泳池', 'Outdoor pools'), String(p.basins)])
 
+  if (p.department)
+    rows.push([
+      words('院系', 'School'),
+      placeName({ name: p.department }, lang.value),
+    ])
+
   if (p.sportsFloors)
     rows.push(
       [floorLabel(1), words('乒乓球馆', 'Table tennis hall')],
@@ -259,6 +270,16 @@ const card = computed(() => {
         words('篮球馆 · 三块球场', 'Basketball hall · three courts'),
       ],
     )
+
+  for (const [floor, facility] of Object.entries(p.floorFacilities ?? {})) {
+    const name =
+      facility === 'meeting-room'
+        ? words('学院会议室', 'Meeting room')
+        : words('学院阅览室', 'Reading room')
+
+    rows.push([floorLabel(Number(floor)), name])
+  }
+
   if (p.name === '大学城食堂') {
     rows.push(
       [words('餐饮', 'Dining'), words('千喜鹤美食城', 'Qianxihe Food Court')],
@@ -689,8 +710,8 @@ onBeforeUnmount(() => {
               <p v-if="active?.footprintSource === 'overture-reconstruction'">
                 {{
                   words(
-                    '楼名与历史地图核对，外墙按公开楼翼轮廓补绘。连接段、弧线和内院边缘为估算。',
-                    'The name follows the historical map. The exterior follows mapped wings, with estimated connections, curves and courtyard edges.',
+                    '楼名与历史地图核对，外墙按公开楼翼轮廓补绘。楼翼之间的连接和局部边界为估算。',
+                    'The name follows the historical map. The exterior follows mapped wings, with estimated connections and local boundaries.',
                   )
                 }}
                 <a
@@ -700,6 +721,24 @@ onBeforeUnmount(() => {
                     '/history'
                   "
                   >{{ words('这栋楼的历史地图', 'Building map history') }}</a
+                >
+              </p>
+              <p v-if="active?.floorFacilities">
+                {{
+                  words(
+                    '五楼会议室见学院 2026 年活动报道，六楼阅览室见 2022 级研究生报到通知。房间在本层的位置和家具摆放为示意。',
+                    'A 2026 university report places the meeting room on 5F. The 2022 graduate registration notice lists the reading room on 6F. Their positions on each floor and the furniture arrangements are illustrative.',
+                  )
+                }}
+                <a href="https://jgxy.cqupt.edu.cn/info/1013/22791.htm">{{
+                  words('学院活动报道', 'School event report')
+                }}</a>
+                ·
+                <a
+                  href="https://www.chinakaoyan.com/info/article/id/468091.shtml"
+                  >{{
+                    words('研究生报到通知', 'Graduate registration notice')
+                  }}</a
                 >
               </p>
               <p v-if="state.services?.length">
@@ -765,6 +804,10 @@ onBeforeUnmount(() => {
                 ·
                 <a href="https://www.gccrcjob.com/detailsgc.aspx?aid=6749">{{
                   words('体育学院设施简介', 'Sports department facilities')
+                }}</a>
+                ·
+                <a href="https://cq.weather.com.cn/zt/tqzt/1962901.shtml">{{
+                  words('体育学院与场馆位置', 'School and hall location')
                 }}</a>
               </p>
               <p v-if="active?.teachingFacility === 'smart-classroom'">

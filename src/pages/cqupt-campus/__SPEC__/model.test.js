@@ -284,3 +284,38 @@ it('雨红莲旁的中心食堂按历史轮廓单独点选，两个餐饮楼层�
     Math.hypot(red.center[0] - hall.center[0], red.center[1] - hall.center[1]),
   ).toBeLessThan(55)
 })
+
+it('经管楼在八教与风雨操场之间，可从地标选到六层学院楼', async () => {
+  const campus = loadCampus()
+  const { landmarkKeys, placeName } = await import('../landmarks')
+  const { venueKind } = await import('../venues')
+  const hall = campus.buildings.find((p) => p.name === '经济管理学院')
+
+  expect(hall).toBeDefined()
+  expect(hall.formerWay).toBe(483883671)
+  expect(placeName(hall, 'en')).toBe('School of Economics and Management')
+  expect(landmarkKeys[hall.name]).toBeTruthy()
+  expect(hall.levels).toBeGreaterThanOrEqual(6)
+  expect(venueKind(hall)).toBe('office')
+
+  const gym = campus.buildings.find((p) => p.name === '风雨操场')
+  const teaching = campus.buildings.find((p) => p.name === '第八教学楼')
+
+  expect(hall.center[0]).toBeGreaterThan(gym.center[0])
+  expect(hall.center[0]).toBeLessThan(teaching.center[0])
+  expect(hall.rings[0].length).toBeGreaterThan(5)
+})
+
+it('体育学院归在风雨操场，选场馆仍显示场馆用途', async () => {
+  const { placeName } = await import('../landmarks')
+  const { venueKind } = await import('../venues')
+  const campus = loadCampus()
+  const halls = campus.buildings.filter((b) => b.department === '体育学院')
+
+  expect(halls).toHaveLength(1)
+  expect(halls[0].name).toBe('风雨操场')
+  expect(venueKind(halls[0])).toBe('gym')
+  expect(placeName({ name: halls[0].department }, 'en')).toBe(
+    'School of Physical Education',
+  )
+})

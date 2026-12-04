@@ -18,12 +18,14 @@ const names = {
   滨湖餐厅: 'Lakeside Dining Hall',
   长波楼: 'Changbo Hall',
   风雨操场: 'Indoor Sports Hall',
+  体育学院: 'School of Physical Education',
   通信学院和逸夫楼: 'Communications School & Yifu Building',
   宜伦楼: 'Yilun Hall',
   重邮宾馆: 'CQUPT Guesthouse',
   莘莘美食城: 'Shenshen Food Court',
   学术报告厅: 'Lecture Hall',
   自动化学院: 'School of Automation',
+  经济管理学院: 'School of Economics and Management',
   先进制造学院: 'School of Advanced Manufacturing',
   马克思主义学院: 'School of Marxism',
   网络空间安全与信息法学院: 'School of Cybersecurity and Information Law',
@@ -60,6 +62,7 @@ export const landmarkKeys = {
   老图书馆: 'L',
   大学城食堂: 'U',
   中心食堂: 'C',
+  经济管理学院: 'J',
   腾飞门: 'G',
   第三教学楼: 'T',
   第四教学楼: 'H',
@@ -126,6 +129,7 @@ const shortNames = {
   老图书馆: ['老图书馆', 'Old Library'],
   大学城食堂: ['大学城食堂', 'University Town'],
   中心食堂: ['中心食堂', 'Central dining'],
+  经济管理学院: ['经管楼', 'Economics'],
 }
 
 export function siteLabel(place, lang) {
