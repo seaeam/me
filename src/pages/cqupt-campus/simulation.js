@@ -561,7 +561,10 @@ export function makeTraffic({
   for (const field of fields.filter((p) => p.use === 'basketball')) {
     const base = items.length
 
-    halfCourtGame(field, add)
+    halfCourtGame(
+      field.courts ? { ...field.courts[0], name: field.name } : field,
+      add,
+    )
     registerSport(field, base)
   }
 

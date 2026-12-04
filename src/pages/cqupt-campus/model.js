@@ -1,4 +1,5 @@
 import { campusTerrain } from './terrain'
+import { mappedBasketballCourts } from './court'
 import { describeUnlabelled } from './landmarks'
 import { publishedSections, publishedShuttleLines } from './shuttle-lines'
 
@@ -84,7 +85,14 @@ export function makeCampus(
     const place = { ...properties, id, rings, center, box }
 
     if (kind === 'sport') {
-      fields.push({ ...place, frame: properties.frame.map(local) })
+      place.frame = properties.frame.map(local)
+      if (properties.courtCenters)
+        place.courts = mappedBasketballCourts(
+          place.frame,
+          properties.courtCenters.map(local),
+        )
+
+      fields.push(place)
       continue
     }
 

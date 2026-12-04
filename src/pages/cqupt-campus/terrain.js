@@ -56,12 +56,15 @@ export function campusTerrain(table, fields) {
     throw new Error('Invalid relief grid')
 
   const raw = raster(samples, grid.x, grid.y, grid.step)
-  const sports = fields.filter((f) => f.basins || f.use?.includes('soccer'))
+
+  const sports = fields.filter(
+    (f) => f.courts || f.basins || f.use?.includes('soccer'),
+  )
 
   if (!sports.length)
     return { samples, elevation: raw.at, terrainCells: raw.cells }
 
-  // The two tracks and the pool are on separate terraces. Their gaps are
+  // The tracks, outdoor courts and pool are on separate terraces. Their gaps are
   // narrower than one DEM cell, so refine only the sports district.
   const step = grid.step / 4
 

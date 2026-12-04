@@ -20,6 +20,35 @@ export function courtAxes(frame) {
   }
 }
 
+export function basketballBay(point) {
+  return {
+    frame: [point(-7.5, -14), point(7.5, -14), point(7.5, 14), point(-7.5, 14)],
+    hoop: point(0, -12.425),
+  }
+}
+
+export function mappedBasketballCourts(frame, centers) {
+  const axes = courtAxes(frame)
+
+  const a = axes.point(0, 0),
+    b = axes.point(1, 0)
+
+  // The template's y axis runs between the hoops, along the court block.
+  const angle = Math.atan2(a[0] - b[0], b[1] - a[1])
+
+  const c = Math.cos(angle),
+    s = Math.sin(angle)
+
+  return centers.map((center) => ({
+    center,
+    angle,
+    ...basketballBay((x, y) => [
+      center[0] + x * c - y * s,
+      center[1] + x * s + y * c,
+    ]),
+  }))
+}
+
 export function halfCourtGame(field, add) {
   const court = courtAxes(field.frame)
   const point = (u, v) => court.point(u / court.columns, v / court.rows)

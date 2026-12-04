@@ -1,14 +1,10 @@
-import { halfCourtGame } from './court'
+import { basketballBay, halfCourtGame } from './court'
 
 // Positions come from the same room transform as the painted lines and goals.
 export function basketballPractice(point, place) {
   const team = []
 
-  const field = {
-    name: place.name,
-    frame: [point(-7.5, -14), point(7.5, -14), point(7.5, 14), point(-7.5, 14)],
-    hoop: point(0, -12.425),
-  }
+  const field = { name: place.name, ...basketballBay(point) }
 
   halfCourtGame(field, (kind, path, pose) => {
     const n = team.length + 1

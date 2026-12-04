@@ -51,6 +51,9 @@ function makeField(field, ground, elevated) {
 
   if (turf) {
     markStadium(field, draw)
+  } else if (field.courts) {
+    for (const court of field.courts)
+      draw([...court.frame, court.frame[0]], 'ground')
   } else if (pool) {
     for (let i = 1; i < 8; i++)
       strip(

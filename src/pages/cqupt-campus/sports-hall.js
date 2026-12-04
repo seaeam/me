@@ -1,3 +1,4 @@
+import { Group } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import {
@@ -100,6 +101,24 @@ function basketballCourt() {
     seats,
     berths: [],
   }
+}
+
+export function outdoorBasketball(field, elevation) {
+  const group = new Group()
+  const court = basketballCourt()
+
+  for (const [name, template] of court.parts) {
+    if (name === 'team-benches') continue
+
+    const batch = new Part()
+
+    for (const { center, angle } of field.courts)
+      batch.put(template, ...center, angle, elevation(...center))
+
+    group.add(batch.build(name))
+  }
+
+  return group
 }
 
 function tableTennisRoom() {

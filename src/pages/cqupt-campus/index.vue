@@ -167,6 +167,11 @@ const heightNote = computed(() => {
       '两座室外标准游泳池的位置与排列参考校园引导图。池岸标高、尺寸与泳道数为估算。',
       'The campus guide shows two outdoor pools side by side. Deck elevation, pool dimensions and lane counts are estimated.',
     )
+  if (p.courts)
+    return words(
+      '九块球场的中心取自公开地图。场线和篮架按标准篮球场尺寸绘制，朝向和台面标高为估算。',
+      'The nine court centres come from the public map. Court lines and baskets use regulation dimensions. Orientation and terrace elevation are estimated.',
+    )
   if (p.kind === 'sport')
     return words(
       '场地轮廓取自公开地图，划线为示意。',
@@ -399,6 +404,12 @@ const card = computed(() => {
 
   if (p.basins)
     rows.push([words('室外标准泳池', 'Outdoor pools'), String(p.basins)])
+
+  if (p.courts)
+    rows.push(
+      [words('篮球场', 'Courts'), String(p.courts.length)],
+      [words('篮筐', 'Baskets'), String(p.courts.length * 2)],
+    )
 
   if (p.department)
     rows.push([
@@ -1102,6 +1113,26 @@ onBeforeUnmount(() => {
                     'The model seats four readers at each table and leaves an aisle along the shelves. Furniture counts and positions are illustrative. The simulated hours are 07:00–22:00. Current library hours await verification.',
                   )
                 }}
+              </p>
+              <p v-if="active?.courts">
+                {{
+                  words(
+                    '公开地图在场地内分别标注了九块室外篮球场，每块有两个篮筐。模型按 28 米 × 15 米的全场布线，篮圈距场面 3.05 米。',
+                    'The public map marks nine outdoor courts, each with two baskets. The model uses a 28 m × 15 m playing area with the rims 3.05 m above the surface.',
+                  )
+                }}
+                <a href="https://www.openstreetmap.org/way/635792847">{{
+                  words('球场位置', 'Court locations')
+                }}</a>
+                ·
+                <a href="https://www.openstreetmap.org/node/14325414229">{{
+                  words('单场记录', 'Individual court record')
+                }}</a>
+                ·
+                <a
+                  href="https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2024-v10a.pdf"
+                  >{{ words('国际篮联场地规则', 'FIBA court rules') }}</a
+                >
               </p>
               <p v-if="active?.basins">
                 <a

@@ -46,6 +46,7 @@ import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
 import { selectedRoute } from './selected-route'
+import { outdoorBasketball } from './sports-hall'
 import { setShuttleDoors } from './shuttle-body'
 import { doorOpening } from './shuttle-stop'
 import { topCenter } from '../post/components/factory-yard/vendor/yard/kernel/selection'
@@ -242,6 +243,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     const group = fieldPick(place, model.elevation)
 
+    if (place.courts) group.add(outdoorBasketball(place, model.elevation))
     if (place.use.includes('soccer'))
       group.add(
         spectatorStand(place, model.elevation),
