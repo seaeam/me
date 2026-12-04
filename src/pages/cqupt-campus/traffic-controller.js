@@ -356,7 +356,12 @@ export function trafficController(actors) {
         if (
           other === t ||
           other.pose.hidden ||
-          Math.hypot(p.x - other.pose.x, p.y - other.pose.y) > 9
+          Math.hypot(p.x - other.pose.x, p.y - other.pose.y) >
+            t.size[0] +
+              t.size[1] +
+              other.size[0] +
+              other.size[1] +
+              0.5 * other.pose.speed
         )
           return false
         if (bodiesMeet(p, t.size, other.pose, other.size)) return true
@@ -498,11 +503,55 @@ export function trafficController(actors) {
     return { ...next, x: next.x + ox, y: next.y + oy }
   }
 
+  // A predicted crossing gives the driver room to brake. Advance the same
+  // journey clock as the chassis and riders, integrating speed over this tick.
+  function yieldToWalker(t, next, blocker, dt) {
+    if (t.actor.kind === 'student' || next.hidden || !(next.speed > 0))
+      return false
+
+    const pedestrian =
+      blocker &&
+      ['student', 'runner', 'player', 'rider'].includes(blocker.actor.kind)
+
+    if (blocker ? !pedestrian : !t.braking) return false
+
+    const before = Math.min(t.pose.speed, next.speed)
+
+    const speed = pedestrian
+      ? Math.max(0, before - 2.5 * dt)
+      : Math.min(next.speed, before + 1.6 * dt)
+
+    t.braking = Boolean(pedestrian || speed < next.speed)
+
+    const step = (dt * (before + speed)) / (2 * next.speed)
+
+    if (!step) return false
+
+    const p = t.actor.pose(t.clock + step)
+
+    if (pedestrian && (!safeStep(t, p) || junctionBlocker(t, p))) return false
+
+    t.clock += step
+    t.waited = 0
+    t.pose = pedestrian
+      ? {
+          ...p,
+          speed,
+          activity: 'yielding',
+          waitingFor: blocker.actor.id,
+          waiting: speed === 0,
+        }
+      : { ...p, speed }
+
+    return true
+  }
+
   let lastHour
 
   function standDown(t, reset = false) {
     if (reset && t.actor.entryClock != null) t.clock = t.actor.entryClock
 
+    t.braking = false
     t.offDuty = true
     t.offset = [0, 0]
     t.yieldTo = null
@@ -637,6 +686,8 @@ export function trafficController(actors) {
             !next.hidden &&
             moved &&
             (blocked(t, next) || junctionBlocker(t, next))
+
+          if (yieldToWalker(t, next, blocker, dt)) continue
 
           if (blocker) {
             t.waited += dt
