@@ -15,6 +15,7 @@ import { bayByLobby, serviceBay } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
 import { discussionRoom, teachingEquipment } from './smart-classroom'
 import { shopFittings } from './campus-shops'
+import { mediaLab } from './media-lab'
 import { placeLectureHall } from './lecture-hall'
 
 function desk(p, x, y, z = 0) {
@@ -41,9 +42,12 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
   const x = -w / 2,
     y = -d / 2
 
-  const classroom = ['class', 'smart-classroom', 'group-classroom'].includes(
-    kind,
-  )
+  const classroom = [
+    'class',
+    'smart-classroom',
+    'group-classroom',
+    'media-lab',
+  ].includes(kind)
 
   if (
     classroom ||
@@ -89,6 +93,8 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
 
     desk(piece('study-desks'), 0, 0.32)
     seats.push([0, 1.12, -Math.PI / 2, 0])
+  } else if (kind === 'media-lab') {
+    seats.push(...mediaLab(piece, w, d))
   } else if (kind === 'group-classroom') {
     seats.push(...discussionRoom(piece, w, d))
   } else if (classroom) {
@@ -520,11 +526,11 @@ export function roomInterior(
           facility &&
           facility !== 'shop' &&
           facility !== 'lecture-hall' &&
-          !taken.length &&
+          taken.length < (facility === 'media-lab' ? 2 : 1) &&
           (facility !== 'group-classroom' || w >= 12.4)
         ) {
           layout = room(facility, w, d)
-          if (kind === 'class')
+          if (kind === 'class' && !teachingRoom)
             teachingRoom = [
               toWorld(x - w / 2, y - d / 2),
               toWorld(x + w / 2, y - d / 2),

@@ -671,12 +671,13 @@ export function mountCampus(
 
         outline = section.shop.corners
         level = section.shop.level
-        bottom += (level - 1) * section.storey
       } else {
         outline = target === 'kiosk' ? section.kioskBay : section.teachingRoom
         if (!outline) return
+        if (target === 'classroom') level = place.teachingLevel ?? 1
       }
 
+      bottom += (level - 1) * section.storey
       displayFloor(selected, Math.floor(level))
       publish()
     }

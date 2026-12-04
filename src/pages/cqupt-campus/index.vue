@@ -277,7 +277,9 @@ const actions = computed(() => {
           [
             p.teachingFacility === 'lecture-hall'
               ? words('查看学术报告厅', 'View lecture hall')
-              : words('查看智慧教室', 'View smart classroom'),
+              : p.teachingFacility === 'media-lab'
+                ? words('查看传媒机房', 'View media lab')
+                : words('查看智慧教室', 'View smart classroom'),
             () => figure.value.inspect('classroom'),
           ],
         ]
@@ -440,17 +442,19 @@ const card = computed(() => {
 
   if (v.hasTeachingRoom)
     rows.push([
-      p.teachingFacility === 'lecture-hall'
-        ? floorLabel(1)
+      p.teachingLevel || p.teachingFacility === 'lecture-hall'
+        ? floorLabel(p.teachingLevel ?? 1)
         : words('首层示例', 'Ground-floor example'),
       p.teachingFacility === 'lecture-hall'
         ? words('学术报告厅', 'Academic lecture hall')
-        : p.teachingFacility === 'group-classroom'
-          ? words('分组研讨教室', 'Group discussion classroom')
-          : words(
-              '智慧黑板、实物展台',
-              'Interactive board and document camera',
-            ),
+        : p.teachingFacility === 'media-lab'
+          ? words('传媒机房', 'Media computer labs')
+          : p.teachingFacility === 'group-classroom'
+            ? words('分组研讨教室', 'Group discussion classroom')
+            : words(
+                '智慧黑板、实物展台',
+                'Interactive board and document camera',
+              ),
     ])
 
   if (roomSizes.value) {
@@ -1130,6 +1134,34 @@ onBeforeUnmount(() => {
                 <a href="https://cq.weather.com.cn/zt/tqzt/1962901.shtml">{{
                   words('体育学院与场馆位置', 'School and hall location')
                 }}</a>
+              </p>
+              <p v-if="active?.teachingFacility === 'media-lab'">
+                {{
+                  words(
+                    '2024 年复试公告记载，八教三层有两间传媒机房。2026 年传媒专业上机考试仍在八教举行。模型按每人一台电脑绘制，机房在三层的具体位置、机位数和桌椅间距为示意。',
+                    'The 2024 admissions notice identifies two media computer labs on the third floor of Building 8. The 2026 media exam also took place in Building 8. The model shows a computer at each seat. Room positions on the floor, workstation counts and furniture spacing are illustrative.',
+                  )
+                }}
+                <a href="https://cmsy.cqupt.edu.cn/">{{
+                  words('重邮传媒实验中心', 'CQUPT Media Experiment Centre')
+                }}</a>
+                ·
+                <a href="https://kaoyan.xdf.cn/202407/13861558.html">{{
+                  words(
+                    '2024 年校方复试公告（转载）',
+                    '2024 university notice (reprint)',
+                  )
+                }}</a>
+                ·
+                <a
+                  href="https://www.chinakaoyan.com/graduate/info/nid/668019/schoolID/751.shtml"
+                  >{{
+                    words(
+                      '2026 年校方复试安排（转载）',
+                      '2026 university timetable (reprint)',
+                    )
+                  }}</a
+                >
               </p>
               <p v-if="active?.teachingFacility === 'smart-classroom'">
                 {{

@@ -452,13 +452,20 @@ function furnish(b, entranceLevel = true) {
     mezzanine?.corners,
   )
 
-  const facility = market?.level === 1 ? 'shop' : place.teachingFacility
+  const teachingLevel = place.teachingLevel ?? 1
+
+  const groundFacility =
+    market?.level === 1
+      ? 'shop'
+      : teachingLevel === 1
+        ? place.teachingFacility
+        : undefined
 
   const services = entranceLevel ? commonFacilities(kind, place) : []
 
   const ground =
-    mezzanine || facility || services.length || firstFloor !== upperFloor
-      ? roomInterior(b, firstFloor, stairs, facility, services)
+    mezzanine || groundFacility || services.length || firstFloor !== upperFloor
+      ? roomInterior(b, firstFloor, stairs, groundFacility, services)
       : typical
 
   const cut = new Group(),
@@ -497,19 +504,29 @@ function furnish(b, entranceLevel = true) {
           ? 6
           : Math.max(2, Math.ceil(9 / b.levels))
 
+  let teachingRoom = ground.teachingRoom
+
   for (let floor = 0; floor < b.levels; floor++) {
     const layer = new Group()
-    const room = place.floorFacilities?.[floor + 1]
 
-    const { furniture, seats, beds, players, classrooms } = room
-      ? roomInterior(b, kind, stairs, room, floor ? [] : services)
+    const facility =
+      floor > 0 && floor + 1 === teachingLevel
+        ? (place.teachingFacility ?? place.floorFacilities?.[floor + 1])
+        : place.floorFacilities?.[floor + 1]
+
+    const room = facility
+      ? roomInterior(b, kind, stairs, facility, floor ? [] : services)
       : floor
         ? typical
         : ground
 
-    // Classmates share a room. Other venues distribute their occupants over the floor.
+    const { furniture, seats, beds, players, classrooms } = room
+
+    if (floor + 1 === teachingLevel) teachingRoom = room.teachingRoom
+
+    // Classmates use the featured classroom on its own floor.
     const occupied = classrooms.length
-      ? classrooms[floor % classrooms.length]
+      ? classrooms[room.teachingRoom ? 0 : floor % classrooms.length]
       : seats
 
     const people = Math.min(occupied.length, capacity)
@@ -617,7 +634,7 @@ function furnish(b, entranceLevel = true) {
   return {
     cut,
     floors,
-    teachingRoom: ground.teachingRoom,
+    teachingRoom,
     kioskBay: ground.kioskBay,
     shop: ground.shopCorners
       ? { level: 1, corners: ground.shopCorners }

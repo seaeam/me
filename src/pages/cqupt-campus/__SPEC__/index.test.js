@@ -135,6 +135,14 @@ it('校园复用小城详情面板的状态、动作区和关闭后的焦点', a
 })
 
 it.each([
+  ['zh', '第八教学楼', '查看传媒机房', '传媒机房', 'classroom'],
+  [
+    'en',
+    'Teaching Building 8',
+    'View media lab',
+    'Media computer labs',
+    'classroom',
+  ],
   ['zh', '老图书馆', '查看学术报告厅', '学术报告厅', 'classroom'],
   [
     'en',
@@ -237,7 +245,11 @@ it.each([
           .find(
             {
               kiosk: 'a[href*="7411104.html"]',
-              classroom: 'a[href*="cqzgd.gov.cn"]',
+              classroom: ['第八教学楼', 'Teaching Building 8'].includes(
+                landmark,
+              )
+                ? 'a[href*="cmsy.cqupt.edu.cn"]'
+                : 'a[href*="cqzgd.gov.cn"]',
               shop: 'a[href*="rgxn5p6N"]',
             }[target],
           )
