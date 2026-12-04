@@ -174,13 +174,13 @@ function passenger(run, origin, destination, period, bus, shift) {
 
 // Each traveller walks in or out through a real end of the mapped road.
 // Longer walks can span several departures before the next journey starts.
-export function shuttlePassengers(service, bus, shift) {
+export function shuttlePassengers(service, bus, shift, walkable) {
   const people = []
 
   for (const run of service.runs) {
     if (!run.stops.length) continue
 
-    const pavement = roadSide(run.road, 3.1)
+    const pavement = roadSide(run.road, 3.1, 0, run.road.length, walkable)
 
     const first = run.stops[0],
       last = run.stops.at(-1)
@@ -198,9 +198,17 @@ export function shuttlePassengers(service, bus, shift) {
       )
 
     // A passenger arriving from outside alights first. Someone from the
-    // campus boards the same service, and another rides out at the last stop.
+    // campus rides each local leg, and another rides out at the last stop.
     walk(null, first, 0, 0)
-    if (first !== last) walk(first, last, 0, pavement.length)
+    for (let i = 1; i < run.stops.length; i++) {
+      const on = run.stops[i - 1],
+        off = run.stops[i]
+
+      const from = on.along < run.road.length / 2 ? 0 : pavement.length
+      const to = off.along < run.road.length / 2 ? 0 : pavement.length
+
+      walk(on, off, from, to)
+    }
 
     walk(last, null, pavement.length, pavement.length)
   }

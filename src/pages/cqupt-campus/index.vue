@@ -213,7 +213,26 @@ const card = computed(() => {
         placeName({ name: v.venue }, lang.value),
       ])
 
-    const stop = serviceStopName(p.kind, v.nextStopNumber, lang.value)
+    if (p.lineNumber) {
+      rows.push([
+        words('线路', 'Route'),
+        words(p.lineNumber + ' 号线', 'Line ' + p.lineNumber),
+      ])
+
+      const stations = v.inbound ? [...p.stations].reverse() : p.stations
+
+      rows.push([
+        words('模拟区段', 'Modelled section'),
+        stations.map((s) => words(s.name, s.english)).join(' → '),
+      ])
+    }
+
+    const stop = serviceStopName(
+      p.kind,
+      v.nextStopNumber,
+      lang.value,
+      v.nextStation,
+    )
 
     if (stop) rows.push([words('下一站', 'Next stop'), stop])
     if (v.riders != null)
@@ -672,6 +691,19 @@ onBeforeUnmount(() => {
             </summary>
             <div class="sources">
               <h2>{{ words('模型资料', 'Model sources') }}</h2>
+              <p v-if="active?.fullLine">
+                <strong>{{
+                  words(
+                    active.lineNumber + ' 号线全线站序',
+                    'Line ' + active.lineNumber + ' stops',
+                  )
+                }}</strong>
+                {{
+                  active.fullLine
+                    .map((s) => words(s.name, s.english))
+                    .join(' → ')
+                }}
+              </p>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
               <p v-if="active?.formerNumber">
                 {{
@@ -945,8 +977,8 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
-                    '掌上重邮的线路表列有四条双向校车线路，运营时段均为 07:30 至 22:00。图中校车按这一时段运行，行驶路线、停靠位置和客流为模拟。',
-                    'Handheld CQUPT lists four shuttle routes running in both directions from 07:30 to 22:00. The model uses those hours. Its routes, stops and passenger numbers are simulated.',
+                    '掌上重邮公布了四条双向校车线路，运营时段均为 07:30 至 22:00。图中每条线演示一段行程，站名和站序取自线路表。车辆在站点附近的直道靠边停靠，出入校路线、班次和客流为模拟。',
+                    'Handheld CQUPT lists four two-way shuttle routes operating from 07:30 to 22:00. The model runs one section of each route using the published stop names and order. Vehicles stop on a straight kerb near each mapped point. Gate approaches, departures and passenger numbers are simulated.',
                   )
                 }}
                 <a

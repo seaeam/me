@@ -1,0 +1,133 @@
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { makeCampus } from '../model'
+import { makeTraffic } from '../simulation'
+
+const geo = (name) =>
+  JSON.parse(readFileSync('public/media/cqupt-campus/' + name + '.geojson'))
+
+function model() {
+  return makeCampus(
+    geo('campus'),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    geo('atlas'),
+  )
+}
+
+it('四条线路共用二十处公开站位，二号线按原有十七站排序', () => {
+  const campus = model()
+
+  expect(campus.shuttleLines?.map((line) => line.length)).toEqual([9, 17, 8, 6])
+
+  const stations = new Set(campus.shuttleLines.flat())
+
+  expect(stations.size).toBe(20)
+
+  const [first, second, third, fourth] = campus.shuttleLines
+  const gate = first[1]
+
+  expect(gate.name).toBe('腾飞门')
+  expect([second[8], third[1], fourth[5]]).toEqual([gate, gate, gate])
+  expect(second[0].name).toBe('综合实验楼')
+  expect(second.at(-1).name).toBe('物业管理中心')
+
+  const landmark = campus.monuments.find((m) => m.name === gate.name)
+
+  expect(
+    Math.hypot(...gate.center.map((n, i) => n - landmark.center[i])),
+  ).toBeLessThan(20)
+})
+
+it('四条模拟校车运行到公开线路经过的路段，双向停靠都跟随公布的相邻站序', () => {
+  const campus = model()
+  const fleet = makeTraffic(campus).filter((a) => a.kind === 'shuttle')
+
+  expect(fleet.map((a) => a.lineNumber)).toEqual([1, 2, 3, 4])
+  for (const bus of fleet) {
+    const order = campus.shuttleLines[bus.lineNumber - 1]
+    const served = [[], []]
+    let previous
+
+    for (let t = bus.entryClock; t < bus.entryClock + 850; t += 0.5) {
+      const p = bus.pose(t)
+
+      if (p.atStopNumber && !previous?.atStopNumber) {
+        const last = served[+p.inbound]
+        const station = order.find((s) => s.id === p.atStation?.id)
+
+        expect(station).toBeDefined()
+        expect(
+          Math.hypot(p.x - station.center[0], p.y - station.center[1]),
+        ).toBeLessThan(33)
+        if (previous) expect(previous.nextStation).toBe(station)
+        if (!last.includes(station)) last.push(station)
+      }
+
+      previous = p
+    }
+
+    expect(served[0].length).toBeGreaterThanOrEqual(2)
+    expect(served[1]).toEqual([...served[0]].reverse())
+    for (const [i, st] of served[0].entries())
+      expect(st).toBe(order[order.indexOf(served[0][0]) + i])
+  }
+})
+
+it('每一侧的站台、上下车门口与接续人行道都留出行人肩宽', () => {
+  const campus = model()
+  const riders = makeTraffic(campus).filter((a) => a.shuttleTrip)
+  const checked = new Set()
+
+  for (const rider of riders) {
+    const trip = rider.shuttleTrip
+
+    for (const platform of [trip.origin, trip.destination].filter(Boolean)) {
+      for (const path of [platform.footway, platform.route]) {
+        if (checked.has(path)) continue
+
+        checked.add(path)
+        for (
+          let distance = 0;
+          distance <= path.length + 0.25;
+          distance += 0.25
+        ) {
+          const p = path.at(Math.min(path.length, distance))
+
+          if (!rider.clearSidewalk(p.x, p.y))
+            throw Error(rider.id + ' 的步行路线穿过建筑，里程 ' + distance)
+        }
+      }
+    }
+  }
+
+  expect(checked.size).toBeGreaterThan(0)
+})
+
+it('二号线在三四教和逸夫楼门前也有真实的上车与下车行程', () => {
+  const actors = makeTraffic(model())
+  const bus = actors.find((a) => a.lineNumber === 2)
+  const riders = actors.filter((p) => p.vehicleId === bus.id)
+  const roads = new Set(riders.map((p) => p.shuttleTrip.road))
+
+  for (const road of roads) {
+    const middle = road.stations.find((s) => s.station.name === '三四教/逸夫楼')
+
+    const trips = riders
+      .map((p) => p.shuttleTrip)
+      .filter((t) => t.road === road)
+
+    expect(trips.some((t) => t.origin?.number === middle.number)).toBe(true)
+    expect(trips.some((t) => t.destination?.number === middle.number)).toBe(
+      true,
+    )
+  }
+})
+
+it('上午十点进入校园时四条线路均已开班，初次打开也能跟随一号线', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const actors = makeTraffic(model())
+  const initial = trafficController(actors).at(0, 10)
+  const morning = actors.filter((a, i) => a.lineNumber && !initial[i].hidden)
+
+  expect(morning.map((b) => b.lineNumber)).toEqual([1, 2, 3, 4])
+})

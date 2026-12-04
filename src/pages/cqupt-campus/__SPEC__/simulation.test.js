@@ -1429,6 +1429,30 @@ it('选中提示和详情共用地点或活动状态，未提供状态的车辆�
   expect(selectionStatus({ kind: 'car' }, undefined, 'zh')).toBe('')
 })
 
+it.each([
+  ['shuttle', 'boarding', 0.1, 'zh', '重邮信科楼 · 正在开门'],
+  ['shuttle', 'boarding', 3, 'en', 'Xinke Tower · Boarding and alighting'],
+  ['shuttle', 'boarding', 6.8, 'zh', '重邮信科楼 · 正在关门'],
+  ['van', 'loading', 4, 'zh', '装卸点 1 · 装车'],
+  ['van', 'delivering', 3, 'en', 'Loading bay 1 · Unloading'],
+])(
+  '%s 停靠时标明当前站点与实际作业阶段 %s %s %s',
+  async (kind, activity, atStop, lang, expected) => {
+    const { selectionStatus } = await import('../simulation')
+
+    const pose = {
+      atStopNumber: 1,
+      atStation:
+        kind === 'shuttle'
+          ? { name: '重邮信科楼', english: 'Xinke Tower' }
+          : null,
+      atStop,
+    }
+
+    expect(selectionStatus({ kind }, activity, lang, pose)).toBe(expected)
+  },
+)
+
 it('篮球传接、出手和回球时位置连续，投失的球碰到篮圈边缘', () => {
   const court = {
     use: 'basketball',

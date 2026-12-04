@@ -49,20 +49,19 @@ function shortestPaths(start) {
   return previous
 }
 
-function outgoingLane(nodes, extend) {
-  const points = nodes.map((n) => n.point)
+function outgoingLane(points, isJunction, extend) {
   const centre = new Path(points, 5)
   const overrun = extend ? 10 : 0
   const lane = roadSide(centre, 1.45, -overrun, centre.length + overrun)
   const junctions = []
 
-  for (const node of nodes.slice(1, -1)) {
-    if (node.links.size < 3) continue
+  for (const point of points.slice(1, -1)) {
+    if (!isJunction(point)) continue
 
-    const position = centre.nearest(...node.point)
+    const position = centre.nearest(...point)
 
     junctions.push({
-      key: node.point.join(','),
+      key: point.join(','),
       distance: lane.distanceAt(position),
     })
   }
@@ -138,6 +137,13 @@ export function campusDrives(roads, buildings, boundary) {
 
   const paths = []
 
+  const lane = (points) =>
+    outgoingLane(
+      points,
+      (p) => nodes.get(p.join(','))?.links.size >= 3,
+      Boolean(boundary),
+    )
+
   for (let i = 0; i < terminals.length; i++) {
     const a = terminals[i],
       previous = shortestPaths(a)
@@ -148,12 +154,12 @@ export function campusDrives(roads, buildings, boundary) {
       const via = [b]
 
       while (via[0] !== a) via.unshift(previous.get(via[0]))
-      paths.push(
-        outgoingLane(via, Boolean(boundary)),
-        outgoingLane(via.reverse(), Boolean(boundary)),
-      )
+
+      const points = via.map((node) => node.point)
+
+      paths.push(lane(points), lane(points.reverse()))
     }
   }
 
-  return { paths, metres }
+  return { paths, metres, lane }
 }

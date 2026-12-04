@@ -2,7 +2,7 @@
 // Measure the offset line once; both traffic and route dashes then use metres
 // on that line. Looking across the bend keeps the inside kerb from folding
 // back on itself where the centreline radius is smaller than its offset.
-export function roadSide(path, offset, start = 0, end = path.length) {
+export function roadSide(path, offset, start = 0, end = path.length, walkable) {
   const count = Math.max(1, Math.ceil((end - start) / 0.45))
   const reach = Math.abs(offset) * 2
   const points = []
@@ -20,14 +20,36 @@ export function roadSide(path, offset, start = 0, end = path.length) {
 
     const h = Math.hypot(dx, dy) > 0.001 ? Math.atan2(dy, dx) : p.h
 
-    const x = p.x - offset * Math.sin(h),
-      y = p.y + offset * Math.cos(h)
+    let width = offset
 
-    const last = points.at(-1)
+    if (walkable) {
+      // At a narrow frontage keep a shoulder between the bus and the wall.
+      while (
+        width > 1.7 &&
+        !walkable(p.x - width * Math.sin(h), p.y + width * Math.cos(h))
+      )
+        width = Math.max(1.7, width - 0.1)
+    }
 
-    if (last) length += Math.hypot(x - last.x, y - last.y)
+    points.push({ x: p.x, y: p.y, width, h })
+  }
 
-    points.push({ x, y, s: length, h })
+  if (walkable) {
+    const slope = (0.35 * (end - start)) / count
+
+    for (let i = 1; i <= count; i++)
+      points[i].width = Math.min(points[i].width, points[i - 1].width + slope)
+
+    for (let i = count - 1; i >= 0; i--)
+      points[i].width = Math.min(points[i].width, points[i + 1].width + slope)
+  }
+
+  for (const [i, p] of points.entries()) {
+    p.x -= p.width * Math.sin(p.h)
+    p.y += p.width * Math.cos(p.h)
+    if (i) length += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y)
+
+    p.s = length
   }
 
   for (const [i, p] of points.entries()) {

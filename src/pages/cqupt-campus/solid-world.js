@@ -281,7 +281,13 @@ export function createWorld(canvas, model, cover, actors, projection) {
     const { variant, scale } = lookOf(look, id)
     const vehicle = ['shuttle', 'van', 'car'].includes(kind)
     const person = !vehicle && kind !== 'ball'
-    const outfit = person ? variant : kind === 'car' ? variant % 2 : 0
+
+    const outfit = person
+      ? variant
+      : kind === 'car'
+        ? variant % 2
+        : (place.lineNumber ?? 0)
+
     const group = new Group()
     const full = prototype(kind, outfit, false).clone()
 

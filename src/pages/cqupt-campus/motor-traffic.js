@@ -111,6 +111,13 @@ function stopAlong(road, ratio, low, high) {
 }
 
 function serviceStops(road) {
+  if (road.stations)
+    return [
+      { along: 0 },
+      ...road.stations.map((stop) => ({ ...stop })),
+      { along: road.length },
+    ]
+
   const stops = [{ along: 0 }]
 
   for (const [number, ideal, low, high] of [
@@ -220,6 +227,8 @@ export function throughService(outbound, inbound, speed, dwell) {
           waiting,
           inbound: !!direction,
           atStopNumber: waiting ? stops[i].number : null,
+          atStation: waiting ? stops[i].station : null,
+          nextStation: next?.station,
           nextStopNumber: next?.number ?? null,
           nextStopAlong: next?.number ? next.along : null,
           terminal: i === stops.length - 1,
@@ -238,7 +247,10 @@ export function throughService(outbound, inbound, speed, dwell) {
     }
 
     run.end = period
-    append(17, (t) => {
+
+    const layover = 17
+
+    append(layover, (t) => {
       const next = runs[1 - direction]
 
       return {
@@ -248,6 +260,7 @@ export function throughService(outbound, inbound, speed, dwell) {
         distance: road.length,
         speed: 0,
         atStop: t,
+        remainingLayover: layover - t,
         secondsToExit: next.end - next.start,
         dwellToExit: next.dwell,
       }

@@ -585,7 +585,8 @@ export function trafficController(actors) {
   let lastHour
 
   function standDown(t, reset = false) {
-    if (reset && t.actor.entryClock != null) t.clock = t.actor.entryClock
+    if (t.pose.remainingLayover != null) t.clock += t.pose.remainingLayover
+    else if (reset && t.actor.entryClock != null) t.clock = t.actor.entryClock
 
     t.braking = false
     t.offDuty = true

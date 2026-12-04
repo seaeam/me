@@ -2,7 +2,8 @@ import { acceptsVisits } from './venues'
 import { bellAt } from './teaching-day'
 
 // All four published campus shuttle lines share these operating hours.
-const shuttleOpens = 7.5
+export const shuttleOpens = 7.5
+
 const shuttleCloses = 22
 
 // These cohorts belong to the fictional six-minute teaching day. A clock

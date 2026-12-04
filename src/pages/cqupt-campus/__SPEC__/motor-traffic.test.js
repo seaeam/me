@@ -93,3 +93,49 @@ it.each([
 
   expect(Boolean(vehicle.hidden)).toBe(hidden)
 })
+
+it.each(['shuttle', 'van'])(
+  '%s 晚班驶出的一端就是次日返程发车的一端',
+  async (kind) => {
+    const { trafficController } = await import('../traffic-controller')
+    const outbound = { length: 200, at: (x) => ({ x, y: 1.45, h: 0 }) }
+
+    const inbound = {
+      length: 200,
+      at: (d) => ({ x: 200 - d, y: -1.45, h: Math.PI }),
+    }
+
+    const trip = throughService(outbound, inbound, 5, 7)
+    const shift = trip.runs[0].end - 1
+
+    const actor = {
+      id: kind,
+      kind,
+      cruise: 5,
+      service: { rank: 0.01 },
+      path: outbound,
+      entryClock: -shift,
+      pose: (t) => trip(t + shift),
+    }
+
+    const sim = trafficController([actor])
+    let stopped = false
+
+    for (let i = 0; i < 2500; i++) {
+      const t = i * 0.1,
+        hour = (20.75 + t / 15) % 24
+
+      const [p] = sim.at(t, hour)
+
+      if (p.activity === 'offDuty') stopped = true
+      if (stopped && hour < 15 && !p.hidden) {
+        expect(p.inbound).toBe(true)
+        expect(p.x).toBeGreaterThan(198)
+
+        return
+      }
+    }
+
+    throw Error('未见次日返程发车')
+  },
+)

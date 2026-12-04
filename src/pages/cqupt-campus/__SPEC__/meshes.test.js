@@ -40,6 +40,11 @@ it('校车车头随语言显示校车标识，小城公交仍显示自己的线�
     expect(labels).toEqual(['校车'])
     setSignLocale('en')
     expect(labels.at(-1)).toBe('SHUTTLE')
+    buildCampusActor('shuttle', 3)
+    expect(labels.at(-1)).toBe('LINE 3')
+    setSignLocale('zh')
+    expect(labels.at(-1)).toBe('3 号线')
+    setSignLocale('en')
     buildBus()
     expect(labels.at(-1)).toBe('LINE 1')
   } finally {

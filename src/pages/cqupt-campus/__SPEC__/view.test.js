@@ -137,31 +137,43 @@ it.each([
   ['car', undefined, undefined],
   ['cycle', undefined, undefined],
   ['shuttle', 1, '下一站 · 校车站 1'],
+  [
+    'shuttle',
+    1,
+    '下一站 · 腾飞门',
+    { name: '腾飞门', english: 'Tengfei Gate' },
+  ],
   ['van', 2, '下一站 · 装卸点 2'],
   ['shuttle', undefined, undefined],
-])('%s 只为有站名的实际停靠点显示下一站标签', async (kind, number, text) => {
-  const item = {
-    place: { id: kind, kind, name: '移动对象', mobile: true },
-    destination: kind === 'student' ? { place: { name: '图书馆' } } : null,
-    anchor: [4, 10],
-    pose: { speed: 2, nextStopNumber: number },
-  }
+])(
+  '%s 只为有站名的实际停靠点显示下一站标签',
+  async (kind, number, text, station) => {
+    const item = {
+      place: { id: kind, kind, name: '移动对象', mobile: true },
+      destination: kind === 'student' ? { place: { name: '图书馆' } } : null,
+      anchor: [4, 10],
+      pose: { speed: 2, nextStopNumber: number, nextStation: station },
+    }
 
-  const { view, frame, pointer } = await setupScene(item, () => [15, 10])
+    const { view, frame, pointer, onState } = await setupScene(item, () => [
+      15, 10,
+    ])
 
-  try {
-    pointer('pointerdown')
-    pointer('pointerup')
-    frame(performance.now() + 100)
+    try {
+      pointer('pointerdown')
+      pointer('pointerup')
+      frame(performance.now() + 100)
 
-    const [, tag] = present.mock.calls.findLast(([key]) => key === 'tagStop')
+      const [, tag] = present.mock.calls.findLast(([key]) => key === 'tagStop')
 
-    if (text) expect(tag.text).toBe(text)
-    else expect(tag).toBeNull()
-  } finally {
-    view.dispose()
-  }
-})
+      if (text) expect(tag.text).toBe(text)
+      else expect(tag).toBeNull()
+      if (station) expect(onState.mock.lastCall[0].nextStation).toEqual(station)
+    } finally {
+      view.dispose()
+    }
+  },
+)
 
 it('暂停快进到闭馆的最后一帧也清除已离场访客的卡片、跟随和标签', async () => {
   const guest = {

@@ -1,0 +1,182 @@
+// Handheld CQUPT public route table, retrieved 2026-12-04. The map API uses
+// AMap coordinates. These stop positions were converted from GCJ-02 to WGS84.
+// https://be-prod.redrock.cqupt.edu.cn/schoolbus/map/line
+const stops = [
+  [2, '崇文门', 'Chongwen Gate', 106.600608, 29.535965],
+  [4, '腾飞门', 'Tengfei Gate', 106.601371, 29.538297],
+  [
+    6,
+    '三四教/逸夫楼',
+    'Teaching Buildings 3 and 4 / Yifu Building',
+    106.604409,
+    29.538213,
+  ],
+  [8, '留学生楼', 'International Student Residence', 106.606393, 29.537423],
+  [10, '经管学院', 'School of Economics and Management', 106.607042, 29.537362],
+  [12, '兴业苑六舍', 'Xingye Hall 6', 106.607669, 29.535795],
+  [14, '明理苑1舍路口', 'Mingli Hall 1 Junction', 106.605568, 29.533919],
+  [
+    16,
+    '千喜鹤食堂门口',
+    'Qianxihe Dining Hall Entrance',
+    106.605279,
+    29.532913,
+  ],
+  [18, '物业管理中心', 'Property Services Centre', 106.605252, 29.53196],
+  [20, '综合实验楼', 'Laboratory Complex', 106.602037, 29.52841],
+  [22, '南部校区十字路口', 'South Campus Junction', 106.603244, 29.529617],
+  [24, '宁静苑8舍', 'Ningjing Hall 8', 106.604395, 29.531241],
+  [26, '樱花食堂', 'Sakura Dining Hall', 106.604533, 29.533038],
+  [28, '大西北食堂', 'Daxibei Dining Hall', 106.6041, 29.533622],
+  [30, '荷花池', 'Lotus Pond', 106.602573, 29.533388],
+  [32, '重邮信科楼', 'Xinke Tower', 106.60059, 29.533949],
+  [34, '北校门路口', 'North Gate Junction', 106.604389, 29.53951],
+  [36, '国际学院', 'International College', 106.606324, 29.539014],
+  [38, '后勤处路口', 'Logistics Office Junction', 106.603245, 29.531583],
+  [40, '南部校区80栋', 'South Campus Building 80', 106.603288, 29.527047],
+]
+
+const lines = [
+  [2, 4, 6, 8, 10, 12, 14, 16, 18],
+  [20, 22, 24, 26, 28, 30, 32, 2, 4, 6, 34, 36, 10, 12, 14, 16, 18],
+  [6, 4, 2, 32, 30, 38, 22, 20],
+  [40, 38, 30, 32, 2, 4],
+]
+
+// Surveyed road vertices shared by the gate-to-gate sections in this model.
+const tengfeiEnd = [106.6007615, 29.5388111]
+const chongwenApproach = [106.6009265, 29.535679]
+const chongwenEnd = [106.6003342, 29.5358916]
+const tengfeiApproach = [106.6017899, 29.538272]
+
+const tengfei = [
+  tengfeiApproach,
+  [106.6013501, 29.5382749],
+  [106.6013575, 29.5387941],
+  tengfeiEnd,
+]
+
+const north = [
+  ...[...tengfei].reverse(),
+  [106.6031783, 29.5382628],
+  [106.6044715, 29.5382543],
+  [106.6044335, 29.5395504],
+  [106.6044314, 29.5396232],
+]
+
+const gateRoad = [
+  chongwenEnd,
+  chongwenApproach,
+  [106.6009316, 29.5358928],
+  [106.6014891, 29.5366531],
+  [106.6017685, 29.5371617],
+  [106.6017792, 29.5373975],
+  [106.6017899, 29.5377429],
+  ...tengfei,
+]
+
+const xinke = [
+  chongwenEnd,
+  chongwenApproach,
+  [106.6007087, 29.5350763],
+  [106.600599, 29.5347726],
+  [106.6005964, 29.5346502],
+  [106.6005911, 29.5344017],
+  [106.6005687, 29.5333594],
+  [106.6005613, 29.5330163],
+  [106.5998085, 29.5330062],
+  [106.599536, 29.5329985],
+  [106.5993904, 29.5329912],
+]
+
+export function publishedSections(local, lines, roads) {
+  const vertices = new Set(
+    roads.flatMap((r) => r.points.map((p) => p.join(','))),
+  )
+
+  return [
+    [gateRoad, 2, 4],
+    [north, 4, 6, 34],
+    [xinke, 2, 32],
+    [[...xinke].reverse(), 32, 2],
+  ]
+    .map(([points, ...ids], i) => ({
+      lineNumber: i + 1,
+      fullLine: lines[i],
+      points: points.map(local),
+      stations: lines[i].filter((s) => ids.includes(s.id)),
+    }))
+    .filter((section) => section.points.every((p) => vertices.has(p.join(','))))
+}
+
+// A published point can be in a gate plaza or at the centre of a junction.
+// Match a straight kerb on the approach and keep the whole bus out of the crossing.
+export function shuttleRoads(network, section) {
+  function side(points, stations) {
+    const lane = network.lane(points)
+
+    lane.stations = []
+    for (const [i, station] of stations.entries()) {
+      let nearest = 32
+      let along
+      const start = (lane.stations.at(-1)?.along ?? 0) + 12
+
+      for (let d = start; d <= lane.length - 12; d++) {
+        const p = lane.at(d)
+
+        const distance = Math.hypot(
+          station.center[0] - p.x,
+          station.center[1] - p.y,
+        )
+
+        if (
+          distance >= nearest ||
+          lane.junctions.some((j) => Math.abs(d - j.distance) < 12)
+        )
+          continue
+
+        const straight = [-6, 6].every((span) => {
+          const end = lane.at(d + span)
+
+          return (
+            Math.hypot(
+              end.x - p.x - span * Math.cos(p.h),
+              end.y - p.y - span * Math.sin(p.h),
+            ) < 0.25
+          )
+        })
+
+        if (!straight) continue
+
+        nearest = distance
+        along = d
+      }
+
+      if (along == null) return null
+
+      lane.stations.push({ station, number: i + 1, along })
+    }
+
+    return lane
+  }
+
+  const outbound = side(section.points, section.stations)
+
+  const inbound = side(
+    [...section.points].reverse(),
+    [...section.stations].reverse(),
+  )
+
+  return outbound && inbound ? [outbound, inbound] : null
+}
+
+export function publishedShuttleLines(local) {
+  const byId = new Map(
+    stops.map(([id, name, english, lon, lat]) => [
+      id,
+      { id, name, english, center: local([lon, lat]) },
+    ]),
+  )
+
+  return lines.map((ids) => ids.map((id) => byId.get(id)))
+}

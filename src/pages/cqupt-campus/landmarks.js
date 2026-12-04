@@ -206,8 +206,10 @@ export function describeUnlabelled(buildings, fields) {
   }
 }
 
-export function serviceStopName(kind, number, lang) {
+export function serviceStopName(kind, number, lang, station) {
   if (!number) return ''
+  if (kind === 'shuttle' && station)
+    return lang === 'zh' ? station.name : station.english
   if (kind === 'shuttle')
     return (lang === 'zh' ? '校车站 ' : 'Shuttle stop ') + number
   if (kind === 'van')

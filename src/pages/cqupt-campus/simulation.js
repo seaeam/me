@@ -8,7 +8,10 @@ import { clearRuns, occupies } from './clearance'
 import { campusDrives } from './road-network'
 import { roadCars, roadCircuit, throughService } from './motor-traffic'
 import { shuttlePassengers } from './shuttle-passengers'
-import { shuttleDwell } from './shuttle-stop'
+import { shuttleRoads } from './shuttle-lines'
+import { doorTravel, shuttleDwell } from './shuttle-stop'
+import { serviceStopName } from './landmarks'
+import { shuttleOpens } from './attendance'
 import { shelterWalk } from './shelter-walk'
 import { showerWindow } from './sport-session'
 import { halfCourtGame } from './court'
@@ -225,6 +228,29 @@ const activityNames = {
 export function selectionStatus(place, activity, lang, pose) {
   const i = lang === 'en' ? 1 : 0
 
+  if (pose?.atStopNumber) {
+    const stop = serviceStopName(
+      place?.kind,
+      pose.atStopNumber,
+      lang,
+      pose.atStation,
+    )
+
+    if (place?.kind === 'shuttle' && activity === 'boarding') {
+      let doors = ['上下客', 'Boarding and alighting']
+
+      if (pose.atStop < doorTravel) doors = ['正在开门', 'Doors opening']
+      else if (pose.atStop > shuttleDwell - doorTravel)
+        doors = ['正在关门', 'Doors closing']
+
+      return stop + ' · ' + doors[i]
+    }
+    if (
+      place?.kind === 'van' &&
+      (activity === 'loading' || activity === 'delivering')
+    )
+      return stop + ' · ' + activityNames[activity][i]
+  }
   if (
     (activity === 'driving' || activity === 'cycling') &&
     Number.isFinite(pose?.speed) &&
@@ -247,6 +273,7 @@ export function makeTraffic({
   fields,
   buildings,
   boundary,
+  shuttleSections = [],
   elevation = () => 0,
 }) {
   const items = []
@@ -286,8 +313,8 @@ export function makeTraffic({
     )
     .sort((a, b) => b.path.length - a.path.length)
 
-  const clearSidewalk = (x, y) =>
-    !buildings.some((b) => occupies([x, y], b, 0.48))
+  const clearSidewalk = (x, y, radius = 0.48) =>
+    !buildings.some((b) => occupies([x, y], b, radius))
 
   const network = campusDrives(roads, buildings, boundary)
 
@@ -295,13 +322,38 @@ export function makeTraffic({
     .flatMap((path, i) => (i % 2 ? [] : [[path, network.paths[i + 1]]]))
     .sort((a, b) => a[0].length - b[0].length)
 
-  drives.slice(0, 5).forEach(({ path }, i) => {
-    const shuttle = i % 2 === 0
+  const localServices = drives
+    .slice(0, 5)
+    .map(({ path }, i) => ({ path, shuttle: i % 2 === 0 }))
+
+  const vans = localServices.filter((s) => !s.shuttle)
+
+  const services = shuttleSections.length
+    ? shuttleSections.flatMap((section, i) => [
+        { shuttle: true, section },
+        ...(vans[i] ? [vans[i]] : []),
+      ])
+    : localServices
+
+  services.forEach(({ path, shuttle, section }, i) => {
     const speed = shuttle ? 5.5 : 4
     const dwell = shuttle ? shuttleDwell : 12
-    const time = (t) => t + i * 11
 
-    const pair = boundary && pairs.length ? pairs[(i * 2) % pairs.length] : null
+    // The opening view is 10:00. Its shuttles have already left their gates.
+    const shift = section
+      ? (10 - shuttleOpens) * 15 - (section.lineNumber - 1) * 5
+      : i * 11
+
+    const time = (t) => t + shift
+
+    const pair = section
+      ? shuttleRoads(network, section)
+      : boundary && pairs.length
+        ? pairs[(i * 2) % pairs.length]
+        : null
+
+    if (section && !pair) return
+
     const service = pair ? throughService(...pair, speed, dwell) : null
 
     const bus = add(shuttle ? 'shuttle' : 'van', pair?.[0] ?? path, (t) => {
@@ -325,12 +377,24 @@ export function makeTraffic({
 
     if (service) {
       bus.cruise = speed
-      bus.entryClock = -i * 11
+      bus.entryClock = -shift
     }
     if (!shuttle) return
+    if (section) {
+      bus.lineNumber = section.lineNumber
+      bus.stations = section.stations
+      bus.fullLine = section.fullLine
+    }
 
     if (service) {
-      for (const trip of shuttlePassengers(service, bus, time(0))) {
+      const wallClearance = (x, y) => clearSidewalk(x, y, 0.56)
+
+      for (const trip of shuttlePassengers(
+        service,
+        bus,
+        time(0),
+        wallClearance,
+      )) {
         const rider = add('rider', null, trip.pose)
 
         rider.vehicleId = bus.id

@@ -1,4 +1,5 @@
 import { describeUnlabelled } from './landmarks'
+import { publishedSections, publishedShuttleLines } from './shuttle-lines'
 
 // Local tangent plane at the centre of the campus. Both axes and height are metres.
 const origin = [106.6042, 29.532]
@@ -180,5 +181,19 @@ export function makeCampus(
 
   describeUnlabelled(buildings, fields)
 
-  return { buildings, fields, monuments, roads, boundary, samples, elevation }
+  const shuttleLines = publishedShuttleLines(local)
+
+  const shuttleSections = publishedSections(local, shuttleLines, roads)
+
+  return {
+    buildings,
+    fields,
+    monuments,
+    roads,
+    boundary,
+    samples,
+    elevation,
+    shuttleLines,
+    shuttleSections,
+  }
 }

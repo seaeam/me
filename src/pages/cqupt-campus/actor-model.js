@@ -97,7 +97,7 @@ export function buildCampusActor(kind, variant = 0, lite = false) {
 
     const vehicle =
       kind === 'shuttle'
-        ? buildBus(shuttleBody, 'SHUTTLE')
+        ? buildBus(shuttleBody, variant ? 'LINE ' + variant : 'SHUTTLE')
         : lite
           ? buildCarLite(van, tone)
           : buildCar(van, tone)

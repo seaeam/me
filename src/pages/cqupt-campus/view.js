@@ -173,6 +173,8 @@ export function mountCampus(
       score: p?.score,
       carrier: p?.carrier,
       nextStopNumber: p?.nextStopNumber,
+      nextStation: p?.nextStation,
+      inbound: p?.inbound,
       riders,
     }
 
@@ -448,6 +450,7 @@ export function mountCampus(
       selected?.place.kind,
       selected?.pose?.nextStopNumber,
       lang,
+      selected?.pose?.nextStation,
     )
 
     if (!stopName) nextStop = null
