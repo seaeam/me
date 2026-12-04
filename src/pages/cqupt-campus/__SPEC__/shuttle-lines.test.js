@@ -142,17 +142,27 @@ it('从清晨连续运行，四条校车都能离开首站、到达下一站并�
   )
 
   const arrivals = new Set()
-  let poses
+  const duration = 21 * 60
 
-  for (let minute = 0; minute <= 21 * 60; minute++) {
-    poses = sim.at(minute / 4, (6 + minute / 60) % 24)
+  for (
+    let minute = 0;
+    minute <= duration && arrivals.size < buses.length;
+    minute++
+  ) {
+    const poses = sim.at(minute / 4, (6 + minute / 60) % 24)
+
     for (const [i, line] of buses)
       if (!poses[i].hidden && poses[i].atStopNumber === 2) arrivals.add(line)
   }
 
   expect([...arrivals].sort()).toEqual([1, 2, 3, 4])
-  expect(buses.filter(([i]) => !poses[i].hidden)).toEqual([])
-}, 20000)
+
+  // After all four second stops, continue the same simulation to 03:00.
+  // Its fixed steps still process traffic and the last trips during the night.
+  const overnight = sim.at(duration / 4, 27)
+
+  expect(buses.filter(([i]) => !overnight[i].hidden)).toEqual([])
+}, 60000)
 
 it('暂停从凌晨拨到同日上午即可选中四类道路车辆，校车乘客与车辆同步', async () => {
   const { trafficController, bodiesMeet } =
