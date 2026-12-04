@@ -264,6 +264,45 @@ it.each([
   }
 })
 
+it('窄横屏的右侧校车卡片越过中线时，在左侧余下地图中跟车', async () => {
+  const bus = {
+    place: { id: 'shuttle-1', kind: 'shuttle', mobile: true },
+    anchor: [10, 10],
+    pose: { speed: 4 },
+  }
+
+  const card = document.createElement('aside')
+
+  card.id = 'card'
+  card.getBoundingClientRect = () => new DOMRect(278, 133, 300, 311)
+
+  const { view, frame, pointer, notifyResize } = await setupScene(
+    bus,
+    undefined,
+    undefined,
+    card,
+  )
+
+  const [canvas] = createWorld.mock.lastCall
+
+  canvas.getBoundingClientRect = () => new DOMRect(37, 123, 551, 389)
+
+  try {
+    notifyResize(canvas)
+    pointer('pointerdown')
+    pointer('pointerup')
+    view.toggleFollow()
+    frame(performance.now() + 100)
+
+    const [, tag] = present.mock.calls.findLast(([key]) => key === 'tagSel')
+
+    expect(Math.abs(tag.y - 389 / 2)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(tag.x - (278 - 37 - 8) / 2)).toBeLessThanOrEqual(0.5)
+  } finally {
+    view.dispose()
+  }
+})
+
 it.each([
   ['student', undefined, undefined],
   ['car', undefined, undefined],

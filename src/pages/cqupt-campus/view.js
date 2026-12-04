@@ -44,7 +44,10 @@ export function mountCampus(
   )
 
   let following = false
-  let followLift = 0
+
+  let followLift = 0,
+    followShift = 0
+
   let viewId = ''
   let goal = null
   let manual = false
@@ -306,7 +309,7 @@ export function mountCampus(
     const k = reduced.matches ? 1 : 1 - Math.exp(-dt * 6)
 
     if (goal || (following && selected)) {
-      const [gx, y] =
+      const [x, y] =
         following && selected
           ? (selected.focus ?? selected.anchor)
           : [goal.x, goal.y]
@@ -315,6 +318,7 @@ export function mountCampus(
         ty = -controls.target.dot(up)
 
       const gz = goal?.zoom ?? camera.zoom
+      const gx = following ? x + followShift / gz : x
       const gy = following ? y + followLift / gz : y
 
       const done =
@@ -624,7 +628,7 @@ export function mountCampus(
     const stage = canvas.getBoundingClientRect()
 
     // Narrow layouts dock the card below the map, wide layouts on its right.
-    if (card.width > width / 2)
+    if (card.top - stage.top > card.left - stage.left)
       return { width, height: Math.max(1, card.top - stage.top - 8) }
 
     return { width: Math.max(1, card.left - stage.left - 8), height }
@@ -633,7 +637,10 @@ export function mountCampus(
   function measureFollowSpace() {
     if (!following) return
 
-    followLift = (height - freeStage().height) / 2
+    const space = freeStage()
+
+    followLift = (height - space.height) / 2
+    followShift = space.width < width / 2 ? (width - space.width) / 2 : 0
     invalidate()
   }
 
