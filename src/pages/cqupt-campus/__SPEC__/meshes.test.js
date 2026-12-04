@@ -1485,10 +1485,21 @@ it.each(['shuttle', 'van'])(
     const ground = (x, y) => x * 0.25 + y * 0.18
     const trip = throughService(lane(1), lane(-1), 1, 5)
 
-    for (const depart of [0, 127]) {
-      const approach = trip(depart + 22.99),
-        arrived = trip(depart + 23.01)
+    const arrivals = []
+    let previous = trip(0)
 
+    for (let tick = 1; tick <= 2400; tick++) {
+      const pose = trip(tick / 10)
+
+      if (pose.atStopNumber === 1 && !previous.waiting)
+        arrivals.push([previous, pose])
+
+      previous = pose
+    }
+
+    expect(arrivals.map(([, pose]) => pose.inbound)).toEqual([false, true])
+
+    for (const [approach, arrived] of arrivals) {
       expect(approach.waiting).toBe(false)
       expect(arrived.waiting).toBe(true)
 

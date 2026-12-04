@@ -316,7 +316,7 @@ export function trafficController(actors) {
   }
 
   function admission(t, clock) {
-    if (!canDepart(t.actor, clock)) return false
+    if (!canDepart(t.actor, clock, t.pose)) return false
     if (t.actor.kind !== 'car') return true
 
     const p = t.actor.path.at(0),
@@ -576,12 +576,7 @@ export function trafficController(actors) {
         for (const t of road) {
           if (
             !admits(t.actor, startHour) ||
-            (t.actor.cruise &&
-              !canDepart(
-                t.actor,
-                startHour,
-                t.pose.roadAlong ?? t.pose.distance,
-              ))
+            (t.actor.cruise && !canDepart(t.actor, startHour, t.pose))
           )
             standDown(t, true)
           else if (t.classVisit && t.pose.seated) {

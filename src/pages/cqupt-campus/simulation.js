@@ -320,7 +320,6 @@ export function makeTraffic({
 
     if (service) {
       bus.cruise = speed
-      bus.scheduledDwell = 2 * dwell
       bus.entryClock = -i * 11
     }
     if (!shuttle) return

@@ -1,0 +1,85 @@
+import { expect, it } from 'vitest'
+import { throughService } from '../motor-traffic'
+
+it.each([
+  ['校车', 5.5, 7, 100],
+  ['配送车', 4, 12, 100],
+  ['短站距校车', 5.5, 7, 18],
+])(
+  '%s 中途停靠前减速、停稳后起步，两端校门连续通行',
+  (_, cruise, dwell, length) => {
+    const lane = (direction) => ({
+      length,
+      at: (d) => ({
+        x: direction * d,
+        y: direction,
+        h: direction === 1 ? 0 : Math.PI,
+      }),
+    })
+
+    const pose = throughService(lane(1), lane(-1), cruise, dwell)
+    const dt = 0.05
+    let previous = pose(0)
+
+    const arrivals = [],
+      departures = []
+
+    let lastArrival
+
+    for (let i = 1; i <= 4400; i++) {
+      const current = pose(i * dt)
+
+      if (!previous.hidden && !current.hidden) {
+        const change = (current.speed - previous.speed) / dt
+
+        expect(change).toBeGreaterThanOrEqual(-2.501)
+        expect(change).toBeLessThanOrEqual(1.601)
+        expect(current.roadAlong - previous.roadAlong).toBeCloseTo(
+          ((previous.speed + current.speed) * dt) / 2,
+          2,
+        )
+        if (current.waiting && !previous.waiting) {
+          expect(current.speed).toBe(0)
+          arrivals.push(current.atStopNumber)
+          lastArrival = i * dt
+        }
+        if (!current.waiting && previous.waiting) {
+          expect(i * dt - lastArrival).toBeCloseTo(dwell, 1)
+          departures.push(previous.atStopNumber)
+        }
+      }
+      if (current.hidden && !previous.hidden && previous.inbound) {
+        expect(previous.speed).toBeGreaterThan(0)
+        break
+      }
+
+      previous = current
+    }
+
+    expect(arrivals).toEqual([1, 2, 1, 2])
+    expect(departures).toEqual(arrivals)
+  },
+)
+
+it.each([
+  ['全程含两次停站和加减速，避免发出赶不及收班的车', 0, 53, true],
+  ['车尾段已经过完两站，仍可在收班前到达', 38, 3, false],
+])('%s', async (_, offset, available, hidden) => {
+  const { trafficController } = await import('../traffic-controller')
+  const lane = { length: 100, at: (x) => ({ x, y: 0, h: 0 }) }
+  const trip = throughService(lane, lane, 4, 5)
+
+  const shuttle = {
+    id: 'bus',
+    kind: 'shuttle',
+    service: { rank: 0.001 },
+    cruise: 4,
+    entryClock: -offset,
+    path: lane,
+    pose: (t) => trip(t + offset),
+  }
+
+  const [vehicle] = trafficController([shuttle]).at(0, 23 - available / 15)
+
+  expect(Boolean(vehicle.hidden)).toBe(hidden)
+})

@@ -31,7 +31,7 @@ export function admits(actor, hour) {
   return rank < evening * demand
 }
 
-export function canDepart(actor, hour, distance = 0) {
+export function canDepart(actor, hour, pose) {
   if (!admits(actor, hour)) return false
   if (
     !actor.service ||
@@ -41,11 +41,20 @@ export function canDepart(actor, hour, distance = 0) {
     return true
 
   const lastArrival = actor.kind === 'car' ? 21.75 : 23
-  const driving = (actor.path.length - distance) / actor.cruise
+  const distance = pose.hidden ? 0 : (pose.roadAlong ?? pose.distance ?? 0)
+  const dwell = pose.dwellToExit ?? 0
+
+  const driving =
+    pose.secondsToExit != null
+      ? pose.secondsToExit - dwell
+      : (actor.path.length - distance) / actor.cruise
+
   // Reserve time for traffic before dispatch. When seeking the clock, a bus
   // or van already on its route follows its remaining scheduled journey.
-  const allowance = distance > 0 && actor.scheduledDwell ? 1 : 1.6
-  const trip = allowance * driving + (actor.scheduledDwell ?? 0)
+  const underway =
+    distance > 0 && (actor.kind === 'shuttle' || actor.kind === 'van')
+
+  const trip = (underway ? 1 : 1.6) * driving + dwell
 
   return hour + trip / 15 < lastArrival
 }

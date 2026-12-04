@@ -127,10 +127,44 @@ function serviceStops(road) {
   return stops
 }
 
+// Integrate the speed profile along the lane. Where stops are close, the
+// vehicle starts braking before it reaches its usual cruising speed.
+function serviceLeg(length, cruise, leavingStop, approachingStop) {
+  const acceleration = 1.6,
+    braking = 2.5
+
+  const ramp =
+    (leavingStop ? 1 / acceleration : 0) + (approachingStop ? 1 / braking : 0)
+
+  const peak = ramp ? Math.min(cruise, Math.sqrt((2 * length) / ramp)) : cruise
+  const up = leavingStop ? peak / acceleration : 0
+  const down = approachingStop ? peak / braking : 0
+  const running = Math.max(0, length / peak - (up + down) / 2)
+  const duration = up + running + down
+
+  return {
+    duration,
+    at(t) {
+      if (t < up)
+        return { distance: (acceleration * t * t) / 2, speed: acceleration * t }
+      if (t < up + running || !down)
+        return { distance: peak * (t - up / 2), speed: peak }
+
+      const remaining = Math.max(0, duration - t)
+
+      return {
+        distance: length - (braking * remaining * remaining) / 2,
+        speed: braking * remaining,
+      }
+    },
+  }
+}
+
 // A service crosses the campus, stopping at the kerb. The opposite trip
 // starts after an off-map layover, on the other side of the same roads.
 export function throughService(outbound, inbound, speed, dwell) {
   const legs = []
+  const runs = []
   let period = 0
 
   function append(duration, pose) {
@@ -143,6 +177,9 @@ export function throughService(outbound, inbound, speed, dwell) {
       ? serviceStops(road)
       : [{ along: 0 }, { along: road.length }]
 
+    const run = { start: period, dwell: (stops.length - 2) * dwell }
+
+    runs.push(run)
     for (let i = 1; i < stops.length; i++) {
       const start = stops[i - 1].along,
         end = stops[i].along
@@ -153,7 +190,17 @@ export function throughService(outbound, inbound, speed, dwell) {
         at: (d) => road.at(start + d),
       }
 
-      function at(d, waiting = false) {
+      const leg = serviceLeg(
+        route.length,
+        speed,
+        stops[i - 1].number,
+        stops[i].number,
+      )
+
+      const began = period
+      const dwellAhead = (stops.length - 1 - i) * dwell
+
+      function at(d, velocity, t, waiting = false) {
         const next = stops[i + Number(waiting)]
 
         return {
@@ -162,7 +209,9 @@ export function throughService(outbound, inbound, speed, dwell) {
           distance: d,
           road,
           roadAlong: start + d,
-          speed: waiting ? 0 : speed,
+          speed: velocity,
+          secondsToExit: run.end - began - t - (waiting ? leg.duration : 0),
+          dwellToExit: dwellAhead - (waiting ? t : 0),
           waiting,
           inbound: !!direction,
           atStopNumber: waiting ? stops[i].number : null,
@@ -172,19 +221,30 @@ export function throughService(outbound, inbound, speed, dwell) {
         }
       }
 
-      append(route.length / speed, (t) => at(Math.min(route.length, t * speed)))
+      append(leg.duration, (t) => {
+        const { distance, speed } = leg.at(t)
+
+        return at(distance, speed, t)
+      })
       if (stops[i].number)
-        append(dwell, (t) => ({ ...at(route.length, true), atStop: t }))
+        append(dwell, (t) => ({ ...at(route.length, 0, t, true), atStop: t }))
     }
 
-    append(17, (t) => ({
-      ...road.at(road.length),
-      hidden: true,
-      route: null,
-      distance: road.length,
-      speed: 0,
-      atStop: t,
-    }))
+    run.end = period
+    append(17, (t) => {
+      const next = runs[1 - direction]
+
+      return {
+        ...road.at(road.length),
+        hidden: true,
+        route: null,
+        distance: road.length,
+        speed: 0,
+        atStop: t,
+        secondsToExit: next.end - next.start,
+        dwellToExit: next.dwell,
+      }
+    })
   }
 
   return (t) => {
