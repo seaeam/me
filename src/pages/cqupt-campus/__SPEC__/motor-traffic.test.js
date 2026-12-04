@@ -1,5 +1,15 @@
 import { expect, it } from 'vitest'
 import { throughService } from '../motor-traffic'
+import { admits } from '../attendance'
+
+it('校车按公布的运营时段从七点半开班，二十二点起停止发车', () => {
+  const bus = { kind: 'shuttle', service: { rank: 0.01 } }
+
+  expect(admits(bus, 7 + 29 / 60)).toBe(false)
+  expect(admits(bus, 7.5)).toBe(true)
+  expect(admits(bus, 21 + 59 / 60)).toBe(true)
+  expect(admits(bus, 22)).toBe(false)
+})
 
 it.each([
   ['校车', 5.5, 7, 100],
@@ -79,7 +89,7 @@ it.each([
     pose: (t) => trip(t + offset),
   }
 
-  const [vehicle] = trafficController([shuttle]).at(0, 23 - available / 15)
+  const [vehicle] = trafficController([shuttle]).at(0, 22 - available / 15)
 
   expect(Boolean(vehicle.hidden)).toBe(hidden)
 })

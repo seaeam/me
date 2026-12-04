@@ -1364,11 +1364,12 @@ it.each(['shuttle', 'van'])(
     }
 
     const sim = trafficController([actor])
+    const start = kind === 'shuttle' ? 21.5 : 22.5
     let previous
 
     for (let i = 0; i < 400; i++) {
       const t = i * 0.1
-      const [p] = sim.at(t, (22.5 + t / 15) % 24)
+      const [p] = sim.at(t, (start + t / 15) % 24)
 
       if (p.hidden) {
         expect(previous.terminal).toBe(true)

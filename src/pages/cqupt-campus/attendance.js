@@ -1,6 +1,10 @@
 import { acceptsVisits } from './venues'
 import { bellAt } from './teaching-day'
 
+// All four published campus shuttle lines share these operating hours.
+const shuttleOpens = 7.5
+const shuttleCloses = 22
+
 // These cohorts belong to the fictional six-minute teaching day. A clock
 // change can seek the timetable; ordinary motion finishes at a trip endpoint.
 export function admits(actor, hour) {
@@ -8,6 +12,12 @@ export function admits(actor, hour) {
   if (!actor.service) return true
 
   const { rank } = actor.service
+
+  if (
+    actor.kind === 'shuttle' &&
+    (hour < shuttleOpens || hour >= shuttleCloses)
+  )
+    return false
 
   if (hour < 5.75 || hour >= 23)
     return actor.kind === 'student'
@@ -40,7 +50,9 @@ export function canDepart(actor, hour, pose) {
   )
     return true
 
-  const lastArrival = actor.kind === 'car' ? 21.75 : 23
+  const lastArrival =
+    actor.kind === 'car' ? 21.75 : actor.kind === 'shuttle' ? shuttleCloses : 23
+
   const distance = pose.hidden ? 0 : (pose.roadAlong ?? pose.distance ?? 0)
   const dwell = pose.dwellToExit ?? 0
 

@@ -945,6 +945,18 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
+                    '掌上重邮的线路表列有四条双向校车线路，运营时段均为 07:30 至 22:00。图中校车按这一时段运行，行驶路线、停靠位置和客流为模拟。',
+                    'Handheld CQUPT lists four shuttle routes running in both directions from 07:30 to 22:00. The model uses those hours. Its routes, stops and passenger numbers are simulated.',
+                  )
+                }}
+                <a
+                  href="https://be-prod.redrock.cqupt.edu.cn/schoolbus/map/line"
+                  >{{ words('校车线路表', 'Campus shuttle route data') }}</a
+                >
+              </p>
+              <p>
+                {{
+                  words(
                     '文峰图书馆已投入使用。学习资源中心地上七层、地下一层，核准总建筑面积为 38,088 平方米。新馆的占地轮廓仍待核实。',
                     'Wenfeng Library has opened. The learning resources centre has seven storeys above ground and one below, with 38,088 m² of approved gross floor area. Its footprint still needs verification.',
                   )
