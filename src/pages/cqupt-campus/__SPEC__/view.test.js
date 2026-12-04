@@ -6,8 +6,8 @@ import { present } from '../../post/components/factory-yard/presentation'
 
 vi.mock('../solid-world', () => ({ createWorld: vi.fn() }))
 vi.mock('../grounds', () => ({
-  makeGrounds: () => ({
-    rim: [
+  makeGrounds: (model) => ({
+    rim: model.rim ?? [
       [0, 0],
       [20, 20],
     ],
@@ -21,7 +21,7 @@ vi.mock('../../post/components/factory-yard/presentation', () => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-async function setupScene(guest, placeActor = () => {}) {
+async function setupScene(guest, placeActor = () => {}, rim) {
   configure({ colors: {}, locale: 'zh', present() {} })
 
   const { mountCampus } = await import('../view')
@@ -72,13 +72,21 @@ async function setupScene(guest, placeActor = () => {}) {
   })
 
   const onSelect = vi.fn(),
-    onState = vi.fn()
+    onState = vi.fn(),
+    onStopPositions = vi.fn()
 
-  const view = mountCampus(canvas, land, {}, null, {
-    language: () => 'zh',
-    onSelect,
-    onState,
-  })
+  const view = mountCampus(
+    canvas,
+    land,
+    { rim, elevation: (x) => x * 0.25 },
+    null,
+    {
+      language: () => 'zh',
+      onSelect,
+      onState,
+      onStopPositions,
+    },
+  )
 
   function pointer(type, x = 10, y = 10) {
     canvas.dispatchEvent(
@@ -94,8 +102,62 @@ async function setupScene(guest, placeActor = () => {}) {
     )
   }
 
-  return { view, frame: (time) => draw(time), pointer, onSelect, onState }
+  return {
+    view,
+    frame: (time) => draw(time),
+    pointer,
+    onSelect,
+    onState,
+    onStopPositions,
+  }
 }
+
+it('全线站点按真实地形投影，定位任一站并缩放后仍对准地图', async () => {
+  const guest = {
+    place: { kind: 'car', id: 'car-1', mobile: true },
+    pose: {},
+    anchor: [15, 10],
+  }
+
+  const { view, frame, onStopPositions } = await setupScene(guest, undefined, [
+    [-500, -700],
+    [500, 700],
+  ])
+
+  const stations = [
+    { id: 20, center: [-180, 340] },
+    { id: 38, center: [-50, 50] },
+  ]
+
+  try {
+    const t = performance.now()
+
+    view.showStops(stations)
+    frame(t + 100)
+
+    const all = onStopPositions.mock.lastCall[0]
+
+    expect(all.map((p) => p.id)).toEqual([20, 38])
+    expect(
+      all.every((p) => p.x > 12 && p.x < 788 && p.y > 12 && p.y < 488),
+    ).toBe(true)
+
+    view.showStops(stations, 38)
+    frame(t + 200)
+    expect(
+      onStopPositions.mock.lastCall[0].find((p) => p.id === 38),
+    ).toMatchObject({ x: 400, y: 250 })
+    view.zoomBy(1.5)
+    frame(t + 300)
+    expect(
+      onStopPositions.mock.lastCall[0].find((p) => p.id === 38),
+    ).toMatchObject({ x: 400, y: 250 })
+    view.showStops([])
+    expect(onStopPositions.mock.lastCall[0]).toEqual([])
+  } finally {
+    view.dispose()
+  }
+})
 
 it.each(['car', 'shuttle', 'van', 'cycle', 'student', 'ball'])(
   '跟随移动中的 %s 时，标签与同一帧的物体保持居中',

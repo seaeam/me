@@ -48,3 +48,35 @@ it('手机和桌面都沿用小城的轴测方向，切换视口不会旋转建�
   expect(p([1, 0], 0)[1]).toBeCloseTo(p([0, 1], 0)[1])
   expect(p([1, 0], 0)[0]).toBeGreaterThan(0)
 })
+
+it('全线概览时密集站位可逐一点击，保留原坐标，选中的站点仍在原位', async () => {
+  const { stationPins } = await import('../navigation')
+
+  const points = [
+    { id: 24, x: 32, y: 25 },
+    { id: 26, x: 35, y: 28 },
+    { id: 28, x: 36, y: 19 },
+    { id: 30, x: 46, y: 20 },
+    { id: 38, x: 154, y: 120 },
+    { id: 40, x: -50, y: 20 },
+  ]
+
+  const pins = stationPins(points, 320, 210, 26)
+
+  expect(pins.map((s) => s.id)).toEqual([24, 26, 28, 30, 38])
+  for (const [i, p] of pins.entries()) {
+    expect([p.x, p.y]).toEqual([points[i].x, points[i].y])
+    expect(p.left).toBeGreaterThanOrEqual(12)
+    expect(p.top).toBeGreaterThanOrEqual(12)
+    for (const q of pins.slice(0, i))
+      expect(Math.hypot(p.left - q.left, p.top - q.top)).toBeGreaterThanOrEqual(
+        26,
+      )
+  }
+
+  for (const id of [26, 38]) {
+    const p = pins.find((p) => p.id === id)
+
+    expect([p.left, p.top]).toEqual([p.x, p.y])
+  }
+})

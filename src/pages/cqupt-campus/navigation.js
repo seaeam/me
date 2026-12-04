@@ -1,5 +1,58 @@
 import { contains } from './model'
 
+// Keep a crowded stop selectable at overview scale. Offsets are screen pixels,
+// so zooming into the street naturally puts each marker back on its map point.
+const offsets = [[0, 0]]
+
+for (let ring = 1; ring <= 4; ring++) {
+  for (let i = 0; i < ring * 8; i++) {
+    const angle = (i * Math.PI) / (ring * 4)
+
+    offsets.push([28 * ring * Math.cos(angle), 28 * ring * Math.sin(angle)])
+  }
+}
+
+export function stationPins(points, width, height, focusId) {
+  const visible = points.filter(
+    (p) => p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height,
+  )
+
+  const placed = new Map()
+
+  const ordered = [...visible].sort(
+    (a, b) => Number(b.id === focusId) - Number(a.id === focusId),
+  )
+
+  for (const p of ordered) {
+    const x = Math.max(12, Math.min(width - 12, p.x))
+    const y = Math.max(12, Math.min(height - 12, p.y))
+
+    let left = x,
+      top = y
+
+    for (const [dx, dy] of offsets) {
+      const cx = x + dx,
+        cy = y + dy
+
+      if (cx < 12 || cx > width - 12 || cy < 12 || cy > height - 12) continue
+      if (
+        [...placed.values()].some(
+          (q) => Math.hypot(cx - q.left, cy - q.top) < 26,
+        )
+      )
+        continue
+
+      left = cx
+      top = cy
+      break
+    }
+
+    placed.set(p.id, { ...p, left, top })
+  }
+
+  return visible.map((p) => placed.get(p.id))
+}
+
 export function landmarkFrame(box, width, height) {
   return {
     x: (box.minX + box.maxX) / 2,

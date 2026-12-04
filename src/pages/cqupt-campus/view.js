@@ -12,7 +12,7 @@ import { paperLayer } from './plate'
 import { createWorld } from './solid-world'
 import { palette, present } from '../post/components/factory-yard/presentation'
 import { bounds } from './model'
-import { landmarkFrame, nearestGround, siteAt } from './navigation'
+import { landmarkFrame, nearestGround, siteAt, stationPins } from './navigation'
 import { makeProjection } from './projection'
 import { makeGrounds } from './grounds'
 import { labels, landmarkKeys, placeName, serviceStopName } from './landmarks'
@@ -22,7 +22,7 @@ export function mountCampus(
   land,
   model,
   cover,
-  { onSelect, language, actors, onState },
+  { onSelect, language, actors, onState, onStopPositions, onCloseStops },
 ) {
   const ctx = land.getContext('2d')
 
@@ -50,6 +50,9 @@ export function mountCampus(
   let lastFrame = performance.now()
 
   let hover = null
+  let stationAnchors = []
+  let stationFocus
+  let stationFrame = null
   let visible = true
   let night = false
   let ink
@@ -190,6 +193,8 @@ export function mountCampus(
 
   function choose(o, handoff = false) {
     if (selected === o) return
+
+    if (o && stationAnchors.length) closeStops()
 
     selected = o
     world.setSelected(o)
@@ -359,6 +364,25 @@ export function mountCampus(
     }
 
     const { x, y } = transform()
+
+    if (
+      stationAnchors.length &&
+      (!stationFrame ||
+        x !== stationFrame.x ||
+        y !== stationFrame.y ||
+        zoom !== stationFrame.zoom)
+    ) {
+      stationFrame = { x, y, zoom }
+
+      const points = stationAnchors.map(({ id, anchor }) => ({
+        id,
+        x: Math.round(x + anchor[0] * zoom),
+        y: Math.round(y + anchor[1] * zoom),
+      }))
+
+      onStopPositions(stationPins(points, width, height, stationFocus?.id))
+    }
+
     const ratio = land.width / width
 
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -492,6 +516,8 @@ export function mountCampus(
   }
 
   function home(instant = false) {
+    if (stationAnchors.length) closeStops()
+
     homeView = true
     manual = false
     following = false
@@ -505,6 +531,8 @@ export function mountCampus(
   }
 
   function locate(id, select = true) {
+    if (stationAnchors.length) closeStops()
+
     const o =
       places.find((p) => p.place.id === id) ??
       world.items.find((p) => p.place.id === id) ??
@@ -529,6 +557,47 @@ export function mountCampus(
 
       aim(target.x, target.y, target.zoom)
     }
+  }
+
+  function closeStops() {
+    if (stationAnchors.length) goal = null
+
+    stationAnchors = []
+    stationFrame = null
+    onStopPositions([])
+    onCloseStops?.()
+  }
+
+  function showStops(stations, focusId) {
+    if (!stations.length) return closeStops()
+
+    choose(null)
+    homeView = false
+    following = false
+    stationFrame = null
+    stationAnchors = stations.map(({ id, center }) => ({
+      id,
+      anchor: projection.project(center, model.elevation(...center)),
+    }))
+
+    stationFocus = stationAnchors.find((s) => s.id === focusId)
+    frameStops()
+  }
+
+  function frameStops() {
+    if (stationFocus) {
+      aim(...stationFocus.anchor, Math.min(width / 100, height / 75))
+
+      return
+    }
+
+    const frame = landmarkFrame(
+      bounds(stationAnchors.map((s) => s.anchor)),
+      width - 72,
+      height - 48,
+    )
+
+    aim(frame.x, frame.y, frame.zoom)
   }
 
   function zoomBy(factor) {
@@ -597,7 +666,8 @@ export function mountCampus(
       locate(markers[0].place.id, false)
       setCamera(goal.x, goal.y, goal.zoom)
       goal = null
-    } else if (homeView) home(true)
+    } else if (stationAnchors.length && !manual) frameStops()
+    else if (homeView) home(true)
     else invalidate()
   }
 
@@ -692,7 +762,7 @@ export function mountCampus(
     }
 
     const shortcuts = {
-      escape: () => choose(null),
+      escape: () => (stationAnchors.length ? closeStops() : choose(null)),
       f: toggleFollow,
       ']': () => cycle(1),
       '[': () => cycle(-1),
@@ -756,6 +826,7 @@ export function mountCampus(
   return {
     home,
     locate,
+    showStops,
     inspect,
     showFloor(shown) {
       if (!selected?.section) return

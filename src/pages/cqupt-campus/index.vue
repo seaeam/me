@@ -37,6 +37,12 @@ const land = ref()
 const status = ref('loading')
 const active = shallowRef(null)
 const landmarks = shallowRef([])
+const shuttleLines = shallowRef([])
+const routeNumber = ref(0)
+const routeInbound = ref(false)
+const stationId = ref('')
+const stationPins = shallowRef([])
+const routeToggle = ref()
 
 const state = shallowRef({
   clock: '10:00',
@@ -52,6 +58,55 @@ const zh = computed(() => lang.value === 'zh')
 const words = (cn, en) => (zh.value ? cn : en)
 
 const control = (english) => yardText(english, lang.value)
+
+const routeStations = computed(() => {
+  const stops = shuttleLines.value[routeNumber.value - 1] ?? []
+
+  return routeInbound.value ? [...stops].reverse() : stops
+})
+
+const visibleStops = computed(() => {
+  const pins = new Map(stationPins.value.map((p) => [p.id, p]))
+
+  return routeStations.value.flatMap((station, i) => {
+    const pin = pins.get(station.id)
+
+    return pin ? [{ ...pin, station, number: i + 1 }] : []
+  })
+})
+
+function showLine(number, inbound = false) {
+  routeNumber.value = Number(number)
+  routeInbound.value = inbound
+  showStop('')
+}
+
+function reverseLine() {
+  routeInbound.value = !routeInbound.value
+  showStop(stationId.value)
+}
+
+function leaderStyle(p) {
+  const dx = p.left - p.x,
+    dy = p.top - p.y
+
+  return {
+    left: p.x + 'px',
+    top: p.y + 'px',
+    width: Math.hypot(dx, dy) + 'px',
+    transform: 'rotate(' + Math.atan2(dy, dx) + 'rad)',
+  }
+}
+
+function showStop(id) {
+  stationId.value = id === '' ? '' : Number(id)
+  figure.value.showStops(routeStations.value, stationId.value || undefined)
+}
+
+function leaveLine() {
+  figure.value.showStops([])
+  routeToggle.value.focus()
+}
 
 function mobileKind(kind) {
   if (kind === 'shuttle') return words('校车', 'Shuttle')
@@ -161,6 +216,13 @@ const actions = computed(() => {
     v = state.value
 
   if (!p) return []
+  if (p.lineNumber)
+    return [
+      [
+        words('查看全线站点', 'Show all stops'),
+        () => showLine(p.lineNumber, v.inbound),
+      ],
+    ]
   if (p.mobile)
     return v.carrier
       ? [
@@ -426,6 +488,9 @@ async function load() {
     }
 
     const model = makeCampus(osm, terrain, atlas)
+
+    shuttleLines.value = model.shuttleLines
+
     const places = [...model.buildings, ...model.fields, ...model.monuments]
 
     if (!places.length) {
@@ -470,6 +535,12 @@ async function load() {
       {
         language: () => lang.value,
         actors,
+        onStopPositions: (pins) => {
+          stationPins.value = pins
+        },
+        onCloseStops: () => {
+          routeNumber.value = 0
+        },
         onState: (value) => {
           state.value = value
         },
@@ -527,6 +598,15 @@ onBeforeUnmount(() => {
         </h1>
         <nav class="sites" :aria-label="words('校园地标', 'Campus landmarks')">
           <button
+            ref="routeToggle"
+            type="button"
+            :disabled="!figure || !shuttleLines.length"
+            :aria-label="words('校车站点', 'Shuttle stops')"
+            :aria-expanded="Boolean(routeNumber)"
+            @click="routeNumber ? leaveLine() : showLine(1)">
+            {{ words('校车站点', 'Shuttle stops') }}
+          </button>
+          <button
             v-for="p in featured"
             :key="p.id"
             :disabled="!figure"
@@ -538,6 +618,34 @@ onBeforeUnmount(() => {
             {{ siteLabel(p, lang) }}
           </button>
         </nav>
+        <div
+          v-if="routeNumber"
+          class="shuttle-selectors"
+          @keydown.esc.stop="leaveLine">
+          <select
+            :aria-label="words('校车线路', 'Shuttle route')"
+            :value="routeNumber"
+            @change="showLine($event.target.value)">
+            <option v-for="(_, i) in shuttleLines" :key="i" :value="i + 1">
+              {{ words(i + 1 + ' 号线', 'Line ' + (i + 1)) }}
+            </option>
+          </select>
+          <select
+            :aria-label="words('定位车站', 'Locate stop')"
+            :value="stationId"
+            @change="showStop($event.target.value)">
+            <option value="">{{ words('全线站点', 'All stops') }}</option>
+            <option v-for="(s, i) in routeStations" :key="s.id" :value="s.id">
+              {{ i + 1 + ' · ' + words(s.name, s.english) }}
+            </option>
+          </select>
+          <button
+            type="button"
+            :aria-label="words('切换行车方向', 'Reverse direction')"
+            @click="reverseLine">
+            {{ words('反向', 'Reverse') }}
+          </button>
+        </div>
       </div>
       <div id="stage" class="stage">
         <canvas ref="land" aria-hidden="true" class="land" />
@@ -621,6 +729,27 @@ onBeforeUnmount(() => {
         <div class="tag hover" id="tagHover" hidden></div>
         <div class="tag" id="tagSel" hidden></div>
         <div class="tag stop" id="tagStop" hidden></div>
+        <div v-if="routeNumber" class="shuttle-pins">
+          <template v-for="s in visibleStops" :key="s.id">
+            <i
+              v-if="s.left !== s.x || s.top !== s.y"
+              aria-hidden="true"
+              :style="leaderStyle(s)"></i>
+          </template>
+          <button
+            v-for="s in visibleStops"
+            :key="s.id"
+            type="button"
+            :aria-label="
+              s.number + ' · ' + words(s.station.name, s.station.english)
+            "
+            :aria-pressed="stationId === s.id"
+            :style="{ left: s.left + 'px', top: s.top + 'px' }"
+            @click="showStop(s.id)">
+            {{ s.number
+            }}<span>{{ words(s.station.name, s.station.english) }}</span>
+          </button>
+        </div>
         <aside
           class="card selection"
           id="card"

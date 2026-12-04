@@ -87,7 +87,9 @@ it('校园对象到达而绘图器还未就绪时，地点按钮会等待', asyn
   const page = mount(Campus)
 
   await vi.waitFor(() =>
-    expect(page.get('.sites button').attributes('disabled')).toBeDefined(),
+    expect(
+      page.get('button[aria-label="老图书馆"]').attributes('disabled'),
+    ).toBeDefined(),
   )
   expect(page.get('button[aria-label="老图书馆"]').attributes('title')).toBe(
     '老图书馆 (L)',
@@ -130,4 +132,73 @@ it('校园复用小城详情面板的状态、动作区和关闭后的焦点', a
   await page.get('#cardClose').trigger('click')
   expect(document.activeElement.id).toBe('view')
   page.unmount()
+})
+
+it('从校园地图浏览四条校车线路，按站序点选并定位南部校区站点', async () => {
+  const { readFileSync } = await import('node:fs')
+
+  vi.stubGlobal('matchMedia', () => new EventTarget())
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => ({
+      ok: true,
+      json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+    })),
+  )
+
+  const showStops = vi.fn()
+
+  vi.doMock('../view', () => ({
+    mountCampus(canvas, land, model, cover, { onStopPositions, onCloseStops }) {
+      showStops.mockImplementation((stops) => {
+        onStopPositions(
+          stops.map(({ id }, i) => ({ id, x: 40 + i * 10, y: 50 })),
+        )
+        if (!stops.length) onCloseStops()
+      })
+
+      return { showStops, dispose() {} }
+    },
+  }))
+
+  const page = mount(Campus, { attachTo: document.body })
+
+  try {
+    const toggle = page.get('button[aria-label="校车站点"]')
+
+    await vi.waitFor(() => expect(toggle.element.disabled).toBe(false))
+    await toggle.trigger('click')
+
+    const line = page.get('select[aria-label="校车线路"]')
+    const stop = page.get('select[aria-label="定位车站"]')
+
+    expect(line.findAll('option')).toHaveLength(4)
+    await line.setValue('2')
+    expect(stop.findAll('option')).toHaveLength(18)
+    await line.setValue('4')
+    await page.get('button[aria-label="1 · 南部校区80栋"]').trigger('click')
+    expect(stop.element.value).toBe('40')
+    expect(showStops.mock.lastCall[1]).toBe(40)
+    expect(
+      page
+        .get('button[aria-label="1 · 南部校区80栋"]')
+        .attributes('aria-pressed'),
+    ).toBe('true')
+    await stop.setValue('38')
+    expect(showStops.mock.lastCall[1]).toBe(38)
+    await page.get('button[aria-label="切换行车方向"]').trigger('click')
+    expect(stop.findAll('option')[1].text()).toBe('1 · 腾飞门')
+    expect(stop.element.value).toBe('38')
+    expect(showStops.mock.lastCall[0][0].id).toBe(4)
+    await stop.setValue('')
+    expect(showStops.mock.lastCall[1]).toBeUndefined()
+    await toggle.trigger('click')
+    expect(page.find('select').exists()).toBe(false)
+    expect(page.find('button[aria-label="1 · 南部校区80栋"]').exists()).toBe(
+      false,
+    )
+  } finally {
+    page.unmount()
+    vi.doUnmock('../view')
+  }
 })
