@@ -1906,6 +1906,46 @@ it.each(['shuttle', 'van', 'car', 'cycle', 'student', 'ball'])(
   },
 )
 
+it('超市楼上的食堂先亮窗，一楼商店随后开始营业准备', async () => {
+  const { makeBuilding } = await import('../architecture')
+  const { facadeLights } = await import('../campus-lighting')
+
+  const { place } = visitFixture({
+    name: '莘莘美食城',
+    use: 'canteen',
+    groundFloorUse: 'shop',
+  })
+
+  const b = makeBuilding(place, () => 0)
+  const update = facadeLights(b)
+  const mesh = b.shell.children.find((m) => m.userData.fill === 'window')
+
+  function floors(hour) {
+    update(hour, 0)
+
+    const { groups, index, attributes } = mesh.geometry
+    const lit = new Set()
+
+    for (const { start, count, materialIndex } of groups) {
+      if (materialIndex) continue
+
+      for (let i = start; i < start + count; i += 6)
+        lit.add(
+          1 +
+            Math.floor((attributes.position.getY(index.getX(i)) - b.base) / 4),
+        )
+    }
+
+    return lit
+  }
+
+  const kitchen = floors(6 + 40 / 60)
+
+  expect(kitchen.size).toBeGreaterThan(0)
+  expect(kitchen.has(1)).toBe(false)
+  expect(floors(6 + 55 / 60).has(1)).toBe(true)
+})
+
 it('末节晚课只点亮仍在使用楼层的实际窗格，清场后整栋熄灯', async () => {
   const { facadeLights } = await import('../campus-lighting')
   const { makeBuilding } = await import('../architecture')

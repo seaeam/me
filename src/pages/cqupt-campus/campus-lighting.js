@@ -8,13 +8,19 @@ import {
 } from 'three'
 import { FILL } from '../post/components/factory-yard/vendor/yard/theme'
 import { hourOfDay, lastBell, lastLesson, weekday } from './teaching-day'
-import { closingHour, residentialKind, venueKind } from './venues'
+import {
+  closingHour,
+  floorUse,
+  openingProgress,
+  residentialKind,
+  venueKind,
+} from './venues'
 import { roomHours, roomLit, windowSeed } from './residence-hours'
 
 export function litWindows(place, civil, day, count, floor = 1) {
   const hour = hourOfDay(civil)
 
-  const kind = venueKind(place),
+  const kind = floorUse(place, floor),
     home = residentialKind(kind)
 
   if (home) {
@@ -28,20 +34,21 @@ export function litWindows(place, civil, day, count, floor = 1) {
   }
 
   const close = closingHour(place, floor, civil)
+  const readyPanes = openingProgress(kind, hour) * count
 
-  if (hour < 6.5 || hour >= close) return 0
+  if (!readyPanes || hour >= close) return 0
 
   if (kind === 'class' && weekday(civil) >= 5)
-    return Math.ceil(count * 0.25 * Math.min(1, (close - hour) * 4))
+    return Math.ceil(readyPanes * 0.25 * Math.min(1, (close - hour) * 4))
 
   if (kind === 'class' && hour >= 19) {
     const end = lastBell(place, floor)
     const occupied = hour < end || end >= close - 0.25 ? 0.68 : 0.32
 
-    return Math.ceil(count * occupied * Math.min(1, (close - hour) * 4))
+    return Math.ceil(readyPanes * occupied * Math.min(1, (close - hour) * 4))
   }
 
-  return Math.ceil(count * Math.min(0.8, (close - hour) * 0.8))
+  return Math.ceil(readyPanes * Math.min(0.8, (close - hour) * 0.8))
 }
 
 function residenceLights({ mesh, panes }) {
@@ -88,8 +95,10 @@ export function facadeLights(building) {
   const batches = []
   const residence = building.residence && residenceLights(building.residence)
 
-  const splitByFloor =
+  const lateClasses =
     venueKind(building.place) === 'class' && lastLesson(building.place) > 8
+
+  const shop = building.place.groundFloorUse === 'shop'
 
   const storey = (building.roof - building.base) / building.levels
 
@@ -108,15 +117,18 @@ export function facadeLights(building) {
         windowSeed(building.place.id, a) - windowSeed(building.place.id, b),
     )
 
-    // Panes on floors with the same final bell share one draw batch.
+    // Panes on floors with the same opening and closing hours share one draw batch.
     const schedules = new Map()
 
     for (const pane of order) {
-      const floor = splitByFloor
-        ? 1 + Math.floor((pos.getY(pane * 6) - building.base) / storey)
-        : 1
+      const floor =
+        lateClasses || shop
+          ? 1 + Math.floor((pos.getY(pane * 6) - building.base) / storey)
+          : 1
 
-      const key = splitByFloor ? lastLesson(building.place, floor) : 0
+      const key = lateClasses
+        ? lastLesson(building.place, floor)
+        : shop && floor === 1
 
       if (!schedules.has(key)) schedules.set(key, { floor, panes: [] })
 

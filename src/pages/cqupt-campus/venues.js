@@ -31,6 +31,10 @@ export function venueKind(place) {
   return 'foyer'
 }
 
+export function floorUse(place, floor) {
+  return (floor === 1 && place.groundFloorUse) || venueKind(place)
+}
+
 const closing = {
   lunch: 21,
   reading: 22,
@@ -45,6 +49,21 @@ const closing = {
 export const residentialKind = (kind) =>
   ['dorm', 'home', 'hotel'].includes(kind)
 
+const publicOpening = 7
+
+const openingActions = {
+  lunch: 'mealPrep',
+  shop: 'shopPrep',
+  reading: 'libraryPrep',
+}
+
+// Simulated preparation before students arrive for breakfast or a morning visit.
+export function openingProgress(kind, hour) {
+  const lead = kind === 'lunch' ? 0.5 : 0.25
+
+  return Math.max(0, Math.min(1, (hour - (publicOpening - lead)) / lead))
+}
+
 export function closingHour(place, floor, civil = 0) {
   const kind = venueKind(place)
 
@@ -57,20 +76,20 @@ export function closingHour(place, floor, civil = 0) {
 export function venueOpen(civil, place, floor) {
   const hour = hourOfDay(civil)
 
-  return hour >= 7 && hour < closingHour(place, floor, civil)
+  return hour >= publicOpening && hour < closingHour(place, floor, civil)
 }
 
 // Allow a quarter-hour for the last occupants to leave after admission ends.
 export function acceptsVisits(civil, place, floor) {
   const hour = hourOfDay(civil)
 
-  return hour >= 7 && hour < closingHour(place, floor, civil) - 0.25
+  return hour >= publicOpening && hour < closingHour(place, floor, civil) - 0.25
 }
 
 // Each public venue runs a fictional programme shared by its visitors.
 export function venueActivity(place, seconds, civil, floor) {
   const hour = hourOfDay(civil)
-  const kind = venueKind(place)
+  const kind = floorUse(place, floor)
   const period = kind === 'lunch' ? 24 : 32
   const phase = (seconds % period) / period
   const open = venueOpen(civil, place, floor)
@@ -81,6 +100,16 @@ export function venueActivity(place, seconds, civil, floor) {
       open: true,
       action: hour >= 23.5 || hour < 6.5 ? 'sleeping' : kind,
       phase,
+      completed,
+    }
+
+  const prepared = openingProgress(kind, hour)
+
+  if (hour < publicOpening && prepared > 0)
+    return {
+      open: false,
+      action: openingActions[kind] ?? 'openingPrep',
+      phase: prepared,
       completed,
     }
   if (open && !acceptsVisits(civil, place, floor))
@@ -110,7 +139,7 @@ export function venueActivity(place, seconds, civil, floor) {
 
   const action = !open
     ? 'closed'
-    : floor === 1 && place.groundFloorUse === 'shop'
+    : kind === 'shop'
       ? 'shopOpen'
       : place.sportsFloors
         ? 'training'
