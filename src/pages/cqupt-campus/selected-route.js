@@ -48,14 +48,7 @@ function joinLane(intent, front, reach) {
   }
 }
 
-export function selectedRoute(
-  path,
-  ground,
-  kind,
-  destination,
-  scale = 1,
-  boundary,
-) {
+export function selectedRoute(path, ground, kind, scale = 1, boundary) {
   const line = selectionLine()
   const station = kind === 'shuttle' || kind === 'van'
   const reach = (frontOffset[kind] ?? 0) * scale
@@ -98,12 +91,12 @@ export function selectedRoute(
     'delivering',
     'sheltering',
     'packing',
-    'givingWay',
   ])
 
   let lastTime = -Infinity,
     returning,
     lastStop,
+    lastActivity,
     stop = null
 
   return {
@@ -148,12 +141,14 @@ export function selectedRoute(
       if (
         line.visible &&
         returning === pose.returning &&
+        lastActivity === pose.activity &&
         lastStop === pose.nextStopAlong &&
         time - lastTime < 0.25
       )
         return stop
 
       lastStop = pose.nextStopAlong
+      lastActivity = pose.activity
       lastTime = time
       returning = pose.returning
 
@@ -219,9 +214,9 @@ export function selectedRoute(
       const marker = data?.next?.p
 
       stop =
+        station &&
         marker &&
-        (!boundary || contains([marker.x, marker.z], boundary)) &&
-        (station || (destination && !returning))
+        (!boundary || contains([marker.x, marker.z], boundary))
           ? [marker.x, marker.z]
           : null
 

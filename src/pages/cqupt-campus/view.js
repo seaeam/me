@@ -281,6 +281,19 @@ export function mountCampus(
       invalidate()
     }
 
+    let nextStop = world.prepare(day, hover)
+
+    if (
+      selected?.offPlate ||
+      (selected?.pose?.hidden &&
+        selected.place.kind !== 'rider' &&
+        !selected.pose.walkingHome)
+    ) {
+      choose(null)
+      nextStop = null
+    }
+    if (hover?.pose?.hidden || hover?.offPlate) pointerLeave()
+
     const k = reduced.matches ? 1 : 1 - Math.exp(-dt * 6)
 
     if (goal || (following && selected)) {
@@ -352,20 +365,7 @@ export function mountCampus(
     ctx.clearRect(0, 0, width, height)
     paper.draw(ctx, { width, height, ratio, x, y, zoom, ink })
 
-    let nextStop = world.render(day, hover)
-
-    // Cutaway occupants take their pose in render, including on the final
-    // frame of a paused time change. Publish and forget them after that pose.
-    if (
-      selected?.offPlate ||
-      (selected?.pose?.hidden &&
-        selected.place.kind !== 'rider' &&
-        !selected.pose.walkingHome)
-    ) {
-      choose(null)
-      nextStop = null
-    }
-    if (hover?.pose?.hidden || hover?.offPlate) pointerLeave()
+    world.render(day, hover)
 
     const selectedStatus = publish()
 
@@ -446,6 +446,13 @@ export function mountCampus(
         ),
     )
 
+    const stopName = serviceStopName(
+      selected?.place.kind,
+      selected?.pose?.nextStopNumber,
+      lang,
+    )
+
+    if (!stopName) nextStop = null
     if (nextStop) {
       const sx = x + nextStop[0] * zoom,
         sy = y + nextStop[1] * zoom
@@ -458,20 +465,7 @@ export function mountCampus(
       if (!nextTagVisible([sx, sy], anchor, width, height)) nextStop = null
     }
 
-    tag(
-      'tagStop',
-      nextStop,
-      selectionText(
-        cn ? '下一站' : 'Next',
-        selected?.destination
-          ? placeName(selected.destination.place, lang)
-          : serviceStopName(
-              selected?.place.kind,
-              selected?.pose?.nextStopNumber,
-              lang,
-            ),
-      ),
-    )
+    tag('tagStop', nextStop, selectionText(cn ? '下一站' : 'Next', stopName))
   }
 
   function invalidate() {

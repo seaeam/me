@@ -21,7 +21,7 @@ vi.mock('../../post/components/factory-yard/presentation', () => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-async function setupScene(guest) {
+async function setupScene(guest, placeActor = () => {}) {
   configure({ colors: {}, locale: 'zh', present() {} })
 
   const { mountCampus } = await import('../view')
@@ -63,9 +63,12 @@ async function setupScene(guest) {
     update() {},
     setSelected() {},
     hit: () => guest,
-    render(day) {
+    prepare(day) {
       guest.pose.hidden = day.hour() >= 22
+
+      return placeActor(day.elapsed)
     },
+    render() {},
   })
 
   const onSelect = vi.fn(),
@@ -93,6 +96,72 @@ async function setupScene(guest) {
 
   return { view, frame: (time) => draw(time), pointer, onSelect, onState }
 }
+
+it.each(['car', 'shuttle', 'van', 'cycle', 'student', 'ball'])(
+  '跟随移动中的 %s 时，标签与同一帧的物体保持居中',
+  async (kind) => {
+    const item = {
+      place: { id: kind, kind, name: '移动对象', mobile: true },
+      anchor: [10, 8],
+      focus: [10, 10],
+      pose: { speed: 4 },
+    }
+
+    const { view, frame, pointer } = await setupScene(item, (t) => {
+      item.focus = [10 + t * 4, 10]
+      item.anchor = [item.focus[0], 8]
+    })
+
+    try {
+      pointer('pointerdown')
+      pointer('pointerup')
+      view.toggleFollow()
+
+      let t = performance.now()
+
+      for (const dt of [100, 60, 20, 90]) {
+        frame((t += dt))
+
+        const label = present.mock.calls.findLast(([key]) => key === 'tagSel')
+
+        expect(label[1].x).toBe(400)
+      }
+    } finally {
+      view.dispose()
+    }
+  },
+)
+
+it.each([
+  ['student', undefined, undefined],
+  ['car', undefined, undefined],
+  ['cycle', undefined, undefined],
+  ['shuttle', 1, '下一站 · 校车站 1'],
+  ['van', 2, '下一站 · 装卸点 2'],
+  ['shuttle', undefined, undefined],
+])('%s 只为有站名的实际停靠点显示下一站标签', async (kind, number, text) => {
+  const item = {
+    place: { id: kind, kind, name: '移动对象', mobile: true },
+    destination: kind === 'student' ? { place: { name: '图书馆' } } : null,
+    anchor: [4, 10],
+    pose: { speed: 2, nextStopNumber: number },
+  }
+
+  const { view, frame, pointer } = await setupScene(item, () => [15, 10])
+
+  try {
+    pointer('pointerdown')
+    pointer('pointerup')
+    frame(performance.now() + 100)
+
+    const [, tag] = present.mock.calls.findLast(([key]) => key === 'tagStop')
+
+    if (text) expect(tag.text).toBe(text)
+    else expect(tag).toBeNull()
+  } finally {
+    view.dispose()
+  }
+})
 
 it('暂停快进到闭馆的最后一帧也清除已离场访客的卡片、跟随和标签', async () => {
   const guest = {

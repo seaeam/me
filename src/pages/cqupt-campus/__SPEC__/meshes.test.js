@@ -1332,13 +1332,25 @@ it.each(['shuttle', 'van'])(
   },
 )
 
-it('跟随有明确目的地的学生时在终点显示地点，返程不再提示刚离开的教学楼', async () => {
+it('学生往返都用步行终点圈，圈心随当前行程换端', async () => {
   const { selectedRoute } = await import('../selected-route')
   const path = { length: 24, at: (d) => ({ x: d, y: 0 }) }
-  const route = selectedRoute(path, () => 0, 'student', { name: '教学楼' })
+  const route = selectedRoute(path, () => 0, 'student')
 
-  expect(route.update({ distance: 2 }, 0)).toEqual([24, 0])
-  expect(route.update({ distance: 23, returning: true }, 0.05)).toBeNull()
+  for (const [distance, returning, end] of [
+    [2, false, 24],
+    [23, true, 0],
+  ]) {
+    expect(
+      route.update({ distance, returning }, returning ? 0.05 : 0),
+    ).toBeNull()
+
+    const ring = route.line.geometry.getAttribute('instanceStart')
+
+    expect(ring.getX(ring.count - 32)).toBeCloseTo(end + 1.1)
+  }
+
+  route.dispose()
 })
 
 it('夜里同一扇宿舍窗保持稳定，隔天可能换成另一扇', async () => {
@@ -1536,12 +1548,13 @@ it.each(['shuttle', 'van'])(
   },
 )
 
-it('步行到终点且没有待走路段时，目的地标签和圆环同时收起', async () => {
+it('步行到终点且没有待走路段时收起引导线和圆环', async () => {
   const { selectedRoute } = await import('../selected-route')
   const walk = { length: 20, at: (x) => ({ x, y: 0 }) }
-  const route = selectedRoute(walk, () => 0, 'student', { name: '图书馆' })
+  const route = selectedRoute(walk, () => 0, 'student')
 
-  expect(route.update({ distance: 18, x: 18, y: 0 }, 0)).toEqual([20, 0])
+  route.update({ distance: 18, x: 18, y: 0 }, 0)
+  expect(route.line.visible).toBe(true)
 
   const marker = route.update({ distance: 20, x: 20, y: 0 }, 1)
 
@@ -1649,7 +1662,7 @@ it.each([
   }
 
   const front = body.localToWorld(new Vector3(frontOffset[kind], 0, 0))
-  const route = selectedRoute(path, slope, kind, null, scale)
+  const route = selectedRoute(path, slope, kind, scale)
 
   expect(route.update(pose, 0, front)).toBeNull()
 

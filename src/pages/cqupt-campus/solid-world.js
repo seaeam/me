@@ -332,8 +332,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     ndc = new Vector2()
 
   let selected = null,
-    route = null,
-    nextStop = null
+    route = null
 
   const routeGroup = new Group()
 
@@ -435,6 +434,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
       ? boundary.material(LINE.live)
       : LINE.live
     setOutline(o, pickables, true)
+    if (!o) {
+      reticle.update(null)
+      syncRoute()
+    }
   }
 
   let currentPath, routeOwner
@@ -455,14 +458,12 @@ export function createWorld(canvas, model, cover, actors, projection) {
       route = null
     }
 
-    nextStop = null
     if (!next) return
 
     route = selectedRoute(
       next,
       selected.destination?.walkHeight ?? model.elevation,
       selected.place.kind,
-      selected.destination?.place,
       selected.group.scale.x,
       model.boundary,
     )
@@ -534,6 +535,18 @@ export function createWorld(canvas, model, cover, actors, projection) {
     return point
   }
 
+  function animateActor(o, rain) {
+    const p = o.pose
+
+    o.limbs(
+      o.phase,
+      p.speed > 0.05,
+      o.place.kind === 'cycle' || p.seated,
+      !p.indoor && rain > 0.3,
+      p.carryBall,
+    )
+  }
+
   function render(day, hovered) {
     const hour = day.hour(),
       weather = day.weather()
@@ -576,14 +589,32 @@ export function createWorld(canvas, model, cover, actors, projection) {
         !p.hidden && near && (!o.person || camera.zoom >= 1.5 || selected === o)
       o.full.visible = full
       if (o.lite) o.lite.visible = !full
-      if (o.group.visible && (full || p.carryBall))
-        o.limbs(
-          o.phase,
-          p.speed > 0.05,
-          o.place.kind === 'cycle' || p.seated,
-          !p.indoor && weather.rain > 0.3,
-          p.carryBall,
-        )
+      if (
+        o.group.visible &&
+        full &&
+        o !== selected &&
+        o !== hovered &&
+        !p.carryBall
+      )
+        animateActor(o, weather.rain)
+    }
+
+    renderer.render(scene, camera)
+  }
+
+  // Measure moving models before framing them. Visibility is decided later
+  // using the final camera, so a followed vehicle can enter the viewport.
+  function prepare(day, hovered) {
+    const hour = day.hour()
+    const { rain } = day.weather()
+
+    for (const o of items) {
+      if (
+        o.pose &&
+        !o.pose.hidden &&
+        (o === selected || o === hovered || o.pose.carryBall)
+      )
+        animateActor(o, rain)
     }
 
     for (const [i, guest] of guests.entries()) {
@@ -642,7 +673,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     }
 
     for (const o of items) {
-      if (o.pose.activity !== 'carryingBall' || !o.group.visible) continue
+      if (o.pose?.activity !== 'carryingBall' || o.pose.hidden) continue
 
       const holder = byId.get(o.pose.carrier)
       const hand = holder?.full.getObjectByName('armL')
@@ -655,13 +686,6 @@ export function createWorld(canvas, model, cover, actors, projection) {
     const reach = frontOffset[selected?.place.kind]
     const front = reach && selected.group.localToWorld(bumper.set(reach, 0, 0))
     const stop = route?.update(selected?.pose, day.elapsed, front)
-
-    nextStop = stop
-      ? project(
-          stop,
-          (selected.destination?.base ?? model.elevation(...stop)) + 0.24,
-        )
-      : null
 
     const bounds = reticle.update(selected)
 
@@ -678,9 +702,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     if (hovered && hovered !== selected)
       anchorAtTop(hovered, reticle.boundsOf(hovered))
 
-    renderer.render(scene, camera)
-
-    return nextStop
+    return stop ? project(stop, model.elevation(...stop) + 0.24) : null
   }
 
   function hit(px, py, width, height) {
@@ -696,6 +718,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     places,
     items,
     update,
+    prepare,
     render,
     setSignLocale,
     indoorActor(id) {

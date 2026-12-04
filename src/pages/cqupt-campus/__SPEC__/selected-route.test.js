@@ -24,7 +24,7 @@ const slope = (x) => x * 0.2
 it.each(['student', 'car', 'cycle', 'shuttle', 'van'])(
   '%s 的引导线裁到校界，保留边缘内的半段虚线和实际地面高度',
   (kind) => {
-    const route = selectedRoute(road, slope, kind, null, 1, boundary)
+    const route = selectedRoute(road, slope, kind, 1, boundary)
     const pose = { distance: 2, terminal: true }
 
     route.update(pose, 0)
@@ -48,9 +48,30 @@ it.each(['student', 'car', 'cycle', 'shuttle', 'van'])(
 )
 
 it('校界外的下一站不显示标签，仍可看见校内的剩余路线', () => {
-  const route = selectedRoute(road, slope, 'van', null, 1, boundary)
+  const route = selectedRoute(road, slope, 'van', 1, boundary)
 
   expect(route.update({ distance: 2, road, nextStopAlong: 35 }, 0)).toBeNull()
   expect(route.line.visible).toBe(true)
+  route.dispose()
+})
+
+it('小汽车倒车让行时，剩余行程仍从当前车头指向原出口', () => {
+  const route = selectedRoute(road, () => 0, 'car')
+
+  for (const [time, distance, activity] of [
+    [0, 12, 'driving'],
+    [0.1, 11.8, 'givingWay'],
+    [0.4, 11.3, 'yielding'],
+    [0.7, 11.5, 'driving'],
+  ]) {
+    expect(route.update({ distance, activity }, time)).toBeNull()
+    expect(route.line.visible).toBe(true)
+
+    const start = route.line.geometry.getAttribute('instanceStart')
+
+    expect(start.getX(0)).toBeCloseTo(distance + 2.1)
+    expect(start.getX(start.count - 1)).toBeGreaterThan(38)
+  }
+
   route.dispose()
 })
