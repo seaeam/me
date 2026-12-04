@@ -9,6 +9,7 @@ import {
 } from 'vue'
 import { makeTraffic, activityNames } from './simulation'
 import { makeCampus } from './model'
+import { hallRoomSizes } from './residence-room'
 import { yardText } from '../post/components/factory-yard/i18n'
 import { configure } from '../post/components/factory-yard/platform'
 import {
@@ -48,6 +49,7 @@ const actorState = computed(
 )
 
 const figure = shallowRef(null)
+const roomSizes = computed(() => hallRoomSizes[active.value?.name])
 const loading = new AbortController()
 const zh = computed(() => lang.value === 'zh')
 const words = (cn, en) => (zh.value ? cn : en)
@@ -193,6 +195,17 @@ const card = computed(() => {
         ' · ' +
         floorLabel(v.levels),
     ])
+
+  if (roomSizes.value) {
+    const sizes = roomSizes.value
+
+    rows.push([
+      words('房型', 'Room types'),
+      zh.value
+        ? sizes.map((n) => n + ' 人间').join('、')
+        : new Intl.ListFormat('en-GB').format(sizes.map(String)) + ' beds',
+    ])
+  }
 
   return {
     kind: p.mobile
@@ -539,6 +552,18 @@ onBeforeUnmount(() => {
             <div class="sources">
               <h2>{{ words('模型资料', 'Model sources') }}</h2>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
+              <p v-if="roomSizes">
+                {{
+                  words(
+                    '各舍房型取自公开批复。每层的房间排列和家具位置为示意。',
+                    'Room capacities follow the published approval. Room arrangements and furniture positions are illustrative.',
+                  )
+                }}
+                <a
+                  href="https://fzggw.cq.gov.cn/zwgk/zfxxgkml/jgxx/jgzc/202309/t20230912_12329601.html"
+                  >{{ words('明志苑房型依据', 'Mingzhi room capacities') }}</a
+                >
+              </p>
               <p>
                 <a
                   href="https://cs.cqupt.edu.cn/__local/D/82/A4/482868D9667507BCA8EC2F56744_CF11C9C5_15A125.pdf?e=.pdf"

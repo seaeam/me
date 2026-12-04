@@ -1003,6 +1003,113 @@ it('住宿人员各自对应房内的真实床面，宿舍同一张上下床有�
   }
 })
 
+it('明志苑二舍和三舍的样例寝室各有六个书桌位和六张独立床面', async () => {
+  const { roomInterior } = await import('../room-interior')
+  const { Raycaster, Vector3 } = await import('three')
+
+  const ring = [
+    [0, 0],
+    [8, 0],
+    [8, 7.4],
+    [0, 7.4],
+    [0, 0],
+  ]
+
+  for (const name of ['明志苑2舍', '明志苑3舍']) {
+    const room = roomInterior(
+      { place: { name, rings: [ring] }, base: 0 },
+      'dorm',
+    )
+
+    const beds = [...room.beds.values()]
+
+    expect(room.seats).toHaveLength(6)
+    expect(new Set(beds.map((bed) => bed.foot.join(','))).size).toBe(6)
+
+    const frames = room.furniture.getObjectByName('bunks')
+
+    frames.updateMatrixWorld()
+
+    for (const bed of beds) {
+      const [x, y, z] = bed.foot
+
+      const ray = new Raycaster(
+        new Vector3(x, z + 0.09, y),
+        new Vector3(0, -1, 0),
+        0,
+        0.14,
+      )
+
+      const hit = ray.intersectObjects(
+        frames.children.filter((o) => o.isMesh && !o.isLineSegments2),
+      )[0]
+
+      expect(hit?.point.y).toBeCloseTo(z, 4)
+    }
+  }
+})
+
+it('明志苑一舍同一排房间容纳三、四、六人，每个书桌位沿过道可走到对应床边', async () => {
+  const { roomInterior } = await import('../room-interior')
+  const { Raycaster, Vector3 } = await import('three')
+
+  const ring = [
+    [0, 0],
+    [22, 0],
+    [22, 7.4],
+    [0, 7.4],
+    [0, 0],
+  ]
+
+  const room = roomInterior(
+    { place: { name: '明志苑1舍', rings: [ring] }, base: 0 },
+    'dorm',
+  )
+
+  const rooms = [0, 0, 0]
+  const obstacles = []
+
+  room.furniture.updateMatrixWorld(true)
+  room.furniture.traverse((o) => {
+    if (o.isMesh && !o.isLineSegments2) obstacles.push(o)
+  })
+
+  for (const [seat, bed] of room.beds) {
+    rooms[Math.floor(seat[0] / 7)]++
+
+    const route = [seat, ...bed.approach]
+
+    for (const [i, b] of route.slice(1).entries()) {
+      const a = route[i],
+        dx = b[0] - a[0],
+        dy = b[1] - a[1]
+
+      const length = Math.hypot(dx, dy)
+
+      if (length < 0.01) continue
+
+      const direction = new Vector3(dx / length, 0, dy / length)
+
+      for (const side of [-0.18, 0, 0.18]) {
+        const ray = new Raycaster(
+          new Vector3(
+            a[0] - side * direction.z,
+            0.75,
+            a[1] + side * direction.x,
+          ),
+          direction,
+          0,
+          length,
+        )
+
+        expect(ray.intersectObjects(obstacles)).toHaveLength(0)
+      }
+    }
+  }
+
+  expect(rooms).toEqual([3, 4, 6])
+})
+
 it('寝室里的同一个学生从书桌走到床位，夜间躺下，清晨沿过道返回', async () => {
   const { makeBuilding, openSection } = await import('../architecture')
   const { place } = visitFixture({ name: '宁静苑4舍', use: 'dormitory' })

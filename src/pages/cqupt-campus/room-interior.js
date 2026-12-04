@@ -5,6 +5,7 @@ import { bench } from '../post/components/factory-yard/vendor/yard/world/ground'
 import { bounds, contains } from './model'
 import { besideStair } from './stairs'
 import { byDoor } from './visit-room'
+import { furnishDorm, hallRoomSizes } from './residence-room'
 
 function desk(p, x, y, z = 0) {
   p.box(x - 0.7, y - 0.38, z + 0.72, 1.4, 0.76, 0.08)
@@ -16,34 +17,7 @@ function desk(p, x, y, z = 0) {
   p.box(x - 0.21, y + 0.58, z, 0.42, 0.08, 0.4)
 }
 
-function bunk(p, x, y, left) {
-  const berths = []
-
-  for (const dx of [0, 0.88])
-    for (const dy of [0, 1.96]) p.box(x + dx, y + dy, 0, 0.07, 0.07, 1.98)
-
-  for (const z of [0.35, 1.47]) {
-    p.box(x, y, z, 0.95, 2.03, 0.11)
-    p.box(x + 0.035, y + 0.035, z + 0.11, 0.88, 1.96, 0.09, 'g')
-    p.box(x + 0.12, y + 0.13, z + 0.2, 0.67, 0.38, 0.08)
-    berths.push({
-      foot: [x + 0.475, y + 1.89, z + 0.2],
-      beside: [x + (left ? 1.3 : -0.35), y + 1.67],
-    })
-  }
-
-  const ladder = x + (left ? 0.96 : -0.055)
-
-  p.box(x + (left ? 0.89 : 0), y + 0.03, 1.88, 0.06, 1.23, 0.06)
-  for (const dy of [1.44, 1.9]) p.box(ladder, y + dy, 0.05, 0.045, 0.05, 1.47)
-
-  for (let h = 0.27; h < 1.5; h += 0.3)
-    p.box(ladder, y + 1.44, h, 0.05, 0.5, 0.04)
-
-  return berths
-}
-
-function room(kind, w, d) {
+function room(kind, w, d, capacity = 4) {
   const parts = new Map(),
     seats = [],
     berths = []
@@ -68,45 +42,26 @@ function room(kind, w, d) {
     p.box(x, -y - th, 0, w * 0.5 - 0.62, th, h)
     p.box(0.62, -y - th, 0, w * 0.5 - 0.62, th, h)
   }
-  if (['dorm', 'home', 'hotel'].includes(kind)) {
-    const beds = piece(kind === 'dorm' ? 'bunks' : 'beds')
+  if (kind === 'dorm') {
+    const dorm = furnishDorm(piece, w, d, capacity)
+
+    seats.push(...dorm.seats)
+    berths.push(...dorm.berths)
+  } else if (kind === 'home' || kind === 'hotel') {
+    const beds = piece('beds')
 
     for (const offset of [x + 0.26, -x - 1.23]) {
-      if (kind === 'dorm')
-        berths.push(...bunk(beds, offset, y + 0.3, offset < 0))
-      else {
-        beds.box(offset, y + 0.3, 0, 0.98, 2.1, 0.38)
-        beds.box(offset + 0.03, y + 0.35, 0.38, 0.92, 1.99, 0.12, 'g')
-        beds.box(offset + 0.13, y + 0.41, 0.5, 0.73, 0.32, 0.07)
-        berths.push({
-          foot: [offset + 0.49, y + 2.19, 0.5],
-          beside: [offset + (offset < 0 ? 1.3 : -0.35), y + 1.97],
-        })
-      }
+      beds.box(offset, y + 0.3, 0, 0.98, 2.1, 0.38)
+      beds.box(offset + 0.03, y + 0.35, 0.38, 0.92, 1.99, 0.12, 'g')
+      beds.box(offset + 0.13, y + 0.41, 0.5, 0.73, 0.32, 0.07)
+      berths.push({
+        foot: [offset + 0.49, y + 2.19, 0.5],
+        beside: [offset + (offset < 0 ? 1.3 : -0.35), y + 1.97],
+      })
     }
 
-    const desks = piece('study-desks')
-
-    if (kind === 'dorm') {
-      for (const side of [-1, 1]) {
-        const edge = side * (w / 2 - 0.53)
-        const chair = edge - side * 0.72
-
-        for (const yy of [0.64, 1.74]) {
-          desks.box(edge - 0.3, yy - 0.52, 0.72, 0.6, 1.04, 0.08)
-          for (const end of [-0.49, 0.43])
-            desks.box(edge - 0.26, yy + end, 0, 0.52, 0.06, 0.72)
-
-          desks.box(chair - 0.2, yy - 0.2, 0, 0.4, 0.4, 0.44)
-          seats.push([chair, yy, side < 0 ? Math.PI : 0, 0])
-        }
-      }
-
-      desks.box(-0.42, y + 0.19, 0, 0.84, 0.53, 1.7)
-    } else {
-      desk(desks, 0, 0.32)
-      seats.push([0, 1.12, -Math.PI / 2, 0])
-    }
+    desk(piece('study-desks'), 0, 0.32)
+    seats.push([0, 1.12, -Math.PI / 2, 0])
   } else if (kind === 'class') {
     const p = piece('tiered-seating')
 
@@ -266,19 +221,29 @@ export function roomInterior(b, kind, stairs) {
       beds.set(seat, {
         foot: [...toWorld(x + fx, y + fy), height],
         h: Math.PI / 2 + h,
-        approach: [
-          toWorld(x + aisle, y + dy),
-          toWorld(x + aisle, y + by),
-          toWorld(x + bx, y + by),
-        ],
+        approach: (
+          berth.approach ?? [
+            [aisle, dy],
+            [aisle, by],
+            [bx, by],
+          ]
+        ).map(([px, py]) => toWorld(x + px, y + py)),
       })
     }
   }
 
-  const w = kind === 'class' ? 12.4 : kind === 'lunch' ? 4.2 : 5.2,
-    d = kind === 'class' ? 8.55 : kind === 'lunch' ? 3.3 : 4.8
+  const sizes = kind === 'dorm' ? hallRoomSizes[place.name] : undefined
 
-  const template = room(kind, w, d)
+  const w = sizes
+      ? 6.6
+      : kind === 'class'
+        ? 12.4
+        : kind === 'lunch'
+          ? 4.2
+          : 5.2,
+    d = sizes ? 6.4 : kind === 'class' ? 8.55 : kind === 'lunch' ? 3.3 : 4.8
+
+  const templates = (sizes ?? [4]).map((size) => room(kind, w, d, size))
 
   const fits = (x, y, ww, dd) => {
     for (let dx = -ww / 2; dx <= ww / 2 + 0.01; dx += ww / 4)
@@ -306,7 +271,7 @@ export function roomInterior(b, kind, stairs) {
         }
   }
 
-  function furnishRows(template, w, d, dx, dy) {
+  function furnishRows(rooms, w, d, dx, dy) {
     for (
       let y =
         (serviceY ?? bnd.minY) + (serviceY === undefined ? 0.45 : 2.9) + d / 2;
@@ -328,13 +293,14 @@ export function roomInterior(b, kind, stairs) {
           continue
         if (!fits(x, y, w, d)) continue
 
+        add(rooms[taken.length % rooms.length], x, y)
         taken.push({ x, y, w, d })
-        add(template, x, y)
       }
   }
 
-  furnishRows(template, w, d, w + 0.38, d + 1.6)
-  if (kind === 'class') furnishRows(room(kind, 7.7, 6.35), 7.7, 6.35, 1.65, 1.6)
+  furnishRows(templates, w, d, w + 0.38, d + 1.6)
+  if (kind === 'class')
+    furnishRows([room(kind, 7.7, 6.35)], 7.7, 6.35, 1.65, 1.6)
   // Narrow wings can still accommodate a bench even when a full room cannot fit.
   if (!seats.length) {
     const small = room('foyer', 3, 2)
