@@ -590,18 +590,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
     )
   }
 
-  function render(day, hovered) {
-    const hour = day.hour(),
-      weather = day.weather()
-
-    const dusk =
-      hour < 5
-        ? 1
-        : hour < 7
-          ? (7 - hour) / 2
-          : hour < 18.5
-            ? 0
-            : Math.min(1, (hour - 18.5) / 2)
+  function render(day, hovered, weather = day.weather()) {
+    const hour = day.hour()
+    const dusk = day.darkness()
 
     const tick = Math.floor(day.civilHours() * 12)
 
@@ -613,7 +604,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     pools.userData.setDusk(dusk)
     for (const lights of courtLights) lights.update(hour, dusk, lights.players)
 
-    shade(Math.max(dusk, weather.rain * 0.32 + weather.fog * 0.15))
+    shade(weather.shade)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
       matrix.multiplyMatrices(
@@ -626,12 +617,13 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
       const p = o.pose
       const near = frustum.containsPoint(centre.copy(o.group.position))
+      const onFoot = o.person && o.place.kind !== 'cycle'
 
       const full =
-        camera.zoom >= (o.person ? 4.2 : 1.5) || selected === o || !o.lite
+        camera.zoom >= (onFoot ? 4.2 : 1.5) || selected === o || !o.lite
 
       o.group.visible =
-        !p.hidden && near && (!o.person || camera.zoom >= 1.5 || selected === o)
+        !p.hidden && near && (!onFoot || camera.zoom >= 1.5 || selected === o)
       o.full.visible = full
       if (o.lite) o.lite.visible = !full
       if (

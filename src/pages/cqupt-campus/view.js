@@ -15,6 +15,11 @@ import { weekday } from './teaching-day'
 import { venueActivity, venueKind } from './venues'
 import { campusDay, selectionStatus, shuttleSelection } from './simulation'
 import { paperLayer } from './plate'
+import {
+  FILL,
+  LINE,
+  NIGHT,
+} from '../post/components/factory-yard/vendor/yard/theme'
 import { createWorld } from './solid-world'
 import { palette, present } from '../post/components/factory-yard/presentation'
 import { bounds } from './model'
@@ -43,7 +48,14 @@ export function mountCampus(
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const day = campusDay(reduced.matches)
   const transfer = shuttleSelection()
-  const paper = paperLayer(grounds)
+
+  const paper = paperLayer(grounds, {
+    ...NIGHT.fill,
+    ...NIGHT.line,
+    ...NIGHT.text,
+    ko: NIGHT.fill.kob,
+    'ko-deck': NIGHT.fill.kod,
+  })
 
   const vehicles = world.items.filter((o) =>
     ['shuttle', 'van', 'car', 'cycle'].includes(o.place.kind),
@@ -70,36 +82,12 @@ export function mountCampus(
   let ink
 
   function updateInk() {
-    const style = getComputedStyle(document.documentElement)
+    const colors = palette()
 
     ink = Object.fromEntries(
-      Object.entries(palette()).map(([key, value]) => [key.slice(2), value]),
+      Object.entries(colors).map(([key, value]) => [key.slice(2), value]),
     )
-    world.theme(palette())
-    ink.panel = style.getPropertyValue('--panel').trim()
-    if (night) {
-      const token = (name) => style.getPropertyValue('--page-' + name).trim()
-
-      ink = {
-        ...ink,
-        night: true,
-        panel: token('panel'),
-        ground: token('bg'),
-        road: token('bg'),
-        grass: token('panel'),
-        body: token('panel'),
-        deck: token('edge'),
-        sea: token('edge'),
-        sand: token('panel'),
-        glass: token('line'),
-        line: token('line'),
-        detail: token('edge'),
-        ko: token('live'),
-        'ko-deck': token('ink'),
-        ink: token('ink'),
-        live: token('live'),
-      }
-    }
+    world.theme(colors)
 
     invalidate()
   }
@@ -272,12 +260,11 @@ export function mountCampus(
 
     if (next) choose(next, true)
 
-    const isNight = day.hour() < 6 || day.hour() >= 19.5
+    const isNight = day.darkness() >= 0.5
 
     if (isNight !== night) {
       night = isNight
       present('night', night)
-      updateInk()
     }
   }
 
@@ -419,13 +406,25 @@ export function mountCampus(
 
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, width, height)
-    paper.draw(ctx, { width, height, ratio, x, y, zoom, ink })
 
-    world.render(day, hover)
+    const weather = day.weather()
+
+    paper.draw(ctx, {
+      width,
+      height,
+      ratio,
+      x,
+      y,
+      zoom,
+      ink,
+      dusk: weather.shade,
+    })
+
+    world.render(day, hover, weather)
 
     const { status, stopName, atStop } = publish()
 
-    const { rain, fog } = day.weather()
+    const { rain, fog } = weather
 
     if (fog > 0 || rain > 0) {
       ctx.save()
@@ -436,7 +435,7 @@ export function mountCampus(
       if (fog > 0) {
         const veil = ctx.createLinearGradient(0, 0, 0, height)
 
-        veil.addColorStop(0, ink.panel)
+        veil.addColorStop(0, '#' + FILL.deck.color.getHexString())
         veil.addColorStop(1, 'transparent')
         ctx.globalAlpha = fog * 0.62
         ctx.fillStyle = veil
@@ -444,7 +443,7 @@ export function mountCampus(
       }
       if (rain > 0) {
         ctx.globalAlpha = rain * 0.55
-        ctx.strokeStyle = ink.line
+        ctx.strokeStyle = '#' + LINE.line.color.getHexString()
         ctx.lineWidth = 0.8
         ctx.beginPath()
         for (let i = 0; i < (rain * width * height) / 1900; i++) {

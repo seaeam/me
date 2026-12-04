@@ -1,5 +1,9 @@
 export const simulationStartHour = 10
 
+export const simulationDate = Date.UTC(2026, 11, 4)
+
+const firstWeekday = (new Date(simulationDate).getUTCDay() + 6) % 7
+
 // Bell times in Redrock's public CyxbsMobile timetable. Which rooms have
 // lessons, and how many people change buildings on each bell, are simulated.
 const starts = [
@@ -72,7 +76,7 @@ const minutes = Array.from({ length: 1440 }, (_, m) => {
 // The fictional week opens on Friday morning. Civil hours keep advancing
 // when the clock crosses midnight or the visitor skips ahead while paused.
 export function weekday(civil) {
-  return (((4 + Math.floor(civil / 24)) % 7) + 7) % 7
+  return (((firstWeekday + Math.floor(civil / 24)) % 7) + 7) % 7
 }
 
 export function hourOfDay(civil) {

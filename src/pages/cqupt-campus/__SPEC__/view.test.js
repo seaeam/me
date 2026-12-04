@@ -133,6 +133,31 @@ async function setupScene(
   }
 }
 
+it('十二月日落后地图和页头同步进入夜间', async () => {
+  const item = { place: { kind: 'car' }, pose: {}, anchor: [0, 0] }
+  const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+  const { view, frame, onState } = await setupScene(item)
+
+  try {
+    view.togglePause()
+    view.skip()
+    frame(1100)
+    expect(onState.mock.lastCall[0]).toMatchObject({
+      clock: '16:00',
+      night: false,
+    })
+    view.skip()
+    frame(1035)
+    expect(onState.mock.lastCall[0]).toMatchObject({
+      clock: '18:06',
+      night: true,
+    })
+  } finally {
+    view.dispose()
+    now.mockRestore()
+  }
+})
+
 it('快速划过行人和车辆时，每帧只拾取鼠标最后指向的对象', async () => {
   const car = {
     place: { id: 'car', kind: 'car', name: '小汽车', mobile: true },

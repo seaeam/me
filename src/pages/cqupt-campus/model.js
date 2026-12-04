@@ -9,8 +9,9 @@ export { grid } from './terrain'
 export { bounds, contains } from './footprint'
 
 // Local tangent plane at the centre of the campus. Both axes and height are metres.
-const origin = [106.6042, 29.532]
-const latitude = (origin[1] * Math.PI) / 180
+export const campusOrigin = [106.6042, 29.532]
+
+const latitude = (campusOrigin[1] * Math.PI) / 180
 
 const east =
   111412.84 * Math.cos(latitude) -
@@ -21,7 +22,7 @@ const north =
   111132.92 - 559.82 * Math.cos(2 * latitude) + 1.175 * Math.cos(4 * latitude)
 
 function local([lon, lat]) {
-  return [(lon - origin[0]) * east, (origin[1] - lat) * north]
+  return [(lon - campusOrigin[0]) * east, (campusOrigin[1] - lat) * north]
 }
 
 export function makeCampus(

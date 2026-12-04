@@ -12,7 +12,7 @@ const FILL_TOK = { ground:'--ground', road:'--road', body:'--body', deck:'--deck
 const LINE_TOK = { line:'--line', detail:'--detail', koline:'--ko-line', live:'--live' };
 export const TEXT_TOK = { ink:'--ink', paint:'--line' };
 // Night is one palette for both themes: the day colours slide toward it after dusk.
-const NIGHT = {
+export const NIGHT = {
   fill:{ ground:'#0e0f10', road:'#0a0b0b', body:'#111213', deck:'#141516', kob:'#8c9093', kod:'#999da0', glass:'#08090a', livef:'#f4f5f5',
     window:'#e9ebec', lamp:'#f4f5f5', sea:'#090a0b', sand:'#141516', grass:'#0c0d0e', snow:'#232628', screen:'#e9ebec' },
   line:{ line:'#33373a', detail:'#202325', koline:'#3d4144', live:'#f4f5f5' },

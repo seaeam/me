@@ -15,6 +15,7 @@ import { doorTravel, shuttleDwell } from './shuttle-stop'
 import { serviceStopName } from './landmarks'
 import { shuttleOpens } from './attendance'
 import { simulationStartHour } from './teaching-day'
+import { campusSun } from './campus-sun'
 import { shelterWalk } from './shelter-walk'
 import { showerWindow } from './sport-session'
 import { stadiumLayout } from './athletics'
@@ -24,6 +25,8 @@ import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 export function campusDay(reducedMotion = false) {
   let shift = 0
   let target = 0
+  let date = 0
+  let sun = campusSun(date)
 
   return {
     elapsed: 0,
@@ -34,6 +37,13 @@ export function campusDay(reducedMotion = false) {
     tick(seconds) {
       shift = Math.min(target, shift + seconds * (reducedMotion ? 60 : 5))
       if (!this.paused) this.elapsed += seconds
+
+      const nextDate = Math.floor(this.civilHours() / 24)
+
+      if (nextDate !== date) {
+        date = nextDate
+        sun = campusSun(date)
+      }
     },
     toggle() {
       this.paused = !this.paused
@@ -46,6 +56,9 @@ export function campusDay(reducedMotion = false) {
     },
     hour() {
       return this.civilHours() % 24
+    },
+    darkness() {
+      return sun.darkness(this.hour())
     },
     nightIndex() {
       return Math.floor((this.civilHours() - 12) / 24)
@@ -63,11 +76,14 @@ export function campusDay(reducedMotion = false) {
       const hour = this.hour()
 
       const fog =
-        cycle % 3 === 0 ? Math.max(0, 1 - Math.abs(hour - 6.2) / 1.3) : 0
+        cycle % 3 === 0
+          ? Math.max(0, 1 - Math.abs(hour - sun.sunrise) / 1.3)
+          : 0
 
       return {
         rain,
         fog,
+        shade: Math.max(this.darkness(), rain * 0.32 + fog * 0.15),
         word:
           rain > 0.7 ? 'rain' : rain > 0.2 ? 'showers' : fog > 0.2 ? 'fog' : '',
       }
