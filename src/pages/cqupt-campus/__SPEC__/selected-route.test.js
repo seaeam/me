@@ -21,6 +21,44 @@ const boundary = [
 const road = { length: 40, at: (x) => ({ x, y: 0, h: 0 }) }
 const slope = (x) => x * 0.2
 
+it.each([
+  ['car', 2.1],
+  ['cycle', 0.9],
+  ['shuttle', 5.7],
+  ['van', 2.6],
+])('%s 在坡顶驶出时，最后一笔虚线一直连到实际车头越过出口', (kind, reach) => {
+  const grade = 0.45
+  const route = selectedRoute(road, (x) => grade * x, kind)
+  const distance = road.length - reach * 0.96
+  const front = distance + reach / Math.hypot(1, grade)
+
+  function update(travel) {
+    route.update(
+      {
+        ...road.at(distance + travel),
+        distance: distance + travel,
+        terminal: true,
+      },
+      travel,
+      { x: front + travel, z: 0 },
+    )
+  }
+
+  update(0)
+  expect(route.line.visible).toBe(true)
+  expect(route.line.geometry.attributes.instanceStart.getX(0)).toBeCloseTo(
+    front,
+    5,
+  )
+  expect(route.line.geometry.attributes.instanceEnd.getX(0)).toBeCloseTo(
+    road.length,
+    5,
+  )
+  update(road.length - front + 0.001)
+  expect(route.line.visible).toBe(false)
+  route.dispose()
+})
+
 it.each(['student', 'car', 'cycle', 'shuttle', 'van'])(
   '%s 的引导线裁到校界，保留边缘内的半段虚线和实际地面高度',
   (kind) => {

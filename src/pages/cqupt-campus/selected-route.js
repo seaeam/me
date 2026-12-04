@@ -16,7 +16,7 @@ function joinLane(intent, front, reach) {
   const { path, s, closed } = intent
   const end = closed ? s + path.length : path.length
 
-  if (!front || end <= s) return intent
+  if (!front) return intent
 
   const nominal = path.at(s)
 
@@ -47,6 +47,19 @@ function joinLane(intent, front, reach) {
       },
     },
   }
+}
+
+function pastExit(path, backwards, front) {
+  const end = backwards ? 0 : path.length
+  const step = Math.min(0.1, path.length)
+  const exit = path.at(end)
+  const before = path.at(end + (backwards ? step : -step))
+
+  return (
+    (front.x - exit.x) * (exit.x - before.x) +
+      (front.z - exit.y) * (exit.y - before.y) >=
+    0
+  )
 }
 
 export function selectedRoute(path, ground, kind, scale = 1, boundary) {
@@ -131,10 +144,16 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
 
       // A through vehicle ends its trace as its nose reaches the exit. A
       // scheduled arrival may still have a stop ring for the next service.
-      if (
+      const nearExit =
         !road.closed &&
         remaining <= reach + 1e-8 &&
         !(station && !pose.terminal)
+
+      if (
+        nearExit &&
+        (!front ||
+          !reach ||
+          pastExit(road, !pose.road && pose.returning, front))
       ) {
         line.visible = false
 
@@ -142,6 +161,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
       }
       if (
         line.visible &&
+        !nearExit &&
         lastPaused === paused &&
         returning === pose.returning &&
         lastActivity === pose.activity &&
