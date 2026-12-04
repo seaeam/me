@@ -37,7 +37,7 @@ export function lampPost(p, x, y, ax, ay, z = CURB) {
 // a bench facing n, s, e or w: seat, backrest on the far side, two legs
 // Mill Park's benches; walkers who stop in the park sit on them
 export const PARK_BENCHES = [[11, 175, 'e'], [11, 225, 'e'], [39, 225, 'w'], [25, 252.4, 'n'], [25, 147.6, 's']];
-function bench(p, x, y, face = 's', z = CURB) {
+export function bench(p, x, y, face = 's', z = CURB) {
   if (face === 'n' || face === 's') { const b = face === 's' ? -0.28 : 0.2;
     p.box(x - 0.9, y - 0.25, z + 0.4, 1.8, 0.5, 0.08); p.box(x - 0.9, y + b, z + 0.48, 1.8, 0.08, 0.45); for (const dx of [-0.75, 0.65]) p.box(x + dx, y - 0.2, z, 0.1, 0.4, 0.4); }
   else { const b = face === 'e' ? -0.28 : 0.2;

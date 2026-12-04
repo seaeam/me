@@ -114,6 +114,61 @@ it.each(['zh', 'en'] as const)(
   },
 )
 
+it.each(['zh', 'en'] as const)(
+  '%s 正文中的链接原位切换到重邮校园',
+  async (locale) => {
+    const { renderMarkdown } = await import('../../../../build/render-markdown')
+
+    const content = await renderMarkdown(
+      readFileSync(
+        resolve(
+          import.meta.dirname,
+          '../../../../content/posts/factory-yard',
+          locale + '.md',
+        ),
+        'utf8',
+      ),
+      { liveIssues: false, blog: true },
+    )
+
+    const { page } = render({
+      ...post,
+      ...content,
+      slug: 'factory-yard',
+      locale,
+    })
+
+    const url = '/cqupt-campus/?lang=' + locale
+    const link = page.get('.post-body p a[href="' + url + '"]')
+
+    const iframe = page.get('iframe').element
+    const bringMapIntoView = vi.fn()
+
+    Object.defineProperty(iframe, 'scrollIntoView', { value: bringMapIntoView })
+    expect(
+      iframe.compareDocumentPosition(link.element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    if (locale === 'zh')
+      expect(link.element.parentElement?.textContent).toBe(
+        '感觉挺有意思，因此我复刻了重邮的校园出来，看看',
+      )
+
+    await link.trigger('click')
+    expect(bringMapIntoView).toHaveBeenCalledOnce()
+    expect(page.get('iframe').attributes('src')).toBe(url)
+    expect(page.get('figcaption a[target="_blank"]').attributes('href')).toBe(
+      url,
+    )
+    await page.get('figcaption button').trigger('click')
+    expect(page.get('iframe').attributes('src')).toBe(
+      '/factory-yard/?lang=' + locale,
+    )
+    page.unmount()
+  },
+)
+
 it('切换译文时沿用打开的地图，只更新新窗口的入口语言', async () => {
   const article = {
     ...post,

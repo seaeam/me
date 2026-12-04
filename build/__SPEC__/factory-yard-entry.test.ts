@@ -33,3 +33,26 @@ it('开发服务器通过独立地图地址提供画布和启动模块', async (
     await server.close()
   }
 })
+
+it('校园地图带查询参数的入口能独立打开', async () => {
+  const server = await createServer({
+    configFile: false,
+    plugins: [factoryYardEntry()],
+    logLevel: 'silent',
+    server: { host: '127.0.0.1', port: 0, watch: null, ws: false },
+    optimizeDeps: { noDiscovery: true },
+  })
+
+  try {
+    await server.listen()
+
+    const url = new URL('cqupt-campus?lang=en', server.resolvedUrls!.local[0])
+    const response = await fetch(url)
+
+    expect(new URL(response.url).pathname).toBe('/cqupt-campus/')
+    expect(new URL(response.url).search).toBe('?lang=en')
+    expect(await response.text()).toContain('重庆邮电大学')
+  } finally {
+    await server.close()
+  }
+})

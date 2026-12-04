@@ -1,0 +1,185 @@
+import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+import { occupies } from './clearance'
+import { contains } from './model'
+import { venueKind } from './venues'
+
+// A public room in the simulation gets one invented doorway and one reserved
+// desk. The doorway, furniture and walk are derived together so they agree.
+const inset = 2.8
+const run = 4
+
+export function studentWalk(path, offset, inset = 0) {
+  return {
+    length: path.length - 2 * inset,
+    at(distance) {
+      const p = path.at(inset + distance)
+
+      return {
+        ...p,
+        x: p.x - Math.sin(p.h) * offset,
+        y: p.y + Math.cos(p.h) * offset,
+      }
+    },
+  }
+}
+
+export function planVisit(street, places, assigned, elevation) {
+  const tip = street.at(street.length)
+  const end = [tip.x, tip.y]
+  const candidates = []
+
+  for (const place of places) {
+    if (
+      !place.id ||
+      assigned.has(place.id) ||
+      !['class', 'lunch'].includes(venueKind(place))
+    )
+      continue
+
+    const { rings, box } = place
+
+    if (
+      end[0] < box.minX - 35 ||
+      end[0] > box.maxX + 35 ||
+      end[1] < box.minY - 35 ||
+      end[1] > box.maxY + 35
+    )
+      continue
+
+    const outer = rings[0]
+    const high = Math.max(...outer.map((p) => elevation(...p)))
+
+    for (let edge = 1; edge < outer.length; edge++) {
+      const a = outer[edge - 1],
+        b = outer[edge]
+
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+
+      if (length < 8) continue
+
+      const u = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+
+      const pos = Math.min(
+        length - 3,
+        Math.max(3, (end[0] - a[0]) * u[0] + (end[1] - a[1]) * u[1]),
+      )
+
+      const door = [a[0] + pos * u[0], a[1] + pos * u[1]]
+      const n = [-u[1], u[0]]
+
+      if (!contains([door[0] + n[0], door[1] + n[1]], outer)) {
+        n[0] *= -1
+        n[1] *= -1
+      }
+
+      const local = (side, forward) => [
+        door[0] + side * u[0] + forward * n[0],
+        door[1] + side * u[1] + forward * n[1],
+      ]
+
+      const outside = local(0, -run),
+        seat = local(0, inset)
+
+      const distance = Math.hypot(end[0] - outside[0], end[1] - outside[1])
+
+      if (
+        distance > 35 ||
+        (end[0] - door[0]) * n[0] + (end[1] - door[1]) * n[1] > -1 ||
+        high - elevation(...outside) > 2
+      )
+        continue
+      if (
+        ![-1.6, 1.6].every((w) =>
+          [0.5, inset + 1].every((d) => {
+            const q = local(w, d)
+
+            return (
+              contains(q, outer) && !rings.slice(1).some((r) => contains(q, r))
+            )
+          }),
+        )
+      )
+        continue
+
+      candidates.push({
+        place,
+        edge,
+        pos,
+        door,
+        u,
+        n,
+        outside,
+        seat,
+        local,
+        distance,
+      })
+    }
+  }
+
+  candidates.sort((a, b) => a.distance - b.distance)
+  for (const bay of candidates) {
+    const leg = new Path([end, bay.outside, bay.seat], 0.45)
+    const gate = leg.length - inset
+    let clear = true
+
+    for (let d = 0; d < leg.length; d += 0.5) {
+      const { x, y } = leg.at(d)
+
+      if (
+        places.some((b) =>
+          b === bay.place
+            ? d < gate - 0.6 && occupies([x, y], b, 0.32)
+            : occupies([x, y], b, 0.45),
+        )
+      ) {
+        clear = false
+        break
+      }
+    }
+
+    if (!clear) continue
+
+    const path = {
+      length: street.length + leg.length,
+      at(d) {
+        return d <= street.length ? street.at(d) : leg.at(d - street.length)
+      },
+    }
+
+    return {
+      ...bay,
+      path,
+      gate: street.length + gate,
+      run,
+      chairHeading: Math.atan2(bay.u[1], bay.u[0]),
+    }
+  }
+
+  return null
+}
+
+export function visitPose(p, visit) {
+  const indoors = p.distance >= visit.gate
+  const ramp = Math.max(0, Math.min(1, (p.distance - visit.gate + run) / run))
+  const seated = indoors && p.waiting
+
+  const activity = seated
+    ? venueKind(visit.place)
+    : indoors
+      ? p.returning
+        ? 'leave'
+        : 'enter'
+      : p.waiting
+        ? 'resting'
+        : 'walking'
+
+  return {
+    ...p,
+    indoor: indoors ? visit.place.id : null,
+    seated,
+    ramp,
+    activity,
+    h: seated ? visit.chairHeading : p.h,
+    venue: indoors ? visit.place.name : null,
+  }
+}

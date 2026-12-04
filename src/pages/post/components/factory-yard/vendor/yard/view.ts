@@ -1,9 +1,8 @@
 // @ts-nocheck
 import * as THREE from 'three';
-import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
-import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { selectionLine, drawSegments, corners, routeDashes } from './kernel/selection';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { platform, DEBUG, REDUCED, canvas, hooks, noop, scene, sky, stage } from './shared';
+import { platform, DEBUG, REDUCED, canvas, hooks, scene, sky, stage } from './shared';
 import { W } from './kernel/iso';
 import { LINE, applyTheme, shade } from './theme';
 import { pose, setSignLocale, setTextFar, v3 } from './kernel/part';
@@ -64,8 +63,8 @@ function resize({ preserveZoom = false } = {}) {
   camera.zoom = clamp(camera.zoom, controls.minZoom, controls.maxZoom); camera.updateProjectionMatrix();
   for (const m of Object.values(LINE)) m.resolution.set(w, h);
 }
-const overlay = () => { const l = new LineSegments2(new LineSegmentsGeometry(), LINE.live); l.raycast = noop; l.frustumCulled = false; l.visible = false; scene.add(l); return l; };
-const retLine = overlay(), routeLine = overlay();
+const retLine = selectionLine(), routeLine = selectionLine();
+scene.add(retLine, routeLine);
 // rain and fog
 const rain = buildRain(), fog = buildFog(); scene.add(rain.group, fog.group);
 function moveTarget(to) { const d = to.clone().sub(controls.target); controls.target.add(d); camera.position.add(d); }
@@ -147,9 +146,7 @@ function updateReticle() {
   const b = bounds(selected), x0 = b.min.x - 0.8, z0 = b.min.z - 0.8, y = Math.max(0, b.min.y) + 0.06;
   const w = b.max.x + 0.8 - x0, d = b.max.z + 0.8 - z0, key = `${w.toFixed(1)}|${d.toFixed(1)}`;
   if (key !== retKey) {
-    retKey = key; const L = Math.min(3, w / 3, d / 3), s = [];
-    for (const [x, dx] of [[0, 1], [w, -1]]) for (const [z, dz] of [[0, 1], [d, -1]]) s.push(x, 0, z, x + dx * L, 0, z, x, 0, z, x, 0, z + dz * L);
-    retLine.geometry.dispose(); retLine.geometry = new LineSegmentsGeometry().setPositions(s);
+    retKey = key; drawSegments(retLine, corners(w, d));
   }
   retLine.position.set(x0, y, z0); retLine.visible = true;
 }
@@ -159,11 +156,11 @@ function drawRoute() {
   const r = selected?.route?.();
   const path = r && (r.path ?? new Path(r.pts, 0.01));
   if (!r || !path.length) { routeLine.visible = false; routeNext = null; return; }
-  const z = 0.24, s = [], s0 = r.s ?? 0, s1 = r.closed ? s0 + path.length : path.length;
-  for (let d = s0; d < s1; d += 1.6) { const a = path.at(d), b = path.at(Math.min(d + 0.8, s1)); s.push(a.x, z, a.y, b.x, z, b.y); }
+  const z = 0.24, s0 = r.s ?? 0, s1 = r.closed ? s0 + path.length : path.length;
+  const s = routeDashes(s1 - s0, d => { const p = path.at(s0 + d); return W(p.x, p.y, z); });
   routeNext = r.next ? { p:W(r.next[0], r.next[1], z), stop:r.stop } : null;
   if (r.next) { const rr = selected.isPerson ? 1.1 : 3.2; for (const v of ring(r.next[0], r.next[1], rr, z, 32)) s.push(v.x, v.y, v.z); }
-  routeLine.geometry.dispose(); routeLine.geometry = new LineSegmentsGeometry().setPositions(s); routeLine.visible = true;
+  drawSegments(routeLine, s); routeLine.visible = true;
 }
 // A closed building opens up while it, or something inside it, is selected. Homes draw their section (and are told
 // to show who is in) the first time they open.

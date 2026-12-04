@@ -1,0 +1,754 @@
+import { displayFloor } from './architecture'
+import { MOUSE, TOUCH } from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { venueActivity, venueKind } from './venues'
+import { campusDay, activityNames, shuttleSelection } from './simulation'
+import { paperLayer } from './plate'
+import { createWorld } from './solid-world'
+import { palette, present } from '../post/components/factory-yard/presentation'
+import { bounds } from './model'
+import { landmarkFrame, nearestGround, siteAt } from './navigation'
+import { makeProjection } from './projection'
+import { makeGrounds } from './grounds'
+import { labels, placeName } from './landmarks'
+
+export function mountCampus(
+  canvas,
+  land,
+  model,
+  cover,
+  { onSelect, language, actors, onState },
+) {
+  const ctx = land.getContext('2d')
+
+  if (!ctx) throw new Error('Canvas unavailable')
+
+  const projection = makeProjection()
+  const { direction, camera, right, up } = projection
+  const grounds = makeGrounds(model, cover, projection)
+  const world = createWorld(canvas, model, cover, actors, projection)
+  const { places } = world
+  const box = bounds(grounds.rim)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const day = campusDay(reduced.matches)
+  const transfer = shuttleSelection()
+  const paper = paperLayer(grounds)
+
+  const vehicles = world.items.filter((o) =>
+    ['shuttle', 'van', 'car', 'cycle'].includes(o.place.kind),
+  )
+
+  let following = false
+  let viewId = ''
+  let goal = null
+  let manual = false
+  let lastFrame = performance.now()
+
+  let hover = null
+  let visible = true
+  let lastTime = null
+  let timer = 0
+  let night = false
+  let ink
+
+  function updateInk() {
+    const style = getComputedStyle(document.documentElement)
+
+    ink = Object.fromEntries(
+      Object.entries(palette()).map(([key, value]) => [key.slice(2), value]),
+    )
+    world.theme(palette())
+    ink.panel = style.getPropertyValue('--panel').trim()
+    if (night) {
+      const token = (name) => style.getPropertyValue('--page-' + name).trim()
+
+      ink = {
+        ...ink,
+        night: true,
+        panel: token('panel'),
+        ground: token('bg'),
+        road: token('bg'),
+        grass: token('panel'),
+        body: token('panel'),
+        deck: token('edge'),
+        sea: token('edge'),
+        sand: token('panel'),
+        glass: token('line'),
+        line: token('line'),
+        detail: token('edge'),
+        ko: token('live'),
+        'ko-deck': token('ink'),
+        ink: token('ink'),
+        live: token('live'),
+      }
+    }
+
+    invalidate()
+  }
+
+  const controls = new OrbitControls(camera, canvas)
+
+  controls.enableDamping = !reduced.matches
+  controls.dampingFactor = 0.12
+  controls.enableRotate = false
+  controls.screenSpacePanning = true
+  controls.zoomToCursor = true
+  controls.mouseButtons = {
+    LEFT: MOUSE.PAN,
+    MIDDLE: MOUSE.DOLLY,
+    RIGHT: MOUSE.PAN,
+  }
+  controls.touches = { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_PAN }
+
+  const named = places.filter((o) => o.place.name)
+
+  const markers = labels
+    .map((name) => named.find((o) => o.place.name === name))
+    .filter(Boolean)
+
+  let width = 0,
+    height = 0,
+    fitZoom = 1,
+    homeView = true,
+    selected = null,
+    ticket = 0
+
+  let down = null
+
+  function transform() {
+    return {
+      x: width / 2 - controls.target.dot(right) * camera.zoom,
+      y: height / 2 + controls.target.dot(up) * camera.zoom,
+    }
+  }
+
+  let previousReadout = ''
+
+  function publish() {
+    const p = selected?.pose
+
+    const riders =
+      selected?.place.kind === 'shuttle'
+        ? world.items.filter((o) => o.pose?.carrier === selected.place.id)
+            .length
+        : null
+
+    const snapshot = {
+      clock: day.clock(),
+      viewId,
+      levels: selected?.levels,
+      floorMode: selected?.section?.shown,
+      visitorFloor: selected?.floor,
+      venueAction: selected?.section
+        ? venueActivity(selected.place, day.elapsed, day.hour()).action
+        : null,
+      night,
+      weather: day.weather().word,
+      paused: day.paused,
+      following,
+      activity: p?.activity,
+      speed: p ? Math.round(p.speed * 3.6) : 0,
+      venue: p?.venue,
+      lap: p?.lap,
+      score: p?.score,
+      carrier: p?.carrier,
+      riders,
+    }
+
+    const key = JSON.stringify(snapshot)
+
+    if (key !== previousReadout) {
+      previousReadout = key
+      onState(snapshot)
+    }
+  }
+
+  function choose(o, handoff = false) {
+    if (selected === o) return
+
+    selected = o
+    world.setSelected(o)
+
+    hover = null
+    if (!handoff) {
+      following = false
+      transfer.select(o)
+    }
+
+    onSelect(o?.place ?? null)
+    publish()
+    invalidate()
+  }
+
+  function toggleFollow() {
+    if (!selected?.place.mobile) return
+
+    following = !following
+    if (following) {
+      homeView = false
+      manual = false
+    }
+
+    publish()
+    invalidate()
+  }
+
+  function cycle(step) {
+    if (!vehicles.length) return
+
+    const index = vehicles.indexOf(selected)
+
+    const o =
+      vehicles[
+        index < 0
+          ? step > 0
+            ? 0
+            : vehicles.length - 1
+          : (index + step + vehicles.length) % vehicles.length
+      ]
+
+    choose(o)
+  }
+
+  function updateSimulation() {
+    world.update(day.elapsed, day.hour())
+
+    const next = transfer.update(world.items)
+
+    if (next) choose(next, true)
+
+    const isNight = day.hour() < 6 || day.hour() >= 19.5
+
+    if (isNight !== night) {
+      night = isNight
+      present('night', night)
+      updateInk()
+    }
+
+    publish()
+  }
+
+  function animate() {
+    if (!visible || document.hidden || (day.paused && !day.shifting)) return
+
+    const now = performance.now()
+
+    if (lastTime !== null) day.tick((now - lastTime) / 1000)
+
+    lastTime = now
+    updateSimulation()
+    invalidate()
+    timer = setTimeout(animate, 50)
+  }
+
+  function resume() {
+    clearTimeout(timer)
+    lastTime = null
+    animate()
+  }
+
+  function togglePause() {
+    day.toggle()
+    resume()
+    publish()
+    invalidate()
+  }
+
+  function skip() {
+    day.skip()
+    resume()
+  }
+
+  function draw(now) {
+    ticket = 0
+    if (!width || !height) return
+
+    const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000))
+
+    lastFrame = now
+
+    const k = reduced.matches ? 1 : 1 - Math.exp(-dt * 6)
+
+    if (goal || (following && selected)) {
+      const [gx, gy] =
+        following && selected
+          ? (selected.focus ?? selected.anchor)
+          : [goal.x, goal.y]
+
+      const tx = controls.target.dot(right),
+        ty = -controls.target.dot(up)
+
+      const gz = goal?.zoom ?? camera.zoom
+
+      const done =
+        Math.abs(camera.zoom - gz) < 0.002 && Math.hypot(gx - tx, gy - ty) < 0.1
+
+      setCamera(
+        done ? gx : tx + (gx - tx) * k,
+        done ? gy : ty + (gy - ty) * k,
+        done ? gz : camera.zoom + (gz - camera.zoom) * k,
+      )
+      if (done || reduced.matches) goal = null
+      if (goal || (following && !done && !reduced.matches)) invalidate()
+    }
+
+    controls.update(dt)
+
+    if (manual) {
+      const x = controls.target.dot(right),
+        y = -controls.target.dot(up)
+
+      const [gx, gy] = nearestGround(grounds.rim, x, y)
+      const distance = Math.hypot(gx - x, gy - y)
+
+      if (distance > 0.001) {
+        const amount = distance > 1 ? k : 1
+
+        const dx = (gx - x) * amount,
+          dy = (gy - y) * amount
+
+        for (const v of [controls.target, camera.position])
+          v.addScaledVector(right, dx).addScaledVector(up, -dy)
+
+        invalidate()
+      }
+    }
+
+    const zoom = camera.zoom
+
+    if (!goal) {
+      const current = siteAt(
+        markers,
+        controls.target.dot(right),
+        -controls.target.dot(up),
+        zoom,
+        fitZoom,
+      )
+
+      if (current !== viewId) {
+        viewId = current
+        publish()
+      }
+    }
+
+    const { x, y } = transform()
+    const ratio = land.width / width
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    paper.draw(ctx, { width, height, ratio, x, y, zoom, ink })
+
+    let nextStop = world.render(day)
+
+    const { rain, fog } = day.weather()
+
+    if (fog > 0 || rain > 0) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(zoom, zoom)
+      ctx.clip(grounds.outline)
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+      if (fog > 0) {
+        const veil = ctx.createLinearGradient(0, 0, 0, height)
+
+        veil.addColorStop(0, ink.panel)
+        veil.addColorStop(1, 'transparent')
+        ctx.globalAlpha = fog * 0.62
+        ctx.fillStyle = veil
+        ctx.fillRect(0, 0, width, height)
+      }
+      if (rain > 0) {
+        ctx.globalAlpha = rain * 0.55
+        ctx.strokeStyle = ink.line
+        ctx.lineWidth = 0.8
+        ctx.beginPath()
+        for (let i = 0; i < (rain * width * height) / 1900; i++) {
+          const px = (i * 271.3 + day.elapsed * 43) % width
+          const py = (i * 149.7 + day.elapsed * 210) % height
+
+          ctx.moveTo(px, py)
+          ctx.lineTo(px - 1.7, py - 8)
+        }
+
+        ctx.stroke()
+      }
+
+      ctx.restore()
+    }
+
+    const lang = language()
+    const cn = lang === 'zh'
+    const selectedStatus = activityNames[selected?.pose?.activity]?.[cn ? 0 : 1]
+
+    const caption = (o, detail) =>
+      [placeName(o.place, lang), detail].filter(Boolean).join(' · ')
+
+    function tag(id, anchor, text) {
+      present(
+        id,
+        anchor
+          ? {
+              x: Math.round(x + anchor[0] * zoom),
+              y: Math.round(y + anchor[1] * zoom),
+              text,
+            }
+          : null,
+      )
+    }
+
+    tag(
+      'tagSel',
+      selected?.anchor,
+      selected && caption(selected, selectedStatus),
+    )
+
+    const hovered = hover !== selected ? hover : null
+
+    tag(
+      'tagHover',
+      hovered?.anchor,
+      hovered &&
+        caption(
+          hovered,
+          venueKind(hovered.place) ? (cn ? '查看内部' : 'Look inside') : '',
+        ),
+    )
+
+    if (nextStop) {
+      const sx = x + nextStop[0] * zoom,
+        sy = y + nextStop[1] * zoom
+
+      const apart =
+        Math.hypot(
+          nextStop[0] - selected.anchor[0],
+          nextStop[1] - selected.anchor[1],
+        ) * zoom
+
+      if (sx < 0 || sx > width || sy < 30 || sy > height || apart < 70)
+        nextStop = null
+    }
+
+    tag('tagStop', nextStop, cn ? '下一站 · 折返点' : 'Next · turnaround')
+  }
+
+  function invalidate() {
+    if (!ticket) ticket = requestAnimationFrame(draw)
+  }
+
+  function aim(x, y, zoom) {
+    manual = false
+    goal = {
+      x,
+      y,
+      zoom: Math.max(controls.minZoom, Math.min(controls.maxZoom, zoom)),
+    }
+    invalidate()
+  }
+
+  function setCamera(x, y, zoom) {
+    controls.target.copy(right).multiplyScalar(x).addScaledVector(up, -y)
+    camera.position.copy(controls.target).addScaledVector(direction, 4000)
+    camera.zoom = Math.max(controls.minZoom, Math.min(controls.maxZoom, zoom))
+    camera.updateProjectionMatrix()
+    controls.update()
+  }
+
+  function home(instant = false) {
+    homeView = true
+    manual = false
+    following = false
+    viewId = ''
+    publish()
+    if (instant === true) {
+      goal = null
+      setCamera((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, fitZoom)
+      invalidate()
+    } else aim((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, fitZoom)
+  }
+
+  function locate(id, select = true) {
+    const o =
+      places.find((p) => p.place.id === id) ??
+      world.items.find((p) => p.place.id === id)
+
+    if (!o) return home()
+
+    following = false
+    viewId = id
+    if (select) choose(o)
+    else {
+      publish()
+      invalidate()
+    }
+
+    homeView = false
+
+    if (o.place.mobile) {
+      aim(...o.anchor, Math.min(width / 85, height / (85 * 0.74), fitZoom * 18))
+    } else {
+      const target = landmarkFrame(o.box, width, height)
+
+      aim(target.x, target.y, target.zoom)
+    }
+  }
+
+  function zoomBy(factor) {
+    homeView = false
+    aim(
+      goal?.x ?? controls.target.dot(right),
+      goal?.y ?? -controls.target.dot(up),
+      (goal?.zoom ?? camera.zoom) * factor,
+    )
+  }
+
+  function inspect() {
+    if (!selected?.section) return
+
+    const { section, base, place } = selected
+    const highest = section.shown > 0 ? section.shown : section.floors.length
+    const offset = section.floors[highest - 1].position.y
+    const z = base + offset + section.storey
+
+    const b = bounds(
+      place.rings[0].flatMap((p) => [
+        projection.project(p, base),
+        projection.project(p, z),
+      ]),
+    )
+
+    aim(
+      (b.minX + b.maxX) / 2,
+      (b.minY + b.maxY) / 2,
+      Math.min(width / (b.maxX - b.minX + 8), height / (b.maxY - b.minY + 8)) *
+        0.94,
+    )
+    invalidate()
+  }
+
+  function resize() {
+    const r = canvas.getBoundingClientRect()
+
+    if (!r.width || !r.height) return
+
+    const first = width === 0
+
+    width = r.width
+    height = r.height
+
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+
+    world.resize(width, height, pixelRatio)
+    land.width = Math.round(width * pixelRatio)
+    land.height = Math.round(height * pixelRatio)
+    Object.assign(camera, {
+      left: -width / 2,
+      right: width / 2,
+      top: height / 2,
+      bottom: -height / 2,
+    })
+    fitZoom = Math.min(
+      (width * 0.94) / (box.maxX - box.minX),
+      (height * 0.82) / (box.maxY - box.minY),
+    )
+    controls.minZoom = fitZoom * 0.6
+    controls.maxZoom = Math.max(32, fitZoom * 36)
+    camera.updateProjectionMatrix()
+    if (first && width < 600 && markers.length) {
+      home(true)
+      locate(markers[0].place.id, false)
+      setCamera(goal.x, goal.y, goal.zoom)
+      goal = null
+    } else if (homeView) home(true)
+    else invalidate()
+  }
+
+  function pointerDown(e) {
+    if (!e.isPrimary || e.button !== 0) {
+      down = null
+
+      return
+    }
+
+    down = [e.clientX, e.clientY, performance.now()]
+  }
+
+  function pointerUp(e) {
+    if (
+      !down ||
+      !e.isPrimary ||
+      performance.now() - down[2] > 700 ||
+      Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5
+    ) {
+      down = null
+
+      return
+    }
+
+    down = null
+
+    choose(hit(e))
+  }
+
+  function hit(e) {
+    const rect = canvas.getBoundingClientRect()
+
+    const px = e.clientX - rect.left,
+      py = e.clientY - rect.top
+
+    return world.hit(px, py, width, height)
+  }
+
+  function pointerMove(e) {
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) >= 6) {
+      goal = null
+      following = false
+      publish()
+    }
+    if (e.pointerType === 'touch' || e.buttons) return
+
+    const next = hit(e)
+
+    if (next !== hover) {
+      hover = next
+      canvas.classList.toggle('over', Boolean(next))
+      invalidate()
+    }
+  }
+
+  function pointerLeave() {
+    hover = null
+    canvas.classList.remove('over')
+    invalidate()
+  }
+
+  function key(e) {
+    if (
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.target.closest?.('select, input, textarea, details') ||
+      ([' ', 'Enter'].includes(e.key) && e.target.closest?.('button'))
+    )
+      return
+    if (e.key.startsWith('Arrow')) {
+      if (e.shiftKey) return
+
+      moved()
+      following = false
+
+      const step = controls.keyPanSpeed
+
+      const dx =
+        e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0
+
+      const dy = e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0
+
+      controls.pan(dx, dy)
+      e.preventDefault()
+      publish()
+
+      return
+    }
+
+    const shortcuts = {
+      escape: () => choose(null),
+      f: toggleFollow,
+      ']': () => cycle(1),
+      '[': () => cycle(-1),
+      ' ': togglePause,
+      n: skip,
+      '+': () => zoomBy(1.4),
+      '=': () => zoomBy(1.4),
+      '-': () => zoomBy(1 / 1.4),
+      _: () => zoomBy(1 / 1.4),
+      0: home,
+      home,
+    }
+
+    const place = markers['123456789pevosr'.indexOf(e.key.toLowerCase())]
+
+    const act =
+      shortcuts[e.key.toLowerCase()] ??
+      (place ? () => locate(place.place.id, false) : null)
+
+    if (!act) return
+
+    act()
+    e.preventDefault()
+  }
+
+  const cancelPointer = () => {
+    down = null
+  }
+
+  const moved = () => {
+    manual = true
+    homeView = false
+    goal = null
+  }
+
+  controls.addEventListener('change', invalidate)
+  controls.addEventListener('start', moved)
+  window.addEventListener('keydown', key)
+  canvas.addEventListener('pointermove', pointerMove)
+  canvas.addEventListener('pointerleave', pointerLeave)
+  canvas.addEventListener('pointerdown', pointerDown)
+  canvas.addEventListener('pointerup', pointerUp)
+  canvas.addEventListener('pointercancel', cancelPointer)
+
+  const observer = new ResizeObserver(resize)
+
+  const visibility = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    resume()
+  })
+
+  visibility.observe(canvas)
+  document.addEventListener('visibilitychange', resume)
+  world.update(0)
+  observer.observe(canvas)
+  updateInk()
+  resize()
+
+  return {
+    home,
+    locate,
+    inspect,
+    showFloor(shown) {
+      if (!selected?.section) return
+
+      displayFloor(selected, shown)
+      publish()
+      inspect()
+    },
+    zoomBy,
+    togglePause,
+    skip,
+    toggleFollow,
+    cycle,
+    updateInk,
+    setLocale(locale) {
+      world.setSignLocale(locale)
+      invalidate()
+    },
+    clearSelection() {
+      choose(null)
+    },
+    invalidate,
+    dispose() {
+      world.dispose()
+      observer.disconnect()
+      controls.dispose()
+      cancelAnimationFrame(ticket)
+      clearTimeout(timer)
+      visibility.disconnect()
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('keydown', key)
+      canvas.removeEventListener('pointermove', pointerMove)
+      canvas.removeEventListener('pointerleave', pointerLeave)
+      canvas.removeEventListener('pointerdown', pointerDown)
+      canvas.removeEventListener('pointerup', pointerUp)
+      canvas.removeEventListener('pointercancel', cancelPointer)
+    },
+  }
+}

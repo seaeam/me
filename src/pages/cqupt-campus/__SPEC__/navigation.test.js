@@ -1,0 +1,50 @@
+import { expect, it } from 'vitest'
+import { siteAt } from '../navigation'
+
+it('点地标时按屏幕与地标实际边界取景，手机能看到场内人物', async () => {
+  const { landmarkFrame } = await import('../navigation')
+  const box = { minX: 200, maxX: 390, minY: -530, maxY: -420 }
+  const phone = landmarkFrame(box, 400, 710)
+  const wide = landmarkFrame(box, 1120, 430)
+
+  expect(phone.x).toBe(295)
+  expect(phone.y).toBe(-475)
+  expect(phone.zoom * 190).toBeCloseTo(400 * 0.94)
+  expect(phone.zoom).toBeGreaterThan(1.5)
+  expect(wide.zoom * 110).toBeCloseTo(430 * 0.94)
+})
+
+it('放大后地标随画面中心切换，缩回总览或移出地标便取消高亮', () => {
+  const markers = [
+    { place: { id: 'hall' }, box: { minX: 10, maxX: 60, minY: 0, maxY: 40 } },
+    { place: { id: 'court' }, box: { minX: 50, maxX: 82, minY: 10, maxY: 48 } },
+  ]
+
+  expect(siteAt(markers, 55, 28, 2, 1)).toBe('court')
+  expect(siteAt(markers, 30, 20, 2, 1)).toBe('hall')
+  expect(siteAt(markers, 30, 20, 1.3, 1)).toBe('')
+  expect(siteAt(markers, 90, 20, 2, 1)).toBe('')
+})
+
+it('越过校园斜边时沿最短距离拉回，指向校园内的位置可以保持', async () => {
+  const { nearestGround } = await import('../navigation')
+
+  const rim = [
+    [0, 0],
+    [10, 0],
+    [0, 10],
+    [0, 0],
+  ]
+
+  expect(nearestGround(rim, 13, 11)).toEqual([6, 4])
+  expect(nearestGround(rim, 2, 1)).toEqual([2, 1])
+})
+
+it('手机和桌面都沿用小城的轴测方向，切换视口不会旋转建筑', async () => {
+  const { makeProjection } = await import('../projection')
+  const p = makeProjection(true).project
+
+  expect(p([1, 0], 0)[0]).toBeCloseTo(-p([0, 1], 0)[0])
+  expect(p([1, 0], 0)[1]).toBeCloseTo(p([0, 1], 0)[1])
+  expect(p([1, 0], 0)[0]).toBeGreaterThan(0)
+})

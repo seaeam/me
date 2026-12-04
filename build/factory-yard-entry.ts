@@ -1,43 +1,66 @@
 import type { Plugin } from 'vite'
 
-const directory = 'src/pages/post/components/factory-yard'
-const route = '/factory-yard/'
-const entry = directory + '/index.html'
+const yardDirectory = 'src/pages/post/components/factory-yard'
+
+const maps = [
+  { slug: 'factory-yard', directory: yardDirectory },
+  { slug: 'cqupt-campus', directory: 'src/pages/cqupt-campus' },
+]
 
 export function factoryYardEntry(): Plugin {
   return {
     name: 'factory-yard-entry',
     enforce: 'post',
     config(_, { isSsrBuild }) {
-      if (!isSsrBuild)
-        return { build: { rollupOptions: { input: { yard: entry } } } }
+      if (isSsrBuild) return
+
+      const input = Object.fromEntries(
+        maps.map(({ slug, directory }) => [slug, directory + '/index.html']),
+      )
+
+      return { build: { rollupOptions: { input } } }
     },
     configureServer({ middlewares }) {
       middlewares.use((req, res, next) => {
         const { pathname, search } = new URL(req.url ?? '/', 'http://localhost')
 
-        if (pathname === '/factory-yard') {
-          res.writeHead(302, { Location: route + search }).end()
+        for (const { slug, directory } of maps) {
+          const route = '/' + slug + '/'
 
-          return
+          if (pathname === '/' + slug) {
+            res.writeHead(302, { Location: route + search }).end()
+
+            return
+          }
+
+          if (pathname.startsWith(route)) {
+            req.url =
+              '/' + directory + '/' + pathname.slice(route.length) + search
+            break
+          }
         }
-
-        if (pathname.startsWith(route))
-          req.url =
-            '/' + directory + '/' + pathname.slice(route.length) + search
 
         next()
       })
     },
+    async transformIndexHtml(html, { filename }) {
+      if (!filename.endsWith('/' + yardDirectory + '/index.html')) return
+
+      const { renderYardShell } = await import('./factory-yard-shell.js')
+
+      return renderYardShell(html)
+    },
     generateBundle(_, bundle) {
-      // Vite 默认按 HTML 的源码路径输出。公开地址由地图链接决定。
-      const document = bundle[entry]
+      for (const { slug, directory } of maps) {
+        const entry = directory + '/index.html'
+        const document = bundle[entry]
 
-      if (!document) return
+        if (!document) continue
 
-      delete bundle[entry]
-      document.fileName = 'factory-yard/index.html'
-      bundle[document.fileName] = document
+        delete bundle[entry]
+        document.fileName = slug + '/index.html'
+        bundle[document.fileName] = document
+      }
     },
   }
 }

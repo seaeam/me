@@ -1,0 +1,535 @@
+import { Group, ShapeUtils, Vector2 } from 'three'
+import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
+import {
+  W,
+  plane,
+} from '../post/components/factory-yard/vendor/yard/kernel/iso'
+import { dining } from '../post/components/factory-yard/vendor/yard/world/interiors'
+import { bench as yardBench } from '../post/components/factory-yard/vendor/yard/world/ground'
+import { contains } from './model'
+import {
+  exteriorDoor,
+  visitRamp,
+  visitTable,
+  byDoor,
+  wallSpans,
+} from './visit-room'
+import { stairBay, stairFlight, besideStair, stairWalk } from './stairs'
+import { makeFoundation } from './foundation'
+import { libraryEdge, libraryFront } from './library-front'
+import { venueKind } from './venues'
+import { buildCampusActor, limbPose } from './actor-model'
+
+function flatFace(part, rings, z, fill) {
+  const paths = rings.map((r) =>
+    r.slice(0, -1).map(([x, y]) => new Vector2(x, y)),
+  )
+
+  const triangles = ShapeUtils.triangulateShape(paths[0], paths.slice(1))
+  const points = paths.flat().map((p) => W(p.x, p.y, z))
+
+  for (const [a, b, c] of triangles)
+    part.tri(fill, points[a], points[b], points[c])
+}
+
+function roofOfHall(p, ring, eave) {
+  const edges = ring
+    .slice(1)
+    .map((b, i) => [b[0] - ring[i][0], b[1] - ring[i][1]])
+
+  const [dx, dy] = edges.reduce((a, b) =>
+    Math.hypot(...a) > Math.hypot(...b) ? a : b,
+  )
+
+  const len = Math.hypot(dx, dy),
+    u = dx / len,
+    v = dy / len
+
+  const us = ring.map(([x, y]) => x * u + y * v),
+    vs = ring.map(([x, y]) => -x * v + y * u)
+
+  const a = Math.min(...us) - 0.5,
+    b = Math.max(...us) + 0.5,
+    c = Math.min(...vs) - 0.45,
+    d = Math.max(...vs) + 0.45
+
+  const mid = (c + d) / 2,
+    rise = (d - c) * 0.21
+
+  const at = (i, j, h) => W(i * u - j * v, i * v + j * u, eave + h)
+
+  for (const end of [a, b])
+    p.poly('body', [at(end, c, 0), at(end, d, 0), at(end, mid, rise)])
+
+  for (const side of [c, d]) {
+    const q = [
+      at(a, side, 0),
+      at(b, side, 0),
+      at(b, mid, rise),
+      at(a, mid, rise),
+    ]
+
+    p.poly('deck', q)
+    q.forEach((pt, i) => p.seg('line', pt, q[(i + 1) % 4]))
+    for (let x = a + 0.55; x < b; x += 0.55)
+      p.seg('detail', at(x, side, 0), at(x, mid, rise))
+  }
+}
+
+export function makeBuilding(place, elevation, visit) {
+  const shellPart = new Part(),
+    group = new Group()
+
+  const { rings, height } = place
+  const outer = rings[0]
+
+  const { base, foundation } = makeFoundation(place, elevation)
+
+  const top = base + height
+  const historic = place.name?.includes('雨红莲')
+  const glazed = place.name === '数字图书馆'
+  const roof = glazed ? base + height * 0.68 : top
+  const wallHeight = roof - base
+  const levels = place.levels ?? Math.max(1, Math.round(wallHeight / 3.5))
+  const front = glazed ? libraryEdge(outer) : undefined
+
+  let signLength = 0,
+    sign
+
+  flatFace(shellPart, rings, roof, 'deck')
+  for (const ring of rings)
+    for (let i = 1; i < ring.length; i++) {
+      const a = ring[i - 1],
+        b = ring[i],
+        dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        length = Math.hypot(dx, dy)
+
+      if (length < 0.02) continue
+
+      const floorA = W(...a, base),
+        floorB = W(...b, base)
+
+      const aTop = W(...a, roof),
+        bTop = W(...b, roof)
+
+      const door = ring === outer && i === visit?.edge ? visit : null
+
+      if (door) exteriorDoor(shellPart, door, length, base, roof)
+      else shellPart.poly('body', [floorA, floorB, bTop, aTop])
+
+      shellPart.seg('line', aTop, bTop).seg('line', floorA, aTop)
+
+      if (ring === outer && i === front) continue
+
+      const face = plane(
+        [...a, roof],
+        [dx / length, dy / length, 0],
+        [0, 0, -1],
+      )
+
+      // GeoJSON outer rings wind clockwise after the latitude axis is reflected.
+      const signed = ring
+        .slice(1)
+        .reduce((area, p, j) => area + ring[j][0] * p[1] - ring[j][1] * p[0], 0)
+
+      const lift = signed < 0 === (ring === outer) ? 0.05 : -0.05
+      const cols = Math.floor(length / (glazed ? 3.5 : 4.1))
+
+      for (let level = 0; level < levels; level++)
+        for (let n = 0; n < cols; n++) {
+          const w = (length / cols) * (glazed ? 0.94 : 0.62),
+            h = (wallHeight / levels) * (historic ? 0.68 : 0.54)
+
+          const u = ((n + 0.5) * length) / cols - w / 2,
+            v = ((level + 0.16) * wallHeight) / levels
+
+          if (
+            door &&
+            level === levels - 1 &&
+            u < door.pos + 1.2 &&
+            u + w > door.pos - 1.2
+          )
+            continue
+
+          shellPart.fill2(
+            face,
+            u,
+            v,
+            w,
+            h,
+            (n * 3 + level + i) % 7 === 0 ? 'window' : 'glass',
+            lift,
+          )
+          shellPart.rect2(face, u, v, w, h, 'detail', lift * 1.2)
+          if (historic)
+            shellPart.draw(
+              face,
+              [
+                u + w / 2,
+                v,
+                u + w / 2,
+                v + h,
+                u,
+                v + h * 0.3,
+                u + w,
+                v + h * 0.3,
+              ],
+              'line',
+              lift * 1.4,
+            )
+        }
+
+      if (historic) {
+        for (let z = 0.25; z < height; z += 0.3)
+          shellPart.draw(face, [0, z, length, z], 'detail', lift * 0.5)
+
+        if (length > signLength && dy < dx) {
+          signLength = length
+          sign = { face, lift }
+        }
+      }
+    }
+
+  if (historic) {
+    roofOfHall(shellPart, outer, top)
+    if (sign)
+      shellPart.text(
+        sign.face,
+        '雨 红 莲',
+        signLength / 2,
+        height * 0.55,
+        0.95,
+        'ink',
+        'middle',
+        sign.lift * 2,
+      )
+  }
+
+  const shell = shellPart.build('shell')
+
+  if (front !== undefined)
+    shell.add(
+      libraryFront(outer[front - 1], outer[front], base, roof, top, elevation),
+    )
+
+  group.add(foundation, shell)
+
+  const ramp = visit ? visitRamp(visit, base, elevation) : null
+
+  if (ramp) group.add(ramp.group)
+
+  return {
+    place,
+    group,
+    shell,
+    base,
+    roof,
+    top,
+    levels,
+    visit,
+    walkHeight: ramp?.height ?? elevation,
+    section: null,
+  }
+}
+
+function furnish(b) {
+  const { place, base: z, roof, visit } = b,
+    { rings, box } = place
+
+  const kind = venueKind(place)
+  const storey = (roof - z) / b.levels
+
+  const upperWall = new Part()
+
+  const section = new Part(),
+    furnishings = new Part(),
+    seats = []
+
+  const stairs =
+    b.levels > 1 && kind !== 'foyer' ? stairBay(place, storey, visit) : null
+
+  const solidGround = new Part()
+
+  flatFace(section, stairs ? [...rings, stairs.hole] : rings, z, 'deck')
+  if (stairs) {
+    flatFace(solidGround, [stairs.hole], z, 'deck')
+    for (let i = 1; i < stairs.hole.length; i++) {
+      const a = stairs.hole[i - 1],
+        end = stairs.hole[i]
+
+      upperWall.poly('body', [
+        W(...a, z),
+        W(...end, z),
+        W(...end, z - 0.19),
+        W(...a, z - 0.19),
+      ])
+      upperWall.seg('line', W(...a, z), W(...end, z))
+    }
+  }
+
+  for (const ring of rings)
+    for (let i = 1; i < ring.length; i++) {
+      const a = ring[i - 1],
+        b = ring[i],
+        dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        l = Math.hypot(dx, dy)
+
+      if (l < 0.02) continue
+
+      const nx = (-dy / l) * 0.13,
+        ny = (dx / l) * 0.13
+
+      const door = ring === rings[0] && i === visit?.edge ? visit : null
+      const spans = door ? wallSpans(door, l) : [[0, l]]
+
+      for (const [index, [from, to]] of spans.entries()) {
+        const wall = index === 1 ? upperWall : section
+
+        const x1 = a[0] + (from * dx) / l,
+          y1 = a[1] + (from * dy) / l
+
+        const x2 = a[0] + (to * dx) / l,
+          y2 = a[1] + (to * dy) / l
+
+        wall.extrude(
+          [
+            [x1 + nx, y1 + ny, z],
+            [x2 + nx, y2 + ny, z],
+            [x2 - nx, y2 - ny, z],
+            [x1 - nx, y1 - ny, z],
+          ],
+          [0, 0, 1],
+        )
+      }
+
+      for (let s = 0.25; s < l - 0.4; s += 0.56) {
+        const x = a[0] + (s * dx) / l,
+          y = a[1] + (s * dy) / l
+
+        const wall = door && Math.abs(s - door.pos) < 1.45 ? upperWall : section
+
+        wall.seg(
+          'detail',
+          W(x - nx, y - ny, z + 1.02),
+          W(x + nx + (dx / l) * 0.22, y + ny + (dy / l) * 0.22, z + 1.02),
+        )
+      }
+
+      // Exposed slab edges and columns keep each level legible from the side.
+      section.poly('body', [
+        W(...a, z),
+        W(...b, z),
+        W(...b, z - 0.19),
+        W(...a, z - 0.19),
+      ])
+      section.seg('line', W(...a, z - 0.19), W(...b, z - 0.19))
+      section.seg('detail', W(...a, z + storey), W(...b, z + storey))
+      for (let distance = 0; distance < l; distance += 7.2) {
+        const x = a[0] + (distance * dx) / l,
+          y = a[1] + (distance * dy) / l
+
+        const wall =
+          door && Math.abs(distance - door.pos) < 1.42 ? upperWall : section
+
+        wall.box(x - 0.18, y - 0.18, z, 0.36, 0.36, storey)
+      }
+    }
+
+  const inside = (x, y) =>
+    contains([x, y], rings[0]) &&
+    !rings.slice(1).some((r) => contains([x, y], r))
+
+  const stride = kind === 'foyer' ? 10 : 5.8
+
+  for (let y = box.minY + 3; y < box.maxY - 2; y += stride)
+    for (let x = box.minX + 3; x < box.maxX - 3; x += 6) {
+      if (
+        (visit && byDoor(visit, x, y)) ||
+        (stairs && besideStair(stairs, x, y))
+      )
+        continue
+      if (
+        ![
+          [x - 1.8, y - 1.8],
+          [x + 1.8, y - 1.8],
+          [x - 1.8, y + 1.8],
+          [x + 1.8, y + 1.8],
+        ].every(([a, b]) => inside(a, b))
+      )
+        continue
+      if (kind === 'reading' && Math.round((x - box.minX) / 6) % 3 === 1) {
+        for (const h of [0.12, 0.55, 1, 1.45, 1.9])
+          furnishings.box(x - 1.4, y - 0.33, z + h, 2.8, 0.66, 0.07)
+
+        for (const end of [-1.45, 1.4])
+          furnishings.box(x + end, y - 0.33, z, 0.06, 0.66, 2)
+
+        for (let k = 0; k < 8; k++)
+          for (const h of [0.2, 0.63, 1.08, 1.53])
+            furnishings.box(
+              x - 1.3 + k * 0.32,
+              y - 0.28,
+              z + h,
+              0.22,
+              0.4,
+              0.27 + (k % 3) * 0.05,
+              k % 3 ? 'n' : 'k',
+            )
+
+        continue
+      }
+      if (!seats.length && kind === 'class') {
+        furnishings.box(x - 1.6, y - 1.8, z, 3.2, 0.11, 2, 'g')
+        furnishings.box(x - 1.6, y - 1.7, z + 0.7, 3.2, 0.14, 0.08)
+      }
+      if (!seats.length && kind === 'lunch') {
+        furnishings.box(x - 1.55, y - 1.75, z, 3.1, 0.65, 0.96)
+        for (let i = 0; i < 4; i++)
+          furnishings.box(
+            x - 1.35 + i * 0.7,
+            y - 1.7,
+            z + 0.96,
+            0.51,
+            0.48,
+            0.07,
+            'k',
+          )
+      }
+
+      if (kind === 'lunch') {
+        const spots = { dine: [] }
+
+        dining(furnishings, spots, x, y, z, 2.6, 4)
+        for (const spot of spots.dine) seats.push([...spot.at, spot.h])
+
+        continue
+      }
+      if (kind === 'foyer') {
+        yardBench(furnishings, x, y, 's', z)
+        seats.push([x, y, Math.PI / 2])
+        continue
+      }
+
+      furnishings.box(x - 1.3, y - 0.58, z + 0.73, 2.6, 1.16, 0.08)
+      for (const ox of [-1.12, 1.02])
+        for (const oy of [-0.46, 0.36])
+          furnishings.box(x + ox, y + oy, z, 0.11, 0.11, 0.73)
+
+      for (const ox of [-0.7, 0.7]) {
+        const cy = y + 1
+
+        furnishings.box(x + ox - 0.22, cy - 0.22, z + 0.4, 0.44, 0.44, 0.07)
+        furnishings.box(x + ox - 0.22, cy + 0.2, z, 0.44, 0.06, 0.84)
+        furnishings.box(x + ox - 0.18, cy - 0.18, z, 0.36, 0.06, 0.4)
+        seats.push([x + ox, cy, -Math.PI / 2])
+      }
+    }
+
+  const cut = new Group(),
+    floors = [],
+    visitors = []
+
+  cut.name = 'cut'
+
+  // All levels instance the same illustrative furniture and shell geometry.
+  // Their metre elevations come from the exterior. No room plans are assumed.
+  const slab = section.build('storey'),
+    furniture = furnishings.build('inside')
+
+  const closedWall = visit || stairs ? upperWall.build('upper-wall') : null
+  const flight = stairs ? stairFlight(stairs, z) : null
+
+  const people = Math.min(seats.length, Math.max(2, Math.ceil(8 / b.levels)))
+
+  for (let floor = 0; floor < b.levels; floor++) {
+    const layer = new Group()
+
+    layer.name = 'Floor ' + (floor + 1)
+    layer.position.y = floor * storey
+    layer.add(slab.clone(), furniture.clone())
+    if (floor && closedWall) layer.add(closedWall.clone())
+    if (!floor && visit) layer.add(visitTable(visit, z))
+    if (!floor && stairs) layer.add(solidGround.build('ground-slab'))
+    if (flight && floor < b.levels - 1) layer.add(flight.clone())
+
+    for (let i = 0; i < people; i++) {
+      const seat =
+        seats[
+          (Math.floor((i * seats.length) / people) + floor * 7) % seats.length
+        ]
+
+      const guest = buildCampusActor('student', floor + i)
+      const animate = limbPose(guest)
+
+      animate(0, false, true, false)
+      guest.position.set(seat[0], z - 0.39, seat[1])
+      guest.rotation.y = -seat[2]
+      layer.add(guest)
+      visitors.push({ group: guest, seat, animate, layer, floor: floor + 1 })
+    }
+
+    cut.add(layer)
+    floors.push(layer)
+  }
+
+  let climber = null
+
+  if (stairs) {
+    const group = buildCampusActor('student', 1)
+
+    cut.add(group)
+    climber = {
+      group,
+      animate: limbPose(group),
+      pose: stairWalk(stairs, b.levels),
+    }
+  }
+
+  b.group.add(cut)
+
+  return {
+    cut,
+    floors,
+    seats,
+    visitors,
+    storey,
+    stairs,
+    climber,
+    shown: 0,
+    center: seats[Math.floor(seats.length / 2)] ?? place.center,
+  }
+}
+
+export function displayFloor(building, shown) {
+  const section = building.section
+
+  if (
+    !section ||
+    !Number.isInteger(shown) ||
+    shown < -1 ||
+    shown > section.floors.length
+  )
+    return
+
+  section.shown = shown
+
+  const gap = shown === -1 ? Math.max(4, section.storey * 1.8) : 0
+
+  section.floors.forEach((layer, index) => {
+    layer.position.y = index * (section.storey + gap)
+    layer.visible = shown <= 0 || index < shown
+  })
+}
+
+export function openSection(b, on) {
+  if (!b.shell) return
+  if (on && !b.section) b.section = furnish(b)
+
+  b.shell.visible = !on
+  if (b.section) {
+    b.section.cut.visible = on
+    if (!on) displayFloor(b, 0)
+  }
+}

@@ -1,0 +1,386 @@
+import { planVisit, studentWalk, visitPose } from './visits'
+import { clearRuns, occupies } from './clearance'
+import { roadCars, roadCircuit } from './motor-traffic'
+import { shelterWalk } from './shelter-walk'
+import { showerWindow } from './sport-session'
+import { halfCourtGame } from './court'
+import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+
+export function campusDay(reducedMotion = false) {
+  let shift = 0
+  let target = 0
+
+  return {
+    elapsed: 0,
+    paused: false,
+    get shifting() {
+      return shift < target
+    },
+    tick(seconds) {
+      shift = Math.min(target, shift + seconds * (reducedMotion ? 60 : 5))
+      if (!this.paused) this.elapsed += seconds
+    },
+    toggle() {
+      this.paused = !this.paused
+    },
+    skip() {
+      target += 6
+    },
+    hour() {
+      return (10 + this.elapsed / 15 + shift) % 24
+    },
+    weather() {
+      // Fictional local weather, timed on simulation seconds so pause freezes it.
+      const cycle = Math.floor(this.elapsed / 360)
+      const { start, end } = showerWindow(this.elapsed)
+
+      const rain = Math.max(
+        0,
+        Math.min(1, (this.elapsed - start) / 8, (end - this.elapsed) / 8),
+      )
+
+      const hour = this.hour()
+
+      const fog =
+        cycle % 3 === 0 ? Math.max(0, 1 - Math.abs(hour - 6.2) / 1.3) : 0
+
+      return {
+        rain,
+        fog,
+        word:
+          rain > 0.7 ? 'rain' : rain > 0.2 ? 'showers' : fog > 0.2 ? 'fog' : '',
+      }
+    },
+    clock() {
+      const minutes = Math.floor(this.hour() * 60)
+
+      return [Math.floor(minutes / 60), minutes % 60]
+        .map((n) => String(n).padStart(2, '0'))
+        .join(':')
+    },
+  }
+}
+
+export function shuttleSelection() {
+  let passenger = null
+  let carrier
+
+  return {
+    select(item) {
+      passenger = item?.place.kind === 'rider' ? item : null
+      carrier = passenger?.pose?.carrier
+    },
+    update(items) {
+      if (!passenger || carrier === passenger.pose?.carrier) return null
+
+      carrier = passenger.pose?.carrier
+
+      return carrier
+        ? (items.find((o) => o.place.id === carrier) ?? null)
+        : passenger
+    },
+  }
+}
+
+function journey(path, time, speed, dwell) {
+  const travel = path.length / speed
+  const leg = travel + dwell
+  const t = time % (2 * leg)
+  const returning = t >= leg
+  const local = t % leg
+  const waiting = local < dwell
+  const distance = Math.max(0, (local - dwell) * speed)
+  const along = returning ? path.length - distance : distance
+  const p = path.at(along)
+
+  return {
+    ...p,
+    distance: along,
+    h: p.h + (returning ? Math.PI : 0),
+    returning,
+    waiting,
+    atStop: local,
+    lap: Math.floor(time / (2 * leg)),
+    speed: waiting ? 0 : speed,
+  }
+}
+
+function route(points) {
+  return new Path(points, 1.2)
+}
+
+function oval(frame) {
+  const [a, b, , d] = frame
+
+  const dx = [b[0] - a[0], b[1] - a[1]],
+    dy = [d[0] - a[0], d[1] - a[1]]
+
+  if (Math.hypot(...dx) < Math.hypot(...dy)) return oval([a, d, frame[2], b])
+
+  const ratio = Math.hypot(...dy) / Math.hypot(...dx)
+  const points = []
+
+  for (const [cx, theta] of [
+    [1 - 0.48 * ratio, -Math.PI / 2],
+    [0.48 * ratio, Math.PI / 2],
+  ]) {
+    for (let i = 0; i <= 24; i++) {
+      const t = theta + (i * Math.PI) / 24
+
+      const u = cx + 0.42 * ratio * Math.cos(t),
+        v = 0.5 + 0.42 * Math.sin(t)
+
+      points.push([a[0] + dx[0] * u + dy[0] * v, a[1] + dx[1] * u + dy[1] * v])
+    }
+  }
+
+  return new Path([...points, points[0]], 0.2, true)
+}
+
+const actors = {
+  player: ['篮球队员', 'Basketball player'],
+  ball: ['篮球', 'Basketball'],
+  shuttle: ['校车', 'Shuttle'],
+  rider: ['乘客', 'Passenger'],
+  van: ['配送车', 'Delivery van'],
+  car: ['小汽车', 'Car'],
+  cycle: ['骑行者', 'Cyclist'],
+  student: ['学生', 'Student'],
+  runner: ['跑步者', 'Runner'],
+}
+
+export const activityNames = {
+  ascending: ['上楼', 'Going upstairs'],
+  descending: ['下楼', 'Going downstairs'],
+  dribbling: ['运球', 'Dribbling'],
+  passing: ['传球', 'Pass in flight'],
+  shooting: ['投篮', 'Shot in the air'],
+  basket: ['投中 · 回球', 'Scored · retrieving ball'],
+  rebound: ['篮板球', 'Rebound'],
+  offball: ['跑位接应', 'Moving off the ball'],
+  yielding: ['让行', 'Giving way'],
+  givingWay: ['倒车让行', 'Reversing to give way'],
+  foyer: ['公共空间活动', 'In the common room'],
+  enter: ['入场', 'Arriving'],
+  leave: ['离场', 'Leaving'],
+  closed: ['休息时段', 'Closed for the night'],
+  boarding: ['停靠上下客', 'At the stop'],
+  driving: ['行驶中', 'On the road'],
+  waiting: ['候车', 'Waiting for the shuttle'],
+  riding: ['乘车中', 'On board'],
+  alighting: ['下车步行', 'Leaving the shuttle'],
+  delivering: ['卸货交接', 'Unloading'],
+  loading: ['装车', 'Loading'],
+  cycling: ['骑行', 'Cycling'],
+  resting: ['休息', 'Resting'],
+  running: ['绕场慢跑', 'Running a lap'],
+  walking: ['步行', 'Walking'],
+  reading: ['阅读', 'Reading'],
+  class: ['上课', 'In class'],
+  break: ['课间', 'Between classes'],
+  packing: ['收拾器材', 'Packing up'],
+  homebound: ['回宿舍', 'Walking home'],
+  sheltering: ['在宿舍休息', 'Back at the residence'],
+  backToCourt: ['返回运动场', 'Returning to the field'],
+  carryingBall: ['抱球离场', 'Carrying the ball'],
+  lunch: ['用餐', 'Having a meal'],
+}
+
+export function makeTraffic({ roads, fields, buildings, elevation = () => 0 }) {
+  const items = []
+  const counts = {}
+
+  function add(kind, path, pose) {
+    const n = (counts[kind] ?? 0) + 1
+
+    counts[kind] = n
+
+    const [cn, en] = actors[kind]
+
+    const actor = {
+      kind,
+      id: kind + '-' + n,
+      name: cn + ' ' + n,
+      english: en + ' ' + n,
+      path,
+      pose,
+      mobile: true,
+    }
+
+    items.push(actor)
+
+    return actor
+  }
+
+  const lines = roads
+    .filter((r) => r.points.length >= 2)
+    .map((r) => ({ use: r.use, path: route(r.points) }))
+    .filter((r) => r.path.length >= 30)
+
+  const drives = lines
+    .filter((r) => ['residential', 'service', 'unclassified'].includes(r.use))
+    .flatMap((r) =>
+      clearRuns(r.path, buildings, 6.3).map((path) => ({ ...r, path })),
+    )
+    .sort((a, b) => b.path.length - a.path.length)
+
+  const clearSidewalk = (x, y) =>
+    !buildings.some((b) => occupies([x, y], b, 0.48))
+
+  drives.slice(0, 5).forEach(({ path }, i) => {
+    const shuttle = i % 2 === 0
+    const speed = shuttle ? 5.5 : 4
+    const dwell = shuttle ? 7 : 12
+    const time = (t) => t + i * 11
+
+    const bus = add(shuttle ? 'shuttle' : 'van', path, (t) => {
+      const p = journey(path, time(t), speed, dwell)
+
+      return {
+        ...p,
+        activity: p.waiting
+          ? shuttle
+            ? 'boarding'
+            : p.returning
+              ? 'delivering'
+              : 'loading'
+          : 'driving',
+      }
+    })
+
+    if (!shuttle) return
+
+    for (let n = 0; n < 3; n++) {
+      const rider = add('rider', path, (t) => {
+        const p = bus.pose(t)
+        const boarded = !p.waiting || p.atStop > 4 + n * 0.65
+
+        if (boarded)
+          return { ...p, hidden: true, activity: 'riding', carrier: bus.id }
+
+        const side = (p.returning ? -1 : 1) * (2.5 + n * 0.6)
+
+        return {
+          ...p,
+          x: p.x - Math.sin(p.h) * side,
+          y: p.y + Math.cos(p.h) * side,
+          activity: p.returning ? 'alighting' : 'waiting',
+        }
+      })
+
+      rider.vehicleId = bus.id
+      rider.clearSidewalk = clearSidewalk
+    }
+  })
+  drives.slice(5, 11).forEach(({ path }, i) => {
+    const circuit = roadCircuit(path)
+
+    add('cycle', circuit, (t) => {
+      const distance = (t * 3.8 + i * 26) % circuit.length
+
+      return {
+        ...circuit.at(distance),
+        distance,
+        speed: 3.8,
+        activity: 'cycling',
+      }
+    })
+  })
+
+  roadCars(drives.slice(5), add)
+
+  const walkways = lines
+    .filter((r) => !['secondary', 'steps'].includes(r.use))
+    .flatMap((r) =>
+      clearRuns(
+        r.path,
+        buildings,
+        ['service', 'residential', 'unclassified'].includes(r.use) ? 4 : 3.1,
+      ).map((path) => ({ ...r, path })),
+    )
+
+  const assigned = new Set()
+
+  walkways.forEach(({ path, use }, i) => {
+    const count = Math.max(2, Math.ceil(path.length / 47))
+
+    const roadside = ['service', 'residential', 'unclassified'].includes(use)
+    const width = roadside ? 3.35 : 2.65
+    const inset = roadside ? Math.min(5, path.length * 0.1) : 0
+
+    for (let n = 0; n < count; n++) {
+      const street = studentWalk(path, n % 2 ? -width : width, inset)
+      const visit = n ? null : planVisit(street, buildings, assigned, elevation)
+      const walk = visit?.path ?? street
+
+      // Visitors start on the approach, so the first arrival is visible during a short visit to the blog.
+      const offset = visit
+        ? Math.max(0, (street.length - 12) / 1.52 + 13)
+        : n < 2
+          ? (i * 37 + n * 51) % (path.length * 1.15)
+          : i * 37 + ((n - 1.5) * 2 * (path.length / 1.52 + 13)) / (count - 1)
+
+      const actor = add('student', walk, (t) => {
+        const p = journey(walk, t + offset, 1.52, 13)
+
+        return visit
+          ? visitPose(p, visit)
+          : { ...p, activity: p.waiting ? 'resting' : 'walking' }
+      })
+
+      actor.clearSidewalk = clearSidewalk
+      if (visit) {
+        actor.visit = visit
+        assigned.add(visit.place.id)
+      }
+    }
+  })
+  for (const f of fields.filter((f) => f.use.includes('soccer'))) {
+    const base = items.length
+    const track = oval(f.frame)
+
+    for (let n = 0; n < 7; n++)
+      add('runner', track, (t) => {
+        const speed = 2.5 + (n % 3) * 0.25
+        const offset = t * speed + (track.length * n) / 7
+
+        return {
+          ...track.at(offset),
+          distance: offset % track.length,
+          speed,
+          waiting: false,
+          activity: 'running',
+          lap: 1 + Math.floor(offset / track.length),
+          venue: f.name,
+        }
+      })
+
+    registerSport(f, base)
+  }
+
+  for (const field of fields.filter((p) => p.use === 'basketball')) {
+    const base = items.length
+
+    halfCourtGame(field, add)
+    registerSport(field, base)
+  }
+
+  function registerSport(field, start) {
+    const walk = shelterWalk(
+      field,
+      buildings,
+      fields.filter((f) => f.use === 'swimming'),
+    )
+
+    if (!walk) return
+
+    const sport = { walk }
+
+    for (const actor of items.slice(start)) {
+      actor.sport = sport
+      actor.clearSidewalk = clearSidewalk
+    }
+  }
+
+  return items
+}

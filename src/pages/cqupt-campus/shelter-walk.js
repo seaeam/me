@@ -1,0 +1,150 @@
+import { occupies } from './clearance'
+import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+
+// Choose illustrative meeting points outside the residence. A visibility
+// graph around building corners keeps the walk off walls and out of the pool.
+export function shelterWalk(field, buildings, pools) {
+  const centre = field.center ?? field.frame[0]
+
+  const dorms = buildings
+    .filter(
+      (b) =>
+        b.use === 'dormitory' || /^(宁静苑|明志苑|茶花园|香樟园)/.test(b.name),
+    )
+    .sort((a, b) => distance(a.center, centre) - distance(b.center, centre))
+    .slice(0, 3)
+
+  if (!dorms.length) return null
+
+  const reach = Math.max(...dorms.map((b) => distance(b.center, centre))) + 115
+
+  const obstacles = [...buildings, ...pools].filter(
+    (b) =>
+      b.box &&
+      b.box.minX <= centre[0] + reach &&
+      b.box.maxX >= centre[0] - reach &&
+      b.box.minY <= centre[1] + reach &&
+      b.box.maxY >= centre[1] - reach,
+  )
+
+  function clear(a, b) {
+    const nearby = obstacles.filter(
+      (o) =>
+        o.box.minX <= Math.max(a[0], b[0]) + 1 &&
+        o.box.maxX >= Math.min(a[0], b[0]) - 1 &&
+        o.box.minY <= Math.max(a[1], b[1]) + 1 &&
+        o.box.maxY >= Math.min(a[1], b[1]) - 1,
+    )
+
+    if (!nearby.length) return true
+
+    const n = Math.max(1, Math.ceil(distance(a, b) / 1.4))
+
+    for (let i = 0; i <= n; i++) {
+      const point = [
+        a[0] + ((b[0] - a[0]) * i) / n,
+        a[1] + ((b[1] - a[1]) * i) / n,
+      ]
+
+      if (nearby.some((o) => occupies(point, o, 1))) return false
+    }
+
+    return true
+  }
+
+  const corners = []
+
+  for (const { box } of obstacles) {
+    for (const x of [box.minX - 2, box.maxX + 2])
+      for (const y of [box.minY - 2, box.maxY + 2])
+        if (clear([x, y], [x, y])) corners.push([x, y])
+  }
+
+  const links = new Map()
+
+  function connected(i, j) {
+    const key = Math.min(i, j) * corners.length + Math.max(i, j)
+
+    if (!links.has(key)) links.set(key, clear(corners[i], corners[j]))
+
+    return links.get(key)
+  }
+
+  return function walk(start, seed) {
+    const doors = []
+
+    for (const { box } of dorms) {
+      const f = 0.12 + 0.76 * ((seed * 0.61803398875) % 1)
+
+      const x = box.minX + (box.maxX - box.minX) * f,
+        y = box.minY + (box.maxY - box.minY) * f
+
+      for (const end of [
+        [box.minX - 1.4, y],
+        [box.maxX + 1.4, y],
+        [x, box.minY - 1.4],
+        [x, box.maxY + 1.4],
+      ])
+        if (clear(end, end)) doors.push(end)
+    }
+
+    doors.sort((a, b) => distance(start, a) - distance(start, b))
+
+    let goal = doors.find((end) => clear(start, end))
+    let bestCost = goal ? distance(start, goal) : Infinity
+    let tail = -1
+
+    const costs = corners.map((c) =>
+      clear(start, c) ? distance(start, c) : Infinity,
+    )
+
+    const parents = corners.map(() => -1),
+      seen = new Set()
+
+    while (seen.size < corners.length) {
+      let best = -1
+
+      for (let i = 0; i < corners.length; i++)
+        if (
+          !seen.has(i) &&
+          Number.isFinite(costs[i]) &&
+          (best < 0 || costs[i] < costs[best])
+        )
+          best = i
+
+      if (best < 0 || costs[best] >= bestCost) break
+
+      seen.add(best)
+      for (const end of doors) {
+        const cost = costs[best] + distance(corners[best], end)
+
+        if (cost < bestCost && clear(corners[best], end)) {
+          goal = end
+          bestCost = cost
+          tail = best
+        }
+      }
+
+      for (let j = 0; j < corners.length; j++) {
+        if (seen.has(j)) continue
+
+        const cost = costs[best] + distance(corners[best], corners[j])
+
+        if (cost < costs[j] && connected(best, j)) {
+          costs[j] = cost
+          parents[j] = best
+        }
+      }
+    }
+
+    if (!goal) return null
+
+    const points = [goal]
+
+    for (let i = tail; i >= 0; i = parents[i]) points.unshift(corners[i])
+
+    return new Path([start, ...points], 0.15)
+  }
+}

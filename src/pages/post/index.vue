@@ -23,6 +23,7 @@ import './article-images.css'
 const props = defineProps<{ post: Article; translationPath?: string }>()
 const { t, formatDate } = useBlogI18n(() => props.post.locale)
 const headerScene = computed(() => articleScene(props.post.slug))
+const yard = ref<InstanceType<typeof FactoryYard>>()
 const contents = ref<InstanceType<typeof ArticleContents>>()
 
 // 本地开发时由客户端插入正文，浏览器首次解析 URL 时还找不到标题。
@@ -43,7 +44,7 @@ if (import.meta.env.DEV) {
   })
 }
 
-function followHeading(event: MouseEvent) {
+function followArticleLink(event: MouseEvent) {
   if (
     event.defaultPrevented ||
     event.button !== 0 ||
@@ -54,6 +55,15 @@ function followHeading(event: MouseEvent) {
     !(event.target instanceof Element)
   )
     return
+
+  const campus = event.target.closest('.post-body p a[href^="/cqupt-campus/"]')
+
+  if (campus && yard.value) {
+    event.preventDefault()
+    yard.value.showCampus(true)
+
+    return
+  }
 
   const link = event.target.closest<HTMLAnchorElement>(
     '.article-contents a, .header-anchor',
@@ -80,7 +90,7 @@ function followHeading(event: MouseEvent) {
   <article
     class="reading-column blog-post"
     :lang="post.locale === 'en' ? 'en' : 'zh-CN'"
-    @click="followHeading">
+    @click="followArticleLink">
     <header class="post-header">
       <TerrainLandscape v-if="headerScene" :scene="headerScene" />
       <h1>{{ post.title }}</h1>
@@ -111,6 +121,7 @@ function followHeading(event: MouseEvent) {
       <MarkdownBody :content="post">
         <template #figure="{ figure }">
           <FactoryYard
+            ref="yard"
             v-if="figure === 'factory-yard'"
             :locale="post.locale ?? 'zh'" />
           <StaggeredRecord

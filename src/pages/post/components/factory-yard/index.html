@@ -124,5 +124,17 @@
         </div>
       </figure>
     </main>
+    <script>
+      {
+        const source = document.getElementById('yard-source')
+        const chinese = document.getElementById('yard-zh')
+        const zh = new URLSearchParams(location.search).get('lang') === 'zh'
+
+        document.documentElement.lang = zh ? 'zh-CN' : 'en'
+        chinese.replaceWith(
+          zh ? chinese.content : source.content.cloneNode(true),
+        )
+      }
+    </script>
   </body>
 </html>

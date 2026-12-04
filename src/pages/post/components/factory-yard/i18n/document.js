@@ -23,16 +23,24 @@ export function setYardText(node, source, property = 'textContent') {
 }
 
 export function bindYardLanguage(doc) {
-  for (const node of doc.querySelectorAll(
+  // 首帧可能已经是中文，后续切换仍从同一份英文消息翻译。
+  const source = doc.getElementById('yard-source')?.content ?? doc.body
+
+  function bind(selector, property, read) {
+    const originals = source.querySelectorAll(selector)
+
+    doc.body.querySelectorAll(selector).forEach((node, i) => {
+      remember(node, property, read(originals[i]))
+    })
+  }
+
+  bind(
     '#figure-number, .sites button, .cap .fine, .cap .coarse, #readout, #noteText, #cardFollow',
-  ))
-    remember(node, 'textContent', node.textContent.trim())
-
-  for (const node of doc.querySelectorAll('[title]'))
-    remember(node, 'title', node.title)
-
-  for (const node of doc.querySelectorAll('[aria-label]'))
-    remember(node, 'ariaLabel', node.getAttribute('aria-label'))
+    'textContent',
+    (node) => node.textContent.trim(),
+  )
+  bind('[title]', 'title', (node) => node.title)
+  bind('[aria-label]', 'ariaLabel', (node) => node.getAttribute('aria-label'))
 
   return (locale) => {
     doc.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en'

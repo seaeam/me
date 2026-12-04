@@ -1,0 +1,200 @@
+// One clock per court keeps the ball and its players on the same play when
+// weather suspends a game. Everyone returns to the point where play stopped.
+export function showerWindow(time) {
+  const cycle = Math.floor(time / 360)
+  const start = cycle * 360 + 98 + ((cycle * 67) % 87)
+
+  return { start, end: start + 62 }
+}
+
+export function sportSessions(actors) {
+  const groups = new Map()
+
+  for (const [i, actor] of actors.entries()) {
+    if (!actor.sport) continue
+    if (!groups.has(actor.sport))
+      groups.set(actor.sport, {
+        people: [],
+        playTime: 0,
+        away: false,
+        ball: null,
+      })
+
+    const group = groups.get(actor.sport)
+
+    if (actor.kind === 'ball') group.ball = { actor, i }
+    else group.people.push({ actor, i, path: null, along: 0 })
+  }
+
+  const positions = new Map()
+
+  function step(time, dt, hour, space) {
+    const { start, end } = showerWindow(time)
+    const play = hour >= 7 && hour < 21 && !(time >= start - 22 && time < end)
+
+    for (const group of groups.values()) {
+      if (!group.away) group.playTime += dt
+
+      const ball = group.ball?.actor.pose(group.playTime)
+
+      if (!group.away && !play && (!ball || ball.carrier)) {
+        group.away = true
+        group.returning = false
+        group.departure = time
+        for (const [index, person] of group.people.entries()) {
+          const p = person.actor.pose(group.playTime)
+
+          person.path = person.actor.sport.walk([p.x, p.y], index + 1)
+          person.along = 0
+          person.wait = index * 0.85
+          person.side = 0
+        }
+      }
+      if (!group.away) {
+        for (const person of group.people) {
+          const p = person.actor.pose(group.playTime)
+
+          positions.set(person.i, p)
+          space.place(person.i, p)
+        }
+
+        if (group.ball) positions.set(group.ball.i, ball)
+
+        continue
+      }
+
+      const arrived = group.people.every(
+        (p) => !p.path || p.along >= p.path.length,
+      )
+
+      if (play && arrived) group.returning = true
+      if (!play) group.returning = false
+
+      let carrier
+
+      for (const person of group.people) {
+        const { path, actor } = person
+        const original = actor.pose(group.playTime)
+
+        if (!path) {
+          positions.set(person.i, {
+            ...original,
+            activity: 'resting',
+            speed: 0,
+          })
+          continue
+        }
+
+        const speed = 1.6
+        const wait = time < group.departure + person.wait
+        const previous = person.along
+
+        const along = wait
+          ? previous
+          : Math.max(
+              0,
+              Math.min(
+                path.length,
+                previous + (group.returning ? -1 : 1) * dt * speed,
+              ),
+            )
+
+        const next = path.at(along)
+        const last = positions.get(person.i) ?? original
+        const nudge = dt * 0.85
+
+        const sides = [
+          Math.sign(person.side) * Math.max(0, Math.abs(person.side) - nudge),
+          person.side,
+          person.side + nudge,
+          person.side - nudge,
+        ]
+
+        let p = last
+
+        // Take a half-step to pass a walker. On the return trip move back
+        // onto the court at the same point where this player stopped.
+        for (const distance of [along, previous]) {
+          const at = distance === along ? next : path.at(previous)
+          let accepted = false
+
+          for (const side of sides) {
+            if (
+              distance === previous &&
+              !wait &&
+              along !== previous &&
+              Math.abs(side) <= Math.abs(person.side)
+            )
+              continue
+            if (Math.abs(side) > 4) continue
+
+            const lateral =
+              side * Math.min(1, distance / 2, (path.length - distance) / 2)
+
+            const candidate = {
+              ...at,
+              x: at.x - Math.sin(at.h) * lateral,
+              y: at.y + Math.cos(at.h) * lateral,
+            }
+
+            if (!space.canWalk(person.i, candidate)) continue
+
+            person.side = side
+            person.along = distance
+            p = candidate
+            accepted = true
+            break
+          }
+
+          if (accepted) break
+        }
+
+        const home = person.along >= path.length
+
+        const pose = {
+          ...p,
+          h: p === last ? last.h : p.h + (group.returning ? Math.PI : 0),
+          speed: person.along === previous ? 0 : speed,
+          route: home ? null : path,
+          distance: person.along,
+          returning: group.returning,
+          activity: home
+            ? 'sheltering'
+            : group.returning
+              ? 'backToCourt'
+              : wait
+                ? 'packing'
+                : 'homebound',
+          venue: home ? '宿舍' : wait ? original.venue : null,
+          hidden: home,
+          walkingHome: true,
+        }
+
+        if (actor.id === ball?.carrier) {
+          pose.carryBall = true
+          carrier = pose
+        }
+
+        positions.set(person.i, pose)
+        space.place(person.i, pose)
+      }
+
+      if (group.ball && carrier)
+        positions.set(group.ball.i, {
+          ...carrier,
+          x:
+            carrier.x + 0.25 * Math.cos(carrier.h) - 0.22 * Math.sin(carrier.h),
+          y:
+            carrier.y + 0.25 * Math.sin(carrier.h) + 0.22 * Math.cos(carrier.h),
+          altitude: 0.95,
+          activity: 'carryingBall',
+          carrier: ball.carrier,
+          route: null,
+        })
+      if (group.returning && group.people.every((p) => p.along === 0))
+        group.away = false
+    }
+  }
+
+  return { step, positions }
+}

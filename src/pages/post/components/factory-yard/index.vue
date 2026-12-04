@@ -2,18 +2,38 @@
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
-const mapUrl = computed(() => '/factory-yard/?lang=' + props.locale)
-const initialUrl = mapUrl.value
+const campus = ref(false)
+
+const mapUrl = computed(
+  () =>
+    (campus.value ? '/cqupt-campus/' : '/factory-yard/') +
+    '?lang=' +
+    props.locale,
+)
+
+const frameUrl = ref(mapUrl.value)
+
+function showCampus(show: boolean) {
+  campus.value = show
+  frameUrl.value = mapUrl.value
+  frame.value?.scrollIntoView?.({ block: 'center' })
+}
+
 const frame = ref<HTMLIFrameElement>()
 
 function syncLocale() {
   frame.value?.contentWindow?.postMessage(
-    { type: 'yard-locale', locale: props.locale },
+    {
+      type: campus.value ? 'campus-locale' : 'yard-locale',
+      locale: props.locale,
+    },
     window.location.origin,
   )
 }
 
 watch(() => props.locale, syncLocale)
+
+defineExpose({ showCampus })
 </script>
 
 <template>
@@ -21,15 +41,28 @@ watch(() => props.locale, syncLocale)
     <iframe
       ref="frame"
       loading="lazy"
-      :src="initialUrl"
+      :src="frameUrl"
       @load="syncLocale"
       :title="
-        locale === 'zh'
-          ? 'Factory Yard 互动地图'
-          : 'Factory Yard interactive map'
+        campus
+          ? locale === 'zh'
+            ? '重庆邮电大学校园地图'
+            : 'CQUPT campus map'
+          : locale === 'zh'
+            ? 'Factory Yard 互动地图'
+            : 'Factory Yard interactive map'
       " />
     <figcaption>
-      <span
+      <span v-if="campus"
+        >{{
+          locale === 'zh' ? '重庆邮电大学 · 南山校园' : 'CQUPT · Nanshan campus'
+        }}
+        ·
+        <button type="button" @click="showCampus(false)">
+          {{ locale === 'zh' ? '切回 Factory Yard' : 'Back to Factory Yard' }}
+        </button></span
+      >
+      <span v-else
         >Factory Yard ·
         <a href="https://github.com/Khalidabdi1/factory">Khalid Abdi</a></span
       >
@@ -42,6 +75,14 @@ watch(() => props.locale, syncLocale)
 </template>
 
 <style scoped>
+figcaption button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .yard-figure {
   width: min(96rem, calc(100vw - 2rem));
   margin: 1.25rem 0 1.5rem 50%;
