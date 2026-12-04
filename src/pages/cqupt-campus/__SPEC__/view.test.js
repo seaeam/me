@@ -460,3 +460,67 @@ it('从整栋剖面选看智慧教室会切到底层，并将视图对准这间�
   expect(centre.y).toBeCloseTo(0)
   view.dispose()
 })
+
+it.each([
+  [12, 300, 776, 188],
+  [515, 10, 275, 300],
+])(
+  '查看内部时完整房间落在详情卡外可见的舞台上 (%i, %i)',
+  async (x, y, w, h) => {
+    const { Vector3 } = await import('three')
+
+    const room = [
+      [-25, -20],
+      [25, -20],
+      [25, 20],
+      [-25, 20],
+    ]
+
+    const guest = {
+      place: { name: '老图书馆', kind: 'building', rings: [room] },
+      pose: {},
+      anchor: [0, 0],
+      base: 0,
+      section: {
+        shown: 0,
+        storey: 4,
+        floors: [{ position: { y: 0 } }],
+        teachingRoom: room,
+      },
+    }
+
+    const { view, frame, pointer } = await setupScene(guest, undefined, [
+      [-200, -140],
+      [200, 140],
+    ])
+
+    const [canvas, , , , { camera }] = createWorld.mock.lastCall
+
+    const stage = document.createElement('div'),
+      card = document.createElement('aside')
+
+    card.id = 'card'
+    card.getBoundingClientRect = () => new DOMRect(x, y, w, h)
+    stage.append(canvas, card)
+    try {
+      pointer('pointerdown')
+      pointer('pointerup')
+      view.inspect('classroom')
+      frame(performance.now() + 250)
+      for (const [px, pz] of room)
+        for (const z of [0, 4]) {
+          const p = new Vector3(px, z, pz).project(camera)
+
+          const sx = (1 + p.x) * 400,
+            sy = (1 - p.y) * 250
+
+          expect(sx).toBeGreaterThanOrEqual(0)
+          expect(sy).toBeGreaterThanOrEqual(0)
+          expect(sx).toBeLessThanOrEqual(w > 400 ? 800 : x)
+          expect(sy).toBeLessThanOrEqual(w > 400 ? y : 500)
+        }
+    } finally {
+      view.dispose()
+    }
+  },
+)

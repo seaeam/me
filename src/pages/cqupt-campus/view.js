@@ -636,11 +636,38 @@ export function mountCampus(
       ]),
     )
 
+    let roomWidth = width,
+      roomHeight = height
+
+    const card = canvas.parentElement
+      ?.querySelector('#card:not([hidden])')
+      ?.getBoundingClientRect()
+
+    if (card?.width && card.height) {
+      const stage = canvas.getBoundingClientRect()
+
+      // The card docks below a narrow map and on the right of a wide one.
+      if (card.width > width / 2)
+        roomHeight = Math.max(1, card.top - stage.top - 8)
+      else roomWidth = Math.max(1, card.left - stage.left - 8)
+    }
+
+    const zoom = Math.max(
+      controls.minZoom,
+      Math.min(
+        controls.maxZoom,
+        0.94 *
+          Math.min(
+            roomWidth / (b.maxX - b.minX + 8),
+            roomHeight / (b.maxY - b.minY + 8),
+          ),
+      ),
+    )
+
     aim(
-      (b.minX + b.maxX) / 2,
-      (b.minY + b.maxY) / 2,
-      Math.min(width / (b.maxX - b.minX + 8), height / (b.maxY - b.minY + 8)) *
-        0.94,
+      (b.minX + b.maxX) / 2 + (width - roomWidth) / (2 * zoom),
+      (b.minY + b.maxY) / 2 + (height - roomHeight) / (2 * zoom),
+      zoom,
     )
     invalidate()
   }
