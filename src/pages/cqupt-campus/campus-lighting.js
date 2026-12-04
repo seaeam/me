@@ -9,27 +9,20 @@ import {
 import { FILL } from '../post/components/factory-yard/vendor/yard/theme'
 import { lastBell, lastLesson } from './teaching-day'
 import { closingHour, residentialKind, venueKind } from './venues'
-
-function seed(id, day) {
-  let h = (day + 1) * 2654435761
-
-  for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
-
-  return (h ^ (h >>> 16)) >>> 0
-}
+import { roomHours, roomLit, windowSeed } from './residence-hours'
 
 export function litWindows(place, hour, day, count, floor = 1) {
   const kind = venueKind(place),
     home = residentialKind(kind)
 
-  const n = seed(place.id, day)
-
   if (home) {
-    if (hour < 5.75 || hour >= 23.5) return Math.min(count, n % 4)
-    if (hour >= 21.5)
-      return Math.ceil(count * (0.12 + 0.3 * ((23.5 - hour) / 2)))
+    const night = windowSeed(place.id, day)
+    let lit = 0
 
-    return Math.ceil(count * 0.68)
+    for (let i = 0; i < count; i++)
+      if (roomLit(roomHours(place.id, i), hour, i, count, night)) lit++
+
+    return lit
   }
 
   const close = closingHour(place, floor)
@@ -46,10 +39,49 @@ export function litWindows(place, hour, day, count, floor = 1) {
   return Math.ceil(count * Math.min(0.8, (close - hour) * 0.8))
 }
 
+function residenceLights({ mesh, panes }) {
+  const g = mesh.geometry
+  const count = panes.length
+  const states = new Int8Array(count).fill(-1)
+
+  g.setIndex(Array.from({ length: count * 6 }, (_, i) => i))
+  g.addGroup(0, 0, 0)
+  g.addGroup(0, count * 6, 1)
+  mesh.material = [FILL.window, FILL.glass]
+
+  return (hour, night) => {
+    let changed = false
+
+    for (const [i, pane] of panes.entries()) {
+      const on = Number(roomLit(pane, hour, i, count, night))
+
+      if (on !== states[i]) changed = true
+
+      states[i] = on
+    }
+
+    if (!changed) return
+
+    let lit = 0,
+      dark = count
+
+    for (const [i, on] of states.entries()) {
+      const start = (on ? lit++ : --dark) * 6
+
+      for (let k = 0; k < 6; k++) g.index.setX(start + k, i * 6 + k)
+    }
+
+    g.index.needsUpdate = true
+    g.groups[0].count = g.groups[1].start = lit * 6
+    g.groups[1].count = (count - lit) * 6
+  }
+}
+
 // A lit window is two triangles. Shuffle complete panes, then change the two
 // material ranges at nightfall. No new geometry is allocated while the clock runs.
 export function facadeLights(building) {
   const batches = []
+  const residence = building.residence && residenceLights(building.residence)
 
   const splitByFloor =
     venueKind(building.place) === 'class' && lastLesson(building.place) > 8
@@ -57,7 +89,8 @@ export function facadeLights(building) {
   const storey = (building.roof - building.base) / building.levels
 
   building.shell.traverse((mesh) => {
-    if (mesh.userData.fill !== 'window') return
+    if (mesh.userData.fill !== 'window' || mesh === building.residence?.mesh)
+      return
 
     const g = mesh.geometry,
       pos = g.getAttribute('position'),
@@ -66,7 +99,8 @@ export function facadeLights(building) {
     if (count === 0 || pos.count !== count * 6) return
 
     const order = Array.from({ length: count }, (_, i) => i).sort(
-      (a, b) => seed(building.place.id, a) - seed(building.place.id, b),
+      (a, b) =>
+        windowSeed(building.place.id, a) - windowSeed(building.place.id, b),
     )
 
     // Panes on floors with the same final bell share one draw batch.
@@ -105,9 +139,12 @@ export function facadeLights(building) {
   })
 
   return (hour, day) => {
+    const night = windowSeed(building.place.id, day)
+
+    residence?.(hour, night)
     for (const { g, count, floor, first, group } of batches) {
       const n = litWindows(building.place, hour, day, count, floor)
-      const start = seed(building.place.id, day) % count
+      const start = night % count
 
       const end = Math.min(count, start + n),
         wrap = Math.max(0, start + n - count)

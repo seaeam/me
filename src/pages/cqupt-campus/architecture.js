@@ -12,7 +12,8 @@ import { exteriorDoor, visitRamp, visitTable, wallSpans } from './visit-room'
 import { stairBay, stairFlight, stairWalk } from './stairs'
 import { flatFace, makeFoundation } from './foundation'
 import { libraryEdge, libraryFront } from './library-front'
-import { venueKind } from './venues'
+import { residentialKind, venueKind } from './venues'
+import { residenceWindows, roomHours } from './residence-hours'
 import { buildCampusActor, limbPose } from './actor-model'
 
 function roofOfHall(p, ring, eave) {
@@ -299,6 +300,9 @@ export function makeBuilding(place, elevation, visit) {
     top,
     levels,
     visit,
+    residence: residentialKind(venueKind(place))
+      ? residenceWindows(shell, place, base, wallHeight / levels)
+      : null,
     walkHeight: ramp?.height ?? elevation,
     section: null,
   }
@@ -497,7 +501,15 @@ function furnish(b, entranceLevel = true) {
       layer.add(guest)
 
       const bed = beds.get(seat)
-      const routine = bed && bedsideRoute(seat, bed, floor * people + i)
+
+      const routine =
+        bed &&
+        bedsideRoute(
+          seat,
+          bed,
+          b.residence?.atDesk(seat, floor + 1) ??
+            roomHours(place.id, floor * people + i),
+        )
 
       visitors.push({
         group: guest,

@@ -1583,6 +1583,119 @@ it('夜里同一扇宿舍窗保持稳定，隔天可能换成另一扇', async (
   expect(seen.size).toBeGreaterThan(1)
 })
 
+it('宿舍的亮窗随同层书桌作息逐间变化，清晨五点四十五仍是夜间状态', async () => {
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { facadeLights } = await import('../campus-lighting')
+  const { positionOccupant } = await import('../indoor-occupants')
+  const { place } = visitFixture({ name: '宁静苑4舍', use: 'dormitory' })
+  const b = makeBuilding(place, () => 0)
+  const lights = facadeLights(b)
+  const mesh = b.shell.children.find((m) => m.userData.fill === 'window')
+  const { groups, index, attributes } = mesh.geometry
+  const pos = attributes.position
+
+  const desks = Array.from({ length: pos.count / 6 }, (_, i) => {
+    const a = i * 6,
+      c = a + 2
+
+    return {
+      x: (pos.getX(a) + pos.getX(c)) / 2,
+      y: (pos.getZ(a) + pos.getZ(c)) / 2,
+      floor: 1 + Math.floor((pos.getY(a) - b.base) / 4),
+      pane: i,
+    }
+  })
+
+  function lit(hour) {
+    lights(hour, 0)
+
+    const panes = new Set()
+
+    for (const { start, count, materialIndex } of groups)
+      if (!materialIndex)
+        for (let i = start; i < start + count; i += 6)
+          panes.add(index.getX(i) / 6)
+
+    return panes
+  }
+
+  const night = lit(2)
+
+  expect(lit(5.75)).toEqual(night)
+
+  const evening = lit(21)
+
+  expect(lit(21.5)).toEqual(evening)
+  expect(lit(6.75).size).toBeGreaterThan(night.size)
+  expect(lit(6.75).size).toBeLessThan(evening.size)
+  openSection(b, true)
+
+  let compared = 0
+
+  for (const guest of b.section.visitors.filter((g) => g.bed)) {
+    const [x, y] = guest.seat
+
+    const pane = desks
+      .filter((p) => p.floor === guest.floor)
+      .sort(
+        (a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
+      )[0]
+
+    if (!pane || night.has(pane.pane)) continue
+
+    compared++
+    for (const hour of [5.75, 6.5, 6.75, 7.25, 22.5, 22.75, 23, 23.5]) {
+      const visible = lit(hour).has(pane.pane)
+      const atDesk = positionOccupant(guest, b, 0, hour).activity === 'dorm'
+
+      expect(visible).toBe(atDesk)
+      expect(
+        positionOccupant(guest, b, 0, hour + 4.99 / 60).activity === 'dorm',
+      ).toBe(visible)
+    }
+  }
+
+  expect(compared).toBeGreaterThan(0)
+})
+
+it('从广场看数字图书馆幕墙，晚间阅览时有透光窗格，闭馆后同一块玻璃熄灯', async () => {
+  const { makeBuilding } = await import('../architecture')
+  const { facadeLights } = await import('../campus-lighting')
+
+  const { FILL } =
+    await import('../../post/components/factory-yard/vendor/yard/theme')
+
+  const { Raycaster, Vector3 } = await import('three')
+  const { place } = visitFixture({ name: '数字图书馆' })
+  const b = makeBuilding(place, () => 0)
+  const lights = facadeLights(b)
+  const front = b.shell.getObjectByName('library-front')
+
+  front.updateWorldMatrix(true, true)
+
+  const glass = front.children.filter((o) => o.isMesh && o.userData.fill)
+
+  function bright(hour) {
+    lights(hour, 0)
+
+    let count = 0
+
+    for (let x = 45; x < 68; x += 1)
+      for (let y = b.base + 0.8; y < b.roof; y += 0.75) {
+        const ray = new Raycaster(new Vector3(x, y, 25), new Vector3(0, 0, -1))
+        const hit = ray.intersectObjects(glass)[0]
+
+        if (hit && hit.object.material[hit.face.materialIndex] === FILL.window)
+          count++
+      }
+
+    return count
+  }
+
+  expect(bright(20)).toBeGreaterThan(0)
+  expect(bright(22)).toBe(0)
+})
+
 it.each(['shuttle', 'van'])(
   '%s 在中途停靠时保留剩余车道，把圆环移到下一站',
   async (kind) => {

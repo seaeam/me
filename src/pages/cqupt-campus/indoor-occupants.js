@@ -9,7 +9,7 @@ function turn(from, to, progress) {
 
 // Keep each resident on the same chair-to-bed route overnight. Reading the
 // clock in reverse at dawn also works when the reader skips ahead or pauses.
-export function bedsideRoute(seat, bed, index) {
+export function bedsideRoute(seat, bed, { bedtime, rise }) {
   const path = new Path([seat, ...bed.approach], 0.14)
   const [fx, fy, mattress] = bed.foot
   const [bx, by] = bed.approach.at(-1)
@@ -23,14 +23,11 @@ export function bedsideRoute(seat, bed, index) {
   const climb = mattress / 0.7,
     settle = 1.4
 
-  const bedtime = 22.4 + (index % 11) / 13
-  const rise = 6.45 + (index % 8) / 12
-
   return (hour) => {
     const morning = hour < 12
     const t = 15 * (morning ? rise - hour : hour - bedtime)
 
-    if (t <= 0) return null
+    if (t < 0 || (morning && t === 0)) return null
 
     const activity = morning ? 'waking' : 'bedtime'
     const reverse = morning ? Math.PI : 0

@@ -108,6 +108,19 @@ export function libraryFront(a, b, base, roof, top, ground) {
 
   for (let row = 0; row < 3; row++) {
     const v = (row * height) / 3
+    const bay = width / cols
+
+    // A reading room shows through adjacent bays, behind the mullions.
+    for (let col = (row * 2) % cols; col < cols; col += 7)
+      p.fill2(
+        front,
+        col * bay,
+        v + 0.28,
+        Math.min(2, cols - col) * bay,
+        height / 3 - 0.28,
+        'window',
+        0.045,
+      )
 
     p.fill2(front, 0, v, width, 0.28, 'body', 0.07)
     p.draw(
