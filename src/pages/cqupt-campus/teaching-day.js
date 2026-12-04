@@ -1,0 +1,80 @@
+// Bell times in Redrock's public CyxbsMobile timetable. Which rooms have
+// lessons, and how many people change buildings on each bell, are simulated.
+const starts = [
+  [8, 0],
+  [8, 55],
+  [10, 15],
+  [11, 10],
+  [14, 0],
+  [14, 55],
+  [16, 15],
+  [17, 10],
+  [19, 0],
+  [19, 55],
+  [20, 50],
+  [21, 45],
+]
+
+const periods = starts.map(([hour, minute], i) => {
+  const start = hour * 60 + minute
+
+  return { number: i + 1, start, end: start + 45 }
+})
+
+const eveningClasses = new Map([
+  ['第四教学楼', 10],
+  ['第五教学楼', 10],
+  ['第九教学楼', 12],
+])
+
+export function lastLesson(place, floor = 1) {
+  const last = eveningClasses.get(place.name) ?? 8
+
+  if (floor > 2) return 8
+
+  return floor === 2 ? Math.min(last, 10) : last
+}
+
+export function lastBell(place, floor) {
+  return periods[lastLesson(place, floor) - 1].end / 60
+}
+
+// The traffic solver can ask about hundreds of travellers on one tick.
+const minutes = Array.from({ length: 1440 }, (_, m) => {
+  const next = periods.find((p) => m < p.end)
+  const previous = periods[(next?.number ?? 13) - 2]
+
+  if (next && m >= next.start)
+    return { action: 'class', period: next, demand: 0.38 }
+
+  const since = previous ? m - previous.end : Infinity
+  const until = next ? next.start - m : Infinity
+  const short = previous && next && next.start - previous.end === 10
+
+  const action =
+    !previous || !next
+      ? 'selfStudy'
+      : next.number === 5
+        ? 'midday'
+        : next.number === 9
+          ? 'supper'
+          : short
+            ? 'shortBreak'
+            : 'break'
+
+  const demand = short ? 0.54 : since < 12 || until <= 12 ? 0.98 : 0.64
+
+  return { action, period: next, demand }
+})
+
+export function bellAt(hour) {
+  return minutes[Math.max(0, Math.min(1439, Math.floor(hour * 60 + 1e-8)))]
+}
+
+export function teachingActivity(bell, place, floor) {
+  if (bell.action === 'supper' || bell.action === 'midday') return bell.action
+
+  return bell.period && bell.period.number <= lastLesson(place, floor)
+    ? bell.action
+    : 'selfStudy'
+}

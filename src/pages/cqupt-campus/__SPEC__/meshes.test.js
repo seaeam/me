@@ -1567,3 +1567,43 @@ it.each(['shuttle', 'van', 'car', 'cycle', 'student', 'ball'])(
     )
   },
 )
+
+it('末节晚课只点亮仍在使用楼层的实际窗格，清场后整栋熄灯', async () => {
+  const { facadeLights } = await import('../campus-lighting')
+  const { makeBuilding } = await import('../architecture')
+  const { place } = visitFixture({ name: '第九教学楼', levels: 6, height: 24 })
+  const b = makeBuilding(place, () => 0)
+  const night = facadeLights(b)
+
+  const litFloors = (hour) => {
+    night(hour, 0)
+
+    const floors = new Set()
+
+    b.shell.traverse((mesh) => {
+      if (mesh.userData.fill !== 'window') return
+
+      const { groups, attributes, index } = mesh.geometry
+
+      for (const { materialIndex, start, count } of groups) {
+        if (materialIndex !== 0) continue
+
+        for (let i = start; i < start + count; i += 6) {
+          const y = attributes.position.getY(index.getX(i))
+
+          floors.add(
+            1 + Math.floor(((y - b.base) * b.levels) / (b.roof - b.base)),
+          )
+        }
+      }
+    })
+
+    return [...floors].sort()
+  }
+
+  expect(litFloors(22)).toEqual([1])
+  expect(litFloors(22.6)).toEqual([1])
+  expect(litFloors(22.75)).toEqual([])
+  expect(litFloors(20)).toEqual(expect.arrayContaining([1, 2]))
+  expect(litFloors(20).some((floor) => floor > 2)).toBe(true)
+})

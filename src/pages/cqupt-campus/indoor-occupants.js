@@ -110,7 +110,7 @@ function atSeat(seat, state) {
 }
 
 export function positionOccupant(person, b, time, hour) {
-  const state = venueActivity(b.place, time, hour)
+  const state = venueActivity(b.place, time, hour, person.floor)
 
   const p =
     person.play?.(time) ??

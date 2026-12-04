@@ -490,13 +490,13 @@ it('抵达停靠点的一帧也要让行，不能借由速度变零挤进车身'
   expect(walker.y).toBe(2)
 })
 
-it('同一教学楼的课堂按校园钟上下课，午间和夜间没有课', async () => {
+it('同一教学楼的课堂按校园钟上下课并在中午休息', async () => {
   const { venueActivity } = await import('../venues')
   const hall = { name: '第二教学楼', kind: 'building' }
 
   expect(venueActivity(hall, 1, 9.25).action).toBe('class')
   expect(venueActivity(hall, 1, 9.85).action).toBe('break')
-  expect(venueActivity(hall, 1, 12.5).action).toBe('break')
+  expect(venueActivity(hall, 1, 12.5).action).toBe('midday')
   expect(venueActivity(hall, 1, 14.2).action).toBe('class')
   expect(venueActivity(hall, 1, 23).open).toBe(false)
 })

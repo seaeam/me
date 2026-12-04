@@ -8,6 +8,7 @@ import {
   watch,
 } from 'vue'
 import { makeTraffic, selectionStatus } from './simulation'
+import { venueKind } from './venues'
 import { makeCampus } from './model'
 import { hallRoomSizes } from './residence-room'
 import { yardText } from '../post/components/factory-yard/i18n'
@@ -127,6 +128,12 @@ function floorLabel(n) {
   return words('第 ' + n + ' 层', n + 'F')
 }
 
+function bellTime(minutes) {
+  return [Math.floor(minutes / 60), minutes % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+}
+
 const actions = computed(() => {
   const p = active.value,
     v = state.value
@@ -201,6 +208,24 @@ const card = computed(() => {
         ' · ' +
         floorLabel(v.levels),
     ])
+
+  if (v.period) {
+    const { number, start, end } = v.period
+
+    const label =
+      v.venueAction === 'class'
+        ? words('本节课', 'Current period')
+        : words('下一节', 'Next period')
+
+    rows.push([
+      label,
+      words('第 ' + number + ' 节', 'Period ' + number) +
+        ' · ' +
+        bellTime(start) +
+        '–' +
+        bellTime(end),
+    ])
+  }
 
   if (p.sportsFloors)
     rows.push(
@@ -606,6 +631,26 @@ onBeforeUnmount(() => {
                   "
                   >{{ words('这栋楼的历史地图', 'Building map history') }}</a
                 >
+              </p>
+              <p v-if="active && venueKind(active) === 'class'">
+                {{
+                  words(
+                    '节次时间取自掌上重邮课表。各楼层的晚课、自习安排和换课人流为模拟。',
+                    'Bell times follow the CyxbsMobile timetable. Evening room assignments, independent study and foot traffic are simulated.',
+                  )
+                }}
+                <a
+                  href="https://github.com/RedrockMobile/CyxbsMobile/blob/a811a37fc633383318faab6710f7284597886a68/cyxbs-pages/course/api/src/commonMain/kotlin/com/cyxbs/pages/course/api/CourseUtils.kt#L25-L57"
+                  >{{ words('查看节次时间', 'Timetable source') }}</a
+                >
+              </p>
+              <p v-if="active && venueKind(active) === 'reading'">
+                {{
+                  words(
+                    '模型将图书馆开放时段设为 07:00–22:00，实际开放时间待核实。',
+                    'The simulation opens the library from 07:00 to 22:00. Actual opening hours await verification.',
+                  )
+                }}
               </p>
               <p v-if="active?.sportsFloors">
                 {{

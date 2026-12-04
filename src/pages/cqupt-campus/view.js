@@ -126,7 +126,19 @@ export function mountCampus(
 
   let previousReadout = ''
 
+  function selectedVenue() {
+    return selected?.section
+      ? venueActivity(
+          selected.place,
+          day.elapsed,
+          day.hour(),
+          selected.section.shown,
+        )
+      : null
+  }
+
   function publish() {
+    const venue = selectedVenue()
     const p = selected?.pose
 
     const riders =
@@ -141,9 +153,8 @@ export function mountCampus(
       levels: selected?.levels,
       floorMode: selected?.section?.shown,
       visitorFloor: selected?.floor,
-      venueAction: selected?.section
-        ? venueActivity(selected.place, day.elapsed, day.hour()).action
-        : null,
+      venueAction: venue?.action,
+      period: venue?.period,
       night,
       weather: day.weather().word,
       paused: day.paused,
@@ -389,9 +400,7 @@ export function mountCampus(
 
     const selectedStatus = selectionStatus(
       selected?.place,
-      selected?.pose?.activity ??
-        (selected?.section &&
-          venueActivity(selected.place, day.elapsed, day.hour()).action),
+      selected?.pose?.activity ?? selectedVenue()?.action,
       lang,
     )
 

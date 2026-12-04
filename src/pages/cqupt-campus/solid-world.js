@@ -581,10 +581,11 @@ export function createWorld(canvas, model, cover, actors, projection) {
       const { section, base } = openBuilding
       const { group } = stairGuest
       const p = section.climber.pose(day.elapsed)
-      const open = venueOpen(hour, openBuilding.place)
+      const open = venueOpen(hour, openBuilding.place, Math.max(2, p.floor))
       const movingFloor = section.floors[p.floor - 1]
 
       if (
+        open &&
         selected === stairGuest &&
         section.shown > 0 &&
         section.shown !== p.floor

@@ -1,3 +1,5 @@
+import { bellAt, lastBell, lastLesson, teachingActivity } from './teaching-day'
+
 export function venueKind(place) {
   if (/图书馆/.test(place.name) || place.use === 'library') return 'reading'
   if (place.use === 'canteen' || /餐厅|食堂|美食城/.test(place.name))
@@ -35,38 +37,30 @@ const closing = {
 export const residentialKind = (kind) =>
   ['dorm', 'home', 'hotel'].includes(kind)
 
-export function closingHour(place) {
-  return closing[venueKind(place)] ?? 22
+export function closingHour(place, floor) {
+  const kind = venueKind(place)
+
+  if (kind === 'class')
+    return Math.max(closing.class, lastBell(place, floor) + 0.25)
+
+  return closing[kind] ?? 22
 }
 
-export function venueOpen(hour, place) {
-  return hour >= 7 && hour < closingHour(place)
+export function venueOpen(hour, place, floor) {
+  return hour >= 7 && hour < closingHour(place, floor)
 }
 
-// The last quarter-hour of the fictional day is for finishing up and leaving.
-export function acceptsVisits(hour, place) {
-  return hour >= 7 && hour < closingHour(place) - 0.25
-}
-
-// A fictional teaching day follows the same clock as the map and its time control.
-export function classInSession(hour) {
-  return (
-    ((hour >= 8 && hour < 12) || (hour >= 14 && hour < 18)) && hour % 1 < 0.75
-  )
-}
-
-export function teachingActivity(hour) {
-  if (hour < 8 || hour >= 18) return 'selfStudy'
-
-  return classInSession(hour) ? 'class' : 'break'
+// Allow a quarter-hour for the last occupants to leave after admission ends.
+export function acceptsVisits(hour, place, floor) {
+  return hour >= 7 && hour < closingHour(place, floor) - 0.25
 }
 
 // Each public venue runs a fictional programme shared by its visitors.
-export function venueActivity(place, seconds, hour) {
+export function venueActivity(place, seconds, hour, floor) {
   const kind = venueKind(place)
   const period = kind === 'lunch' ? 24 : 32
   const phase = (seconds % period) / period
-  const open = venueOpen(hour, place)
+  const open = venueOpen(hour, place, floor)
   const completed = Math.floor(seconds / period)
 
   if (residentialKind(kind))
@@ -76,25 +70,40 @@ export function venueActivity(place, seconds, hour) {
       phase,
       completed,
     }
-  if (open && !acceptsVisits(hour, place))
+  if (open && !acceptsVisits(hour, place, floor))
     return {
       open,
       action: 'closing',
-      phase: 1 - (closingHour(place) - hour) / 0.25,
+      phase: 1 - (closingHour(place, floor) - hour) / 0.25,
       completed,
     }
+
+  if (open && kind === 'class') {
+    const bell = bellAt(hour)
+
+    const period =
+      bell.period && bell.period.number <= lastLesson(place, floor)
+        ? bell.period
+        : null
+
+    return {
+      open,
+      action: teachingActivity(bell, place, floor),
+      period,
+      phase,
+      completed,
+    }
+  }
 
   const action = !open
     ? 'closed'
     : place.sportsFloors
       ? 'training'
-      : kind === 'class'
-        ? teachingActivity(hour)
-        : phase < 0.18
-          ? 'enter'
-          : phase > 0.8
-            ? 'leave'
-            : kind
+      : phase < 0.18
+        ? 'enter'
+        : phase > 0.8
+          ? 'leave'
+          : kind
 
   return { open, action, phase, completed }
 }

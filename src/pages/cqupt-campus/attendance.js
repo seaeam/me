@@ -1,4 +1,5 @@
 import { acceptsVisits } from './venues'
+import { bellAt } from './teaching-day'
 
 // These cohorts belong to the fictional six-minute teaching day. A clock
 // change can seek the timetable; ordinary motion finishes at a trip endpoint.
@@ -20,22 +21,12 @@ export function admits(actor, hour) {
         ? (hour - 5.75) / 1.25
         : 1
 
-  const student = actor.kind === 'student'
-
-  const classHour =
-    (hour >= 7.75 && hour < 12.2) || (hour >= 13.75 && hour < 18.2)
-
-  const bell = hour % 1 >= 0.73 || hour % 1 < 0.12
-
-  const demand = student
-    ? classHour
-      ? bell
-        ? 0.98
-        : 0.38
-      : 0.64
-    : actor.kind === 'car'
-      ? 0.25
-      : 1
+  const demand =
+    actor.kind === 'student'
+      ? bellAt(hour).demand
+      : actor.kind === 'car'
+        ? 0.25
+        : 1
 
   return rank < evening * demand
 }

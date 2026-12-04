@@ -2,7 +2,8 @@ import { admits, canDepart } from './attendance'
 import { walkingSpace } from './walking-space'
 import { sportSessions } from './sport-session'
 import { approachDistance, sweptLane } from './junction-clearance'
-import { acceptsVisits, teachingActivity, venueKind } from './venues'
+import { acceptsVisits, venueKind } from './venues'
+import { bellAt, teachingActivity } from './teaching-day'
 
 // Reserve the actual oriented body at each step, including the tail of a bus.
 // Waiting changes that traveller's journey clock. Passengers use their bus's
@@ -534,6 +535,14 @@ export function trafficController(actors) {
               ))
           )
             standDown(t, true)
+          else if (t.classVisit && t.pose.seated) {
+            const activity = teachingActivity(
+              bellAt(startHour),
+              t.actor.visit.place,
+            )
+
+            t.pose = { ...t.pose, activity }
+          }
         }
 
         if (startHour < 5.75 || startHour >= 23)
@@ -547,7 +556,7 @@ export function trafficController(actors) {
         const dt = Math.min(0.15, time - elapsed)
 
         const clock = (((hour - (time - elapsed - dt) / 15) % 24) + 24) % 24
-        const lesson = teachingActivity(clock)
+        const bell = bellAt(clock)
 
         sports.step(elapsed + dt, dt, clock, space)
 
@@ -591,6 +600,10 @@ export function trafficController(actors) {
             }
           }
           if (backUp(t, dt)) continue
+
+          const lesson =
+            t.classVisit && teachingActivity(bell, t.actor.visit.place)
+
           if (t.actor.visit && !acceptsVisits(clock, t.actor.visit.place)) {
             // The displayed "yielding" pose can hide the journey's actual
             // direction. Read its clock to reverse once, even at a blocked door.
@@ -600,13 +613,18 @@ export function trafficController(actors) {
             else if (!p.returning && !p.waiting)
               t.clock += 13 + (2 * (t.actor.path.length - p.distance)) / 1.52
           } else if (t.classVisit && t.pose.seated) {
-            if (lesson === 'class') {
+            if (lesson === 'class' || lesson === 'shortBreak') {
               if (t.pose.activity !== lesson)
                 t.pose = { ...t.pose, activity: lesson }
 
               continue
             }
-            if (lesson === 'break') t.clock += Math.max(0, 13 - t.pose.atStop)
+            if (
+              lesson === 'break' ||
+              lesson === 'midday' ||
+              lesson === 'supper'
+            )
+              t.clock += Math.max(0, 13 - t.pose.atStop)
           }
 
           const nominal = t.actor.pose(t.clock + dt)

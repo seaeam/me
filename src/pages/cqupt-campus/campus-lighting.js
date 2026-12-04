@@ -7,6 +7,7 @@ import {
   MeshBasicMaterial,
 } from 'three'
 import { FILL } from '../post/components/factory-yard/vendor/yard/theme'
+import { lastBell, lastLesson } from './teaching-day'
 import { closingHour, residentialKind, venueKind } from './venues'
 
 function seed(id, day) {
@@ -17,7 +18,7 @@ function seed(id, day) {
   return (h ^ (h >>> 16)) >>> 0
 }
 
-export function litWindows(place, hour, day, count) {
+export function litWindows(place, hour, day, count, floor = 1) {
   const kind = venueKind(place),
     home = residentialKind(kind)
 
@@ -31,9 +32,16 @@ export function litWindows(place, hour, day, count) {
     return Math.ceil(count * 0.68)
   }
 
-  const close = closingHour(place)
+  const close = closingHour(place, floor)
 
   if (hour < 6.5 || hour >= close) return 0
+
+  if (kind === 'class' && hour >= 19) {
+    const end = lastBell(place, floor)
+    const occupied = hour < end || end >= close - 0.25 ? 0.68 : 0.32
+
+    return Math.ceil(count * occupied * Math.min(1, (close - hour) * 4))
+  }
 
   return Math.ceil(count * Math.min(0.8, (close - hour) * 0.8))
 }
@@ -42,6 +50,11 @@ export function litWindows(place, hour, day, count) {
 // material ranges at nightfall. No new geometry is allocated while the clock runs.
 export function facadeLights(building) {
   const batches = []
+
+  const splitByFloor =
+    venueKind(building.place) === 'class' && lastLesson(building.place) > 8
+
+  const storey = (building.roof - building.base) / building.levels
 
   building.shell.traverse((mesh) => {
     if (mesh.userData.fill !== 'window') return
@@ -56,22 +69,44 @@ export function facadeLights(building) {
       (a, b) => seed(building.place.id, a) - seed(building.place.id, b),
     )
 
-    const indices = order.flatMap((i) =>
-      [0, 1, 2, 3, 4, 5].map((k) => i * 6 + k),
-    )
+    // Panes on floors with the same final bell share one draw batch.
+    const schedules = new Map()
+
+    for (const pane of order) {
+      const floor = splitByFloor
+        ? 1 + Math.floor((pos.getY(pane * 6) - building.base) / storey)
+        : 1
+
+      const key = splitByFloor ? lastLesson(building.place, floor) : 0
+
+      if (!schedules.has(key)) schedules.set(key, { floor, panes: [] })
+
+      schedules.get(key).panes.push(pane)
+    }
+
+    const indices = []
+
+    for (const { floor, panes } of schedules.values()) {
+      const first = indices.length
+      const group = g.groups.length
+
+      for (const pane of panes)
+        for (let k = 0; k < 6; k++) indices.push(pane * 6 + k)
+
+      g.addGroup(first, panes.length * 6, 0)
+      g.addGroup(first, 0, 0)
+      g.addGroup(first, 0, 1)
+      g.addGroup(first, 0, 1)
+      batches.push({ g, count: panes.length, floor, first, group })
+    }
 
     g.setIndex(indices)
-    g.addGroup(0, indices.length, 0)
-    g.addGroup(0, 0, 0)
-    g.addGroup(0, 0, 1)
-    g.addGroup(0, 0, 1)
     mesh.material = [FILL.window, FILL.glass]
-    batches.push({ g, count })
   })
 
   return (hour, day) => {
-    for (const { g, count } of batches) {
-      const n = litWindows(building.place, hour, day, count)
+    for (const { g, count, floor, first, group } of batches) {
+      const n = litWindows(building.place, hour, day, count, floor)
       const start = seed(building.place.id, day) % count
 
       const end = Math.min(count, start + n),
@@ -87,8 +122,8 @@ export function facadeLights(building) {
       ]
 
       for (const [i, [a, b]] of ranges.entries()) {
-        g.groups[i].start = a * 6
-        g.groups[i].count = (b - a) * 6
+        g.groups[group + i].start = first + a * 6
+        g.groups[group + i].count = (b - a) * 6
       }
     }
   }
