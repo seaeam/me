@@ -1,0 +1,323 @@
+import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+import { roadSide } from './road-side'
+import { doorAlong, doorTravel, shuttleDwell, stepHeight } from './shuttle-stop'
+
+const pace = 1.3
+const xy = ({ x, y }) => [x, y]
+
+function section(path, from, to) {
+  const direction = Math.sign(to - from)
+
+  return {
+    length: Math.abs(to - from),
+    at(d) {
+      const p = path.at(from + direction * d)
+
+      return { ...p, h: direction > 0 ? p.h : p.h + Math.PI }
+    },
+  }
+}
+
+function platform(run, pavement, stop, front, gate) {
+  const p = run.road.at(stop.along)
+  const ahead = front ? doorAlong.front : doorAlong.rear
+
+  const c = Math.cos(p.h),
+    s = Math.sin(p.h)
+
+  const door = [p.x + ahead * c - 1.2 * s, p.y + ahead * s + 1.2 * c]
+  const along = pavement.distanceAt(stop.along + ahead)
+  const kerb = xy(pavement.at(along))
+  const route = new Path(front ? [kerb, door] : [door, kerb])
+
+  const footway = front
+    ? section(pavement, gate, along)
+    : section(pavement, along, gate)
+
+  return { footway, route, arrival: stop.arrival, number: stop.number }
+}
+
+function stride(route, distance, activity) {
+  return {
+    ...route.at(distance),
+    distance,
+    route,
+    speed: pace,
+    activity,
+    altitude: stepHeight(activity, distance, route.length),
+  }
+}
+
+function walkStep(p, dt, clear) {
+  const { route, activity } = p
+  const along = Math.min(route.length, p.distance + dt * pace)
+
+  const side = p.lateral ?? 0,
+    sideways = dt * 0.85
+
+  const passing = activity === 'fromShuttle' || activity === 'toShuttle'
+
+  const offsets = passing
+    ? [
+        Math.sign(side) * Math.max(0, Math.abs(side) - sideways),
+        side,
+        side + (Math.sign(side) || 1) * sideways,
+        side - (Math.sign(side) || 1) * sideways,
+      ]
+    : [0]
+
+  for (const d of [along, p.distance]) {
+    const step = stride(route, d, activity)
+
+    for (const lateral of offsets) {
+      if (d === p.distance && Math.abs(lateral) <= Math.abs(side)) continue
+      if (Math.abs(lateral) > Math.min(1.4, d, route.length - d)) continue
+
+      const x = step.x - lateral * Math.sin(step.h)
+      const y = step.y + lateral * Math.cos(step.h)
+      const candidate = { ...step, x, y, lateral }
+
+      if (clear(candidate))
+        return {
+          ...candidate,
+          speed: dt ? Math.hypot(x - p.x, y - p.y) / dt : 0,
+        }
+    }
+  }
+
+  return { ...p, speed: 0 }
+}
+
+function passenger(run, origin, destination, period, bus, shift) {
+  const legs = []
+
+  const off = {
+    ...run.road.at(0),
+    hidden: true,
+    speed: 0,
+    route: null,
+    activity: 'offDuty',
+  }
+
+  const approach = origin?.footway
+  const exitWalk = destination?.footway
+
+  function walk(start, route, activity) {
+    const end = start + route.length / pace
+
+    legs.push({
+      start,
+      end,
+      at(t) {
+        const distance = Math.min(route.length, Math.max(0, t - start) * pace)
+
+        return stride(route, distance, activity)
+      },
+    })
+
+    return end
+  }
+
+  let aboard = run.start
+
+  if (origin) {
+    const board = origin.arrival + 3
+    const queue = origin.arrival - 3
+
+    const waiting = {
+      ...origin.route.at(0),
+      speed: 0,
+      route: null,
+      activity: 'waiting',
+    }
+
+    walk(queue - approach.length / pace, approach, 'toShuttle')
+    legs.push({ start: queue, end: board, at: () => waiting })
+    aboard = walk(board, origin.route, 'boardingShuttle')
+  }
+
+  const leave = destination ? destination.arrival + doorTravel : run.end
+
+  legs.push({
+    start: aboard,
+    end: leave,
+    at(t) {
+      return {
+        ...bus.pose(t - shift),
+        hidden: true,
+        carrier: bus.id,
+        route: null,
+        activity: 'riding',
+      }
+    },
+  })
+  if (destination) {
+    const exit = walk(leave, destination.route, 'alighting')
+
+    walk(exit, exitWalk, 'fromShuttle')
+  }
+
+  const start = legs[0].start
+  const duration = legs.at(-1).end - start
+  const repeat = Math.ceil((duration + 1) / period) * period
+
+  function pose(time) {
+    const cycle = Math.floor((time + shift - start) / repeat)
+    const t = time + shift - cycle * repeat
+    const leg = legs.find((leg) => t < leg.end)
+
+    return { ...(leg ? leg.at(t) : off), cycle }
+  }
+
+  return { pose, road: run.road, origin, destination, approach, exitWalk }
+}
+
+// Each traveller walks in or out through a real end of the mapped road.
+// Longer walks can span several departures before the next journey starts.
+export function shuttlePassengers(service, bus, shift) {
+  const people = []
+
+  for (const run of service.runs) {
+    if (!run.stops.length) continue
+
+    const pavement = roadSide(run.road, 3.1)
+
+    const first = run.stops[0],
+      last = run.stops.at(-1)
+
+    const walk = (on, off, fromGate, toGate) =>
+      people.push(
+        passenger(
+          run,
+          on && platform(run, pavement, on, true, fromGate),
+          off && platform(run, pavement, off, false, toGate),
+          service.period,
+          bus,
+          shift,
+        ),
+      )
+
+    // A passenger arriving from outside alights first. Someone from the
+    // campus boards the same service, and another rides out at the last stop.
+    walk(null, first, 0, 0)
+    if (first !== last) walk(first, last, 0, pavement.length)
+
+    walk(last, null, pavement.length, pavement.length)
+  }
+
+  return people
+}
+
+// The timetable supplies the initial scene and arrivals from outside the
+// plate. Once on foot, a passenger has their own clock and can miss a bus.
+export function movePassenger(t, bus, dt, clear, canBoard) {
+  const trip = t.actor.shuttleTrip
+
+  const parked =
+    bus.pose.waiting &&
+    bus.pose.road === trip.road &&
+    !bus.pose.hidden &&
+    bus.pose.atStop <= shuttleDwell - doorTravel
+
+  const riding = () => ({
+    ...bus.pose,
+    activity: 'riding',
+    route: null,
+    hidden: true,
+    carrier: bus.actor.id,
+  })
+
+  const gone = () => ({
+    ...t.pose,
+    activity: 'offDuty',
+    route: null,
+    speed: 0,
+    hidden: true,
+    carrier: null,
+  })
+
+  if (!t.passengerReady) {
+    const scheduled = t.actor.pose(bus.clock)
+
+    t.passengerReady = true
+    t.tripCycle = scheduled.cycle
+
+    return bus.offDuty ? gone() : scheduled
+  }
+
+  const p = t.pose
+
+  if (p.activity === 'offDuty') {
+    const scheduled = t.actor.pose(bus.clock)
+
+    if (bus.offDuty || scheduled.cycle === t.tripCycle) return p
+    if (scheduled.activity === 'offDuty') return p
+
+    t.tripCycle = scheduled.cycle
+    if (trip.approach) return stride(trip.approach, 0, 'toShuttle')
+
+    return scheduled.carrier && bus.pose.road === trip.road ? riding() : p
+  }
+  if (p.carrier) {
+    if (bus.pose.hidden || bus.pose.road !== trip.road) return gone()
+    if (
+      parked &&
+      trip.destination &&
+      bus.pose.atStopNumber === trip.destination.number &&
+      bus.pose.atStop >= doorTravel
+    ) {
+      const door = stride(trip.destination.route, 0, 'alighting')
+
+      if (clear(door)) return door
+    }
+
+    return riding()
+  }
+  if (bus.offDuty && (p.activity === 'waiting' || p.activity === 'toShuttle')) {
+    const length = trip.approach.length
+    const route = section(trip.approach, length, 0)
+    const distance = p.activity === 'waiting' ? 0 : length - p.distance
+
+    return {
+      ...stride(route, distance, 'fromShuttle'),
+      x: p.x,
+      y: p.y,
+      lateral: -(p.lateral ?? 0),
+      speed: 0,
+    }
+  }
+  if (p.activity === 'waiting') {
+    if (
+      parked &&
+      bus.pose.atStopNumber === trip.origin.number &&
+      bus.pose.atStop >= 3 &&
+      canBoard()
+    ) {
+      const entry = trip.origin.route
+
+      if (
+        [0.5, 1].every((f) =>
+          clear(stride(entry, entry.length * f, 'boardingShuttle')),
+        )
+      )
+        return stride(entry, 0, 'boardingShuttle')
+    }
+
+    return p
+  }
+
+  const next = walkStep(p, dt, clear)
+
+  if (next.distance < p.route.length) return next
+  if (p.activity === 'toShuttle')
+    return {
+      ...trip.origin.route.at(0),
+      activity: 'waiting',
+      speed: 0,
+      route: null,
+    }
+  if (p.activity === 'boardingShuttle') return riding()
+  if (p.activity === 'alighting') return stride(trip.exitWalk, 0, 'fromShuttle')
+
+  return gone()
+}

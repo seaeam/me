@@ -40,6 +40,8 @@ import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
 import { selectedRoute } from './selected-route'
+import { setShuttleDoors } from './shuttle-body'
+import { doorOpening } from './shuttle-stop'
 import { topCenter } from '../post/components/factory-yard/vendor/yard/kernel/selection'
 import { plateBoundary } from './plate-boundary'
 import { visibleHit } from './picking'
@@ -495,6 +497,12 @@ export function createWorld(canvas, model, cover, actors, projection) {
       }
 
       o.pose = pose
+      if (o.place.kind === 'shuttle')
+        setShuttleDoors(
+          o.full,
+          doorOpening(pose.activity === 'boarding' ? pose.atStop : null),
+        )
+
       o.offPlate =
         !pose.hidden && !boundary.touches(pose, o.halfLength, o.halfWidth)
       if (selected === o && o.destination) openFor(o)

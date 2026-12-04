@@ -7,6 +7,8 @@ import { planVisit, studentWalk, visitPose } from './visits'
 import { clearRuns, occupies } from './clearance'
 import { campusDrives } from './road-network'
 import { roadCars, roadCircuit, throughService } from './motor-traffic'
+import { shuttlePassengers } from './shuttle-passengers'
+import { shuttleDwell } from './shuttle-stop'
 import { shelterWalk } from './shelter-walk'
 import { showerWindow } from './sport-session'
 import { halfCourtGame } from './court'
@@ -195,6 +197,9 @@ const activityNames = {
   offCampus: ['已驶离校园', 'Off campus'],
   driving: ['行驶中', 'On the road'],
   waiting: ['候车', 'Waiting for the shuttle'],
+  toShuttle: ['步行去校车站', 'Walking to the shuttle stop'],
+  fromShuttle: ['离站步行', 'Walking from the shuttle stop'],
+  boardingShuttle: ['步行上车', 'Boarding the shuttle'],
   riding: ['乘车中', 'On board'],
   alighting: ['下车步行', 'Leaving the shuttle'],
   delivering: ['卸货交接', 'Unloading'],
@@ -293,7 +298,7 @@ export function makeTraffic({
   drives.slice(0, 5).forEach(({ path }, i) => {
     const shuttle = i % 2 === 0
     const speed = shuttle ? 5.5 : 4
-    const dwell = shuttle ? 7 : 12
+    const dwell = shuttle ? shuttleDwell : 12
     const time = (t) => t + i * 11
 
     const pair = boundary && pairs.length ? pairs[(i * 2) % pairs.length] : null
@@ -323,6 +328,18 @@ export function makeTraffic({
       bus.entryClock = -i * 11
     }
     if (!shuttle) return
+
+    if (service) {
+      for (const trip of shuttlePassengers(service, bus, time(0))) {
+        const rider = add('rider', null, trip.pose)
+
+        rider.vehicleId = bus.id
+        rider.shuttleTrip = trip
+        rider.clearSidewalk = clearSidewalk
+      }
+
+      return
+    }
 
     for (let n = 0; n < 3; n++) {
       const rider = add('rider', path, (t) => {

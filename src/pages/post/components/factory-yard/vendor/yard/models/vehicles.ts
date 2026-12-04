@@ -74,25 +74,31 @@ export function buildVan() {
 }
 // The town bus: a long box with a band of windows, doors on the kerb side, the line number up front.
 export const BUS_LEN = 11.4;
-export function buildBus() {
+export function buildBus(passengerBody?, sign = 'LINE 1') {
   const p = new Part(), L = BUS_LEN, H = 2.9, Z = 0.45, Y = 1.25;
-  p.box(-L, -Y, Z, L, 2 * Y, H);
+  const doors = passengerBody?.(p, L, Y, Z, H);
+  if (!doors) p.box(-L, -Y, Z, L, 2 * Y, H);
   p.box(-L + 0.3, -Y + 0.15, Z + H, L - 0.6, 2 * Y - 0.3, 0.16);
   p.box(-L + 2, -0.7, Z + H + 0.16, 2.6, 1.4, 0.35);
   const R = FRONT(-L, Y, Z + H), Lf = FRONT(-L, -Y, Z + H);
   for (let u = 0.5; u + 1.4 < L - 0.6; u += 1.75) {
     const door = u > L - 2.4 || (u > 4.6 && u < 6.4);
-    if (!door) p.fill2(R, u, 0.35, 1.4, 1.05, 'window').rect2(R, u, 0.35, 1.4, 1.05, 'line');
+    if (!doors && !door) p.fill2(R, u, 0.35, 1.4, 1.05, 'window').rect2(R, u, 0.35, 1.4, 1.05, 'line');
     p.fill2(Lf, u, 0.35, 1.4, 1.05, 'window', -0.03).rect2(Lf, u, 0.35, 1.4, 1.05, 'line', -0.04);
   }
-  for (const u of [L - 1.75, 5.25]) p.rect2(R, u - 0.55, 0.3, 1.3, H - 0.4, 'line').draw(R, [u + 0.1, 0.3, u + 0.1, H - 0.1]);
-  p.draw(R, [0, 1.75, L, 1.75]).draw(Lf, [0, 1.75, L, 1.75], 'detail', -0.04);
+  if (!doors) {
+    for (const u of [L - 1.75, 5.25]) p.rect2(R, u - 0.55, 0.3, 1.3, H - 0.4, 'line').draw(R, [u + 0.1, 0.3, u + 0.1, H - 0.1]);
+    p.draw(R, [0, 1.75, L, 1.75]);
+  }
+  p.draw(Lf, [0, 1.75, L, 1.75], 'detail', -0.04);
   const F = SIDE(0, Y, Z + H);
   p.fill2(F, 0.2, 0.55, 2.1, 1.25, 'window').rect2(F, 0.2, 0.55, 2.1, 1.25, 'line');
-  p.fill2(F, 0.5, 0.08, 1.5, 0.38, 'kob').text(F, 'LINE 1', 1.25, 0.39, 0.3, 'ink', 'middle', 0.05);
+  p.fill2(F, 0.5, 0.08, 1.5, 0.38, 'kob').text(F, sign, 1.25, 0.39, 0.3, 'ink', 'middle', 0.05);
   for (const x of [-2.0, -8.8]) { p.cylY(x, 1.0, 0.5, 0.5, 0.36, 12); p.cylY(x, -1.36, 0.5, 0.5, 0.36, 12); }
   lights(p, 0, [0.85, -0.85], 0.6);
-  return p.build('bus');
+  const g = p.build('bus');
+  if (doors) g.add(...doors);
+  return g;
 }
 export function buildPoliceCar() {
   const p = new Part();

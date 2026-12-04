@@ -4,6 +4,7 @@ import { sportSessions } from './sport-session'
 import { approachDistance, sweptLane } from './junction-clearance'
 import { acceptsVisits, venueKind } from './venues'
 import { bellAt, teachingActivity } from './teaching-day'
+import { doorTravel, shuttleDwell } from './shuttle-stop'
 
 // Reserve the actual oriented body at each step, including the tail of a bus.
 // Waiting changes that traveller's journey clock. Passengers use their bus's
@@ -627,7 +628,7 @@ export function trafficController(actors) {
         if (startHour < 5.75 || startHour >= 23)
           sports.step(elapsed, 0, startHour, space, true)
 
-        space.board()
+        space.board(0, true)
       }
 
       lastHour = hour
@@ -707,6 +708,15 @@ export function trafficController(actors) {
           }
 
           const nominal = t.actor.pose(t.clock + dt)
+
+          if (
+            t.pose.atStopNumber &&
+            (!nominal.atStopNumber ||
+              nominal.atStop > shuttleDwell - doorTravel) &&
+            space.holds(t)
+          )
+            continue
+
           const next = resumeLane(t, nominal, dt)
 
           const moved =
@@ -795,7 +805,7 @@ export function trafficController(actors) {
             t.classVisit && next.seated ? { ...next, activity: lesson } : next
         }
 
-        space.board()
+        space.board(dt)
         elapsed = Math.min(time, elapsed + dt)
       }
 

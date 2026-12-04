@@ -67,6 +67,8 @@ export function motionFrames(sample) {
         }
         if (a.altitude != null && b.altitude != null)
           p.altitude = a.altitude + (b.altitude - a.altitude) * k
+        if (b.atStopNumber && b.atStopNumber === a.atStopNumber)
+          p.atStop = a.atStop + (b.atStop - a.atStop) * k
 
         return p
       })

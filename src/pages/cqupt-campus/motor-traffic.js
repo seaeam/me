@@ -177,7 +177,12 @@ export function throughService(outbound, inbound, speed, dwell) {
       ? serviceStops(road)
       : [{ along: 0 }, { along: road.length }]
 
-    const run = { start: period, dwell: (stops.length - 2) * dwell }
+    const run = {
+      road,
+      start: period,
+      dwell: (stops.length - 2) * dwell,
+      stops: stops.filter((stop) => stop.number),
+    }
 
     runs.push(run)
     for (let i = 1; i < stops.length; i++) {
@@ -226,8 +231,10 @@ export function throughService(outbound, inbound, speed, dwell) {
 
         return at(distance, speed, t)
       })
-      if (stops[i].number)
+      if (stops[i].number) {
+        stops[i].arrival = period
         append(dwell, (t) => ({ ...at(route.length, 0, t, true), atStop: t }))
+      }
     }
 
     run.end = period
@@ -247,10 +254,12 @@ export function throughService(outbound, inbound, speed, dwell) {
     })
   }
 
-  return (t) => {
+  function trip(t) {
     const local = t % period,
       leg = legs.find((s) => local < s.end) ?? legs[0]
 
     return leg.pose(local - leg.start)
   }
+
+  return Object.assign(trip, { runs, period })
 }

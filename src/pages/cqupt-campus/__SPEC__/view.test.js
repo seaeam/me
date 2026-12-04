@@ -308,3 +308,32 @@ it('车辆尚在校外延长线上时清除选中和跟随，轮选跳过已出�
     view.dispose()
   }
 })
+
+it('乘客步行离场且未登车时关闭详情和跟随', async () => {
+  const rider = {
+    place: { id: 'rider-1', kind: 'rider', mobile: true, name: '乘客 1' },
+    pose: { activity: 'fromShuttle', speed: 1.3 },
+    anchor: [10, 10],
+  }
+
+  const { view, frame, pointer, onSelect, onState } = await setupScene(rider)
+
+  try {
+    view.togglePause()
+    pointer('pointerdown')
+    pointer('pointerup')
+    view.toggleFollow()
+
+    let t = performance.now()
+
+    for (let i = 0; i < 2; i++) {
+      view.skip()
+      frame((t += 101))
+    }
+
+    expect(onSelect).toHaveBeenLastCalledWith(null)
+    expect(onState.mock.lastCall[0].following).toBe(false)
+  } finally {
+    view.dispose()
+  }
+})

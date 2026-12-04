@@ -22,6 +22,64 @@ function configureModels(labels = []) {
 
 configureModels()
 
+it('校车车头随语言显示校车标识，小城公交仍显示自己的线路号', async () => {
+  const labels = []
+
+  configureModels(labels)
+
+  const { buildCampusActor } = await import('../actor-model')
+
+  const { buildBus } =
+    await import('../../post/components/factory-yard/vendor/yard/models/vehicles')
+
+  const { setSignLocale } =
+    await import('../../post/components/factory-yard/vendor/yard/kernel/part')
+
+  try {
+    buildCampusActor('shuttle')
+    expect(labels).toEqual(['校车'])
+    setSignLocale('en')
+    expect(labels.at(-1)).toBe('SHUTTLE')
+    buildBus()
+    expect(labels.at(-1)).toBe('LINE 1')
+  } finally {
+    configureModels()
+  }
+})
+
+it('校车前后门打开时有真实门洞，离站关门后门扇封住入口', async () => {
+  const { buildCampusActor } = await import('../actor-model')
+  const { setShuttleDoors } = await import('../shuttle-body')
+  const { Raycaster, Vector3 } = await import('three')
+  const bus = buildCampusActor('shuttle')
+
+  const blocked = (x) => {
+    bus.updateMatrixWorld(true)
+
+    const ray = new Raycaster(
+      new Vector3(x, 1.65, 2),
+      new Vector3(0, 0, -1),
+      0,
+      1.25,
+    )
+
+    return ray
+      .intersectObject(bus, true)
+      .some((hit) => hit.object.userData.fill)
+  }
+
+  for (const x of [4.05, -0.35]) expect(blocked(x)).toBe(true)
+
+  setShuttleDoors(bus, 1)
+  for (const x of [4.05, -0.35]) {
+    expect(blocked(x)).toBe(false)
+    expect(blocked(x - 1)).toBe(true)
+  }
+
+  setShuttleDoors(bus, 0)
+  for (const x of [4.05, -0.35]) expect(blocked(x)).toBe(true)
+})
+
 it('校园学生使用小城人物的四肢、坐姿和雨伞模型', async () => {
   const { buildCampusActor } = await import('../actor-model')
   const student = buildCampusActor('student', 3)

@@ -1,3 +1,6 @@
+import { movePassenger } from './shuttle-passengers'
+import { atOpenDoor } from './shuttle-stop'
+
 const shoulder = [0.31, 0.31]
 
 // People leaving the courts and passengers at the kerb use the same occupied
@@ -61,17 +64,43 @@ export function walkingSpace(travellers, road, byId, meet) {
       !blocks(t, p, shoulder) &&
       !road.some(
         (other) =>
-          !other.pose.hidden && meet(p, shoulder, other.pose, other.size),
+          !other.pose.hidden &&
+          meet(p, shoulder, other.pose, other.size) &&
+          !(other.actor.id === t.actor.vehicleId && atOpenDoor(other.pose, p)),
       )
     )
   }
 
-  function board() {
+  function unloading(bus) {
+    return passengers.some(
+      ({ actor, pose }) =>
+        actor.vehicleId === bus.actor.id &&
+        actor.shuttleTrip?.road === bus.pose.road &&
+        actor.shuttleTrip.destination?.number === bus.pose.atStopNumber &&
+        (pose.carrier === bus.actor.id || pose.activity === 'alighting'),
+    )
+  }
+
+  function board(dt = 0, seek = false) {
     for (const t of passengers) {
       const bus = byId.get(t.actor.vehicleId)
 
-      const p = bus?.pose.hidden
-        ? { ...bus.pose, carrier: bus.actor.id }
+      if (t.actor.shuttleTrip) {
+        if (seek) t.passengerReady = false
+
+        t.pose = movePassenger(
+          t,
+          bus,
+          dt,
+          (p) => free(t, p),
+          () => !unloading(bus),
+        )
+        put(t, t.pose)
+        continue
+      }
+
+      const p = bus?.offDuty
+        ? { ...bus.pose, carrier: null, route: null }
         : t.actor.pose(bus?.clock ?? 0)
 
       if (p.hidden) {
@@ -111,6 +140,15 @@ export function walkingSpace(travellers, road, byId, meet) {
 
   return {
     board,
+    holds(bus) {
+      return passengers.some(
+        (t) =>
+          t.actor.vehicleId === bus.actor.id &&
+          t.actor.shuttleTrip &&
+          (t.pose.activity === 'boardingShuttle' ||
+            t.pose.activity === 'alighting'),
+      )
+    },
     blocks,
     crossing,
     canWalk(i, p) {

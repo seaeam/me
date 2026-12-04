@@ -285,9 +285,7 @@ export function mountCampus(
 
     if (
       selected?.offPlate ||
-      (selected?.pose?.hidden &&
-        selected.place.kind !== 'rider' &&
-        !selected.pose.walkingHome)
+      (selected?.pose?.hidden && !selected.pose.walkingHome)
     ) {
       choose(null)
       nextStop = null

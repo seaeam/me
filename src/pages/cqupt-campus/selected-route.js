@@ -1,6 +1,7 @@
 import { clipRouteSegments } from './route-boundary'
 import { contains } from './model'
 import { frontOffset, parkedFront } from './actor-model'
+import { stepHeight } from './shuttle-stop'
 import {
   selectionLine,
   drawSegments,
@@ -57,7 +58,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
   // actual destination, just as a Yard walk has only its pending walk steps.
   const waypoints = []
 
-  if (!path.closed && ['student', 'runner', 'player'].includes(kind)) {
+  if (!path.closed && ['student', 'runner', 'player', 'rider'].includes(kind)) {
     for (let d = 0; d < path.length + 2; d += 2) {
       const distance = Math.min(d, path.length),
         p = path.at(distance)
@@ -106,7 +107,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
         !pose ||
         pose.hidden ||
         pose.seated ||
-        kind === 'rider' ||
+        (kind === 'rider' && !pose.route) ||
         (idle.has(pose.activity) &&
           !(
             station &&
@@ -155,7 +156,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
       const first = path.at(start)
 
       const terminus = path.at(end),
-        person = kind === 'student' || pose.walkingHome
+        person = kind === 'student' || kind === 'rider' || pose.walkingHome
 
       const next =
         (station && !pose.terminal) || person ? [terminus.x, terminus.y] : null
@@ -199,9 +200,12 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
         }
       }
 
-      const data = routeGeometry(intent, person, (x, y, d) =>
-        ground(x, y, returning ? start - d : person ? start + d : d),
-      )
+      const data = routeGeometry(intent, person, (x, y, d) => {
+        const at = returning ? start - d : person ? start + d : d
+        const step = kind === 'rider' ? stepHeight(pose.activity, at, end) : 0
+
+        return ground(x, y, at) + step
+      })
 
       const points =
         data && boundary

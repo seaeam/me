@@ -1,6 +1,7 @@
 import { Group, Matrix4, Vector3, SphereGeometry, TorusGeometry } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { beam } from '../post/components/factory-yard/vendor/yard/models/works'
+import { shuttleBody } from './shuttle-body'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import {
   buildPerson,
@@ -96,7 +97,7 @@ export function buildCampusActor(kind, variant = 0, lite = false) {
 
     const vehicle =
       kind === 'shuttle'
-        ? buildBus()
+        ? buildBus(shuttleBody, 'SHUTTLE')
         : lite
           ? buildCarLite(van, tone)
           : buildCar(van, tone)

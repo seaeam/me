@@ -75,3 +75,28 @@ it('小汽车倒车让行时，剩余行程仍从当前车头指向原出口', (
 
   route.dispose()
 })
+
+it('乘客走向车门时只画剩余步行虚线和小圆环，上车即收起', () => {
+  const route = selectedRoute(road, slope, 'rider')
+
+  const pose = {
+    x: 32,
+    y: 0,
+    distance: 32,
+    route: road,
+    activity: 'boardingShuttle',
+  }
+
+  route.update(pose, 0)
+  expect(route.line.visible).toBe(true)
+
+  const points = route.line.geometry.getAttribute('instanceStart')
+
+  expect(points.getX(0)).toBeCloseTo(32)
+  expect(points.getX(points.count - 32)).toBeCloseTo(41.1)
+  expect(points.getY(0)).toBeCloseTo(slope(32) + 0.24)
+  expect(points.getY(points.count - 32)).toBeCloseTo(slope(41.1) + 0.55 + 0.24)
+  route.update({ ...pose, hidden: true, carrier: 'shuttle-1' }, 0.02)
+  expect(route.line.visible).toBe(false)
+  route.dispose()
+})
