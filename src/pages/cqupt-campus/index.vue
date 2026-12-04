@@ -38,6 +38,7 @@ const status = ref('loading')
 const active = shallowRef(null)
 const landmarks = shallowRef([])
 const shuttleLines = shallowRef([])
+const shuttleSections = shallowRef(new Map())
 const routeNumber = ref(0)
 const routeInbound = ref(false)
 const stationId = ref('')
@@ -74,6 +75,15 @@ const routeStations = computed(() => {
   const stops = shuttleLines.value[routeNumber.value - 1] ?? []
 
   return routeInbound.value ? [...stops].reverse() : stops
+})
+
+const simulatedStops = computed(() => {
+  const ids = shuttleSections.value.get(routeNumber.value)
+
+  return routeStations.value
+    .filter((station) => ids?.has(station.id))
+    .map((station) => words(station.name, station.english))
+    .join(' → ')
 })
 
 const visibleStops = computed(() => {
@@ -613,6 +623,12 @@ async function load() {
 
     const actors = makeTraffic(model)
 
+    shuttleSections.value = new Map(
+      actors
+        .filter((a) => a.kind === 'shuttle' && a.stations)
+        .map((a) => [a.lineNumber, new Set(a.stations.map((s) => s.id))]),
+    )
+
     configure({
       stage: canvas.value.parentElement,
       canvas: canvas.value,
@@ -748,6 +764,11 @@ onBeforeUnmount(() => {
             {{ words('反向', 'Reverse') }}
           </button>
         </div>
+        <small v-if="routeNumber" class="shuttle-section" aria-live="polite">{{
+          simulatedStops
+            ? words('模拟停靠 · ', 'Simulated stops · ') + simulatedStops
+            : words('本线暂无模拟班次', 'No simulated service on this line')
+        }}</small>
       </div>
       <div id="stage" class="stage">
         <canvas ref="land" aria-hidden="true" class="land" />
@@ -1407,8 +1428,8 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
-                    '掌上重邮公布了四条双向校车线路，运营时段均为 07:30 至 22:00。图中每条线演示一段行程，站名和站序取自线路表。车辆在站点附近的直道靠边停靠，出入校路线、班次和客流为模拟。',
-                    'Handheld CQUPT lists four two-way shuttle routes operating from 07:30 to 22:00. The model runs one section of each route using the published stop names and order. Vehicles stop on a straight kerb near each mapped point. Gate approaches, departures and passenger numbers are simulated.',
+                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。全线图的虚线沿公开地图上的机动车道推算。各线车辆在标为“模拟停靠”的区段运行，靠直道一侧上下客。出入校路线、班次和客流为模拟。',
+                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. Dashed lines on the route map trace an estimated path along mapped roads. Each shuttle serves the section listed under “Simulated stops” and pulls over on straight stretches. Gate approaches, departures and passenger numbers are simulated.',
                   )
                 }}
                 <a

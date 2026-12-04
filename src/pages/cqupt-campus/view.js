@@ -10,6 +10,7 @@ import { displayFloor } from './architecture'
 import { MOUSE, TOUCH } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { serviceMarker } from './shuttle-stop'
+import { shuttleItinerary } from './shuttle-lines'
 import { weekday } from './teaching-day'
 import { venueActivity, venueKind } from './venues'
 import { campusDay, selectionStatus, shuttleSelection } from './simulation'
@@ -61,6 +62,7 @@ export function mountCampus(
   let hover = null
   let pendingHover = null
   let stationAnchors = []
+  let displayedStations, lineBounds
   let stationFocus
   let stationFrame = null
   let visible = true
@@ -581,8 +583,12 @@ export function mountCampus(
   }
 
   function closeStops() {
-    if (stationAnchors.length) goal = null
+    if (stationAnchors.length) {
+      goal = null
+      world.showShuttleRoute([])
+    }
 
+    displayedStations = null
     stationAnchors = []
     stationFrame = null
     onStopPositions([])
@@ -596,10 +602,24 @@ export function mountCampus(
     homeView = false
     following = false
     stationFrame = null
-    stationAnchors = stations.map(({ id, center }) => ({
-      id,
-      anchor: projection.project(center, model.elevation(...center)),
-    }))
+    if (displayedStations !== stations) {
+      displayedStations = stations
+
+      const paths = shuttleItinerary(stations, model.shuttleLinks ?? [])
+
+      const onMap = (point) =>
+        projection.project(point, model.elevation(...point))
+
+      stationAnchors = stations.map(({ id, center }) => ({
+        id,
+        anchor: onMap(center),
+      }))
+      lineBounds = bounds([
+        ...stationAnchors.map((s) => s.anchor),
+        ...paths.flatMap((path) => path.map(onMap)),
+      ])
+      world.showShuttleRoute(paths)
+    }
 
     stationFocus = stationAnchors.find((s) => s.id === focusId)
     frameStops()
@@ -612,11 +632,7 @@ export function mountCampus(
       return
     }
 
-    const frame = landmarkFrame(
-      bounds(stationAnchors.map((s) => s.anchor)),
-      width - 72,
-      height - 48,
-    )
+    const frame = landmarkFrame(lineBounds, width - 72, height - 48)
 
     aim(frame.x, frame.y, frame.zoom)
   }

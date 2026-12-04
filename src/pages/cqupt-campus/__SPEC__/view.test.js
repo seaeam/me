@@ -21,7 +21,13 @@ vi.mock('../../post/components/factory-yard/presentation', () => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-async function setupScene(guest, placeActor = () => {}, rim, card) {
+async function setupScene(
+  guest,
+  placeActor = () => {},
+  rim,
+  card,
+  shuttleLinks = [],
+) {
   configure({ colors: {}, locale: 'zh', present() {} })
 
   const { mountCampus } = await import('../view')
@@ -74,6 +80,7 @@ async function setupScene(guest, placeActor = () => {}, rim, card) {
     dispose() {},
     update() {},
     setSelected() {},
+    showShuttleRoute: vi.fn(),
     hit: vi.fn(() => guest),
     prepare(day) {
       guest.pose.hidden = day.hour() >= 22
@@ -90,7 +97,7 @@ async function setupScene(guest, placeActor = () => {}, rim, card) {
   const view = mountCampus(
     canvas,
     land,
-    { rim, elevation: (x) => x * 0.25 },
+    { rim, elevation: (x) => x * 0.25, shuttleLinks },
     null,
     {
       language: () => 'zh',
@@ -717,3 +724,46 @@ it.each([
     }
   },
 )
+
+it('全线图绘制选中线路的道路折线，定位站点沿用原线，关闭后清除', async () => {
+  const actor = {
+    place: { id: 'car-1', kind: 'car', mobile: true },
+    pose: {},
+    anchor: [0, 0],
+  }
+
+  const stops = [
+    { id: 10, center: [0, 0] },
+    { id: 12, center: [10, 10] },
+  ]
+
+  const points = [
+    [0, 0],
+    [0, 10],
+    [10, 10],
+  ]
+
+  const { view } = await setupScene(actor, undefined, undefined, undefined, [
+    { from: 10, to: 12, points },
+  ])
+
+  const world = createWorld.mock.results.at(-1).value
+
+  try {
+    view.showStops(stops)
+    expect(world.showShuttleRoute).toHaveBeenLastCalledWith([points])
+
+    const draws = world.showShuttleRoute.mock.calls.length
+
+    view.showStops(stops, 12)
+    expect(world.showShuttleRoute).toHaveBeenCalledTimes(draws)
+    view.showStops([...stops].reverse())
+    expect(world.showShuttleRoute).toHaveBeenLastCalledWith([
+      [...points].reverse(),
+    ])
+    view.showStops([])
+    expect(world.showShuttleRoute).toHaveBeenLastCalledWith([])
+  } finally {
+    view.dispose()
+  }
+})

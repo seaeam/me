@@ -185,32 +185,41 @@ export function shuttlePassengers(service, bus, shift, walkable) {
     const first = run.stops[0],
       last = run.stops.at(-1)
 
-    const walk = (on, off, fromGate, toGate) =>
-      people.push(
-        passenger(
+    const nearestGate = (stop) =>
+      stop.along < run.road.length / 2 ? 0 : pavement.length
+
+    // One traveller boards and one alights at each stop. On longer sections,
+    // the other passenger stays on board through the intermediate stop.
+    const span = run.stops.length > 2 ? 2 : 1
+
+    for (let i = -span; i < run.stops.length; i++) {
+      const on = run.stops[i],
+        off = run.stops[i + span]
+
+      const origin =
+        on &&
+        platform(
           run,
-          on && platform(run, pavement, on, true, fromGate),
-          off && platform(run, pavement, off, false, toGate),
-          service.period,
-          bus,
-          shift,
-        ),
+          pavement,
+          on,
+          true,
+          on === last ? pavement.length : nearestGate(on),
+        )
+
+      const destination =
+        off &&
+        platform(
+          run,
+          pavement,
+          off,
+          false,
+          off === first ? 0 : nearestGate(off),
+        )
+
+      people.push(
+        passenger(run, origin, destination, service.period, bus, shift),
       )
-
-    // A passenger arriving from outside alights first. Someone from the
-    // campus rides each local leg, and another rides out at the last stop.
-    walk(null, first, 0, 0)
-    for (let i = 1; i < run.stops.length; i++) {
-      const on = run.stops[i - 1],
-        off = run.stops[i]
-
-      const from = on.along < run.road.length / 2 ? 0 : pavement.length
-      const to = off.along < run.road.length / 2 ? 0 : pavement.length
-
-      walk(on, off, from, to)
     }
-
-    walk(last, null, pavement.length, pavement.length)
   }
 
   return people

@@ -123,6 +123,60 @@ it('二号线在三四教和逸夫楼门前也有真实的上车与下车行程'
   }
 })
 
+it('二号线双向的跨站乘客在首站上车，中间站继续乘坐，末站走下后门', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const actors = makeTraffic(model())
+  const bus = actors.find((a) => a.lineNumber === 2)
+  const riders = actors.filter((p) => p.vehicleId === bus.id)
+
+  const through = riders.filter(
+    ({ shuttleTrip: t }) =>
+      t.origin?.number === 1 && t.destination?.number === 3,
+  )
+
+  expect(new Set(through.map((r) => r.shuttleTrip.road)).size).toBe(2)
+  for (const rider of through) {
+    const trip = rider.shuttleTrip
+    const start = trip.origin.arrival + bus.entryClock - 5
+
+    const travellers = [bus, ...riders].map((a) => ({
+      ...a,
+      pose: (t) => a.pose(start + t),
+    }))
+
+    const index = travellers.findIndex((a) => a.id === rider.id)
+    const sim = trafficController(travellers)
+    const events = new Set()
+
+    for (
+      let t = 0;
+      t < trip.destination.arrival - trip.origin.arrival + 30;
+      t += 0.2
+    ) {
+      const poses = sim.at(t, 10)
+
+      const vehicle = poses[0],
+        p = poses[index]
+
+      if (vehicle.atStopNumber === 1 && p.activity === 'boardingShuttle')
+        events.add('board')
+      if (vehicle.atStopNumber === 2) {
+        expect(p.carrier).toBe(bus.id)
+        expect([p.x, p.y]).toEqual([vehicle.x, vehicle.y])
+        events.add('stay')
+      }
+      if (vehicle.atStopNumber === 3 && p.activity === 'alighting')
+        events.add('alight')
+      if (p.activity === 'fromShuttle') {
+        events.add('walk')
+        break
+      }
+    }
+
+    expect([...events]).toEqual(['board', 'stay', 'alight', 'walk'])
+  }
+})
+
 it('上午十点进入校园时四条线路均已开班，初次打开也能跟随一号线', async () => {
   const { trafficController } = await import('../traffic-controller')
   const actors = makeTraffic(model())

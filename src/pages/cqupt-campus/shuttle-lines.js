@@ -180,3 +180,21 @@ export function publishedShuttleLines(local) {
 
   return lines.map((ids) => ids.map((id) => byId.get(id)))
 }
+
+export function shuttleItinerary(stations, links) {
+  const paths = []
+
+  for (let i = 1; i < stations.length; i++) {
+    const a = stations[i - 1].id,
+      b = stations[i].id
+
+    const link = links.find(
+      ({ from, to }) => (from === a && to === b) || (from === b && to === a),
+    )
+
+    if (link)
+      paths.push(link.from === a ? link.points : [...link.points].reverse())
+  }
+
+  return paths
+}

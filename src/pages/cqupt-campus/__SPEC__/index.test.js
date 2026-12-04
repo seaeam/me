@@ -304,6 +304,9 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
     expect(line.findAll('option')).toHaveLength(4)
     await line.setValue('2')
     expect(stop.findAll('option')).toHaveLength(18)
+    expect(page.get('.shuttle-section').text()).toContain(
+      '模拟停靠 · 腾飞门 → 三四教/逸夫楼 → 北校门路口',
+    )
     await line.setValue('4')
     await page.get('button[aria-label="1 · 南部校区80栋"]').trigger('click')
     expect(stop.element.value).toBe('40')
@@ -317,6 +320,9 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
     expect(showStops.mock.lastCall[1]).toBe(38)
     await page.get('button[aria-label="切换行车方向"]').trigger('click')
     expect(stop.findAll('option')[1].text()).toBe('1 · 腾飞门')
+    expect(page.get('.shuttle-section').text()).toContain(
+      '模拟停靠 · 崇文门 → 重邮信科楼',
+    )
     expect(stop.element.value).toBe('38')
     expect(showStops.mock.lastCall[0][0].id).toBe(4)
     await stop.setValue('')

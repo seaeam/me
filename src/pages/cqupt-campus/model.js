@@ -33,6 +33,7 @@ export function makeCampus(
   const fields = []
   const monuments = []
   const roads = []
+  const shuttleLinks = []
   let boundary
 
   for (const { id, properties, geometry } of [
@@ -43,6 +44,14 @@ export function makeCampus(
 
     if (kind === 'monument') {
       monuments.push({ ...properties, id, center: local(geometry.coordinates) })
+      continue
+    }
+    if (kind === 'shuttle-link') {
+      shuttleLinks.push({
+        from: properties.from,
+        to: properties.to,
+        points: geometry.coordinates.map(local),
+      })
       continue
     }
     if (kind === 'road') {
@@ -120,6 +129,7 @@ export function makeCampus(
     boundary,
     ...campusTerrain(terrain, fields, roads),
     shuttleLines,
+    shuttleLinks,
     shuttleSections,
   }
 }

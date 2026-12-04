@@ -49,6 +49,7 @@ import { selectionOutline, setOutline } from './selection-outline'
 import { selectedRoute } from './selected-route'
 import { outdoorBasketball } from './sports-hall'
 import { setShuttleDoors } from './shuttle-body'
+import { shuttleRouteLayer } from './shuttle-route-layer'
 import { doorOpening } from './shuttle-stop'
 import { topCenter } from '../post/components/factory-yard/vendor/yard/kernel/selection'
 import { plateBoundary } from './plate-boundary'
@@ -369,8 +370,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
   const routeGroup = new Group()
 
   const reticle = selectionOutline(model.elevation)
+  const shuttleMap = shuttleRouteLayer(model.elevation)
 
-  scene.add(routeGroup, reticle.line)
+  scene.add(routeGroup, reticle.line, shuttleMap.line)
 
   function showBuilding(nextBuilding) {
     if (openBuilding === nextBuilding) return
@@ -776,6 +778,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     },
     hit,
     setSelected,
+    showShuttleRoute: shuttleMap.show,
     theme(colors) {
       platform.colors = colors
       applyTheme()

@@ -38,6 +38,11 @@
 .shuttle-selectors button {
   padding-inline: 6px;
 }
+.shuttle-section {
+  width: 100%;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
 .shuttle-pins {
   position: absolute;
   inset: 0;
