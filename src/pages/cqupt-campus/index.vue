@@ -260,6 +260,14 @@ const actions = computed(() => {
           ],
         ]
       : []),
+    ...(v.services?.includes('student-kiosk')
+      ? [
+          [
+            words('查看自助服务终端', 'View student kiosk'),
+            () => figure.value.inspect('kiosk'),
+          ],
+        ]
+      : []),
   ]
 })
 
@@ -331,12 +339,15 @@ const card = computed(() => {
     ])
 
   if (v.services?.length && !(v.floorMode > 1)) {
+    const serviceNames = {
+      water: words('直饮水设备', 'Drinking water'),
+      laundry: words('洗衣机和烘干机', 'Washer and dryer'),
+      'student-kiosk': words('学生自助服务终端', 'Student self-service kiosk'),
+    }
+
     const names = v.services
-      .map((s) =>
-        s === 'water'
-          ? words('直饮水设备', 'Drinking water')
-          : words('洗衣机和烘干机', 'Washer and dryer'),
-      )
+      .map((service) => serviceNames[service])
+      .filter(Boolean)
       .join(words('、', ' · '))
 
     rows.push([words('首层公共设施', 'Ground-floor facilities'), names])
@@ -981,6 +992,17 @@ onBeforeUnmount(() => {
                     )
                   }}</a
                 >
+              </p>
+              <p v-if="state.services?.includes('student-kiosk')">
+                {{
+                  words(
+                    '2023 年信息化服务指南在这栋楼列有学生自助服务终端，可打印成绩单和学籍证明。模型在首层大厅画出一台，机型、尺寸和摆位为示意，现状待核实。',
+                    'The 2023 IT guide lists a student kiosk here for printing transcripts and enrolment certificates. The model shows one in the ground-floor lobby. Its design, dimensions and position are illustrative. The current installation is unverified.',
+                  )
+                }}
+                <a href="https://www.yikaochacha.com/chongqing/7411104.html">{{
+                  words('2023 级信息化服务指南', '2023 student IT guide')
+                }}</a>
               </p>
               <p v-if="active && venueKind(active) === 'class'">
                 {{

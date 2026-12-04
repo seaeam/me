@@ -97,6 +97,17 @@ export function visitTable(visit, base) {
   return furniture.build('visit-table')
 }
 
+// The two foyer chairs and the table run from the visitor's seat along the wall.
+export function byVisitTable(visit, x, y) {
+  const dx = x - visit.seat[0],
+    dy = y - visit.seat[1]
+
+  const along = dx * visit.u[0] + dy * visit.u[1]
+  const across = dx * visit.n[0] + dy * visit.n[1]
+
+  return along >= -0.21 && along <= 1.91 && Math.abs(across) <= 0.675
+}
+
 export function byDoor(visit, x, y) {
   const dx = x - visit.door[0],
     dy = y - visit.door[1]

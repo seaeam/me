@@ -432,7 +432,7 @@ function furnish(b, entranceLevel = true) {
 
   const facility = place.name === '滨湖餐厅' ? 'shop' : place.teachingFacility
 
-  const services = entranceLevel ? commonFacilities(kind) : []
+  const services = entranceLevel ? commonFacilities(kind, place) : []
 
   const ground =
     facility || services.length || firstFloor !== upperFloor
@@ -573,6 +573,7 @@ function furnish(b, entranceLevel = true) {
     cut,
     floors,
     teachingRoom: ground.teachingRoom,
+    kioskBay: ground.kioskBay,
     seats: ground.seats,
     services: ground.services,
     visitors,

@@ -137,9 +137,17 @@ it('校园复用小城详情面板的状态、动作区和关闭后的焦点', a
 it.each([
   ['zh', '老图书馆', '查看学术报告厅', '学术报告厅'],
   ['en', 'Old Library', 'View lecture hall', 'Academic lecture hall'],
+  ['zh', '数字图书馆', '查看自助服务终端', '学生自助服务终端', true],
+  [
+    'en',
+    'Digital Library',
+    'View student kiosk',
+    'Student self-service kiosk',
+    true,
+  ],
 ])(
-  '老图书馆的 %s 详情从实际房间进入报告厅',
-  async (lang, library, action, label) => {
+  '%s 版的 %s 详情定位首层已绘制的设施',
+  async (lang, library, action, label, kiosk = false) => {
     const { readFileSync } = await import('node:fs')
 
     window.history.replaceState({}, '', '?lang=' + lang)
@@ -165,7 +173,8 @@ it.each([
               venueAction: 'reading',
               levels: 4,
               floorMode: 0,
-              hasTeachingRoom: true,
+              hasTeachingRoom: !kiosk,
+              services: kiosk ? ['water', 'student-kiosk'] : [],
             })
           },
         }
@@ -186,8 +195,12 @@ it.each([
         lang === 'zh' ? '共 4 层' : '4 floors',
       )
       await page.get('button[data-action="' + action + '"]').trigger('click')
-      expect(inspect).toHaveBeenCalledWith('classroom')
-      expect(page.find('a[href*="cqzgd.gov.cn"]').exists()).toBe(true)
+      expect(inspect).toHaveBeenCalledWith(kiosk ? 'kiosk' : 'classroom')
+      expect(
+        page
+          .find(kiosk ? 'a[href*="7411104.html"]' : 'a[href*="cqzgd.gov.cn"]')
+          .exists(),
+      ).toBe(true)
     } finally {
       page.unmount()
       vi.doUnmock('../view')

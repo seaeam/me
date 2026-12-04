@@ -1,7 +1,82 @@
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 
-export function commonFacilities(kind) {
+function clearAisle(start, end, clear) {
+  const dx = end[0] - start[0],
+    dy = end[1] - start[1]
+
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.45))
+  const aisle = []
+
+  for (let i = 0; i <= steps; i++) {
+    const x = start[0] + (dx * i) / steps,
+      y = start[1] + (dy * i) / steps
+
+    for (const u of [-0.55, 0, 0.55])
+      for (const v of [-0.55, 0, 0.55]) if (!clear(x + u, y + v)) return
+
+    aisle.push({ x, y, w: 1.1, d: 1.1 })
+  }
+
+  return aisle
+}
+
+// Face the printer toward the entrance. A narrow lobby can require a turn
+// around the reception table, so reserve the walk as well as the printer bay.
+export function kioskByLobby(entry, width, fits, clear, turns) {
+  const [cx, cy] = entry
+  const approaches = [{ start: entry, aisle: [] }]
+
+  for (const start of turns) {
+    const aisle = clearAisle(entry, start, clear)
+
+    if (aisle) approaches.push({ start, aisle })
+  }
+
+  const quarter = Math.PI / 2
+  let best
+  let nearest = Infinity
+
+  for (let dx = -12; dx <= 12; dx++)
+    for (let dy = -12; dy <= 12; dy++) {
+      const x = cx + dx,
+        y = cy + dy
+
+      const distance = Math.hypot(dx, dy)
+
+      if (distance >= nearest || !fits(x, y, width, width)) continue
+
+      const angle =
+        Math.round((Math.atan2(-dy, -dx) - quarter) / quarter) * quarter
+
+      const standing = [
+        x - (Math.sin(angle) * width) / 4,
+        y + (Math.cos(angle) * width) / 4,
+      ]
+
+      for (const approach of approaches) {
+        const aisle = clearAisle(approach.start, standing, clear)
+
+        if (!aisle) continue
+
+        best = {
+          x,
+          y,
+          w: width,
+          d: width,
+          angle,
+          aisle: [...approach.aisle, ...aisle],
+        }
+        nearest = distance
+        break
+      }
+    }
+
+  return best
+}
+
+export function commonFacilities(kind, place) {
   if (kind === 'dorm') return ['water', 'laundry']
+  if (place?.studentKiosk) return ['water', 'student-kiosk']
 
   return ['class', 'lab', 'reading', 'office'].includes(kind) ? ['water'] : []
 }
@@ -11,6 +86,24 @@ export function commonFacilities(kind) {
 export function serviceBay(type) {
   const parts = new Map()
 
+  if (type === 'student-kiosk') {
+    const cabinet = new Part(),
+      screen = new Part(),
+      tray = new Part()
+
+    cabinet.box(-0.39, -1.01, 0, 0.78, 0.61, 0.77)
+    cabinet.box(-0.39, -1.01, 0.77, 0.78, 0.43, 0.3)
+    cabinet.box(-0.39, -1.01, 1.07, 0.78, 0.19, 0.69)
+    screen.box(-0.32, -0.82, 1.24, 0.64, 0.035, 0.42, 'g')
+    cabinet.box(0.16, -0.73, 1.07, 0.15, 0.12, 0.025, 'k')
+    tray.box(-0.26, -0.579, 0.8, 0.52, 0.02, 0.07, 'k')
+    tray.box(-0.29, -0.58, 0.77, 0.58, 0.22, 0.035)
+    parts.set('student-kiosk', cabinet)
+    parts.set('kiosk-screen', screen)
+    parts.set('kiosk-paper-tray', tray)
+
+    return { parts, seats: [], w: 2.2, d: 2.2 }
+  }
   if (type === 'water') {
     const p = new Part()
 

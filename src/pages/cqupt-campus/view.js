@@ -650,11 +650,11 @@ export function mountCampus(
     const { section, base, place } = selected
     let outline = place.rings[0]
 
-    if (target === 'classroom') {
-      if (!section.teachingRoom) return
+    if (target === 'classroom' || target === 'kiosk') {
+      outline = target === 'kiosk' ? section.kioskBay : section.teachingRoom
+      if (!outline) return
 
       displayFloor(selected, 1)
-      outline = section.teachingRoom
       publish()
     }
 

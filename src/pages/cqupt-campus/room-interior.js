@@ -4,14 +4,14 @@ import { dining } from '../post/components/factory-yard/vendor/yard/world/interi
 import { bench } from '../post/components/factory-yard/vendor/yard/world/ground'
 import { bounds, contains } from './model'
 import { besideStair } from './stairs'
-import { byDoor } from './visit-room'
+import { byDoor, byVisitTable } from './visit-room'
 import {
   furnishDorm,
   furnishMingliDorm,
   hallRoomSizes,
   mingliRoomSizes,
 } from './residence-room'
-import { serviceBay } from './common-facilities'
+import { kioskByLobby, serviceBay } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
 import { discussionRoom, teachingEquipment } from './smart-classroom'
 import { placeLectureHall } from './lecture-hall'
@@ -234,37 +234,42 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
     origin[1] + x * s + y * c,
   ]
 
-  const bnd = bounds(
-    outer.map((p) => [
-      (p[0] - origin[0]) * c + (p[1] - origin[1]) * s,
-      -(p[0] - origin[0]) * s + (p[1] - origin[1]) * c,
-    ]),
-  )
+  const toLocal = (p) => [
+    (p[0] - origin[0]) * c + (p[1] - origin[1]) * s,
+    -(p[0] - origin[0]) * s + (p[1] - origin[1]) * c,
+  ]
 
-  const good = (p) =>
+  const bnd = bounds(outer.map(toLocal))
+
+  const walkable = (p) =>
     contains(p, outer) &&
     !holes.some((r) => contains(p, r)) &&
-    !(visit && byDoor(visit, ...p)) &&
     !(stairs && besideStair(stairs, ...p))
+
+  const good = (p) => walkable(p) && !(visit && byDoor(visit, ...p))
 
   const combined = new Map(),
     seats = [],
     beds = new Map(),
     players = []
 
-  function add(template, x, y) {
+  function addParts(parts, x, y, angle = h) {
     const middle = toWorld(x, y)
 
+    for (const [name, part] of parts) {
+      if (!combined.has(name)) combined.set(name, new Part())
+
+      combined.get(name).put(part, ...middle, angle, base)
+    }
+  }
+
+  function add(template, x, y) {
     if (template.practice && !players.length)
       players.push(
         ...template.practice((dx, dy) => toWorld(x + dx, y + dy), place, h),
       )
 
-    for (const [name, part] of template.parts) {
-      if (!combined.has(name)) combined.set(name, new Part())
-
-      combined.get(name).put(part, ...middle, h, base)
-    }
+    addParts(template.parts, x, y)
 
     for (const [i, [dx, dy, rot, z]] of template.seats.entries()) {
       const seat = [...toWorld(x + dx, y + dy), rot + h, z]
@@ -343,10 +348,56 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
     return true
   }
 
+  let kioskBay
+
   for (const type of services) {
     const bay = serviceBay(type)
     const { w, d } = bay
     let spot
+
+    if (type === 'student-kiosk') {
+      const foyer = toLocal(visit?.local(0, 1.4) ?? origin)
+
+      const turns = visit
+        ? [-3.4, 3.4].map((side) => toLocal(visit.local(side, 1.4)))
+        : []
+
+      spot = kioskByLobby(
+        foyer,
+        w,
+        fits,
+        (x, y) => {
+          const p = toWorld(x, y)
+
+          return (
+            walkable(p) &&
+            !(visit && byVisitTable(visit, ...p)) &&
+            !reserved.some(
+              (r) => Math.abs(x - r.x) < r.w / 2 && Math.abs(y - r.y) < r.d / 2,
+            )
+          )
+        },
+        turns,
+      )
+      if (!spot) continue
+
+      reserved.push(...spot.aisle)
+
+      const cosine = Math.cos(spot.angle),
+        sine = Math.sin(spot.angle)
+
+      kioskBay = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([u, v]) =>
+        toWorld(
+          spot.x + (u * cosine * w - v * sine * d) / 2,
+          spot.y + (u * sine * w + v * cosine * d) / 2,
+        ),
+      )
+    }
 
     // Start at opposite ends of the outer wall. The existing door, stair and
     // courtyard tests apply to the entire bay, including its approach.
@@ -371,7 +422,7 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
 
     if (!spot) continue
 
-    add(bay, spot.x, spot.y)
+    addParts(bay.parts, spot.x, spot.y, h + (spot.angle ?? 0))
     reserved.push(spot)
     placed.push(type)
   }
@@ -490,6 +541,7 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
     beds,
     players,
     services: placed,
+    kioskBay,
     teachingRoom,
     classrooms,
   }
