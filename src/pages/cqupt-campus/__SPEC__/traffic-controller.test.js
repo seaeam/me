@@ -229,3 +229,306 @@ it('物理时刻的浮点尾差不会清零排队时间，过街人仍可绕过�
   expect(pedestrian.y).toBeGreaterThan(5)
   expect(pedestrian.x).toBeCloseTo(5.3)
 })
+
+it.each([
+  ['car', 2.2],
+  ['shuttle', 5.75],
+  ['van', 2.65],
+  ['cycle', 0.96],
+])('%s 在停站校车后平顺排队，前车离站才逐步起步', (kind, halfLength) => {
+  const leader = {
+    id: 'bus',
+    kind: 'shuttle',
+    pose(t) {
+      const run = Math.max(0, t - 15)
+      const ramp = Math.min(3, run)
+
+      return {
+        x: 0.75 * ramp ** 2 + 4.5 * (run - ramp),
+        y: 0,
+        h: 0,
+        speed: ramp * 1.5,
+        activity: run ? 'driving' : 'boarding',
+      }
+    },
+  }
+
+  const follower = {
+    id: 'rear',
+    kind,
+    pose: (t) => ({
+      x: -18 - halfLength - 5.75 + 4 * t,
+      y: 0,
+      h: 0,
+      speed: 4,
+      activity: kind === 'cycle' ? 'cycling' : 'driving',
+    }),
+  }
+
+  const sim = trafficController([follower, leader])
+  let [last] = sim.at(0)
+  let held = false
+
+  for (let i = 1; i <= 600; i++) {
+    const t = i / 20
+    const [p, front] = sim.at(t)
+    const gap = front.x - p.x - 5.75 - halfLength
+
+    expect(gap).toBeGreaterThan(0.9)
+    expect(p.speed - last.speed).toBeGreaterThanOrEqual(-2.501 / 20)
+    expect(p.speed - last.speed).toBeLessThanOrEqual(1.601 / 20)
+    expect(p.x - last.x).toBeCloseTo((last.speed + p.speed) / 40, 4)
+    if (t >= 12 && t <= 15) {
+      expect(p.speed).toBe(0)
+      expect(gap).toBeLessThan(3)
+      expect(p.waitingFor).toBe('bus')
+      expect(p.activity).toBe('queued')
+      held = true
+    }
+
+    last = p
+  }
+
+  expect(held).toBe(true)
+  expect(last.speed).toBe(4)
+})
+
+it('同车道跟随慢车时持续行驶，旁边车道上的慢车不限制本车', () => {
+  const vehicle = (id, x, y, speed) => ({
+    id,
+    kind: 'car',
+    pose: (t) => ({ x: x + speed * t, y, h: 0, speed, activity: 'driving' }),
+  })
+
+  const sim = trafficController([
+    vehicle('rear', 0, 0, 5),
+    vehicle('next lane', 8, 3, 0.5),
+    vehicle('lead', 19, 0, 2),
+  ])
+
+  for (let i = 1; i <= 500; i++) {
+    const [rear, , front] = sim.at(i / 20)
+
+    expect(rear.speed).toBeGreaterThan(1.9)
+    if (i < 25) expect(rear.speed).toBe(5)
+    if (i > 360) {
+      expect(rear.speed).toBeCloseTo(2, 1)
+      expect(front.x - rear.x - 4.4).toBeGreaterThan(2.5)
+      expect(front.x - rear.x - 4.4).toBeLessThan(5.5)
+    }
+  }
+})
+
+it.each([true, false])(
+  '弯后停车也提前跟车制动，两辆车是否共用整条路线 %s',
+  async (shared) => {
+    const { Path } =
+      await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+    const lane = new Path(
+      [
+        [0, 0],
+        [27, 0],
+        [27, 50],
+      ],
+      8,
+    )
+
+    const leadLane = shared
+      ? lane
+      : new Path(
+          [
+            [0, 0],
+            [27, 0],
+            [27, 50],
+            [50, 50],
+          ],
+          8,
+        )
+
+    const stop = 37
+
+    const lead = {
+      id: 'bus',
+      kind: 'shuttle',
+      path: leadLane,
+      pose: () => ({
+        ...leadLane.at(stop),
+        distance: stop,
+        speed: 0,
+        activity: 'boarding',
+      }),
+    }
+
+    const rear = {
+      id: 'rear',
+      kind: 'car',
+      path: lane,
+      pose: (t) => {
+        const d = 9 + 4 * t
+
+        return { ...lane.at(d), distance: d, speed: 4, activity: 'driving' }
+      },
+    }
+
+    const sim = trafficController([rear, lead])
+    let [last] = sim.at(0)
+
+    for (let i = 1; i <= 300; i++) {
+      const [p, bus] = sim.at(i * 0.05)
+
+      expect(bodiesMeet(p, [2.2, 1.02], bus, [5.75, 1.38])).toBe(false)
+      expect(p.speed - last.speed).toBeGreaterThanOrEqual(-0.126)
+      last = p
+    }
+
+    expect(last.speed).toBe(0)
+    expect(stop - last.distance - 2.2 - 5.75).toBeGreaterThan(0.9)
+    expect(stop - last.distance - 2.2 - 5.75).toBeLessThan(3)
+  },
+)
+
+it('两条行程共用路口的入口和出口时，同向车队保持车距通过', async () => {
+  const { campusDrives } = await import('../road-network')
+
+  const trunk = [
+    [-70, 0],
+    [0, 0],
+    [35, 0],
+  ]
+
+  const network = campusDrives(
+    [
+      { use: 'service', points: [...trunk, [105, 0]] },
+      {
+        use: 'service',
+        points: [
+          [0, -60],
+          [0, 0],
+          [0, 60],
+        ],
+      },
+      {
+        use: 'service',
+        points: [
+          [35, 0],
+          [35, 65],
+        ],
+      },
+    ],
+    [],
+  )
+
+  const lead = network.lane([...trunk, [105, 0]])
+  const rear = network.lane([...trunk, [35, 65]])
+
+  const sim = trafficController(
+    [lead, rear].map((path, i) => ({
+      id: 'car-' + i,
+      kind: 'car',
+      path,
+      pose(t) {
+        const distance = 48 - i * 14 + t * 4
+
+        return { ...path.at(distance), distance, speed: 4, activity: 'driving' }
+      },
+    })),
+  )
+
+  for (let i = 0; i <= 218; i++) {
+    const [front, back] = sim.at(i / 20)
+
+    expect(back.speed).toBe(4)
+    expect(front.x - back.x).toBeCloseTo(14)
+  }
+})
+
+it('冲突车道已有车辆过路口时，来车在预约区外平顺停下并在清空后起步', () => {
+  const gate = { key: 'junction', distance: 50 }
+
+  const vehicle = (id, start, speed, axis) => {
+    const path = {
+      length: 150,
+      junctions: [gate],
+      at(d) {
+        return axis === 'east'
+          ? { x: d - 50, y: 0, h: 0 }
+          : { x: 0, y: d - 50, h: Math.PI / 2 }
+      },
+    }
+
+    return {
+      id,
+      kind: 'car',
+      path,
+      pose(t) {
+        const distance = start + speed * t
+
+        return { ...path.at(distance), distance, speed, activity: 'driving' }
+      },
+    }
+  }
+
+  const sim = trafficController([
+    vehicle('east', 39, 1, 'east'),
+    vehicle('north', 18, 4, 'north'),
+  ])
+
+  let last = sim.at(0)[1]
+  let waited = false
+
+  for (let i = 1; i <= 700; i++) {
+    const [cross, p] = sim.at(i * 0.05)
+
+    expect(bodiesMeet(cross, [2.2, 1.02], p, [2.2, 1.02])).toBe(false)
+    expect(p.speed - last.speed).toBeGreaterThanOrEqual(-0.126)
+    expect(p.speed - last.speed).toBeLessThanOrEqual(0.081)
+    expect(p.y - last.y).toBeCloseTo((p.speed + last.speed) * 0.025, 4)
+    if (p.speed === 0) {
+      expect(p.y).toBeLessThanOrEqual(-17.2)
+      expect(p.activity).toBe('yielding')
+      waited = true
+    }
+
+    last = p
+  }
+
+  expect(waited).toBe(true)
+  expect(last.y).toBeGreaterThan(10)
+})
+
+it('原行程还在加减速时，跟车卡片的速度仍与每一帧实际驶过的距离相符', () => {
+  const lead = {
+    id: 'lead',
+    kind: 'car',
+    pose: (t) => ({
+      x: 9 + t * 1.6,
+      y: 0,
+      h: 0,
+      speed: 1.6,
+      activity: 'driving',
+    }),
+  }
+
+  const rear = {
+    id: 'rear',
+    kind: 'car',
+    pose: (t) => ({
+      x: 3.6 * t + (1.4 / 0.65) * (1 - Math.cos(0.65 * t)),
+      y: 0,
+      h: 0,
+      speed: 3.6 + 1.4 * Math.sin(0.65 * t),
+      activity: 'driving',
+    }),
+  }
+
+  const sim = trafficController([rear, lead])
+  let [last] = sim.at(0)
+
+  for (let i = 1; i <= 160; i++) {
+    const [p] = sim.at(i * 0.12)
+
+    expect(p.x - last.x).toBeCloseTo((last.speed + p.speed) * 0.06, 3)
+    last = p
+  }
+})

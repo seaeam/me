@@ -180,6 +180,7 @@ const activityNames = {
   rebound: ['篮板球', 'Rebound'],
   offball: ['跑位接应', 'Moving off the ball'],
   yielding: ['让行', 'Giving way'],
+  queued: ['排队等候', 'Waiting in traffic'],
   givingWay: ['倒车让行', 'Reversing to give way'],
   dorm: ['寝室自习', 'Studying in residence'],
   home: ['在家休息', 'At home'],

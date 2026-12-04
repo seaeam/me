@@ -1,4 +1,5 @@
 import { admits, canDepart } from './attendance'
+import { followingSpeed, safeSpeed, limitPace } from './car-following'
 import { walkingSpace } from './walking-space'
 import { sportSessions } from './sport-session'
 import { approachDistance, sweptLane } from './junction-clearance'
@@ -111,7 +112,7 @@ export function trafficController(actors) {
     return null
   }
 
-  function blocked(t, next) {
+  function blocked(t, next, pace) {
     const pedestrian = space.crossing(t, next)
 
     if (pedestrian) return pedestrian
@@ -164,6 +165,16 @@ export function trafficController(actors) {
         waitChain(other, t)
       )
         continue
+      if (t.actor.kind !== 'student' && other.actor.kind !== 'student') {
+        const limit = followingSpeed(t, other)
+
+        if (limit != null) {
+          if (pace) limitPace(pace, limit, other, 'queued')
+          else if (limit < next.speed) return other
+
+          continue
+        }
+      }
       if (
         t.actor.kind !== 'student' &&
         Math.abs(next.x - other.pose.x) < 16 &&
@@ -175,26 +186,7 @@ export function trafficController(actors) {
           other.actor.kind !== 'student' &&
           Math.cos(next.h - other.pose.h) > 0.9
 
-        if (sameLane && other.pose.speed > 0) {
-          const dx = other.pose.x - next.x,
-            dy = other.pose.y - next.y
-
-          const gap =
-            dx * Math.cos(next.h) +
-            dy * Math.sin(next.h) -
-            t.size[0] -
-            other.size[0]
-
-          if (
-            gap > 0 &&
-            gap < 1 + Math.max(0, next.speed - other.pose.speed) * 1.2 &&
-            Math.abs(dy * Math.cos(next.h) - dx * Math.sin(next.h)) <
-              t.size[1] + other.size[1]
-          )
-            return other
-
-          continue
-        }
+        if (sameLane && other.pose.speed > 0) continue
         if (t.aheadClock !== t.clock) {
           t.aheadClock = t.clock
           t.ahead = Array.from({ length: 8 }, (_, i) =>
@@ -255,29 +247,33 @@ export function trafficController(actors) {
     return sizes.get(size)
   }
 
-  function junctionBlocker(t, next) {
+  function junctionBlocker(t, next, pace) {
     const path = next.road ?? t.actor.path
     const gates = path?.junctions
 
     if (!gates?.length) return null
 
     const approaching = []
+    const entry = approachDistance(t.size[0])
+    const look = pace ? next.speed + next.speed ** 2 / 5 + 1 : 0
 
     for (const gate of gates) {
       const gap = gate.distance - (next.roadAlong ?? next.distance)
 
-      if (gap > approachDistance(t.size[0]) || gap < -6) continue
+      if (gap > entry + look || gap < -6) continue
 
       if (!junctions.has(gate.key)) junctions.set(gate.key, new Map())
 
       const owners = junctions.get(gate.key)
       const box = crossingBox(gate, path, t.size)
 
+      let conflict
+
       for (const [other, held] of owners) {
         if (other === t) continue
 
         const p = other.pose
-        const toCentre = held.distance - (p.roadAlong ?? p.distance)
+        const toCentre = held.gate.distance - (p.roadAlong ?? p.distance)
 
         if (
           p.hidden ||
@@ -289,29 +285,44 @@ export function trafficController(actors) {
           owners.delete(other)
           continue
         }
-        if (bodiesMeet(box, box.size, held.box, held.box.size)) return other
+        // A convoy using the same directed road edges is already separated by
+        // its bumper gaps. Crossing and merging movements still need the box.
+        if (
+          (path === held.path && gate === held.gate) ||
+          (gate.movement && gate.movement === held.gate.movement)
+        )
+          continue
+        if (bodiesMeet(box, box.size, held.box, held.box.size)) {
+          conflict = other
+          break
+        }
       }
 
-      if (gap > 4) {
+      if (!conflict && gap > 4) {
         const exit = path.at(gate.distance + 8)
 
-        const stopped = road.find(
+        conflict = road.find(
           (o) =>
             o !== t &&
             !o.pose.hidden &&
             o.pose.speed < 0.1 &&
             bodiesMeet(exit, [4.8, 1.25], o.pose, o.size),
         )
-
-        if (stopped) return stopped
       }
 
-      approaching.push({ owners, box, distance: gate.distance })
+      if (conflict) {
+        const room =
+          gate.distance - entry - (t.pose.roadAlong ?? t.pose.distance)
+
+        if (!pace || !(room > 0)) return conflict
+
+        limitPace(pace, safeSpeed(room - 0.2, 0), conflict, 'yielding')
+      } else if (gap <= entry) approaching.push({ owners, box, gate })
     }
 
     // Acquire adjacent junctions together, once their exits are clear.
-    for (const { owners, box, distance } of approaching)
-      owners.set(t, { box, distance, path })
+    for (const { owners, box, gate } of approaching)
+      owners.set(t, { box, gate, path })
 
     return null
   }
@@ -551,9 +562,9 @@ export function trafficController(actors) {
     return normal
   }
 
-  // A predicted crossing gives the driver room to brake. Advance the same
-  // journey clock as the chassis and riders, integrating speed over this tick.
-  function yieldToWalker(t, next, blocker, dt) {
+  // Apply the tightest speed limit to the journey clock shared by the chassis
+  // and its riders. A stationary vehicle stays at its place in the queue.
+  function advanceVehicle(t, next, blocker, pace, dt) {
     if (t.actor.kind === 'student' || next.hidden || !(next.speed > 0))
       return false
 
@@ -561,35 +572,52 @@ export function trafficController(actors) {
       blocker &&
       ['student', 'runner', 'player', 'rider'].includes(blocker.actor.kind)
 
-    if (blocker ? !pedestrian : !t.braking) return false
+    const limited = pace?.blocker
 
-    const before = Math.min(t.pose.speed, next.speed)
+    if (blocker ? !pedestrian : !limited && !t.braking) return false
 
-    const speed = pedestrian
+    const before = t.pose.speed
+
+    const free = pedestrian
       ? Math.max(0, before - crossingBrake(t, blocker, next.speed, before) * dt)
       : Math.min(next.speed, before + 1.6 * dt)
 
+    const speed = Math.min(
+      next.speed,
+      limited ? Math.min(free, Math.max(before - 2.5 * dt, pace.limit)) : free,
+    )
+
     t.braking = Boolean(pedestrian || speed < next.speed)
 
-    const step = (dt * (before + speed)) / (2 * next.speed)
+    const distance = (dt * (before + speed)) / 2
 
-    if (!step) return false
+    if (!distance) return false
 
+    // The timetable itself can accelerate out of a stop or brake into a bend.
+    // Solve its distance integral for the fraction of this tick actually used.
+    const initial = t.actor.pose(t.clock).speed
+    const acceleration = (next.speed - initial) / dt
+
+    const endSpeed = Math.sqrt(
+      Math.max(0, initial ** 2 + 2 * acceleration * distance),
+    )
+
+    const step = Math.min(dt, (2 * distance) / (initial + endSpeed))
     const p = t.actor.pose(t.clock + step)
 
     if (pedestrian && (!safeStep(t, p) || junctionBlocker(t, p))) return false
 
     t.clock += step
     t.waited = 0
-    t.pose = pedestrian
-      ? {
-          ...p,
-          speed,
-          activity: 'yielding',
-          waitingFor: blocker.actor.id,
-          waiting: speed === 0,
-        }
-      : { ...p, speed }
+    t.pose = { ...p, speed }
+    if (
+      pedestrian ||
+      (limited && (pace.activity === 'yielding' || speed === 0))
+    ) {
+      t.pose.activity = pedestrian ? 'yielding' : pace.activity
+      t.pose.waitingFor = (blocker || limited).actor.id
+      t.pose.waiting = speed === 0
+    }
 
     return true
   }
@@ -737,12 +765,19 @@ export function trafficController(actors) {
           const moved =
             next.x !== t.pose.x || next.y !== t.pose.y || next.h !== t.pose.h
 
-          const blocker =
+          const pace =
+            moved && t.actor.kind !== 'student' && next.speed > 0
+              ? { limit: next.speed, blocker: null }
+              : null
+
+          const obstacle =
             !next.hidden &&
             moved &&
-            (blocked(t, next) || junctionBlocker(t, next))
+            (blocked(t, next, pace) || junctionBlocker(t, next, pace))
 
-          if (yieldToWalker(t, next, blocker, dt)) continue
+          if (advanceVehicle(t, next, obstacle, pace, dt)) continue
+
+          const blocker = obstacle || pace?.blocker
 
           if (blocker) {
             t.waited += dt
@@ -802,8 +837,8 @@ export function trafficController(actors) {
 
             t.pose = {
               ...t.pose,
-              activity: 'yielding',
-              waitingFor: blocker?.actor?.id,
+              activity: obstacle ? 'yielding' : pace.activity,
+              waitingFor: blocker.actor.id,
               speed: 0,
               waiting: true,
             }

@@ -55,13 +55,16 @@ function outgoingLane(points, isJunction, extend) {
   const lane = roadSide(centre, 1.45, -overrun, centre.length + overrun)
   const junctions = []
 
-  for (const point of points.slice(1, -1)) {
+  for (let i = 1; i < points.length - 1; i++) {
+    const point = points[i]
+
     if (!isJunction(point)) continue
 
     const position = centre.nearest(...point)
 
     junctions.push({
       key: point.join(','),
+      movement: points[i - 1].join(',') + '>' + points[i + 1].join(','),
       distance: lane.distanceAt(position),
     })
   }
