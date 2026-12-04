@@ -574,6 +574,7 @@ export function trafficController(actors) {
               !admits(t.actor, clock) &&
               (t.pose.hidden ||
                 (t.pose.waiting &&
+                  !t.pose.road &&
                   !t.pose.waitingFor &&
                   (!t.actor.visit || t.pose.distance === 0)) ||
                 (t.actor.kind === 'cycle' && (t.pose.distance ?? 0) < 2))

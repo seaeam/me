@@ -1339,6 +1339,43 @@ it('班车发车前为往返线路分别选站，停稳后整车都在路口之�
   expect(served.size).toBe(4)
 })
 
+it.each(['shuttle', 'van'])(
+  '%s 到收班时间时完成中途停靠，沿最后一段车道驶出校界',
+  async (kind) => {
+    const { throughService } = await import('../motor-traffic')
+    const { trafficController } = await import('../traffic-controller')
+    const lane = { length: 80, at: (x) => ({ x, y: 0, h: 0 }) }
+    const service = throughService(lane, lane, 4, 7)
+
+    const actor = {
+      id: 'service',
+      kind,
+      path: lane,
+      service: { rank: 0.01 },
+      pose: service,
+    }
+
+    const sim = trafficController([actor])
+    let previous
+
+    for (let i = 0; i < 400; i++) {
+      const t = i * 0.1
+      const [p] = sim.at(t, (22.5 + t / 15) % 24)
+
+      if (p.hidden) {
+        expect(previous.terminal).toBe(true)
+        expect(previous.x).toBeGreaterThan(lane.length - 0.5)
+
+        return
+      }
+
+      previous = p
+    }
+
+    throw new Error('Expected the last trip to leave the map')
+  },
+)
+
 it('站点遇急弯时移到附近直道，车头和车尾都沿着本车道停放', async () => {
   const { throughService } = await import('../motor-traffic')
 

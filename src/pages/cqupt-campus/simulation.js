@@ -298,6 +298,11 @@ export function makeTraffic({
       }
     })
 
+    if (service) {
+      bus.cruise = speed
+      bus.scheduledDwell = 2 * dwell
+      bus.entryClock = -i * 11
+    }
     if (!shuttle) return
 
     for (let n = 0; n < 3; n++) {

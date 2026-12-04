@@ -49,10 +49,9 @@ export function canDepart(actor, hour, distance = 0) {
   )
     return true
 
-  const lastArrival = actor.kind === 'cycle' ? 23 : 21.75
+  const lastArrival = actor.kind === 'car' ? 21.75 : 23
+  const driving = (actor.path.length - distance) / actor.cruise
+  const trip = 1.6 * driving + (actor.scheduledDwell ?? 0)
 
-  return (
-    hour + (1.6 * (actor.path.length - distance)) / (actor.cruise * 15) <
-    lastArrival
-  )
+  return hour + trip / 15 < lastArrival
 }
