@@ -505,6 +505,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       selected.place.kind,
       selected.group.scale.x,
       model.boundary,
+      (p) => project([p.x, p.z], p.y),
     )
     routeGroup.add(route.line)
   }
@@ -748,7 +749,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     if (hovered && hovered !== selected)
       anchorAtTop(hovered, reticle.boundsOf(hovered))
 
-    return stop ? project(stop, model.elevation(...stop) + 0.24) : null
+    return stop ?? null
   }
 
   function hit(px, py, width, height) {

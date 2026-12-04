@@ -203,6 +203,7 @@ export function visitPose(p, visit) {
     ramp,
     activity,
     h: seated ? visit.chairHeading : p.h,
+    destination: !p.returning && !p.waiting ? visit.place.name : null,
     venue: indoors ? visit.place.name : null,
   }
 }

@@ -792,3 +792,36 @@ it('全线图绘制选中线路的道路折线，定位站点沿用原线，关�
     view.dispose()
   }
 })
+
+it.each([
+  ['student', '数字图书馆'],
+  ['runner', '太极运动场'],
+  ['player', '桂花篮球场'],
+])(
+  '%s 走向有名字的地点时，在路线终点显示目的地，结束行程后收起',
+  async (kind, destination) => {
+    const item = {
+      place: { id: kind, kind, name: '学生', mobile: true },
+      anchor: [4, 10],
+      pose: { speed: 1.5, destination },
+    }
+
+    const { view, frame, pointer } = await setupScene(item, () => [15, 10])
+
+    try {
+      pointer('pointerdown')
+      pointer('pointerup')
+      frame(performance.now() + 100)
+
+      const tag = () =>
+        present.mock.calls.findLast(([key]) => key === 'tagStop')[1]
+
+      expect(tag()?.text).toBe('目的地 · ' + destination)
+      item.pose.destination = null
+      frame(performance.now() + 200)
+      expect(tag()).toBeNull()
+    } finally {
+      view.dispose()
+    }
+  },
+)

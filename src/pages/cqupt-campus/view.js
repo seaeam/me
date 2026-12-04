@@ -422,7 +422,7 @@ export function mountCampus(
 
     world.render(day, hover, weather)
 
-    const { status, stopName, atStop } = publish()
+    const { status, stopName, atStop, destination } = publish()
 
     const { rain, fog } = weather
 
@@ -497,7 +497,10 @@ export function mountCampus(
         ),
     )
 
-    if (!stopName) nextStop = null
+    const markerName =
+      stopName || (destination && placeName({ name: destination }, lang))
+
+    if (!markerName) nextStop = null
     if (nextStop) {
       const sx = x + nextStop[0] * zoom,
         sy = y + nextStop[1] * zoom
@@ -510,9 +513,11 @@ export function mountCampus(
       if (!nextTagVisible([sx, sy], anchor, width, height)) nextStop = null
     }
 
-    const stopLabel = atStop ? (cn ? '本站' : 'At') : cn ? '下一站' : 'Next'
+    const stopLabel = atStop
+      ? ['本站', 'At']
+      : [stopName ? '下一站' : '目的地', 'Next']
 
-    tag('tagStop', nextStop, selectionText(stopLabel, stopName))
+    tag('tagStop', nextStop, selectionText(stopLabel[cn ? 0 : 1], markerName))
   }
 
   function invalidate() {

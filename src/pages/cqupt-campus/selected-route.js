@@ -65,7 +65,14 @@ function pastExit(path, backwards, front) {
   )
 }
 
-export function selectedRoute(path, ground, kind, scale = 1, boundary) {
+export function selectedRoute(
+  path,
+  ground,
+  kind,
+  scale = 1,
+  boundary,
+  projectMarker = (p) => [p.x, p.z],
+) {
   const line = selectionLine()
   const station = kind === 'shuttle' || kind === 'van'
   const reach = (frontOffset[kind] ?? 0) * scale
@@ -122,6 +129,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
         y = front?.z ?? pose.y ?? 0
 
       const target = pose.road ? serviceMarker(kind, pose)?.along : undefined
+      const named = station || Boolean(pose.destination)
       const still = pose.speed === 0
 
       const moved = Math.max(
@@ -163,7 +171,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
         still === lastStill &&
         (moved === 0 || subpixel)
       )
-        return stop
+        return named ? stop : null
 
       lastPaused = paused
       lastAlong = along
@@ -249,9 +257,9 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
 
       const marker = data?.next?.p
 
-      stop = station && marker ? [marker.x, marker.z] : null
+      stop = marker ? projectMarker(marker) : null
 
-      return stop
+      return named ? stop : null
     },
     dispose() {
       line.geometry.dispose()

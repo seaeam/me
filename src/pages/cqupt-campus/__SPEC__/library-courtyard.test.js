@@ -148,3 +148,54 @@ it('玻璃横档在门框两侧收口，门洞内没有悬空线条', async () =
 
   expect(measured).toBeGreaterThan(0)
 })
+
+it('读者的入馆引导线标注数字图书馆，坐下或离馆时收起目的地名', async () => {
+  const { selectedRoute } = await import('../selected-route')
+  const { visitPose } = await import('../visits')
+  const { makeBuilding } = await import('../architecture')
+  const visit = visitor.visit
+  const building = makeBuilding(library, campus.elevation, visit)
+  const project = (p) => [p.x, p.z, p.y]
+
+  const guide = selectedRoute(
+    visit.path,
+    building.routeHeight,
+    'student',
+    1,
+    campus.boundary,
+    project,
+  )
+
+  try {
+    const pose = (d, returning, waiting) =>
+      visitPose(
+        {
+          ...visit.path.at(d),
+          distance: d,
+          returning,
+          waiting,
+        },
+        visit,
+      )
+
+    const approaching = pose(visit.gate - 20, false, false)
+
+    expect(approaching.destination).toBe('数字图书馆')
+
+    const marker = guide.update(approaching, 0)
+
+    expect(marker[0]).toBeCloseTo(visit.seat[0])
+    expect(marker[1]).toBeCloseTo(visit.seat[1])
+    expect(marker[2]).toBeCloseTo(building.base + 0.24)
+
+    for (const [i, p] of [
+      pose(visit.path.length, false, true),
+      pose(visit.gate - 20, true, false),
+    ].entries()) {
+      expect(p.destination).toBeFalsy()
+      expect(guide.update(p, i + 1)).toBeNull()
+    }
+  } finally {
+    guide.dispose()
+  }
+})
