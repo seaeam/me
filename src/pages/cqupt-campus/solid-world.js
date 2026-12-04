@@ -193,14 +193,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
   const trees = forest(model, cover)
   const boundary = plateBoundary(model.boundary)
 
-  const lamps = streetLights(model)
-  const pools = lightPools(lamps.posts, model.elevation)
-
-  scene.add(ground, ...trees, lamps.group, pools)
-
   const visits = new Map(
     actors.filter((a) => a.visit).map((a) => [a.visit.place.id, a.visit]),
   )
+
+  const lamps = streetLights(model, visits.values())
+  const pools = lightPools(lamps.posts, model.elevation, boundary)
+
+  scene.add(ground, ...trees, lamps.group, pools)
 
   const places = model.buildings.map((place) => {
     const o = makeBuilding(place, model.elevation, visits.get(place.id))

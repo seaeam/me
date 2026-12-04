@@ -21,27 +21,59 @@ function segmentDistance(x, y, a, b) {
   return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)
 }
 
-export function streetLights({
-  roads,
-  buildings,
-  fields,
-  boundary,
-  elevation,
-}) {
+export function streetLights(
+  { roads, buildings, fields, boundary, elevation },
+  visits = [],
+) {
+  const pedestrian = (use) => ['footway', 'steps', 'path'].includes(use)
+
   const streets = roads.filter((r) =>
-    ['unclassified', 'residential', 'service', 'footway'].includes(r.use),
+    ['unclassified', 'residential', 'service', 'footway', 'steps'].includes(
+      r.use,
+    ),
   )
+
+  const clearances = []
+
+  function reserve(points, radius) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i]
+
+      clearances.push({
+        a,
+        b,
+        radius,
+        left: Math.min(a[0], b[0]) - radius,
+        right: Math.max(a[0], b[0]) + radius,
+        top: Math.min(a[1], b[1]) - radius,
+        bottom: Math.max(a[1], b[1]) + radius,
+      })
+    }
+  }
+
+  // Test both sides of every bend and intersecting path, including paths
+  // without lamps. Reserve the approach from the pavement up to each door.
+  for (const road of roads)
+    reserve(road.points, pedestrian(road.use) ? 3.25 : 4.8)
+
+  for (const visit of visits) reserve(visit.approach, 1.5)
+
+  const plots = [...buildings, ...fields]
 
   const part = new Part(),
     posts = []
 
   for (const road of streets) {
     const path = new Path(road.points, 2),
-      n = Math.floor(path.length / 32)
+      n =
+        road.use === 'steps'
+          ? Math.ceil(path.length / 22)
+          : Math.floor(path.length / 32)
 
     for (let i = 0; i < n; i++) {
       const p = path.at(((i + 0.5) * path.length) / n)
-      const side = road.use === 'footway' ? 3.5 : 5.8
+      const side = pedestrian(road.use) ? 3.5 : 5.8
 
       for (const sign of [1, -1]) {
         const ax = sign * Math.sin(p.h),
@@ -51,20 +83,16 @@ export function streetLights({
           y = p.y - side * ay
 
         if (boundary && !contains([x, y], boundary)) continue
-        if ([...buildings, ...fields].some((b) => occupies([x, y], b, 1)))
-          continue
+        if (plots.some((b) => occupies([x, y], b, 1))) continue
         if (posts.some(([u, v]) => Math.hypot(x - u, y - v) < 17)) continue
         if (
-          streets.some(
+          clearances.some(
             (r) =>
-              r !== road &&
-              r.points
-                .slice(1)
-                .some(
-                  (b, j) =>
-                    segmentDistance(x, y, r.points[j], b) <
-                    (r.use === 'footway' ? 2.3 : 4.8),
-                ),
+              x >= r.left &&
+              x <= r.right &&
+              y >= r.top &&
+              y <= r.bottom &&
+              segmentDistance(x, y, r.a, r.b) < r.radius,
           )
         )
           continue

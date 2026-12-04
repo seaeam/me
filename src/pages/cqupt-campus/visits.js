@@ -144,6 +144,7 @@ export function planVisit(street, places, assigned, elevation) {
 
     return {
       ...bay,
+      approach: [end, bay.outside, bay.door],
       path,
       flight: entranceFlight(run, base - elevation(...bay.outside)),
       gate: street.length + gate,

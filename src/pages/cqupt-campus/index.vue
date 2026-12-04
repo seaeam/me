@@ -1325,8 +1325,8 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
-                    '校园轮廓和道路采用 2026 年 12 月 4 日下载的公开地图。建筑、林地与运动场按米制坐标绘制，外立面、树木和场地标线为示意。人物、班次、活动出入口、楼梯、室内陈设和校园活动为虚构模拟。',
-                    'Footprints and roads use the map retrieved on 4 December 2026. Coordinates are in metres. Façades, trees and court markings are illustrative. People, services, entrances used by simulated visitors, stairs, room furnishings and daily activities are fictional.',
+                    '校园轮廓和道路采用 2026 年 12 月 4 日下载的公开地图。建筑、林地与运动场按米制坐标绘制，外立面、树木、场地标线、路灯位置与照明范围为示意。人物、班次、活动出入口、楼梯、室内陈设和校园活动为虚构模拟。',
+                    'Footprints and roads use the map retrieved on 4 December 2026. Coordinates are in metres. Façades, trees, court markings, lamp positions and the areas they light are illustrative. People, services, entrances used by simulated visitors, stairs, room furnishings and daily activities are fictional.',
                   )
                 }}
               </p>

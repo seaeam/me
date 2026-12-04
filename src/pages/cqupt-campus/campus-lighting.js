@@ -171,14 +171,16 @@ export function facadeLights(building) {
   }
 }
 
-export function lightPools(posts, elevation) {
+export function lightPools(posts, elevation, boundary) {
   const pos = [],
     colors = []
 
   for (const [x, y, ax, ay] of posts) {
     const vertex = (r, t) => {
-      const dx = 2.1 + r * 4.3 * Math.cos(t),
-        dy = r * 2.7 * Math.sin(t)
+      // The arm points across the road. The longer spread runs along it;
+      // the dim far edge reaches the opposite lane on a two-way street.
+      const dx = 3 + r * 5.4 * Math.cos(t),
+        dy = r * 7.4 * Math.sin(t)
 
       const xx = x + ax * dx - ay * dy,
         yy = y + ay * dx + ax * dy
@@ -219,7 +221,7 @@ export function lightPools(posts, elevation) {
     side: DoubleSide,
   })
 
-  const glow = new Mesh(g, m)
+  const glow = new Mesh(g, boundary ? boundary.material(m) : m)
 
   glow.raycast = () => {}
   glow.renderOrder = 1
@@ -230,7 +232,7 @@ export function lightPools(posts, elevation) {
   group.add(glow)
   group.userData.setDusk = (dusk) => {
     group.visible = dusk > 0.08
-    m.opacity = 0.22 * dusk
+    glow.material.opacity = 0.22 * dusk
   }
 
   return group
