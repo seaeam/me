@@ -13,6 +13,7 @@ import {
 } from './residence-room'
 import { serviceBay } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
+import { discussionRoom, teachingEquipment } from './smart-classroom'
 
 function desk(p, x, y, z = 0) {
   p.box(x - 0.7, y - 0.38, z + 0.72, 1.4, 0.76, 0.08)
@@ -38,7 +39,9 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
   const x = -w / 2,
     y = -d / 2
 
-  const classroom = kind === 'class' || kind === 'smart-classroom'
+  const classroom = ['class', 'smart-classroom', 'group-classroom'].includes(
+    kind,
+  )
 
   if (
     classroom ||
@@ -84,27 +87,16 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
 
     desk(piece('study-desks'), 0, 0.32)
     seats.push([0, 1.12, -Math.PI / 2, 0])
+  } else if (kind === 'group-classroom') {
+    seats.push(...discussionRoom(piece, w, d))
   } else if (classroom) {
     const p = piece('tiered-seating')
 
     p.box(x + 0.3, y + 0.22, 0, w - 0.6, 0.9, 0.18)
     p.box(-0.65, y + 0.56, 0.18, 1.3, 0.58, 0.92)
 
-    if (kind === 'smart-classroom') {
-      const display = piece('teaching-display')
-
-      display.box(-1.14, y + 0.2, 1.04, 2.28, 0.12, 1.31)
-      display.box(-1.08, y + 0.32, 1.1, 2.16, 0.025, 1.19, 'g')
-      for (const left of [x + 0.44, 1.26])
-        piece('writing-board').box(left, y + 0.25, 1, -x - 1.7, 0.07, 1.24, 'g')
-
-      const console = piece('lectern-display')
-
-      console.box(-0.24, y + 0.8, 1.1, 0.48, 0.19, 0.05)
-      console.box(-0.22, y + 0.82, 1.15, 0.44, 0.08, 0.29, 'g')
-    } else {
-      p.box(x + 0.9, y + 0.24, 0.85, w - 1.8, 0.08, 1.14, 'g')
-    }
+    if (kind === 'smart-classroom') teachingEquipment(piece, w, y)
+    else p.box(x + 0.9, y + 0.24, 0.85, w - 1.8, 0.08, 1.14, 'g')
 
     const rows = Math.floor((d - 2.35) / 1.28),
       perBank = Math.floor((w / 2 - 1.55) / 0.86)
@@ -384,6 +376,8 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
   }
 
   const taken = []
+  const classrooms = []
+  let teachingRoom
   let serviceY
 
   if (kind === 'lunch') {
@@ -427,10 +421,27 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
 
         if (facility === 'shop' && taken.length === 1)
           layout = room('shop', w, d)
-        if (facility && facility !== 'shop' && !taken.length)
+        if (
+          facility &&
+          facility !== 'shop' &&
+          !taken.length &&
+          (facility !== 'group-classroom' || w >= 12.4)
+        ) {
           layout = room(facility, w, d)
+          if (kind === 'class')
+            teachingRoom = [
+              toWorld(x - w / 2, y - d / 2),
+              toWorld(x + w / 2, y - d / 2),
+              toWorld(x + w / 2, y + d / 2),
+              toWorld(x - w / 2, y + d / 2),
+            ]
+        }
+
+        const start = seats.length
 
         add(layout, x, y)
+        if (kind === 'class') classrooms.push(seats.slice(start))
+
         taken.push({ x, y, w, d })
       }
   }
@@ -461,5 +472,13 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
   furniture.name = 'inside'
   for (const [name, part] of combined) furniture.add(part.build(name))
 
-  return { furniture, seats, beds, players, services: placed }
+  return {
+    furniture,
+    seats,
+    beds,
+    players,
+    services: placed,
+    teachingRoom,
+    classrooms,
+  }
 }

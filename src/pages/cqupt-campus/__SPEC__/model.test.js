@@ -139,7 +139,9 @@ it('三教、四教和五教是教学区三个独立可定位的教学楼，四�
     expect(labels).toContain(hall.name)
     expect(venueKind(hall)).toBe('class')
     expect(hall.rings.length - 1).toBe(i === 0 ? 2 : 1)
-    expect(hall.teachingFacility).toBe(i === 0 ? undefined : 'smart-classroom')
+    expect(hall.teachingFacility).toBe(
+      i === 2 ? 'group-classroom' : 'smart-classroom',
+    )
   }
 
   const [three, four, five] = halls

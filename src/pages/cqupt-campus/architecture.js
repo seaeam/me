@@ -460,13 +460,18 @@ function furnish(b, entranceLevel = true) {
     const layer = new Group()
     const room = place.floorFacilities?.[floor + 1]
 
-    const { furniture, seats, beds, players } = room
+    const { furniture, seats, beds, players, classrooms } = room
       ? roomInterior(b, kind, stairs, room, floor ? [] : services)
       : floor
         ? typical
         : ground
 
-    const people = Math.min(seats.length, capacity)
+    // Classmates share a room. Other venues distribute their occupants over the floor.
+    const occupied = classrooms.length
+      ? classrooms[floor % classrooms.length]
+      : seats
+
+    const people = Math.min(occupied.length, capacity)
 
     layer.name = 'Floor ' + (floor + 1)
     layer.position.y = floor * storey
@@ -478,8 +483,9 @@ function furnish(b, entranceLevel = true) {
 
     for (let i = 0; i < people; i++) {
       const seat =
-        seats[
-          (Math.floor((i * seats.length) / people) + floor * 7) % seats.length
+        occupied[
+          (Math.floor((i * occupied.length) / people) + floor * 7) %
+            occupied.length
         ]
 
       const guest = buildCampusActor('student', floor + i)
@@ -554,6 +560,7 @@ function furnish(b, entranceLevel = true) {
   return {
     cut,
     floors,
+    teachingRoom: ground.teachingRoom,
     seats: ground.seats,
     services: ground.services,
     visitors,

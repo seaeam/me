@@ -1029,9 +1029,21 @@ it('智慧教室剖面在座位前面保留教学屏、书写板和讲台控制�
     return new Box3().setFromObject(item)
   }
 
+  expect(building.section.teachingRoom).toHaveLength(4)
+
   const screen = bounds('teaching-display')
   const board = bounds('writing-board')
   const console = bounds('lectern-display')
+  const camera = bounds('document-camera')
+
+  expect(camera.max.y).toBeGreaterThan(console.max.y)
+  expect(
+    camera.max.x < console.min.x ||
+      camera.min.x > console.max.x ||
+      camera.max.z < console.min.z ||
+      camera.min.z > console.max.z,
+  ).toBe(true)
+
   const { Raycaster, Vector3 } = await import('three')
   const middle = screen.getCenter(new Vector3())
 
@@ -1052,6 +1064,132 @@ it('智慧教室剖面在座位前面保留教学屏、书写板和讲台控制�
     upper.every((floor) => !floor.getObjectByName('teaching-display')),
   ).toBe(true)
   expect(building.section.seats.length).toBeGreaterThan(24)
+})
+
+it('分组教室的七桌各配一屏，学生在平地相向而坐，入口直通中央通道', async () => {
+  const { roomInterior } = await import('../room-interior')
+  const { Raycaster, Vector3 } = await import('three')
+
+  const ring = [
+    [0, 0],
+    [13.6, 0],
+    [13.6, 9.6],
+    [0, 9.6],
+    [0, 0],
+  ]
+
+  const { furniture, seats } = roomInterior(
+    { place: { rings: [ring] }, base: 0 },
+    'class',
+    null,
+    'group-classroom',
+  )
+
+  expect(seats).toHaveLength(28)
+  expect(seats.every((p) => p[3] === 0)).toBe(true)
+
+  const tables = furniture.getObjectByName('discussion-tables')
+  const displays = furniture.getObjectByName('group-displays')
+
+  expect(displays).toBeDefined()
+  expect(furniture.getObjectByName('tiered-seating')).toBeUndefined()
+
+  const hit = (object, x, y) =>
+    new Raycaster(new Vector3(x, 4, y), new Vector3(0, -1, 0)).intersectObject(
+      object,
+    ).length > 0
+
+  for (let i = 0; i < seats.length; i += 4) {
+    const group = seats.slice(i, i + 4)
+    const x = group.reduce((n, s) => n + s[0], 0) / 4
+    const y = group.reduce((n, s) => n + s[1], 0) / 4
+
+    expect(hit(tables, x, y)).toBe(true)
+    expect(
+      group.every(
+        ([sx, sy, h]) => (x - sx) * Math.cos(h) + (y - sy) * Math.sin(h) > 0.7,
+      ),
+    ).toBe(true)
+    expect(
+      Array.from({ length: 4 }, (_, n) => (n * Math.PI) / 2).some((h) =>
+        hit(displays, x + 1.24 * Math.cos(h), y + 1.24 * Math.sin(h)),
+      ),
+    ).toBe(true)
+  }
+
+  for (let y = 3.9; y < 8.95; y += 0.25) {
+    for (const x of [6.15, 6.65, 7.15]) {
+      expect(hit(tables, x, y) || hit(displays, x, y)).toBe(false)
+    }
+  }
+})
+
+it('同班学生在一间研讨教室分桌就座，上课期间保留各自的座位', async () => {
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { contains, makeCampus } = await import('../model')
+  const { readFileSync } = await import('node:fs')
+  const { positionOccupant } = await import('../indoor-occupants')
+
+  const geo = (name) =>
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/' + name + '.geojson', 'utf8'),
+    )
+
+  const campus = makeCampus(
+    geo('campus'),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    geo('atlas'),
+  )
+
+  const place = campus.buildings.find((p) => p.name === '第五教学楼')
+  const building = makeBuilding(place, campus.elevation)
+
+  openSection(building, true)
+
+  const { visitors, teachingRoom, seats } = building.section
+  const classroom = seats.filter((s) => contains(s, teachingRoom))
+  const students = visitors.filter((person) => person.floor === 1)
+  const seated = new Set(students.map((person) => person.seat))
+
+  expect(classroom).toHaveLength(28)
+  expect(seats.length).toBeGreaterThan(classroom.length)
+  expect(seated.size).toBe(students.length)
+  for (const student of students) {
+    const pose = positionOccupant(student, building, 15, 10.5)
+
+    expect(pose.activity).toBe('class')
+    expect(classroom).toContain(student.seat)
+    expect(student.group.position.x).toBeCloseTo(student.seat[0])
+    expect(student.group.position.z).toBeCloseTo(student.seat[1])
+  }
+
+  for (let i = 0; i < classroom.length; i += 4)
+    expect(classroom.slice(i, i + 4).some((seat) => seated.has(seat))).toBe(
+      true,
+    )
+})
+
+it('窄翼普通教室放不下七组桌椅时，保留阶梯座位', async () => {
+  const { roomInterior } = await import('../room-interior')
+
+  const ring = [
+    [0, 0],
+    [9, 0],
+    [9, 8],
+    [0, 8],
+    [0, 0],
+  ]
+
+  const room = roomInterior(
+    { place: { rings: [ring] }, base: 0 },
+    'class',
+    null,
+    'group-classroom',
+  )
+
+  expect(room.furniture.getObjectByName('tiered-seating')).toBeDefined()
+  expect(room.furniture.getObjectByName('group-displays')).toBeUndefined()
+  expect(room.teachingRoom).toBeFalsy()
 })
 
 it('滨湖餐厅的便利店只出现一次，货架和收银区内没有餐桌座位', async () => {

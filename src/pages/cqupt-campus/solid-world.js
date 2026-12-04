@@ -365,11 +365,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
       section.anchor = project(section.center, base + 1)
 
+      const kind = venueKind(place)
+
       const role = {
+        class: ['教室里的学生', 'Classroom student'],
         dorm: ['住校生', 'Student resident'],
         home: ['住户', 'Resident'],
         hotel: ['住客', 'Hotel guest'],
-      }[venueKind(place)] ?? ['访客', 'Visitor']
+      }[kind] ?? ['访客', 'Visitor']
 
       guests = section.visitors.map((occupant, i) => {
         const { group, seat } = occupant
@@ -380,7 +383,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
           place: {
             name: occupant.name ?? role[0] + ' ' + (i + 1),
             english: occupant.english ?? role[1] + ' ' + (i + 1),
-            kind: occupant.kind ?? 'guest',
+            kind: occupant.kind ?? (kind === 'class' ? 'student' : 'guest'),
             mobile: true,
             id: occupant.id ?? place.id + '-guest-' + i,
           },

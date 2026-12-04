@@ -156,6 +156,7 @@ export function mountCampus(
       viewId,
       levels: selected?.levels,
       floorMode: selected?.section?.shown,
+      hasTeachingRoom: Boolean(selected?.section?.teachingRoom),
       visitorFloor: selected?.floor,
       venueAction: venue?.action,
       period: venue?.period,
@@ -610,16 +611,26 @@ export function mountCampus(
     )
   }
 
-  function inspect() {
+  function inspect(target) {
     if (!selected?.section) return
 
     const { section, base, place } = selected
+    let outline = place.rings[0]
+
+    if (target === 'classroom') {
+      if (!section.teachingRoom) return
+
+      displayFloor(selected, 1)
+      outline = section.teachingRoom
+      publish()
+    }
+
     const highest = section.shown > 0 ? section.shown : section.floors.length
     const offset = section.floors[highest - 1].position.y
     const z = base + offset + section.storey
 
     const b = bounds(
-      place.rings[0].flatMap((p) => [
+      outline.flatMap((p) => [
         projection.project(p, base),
         projection.project(p, z),
       ]),

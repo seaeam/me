@@ -250,6 +250,14 @@ const actions = computed(() => {
         ]
       : []),
     [words('查看内部', 'Look inside'), () => figure.value.inspect()],
+    ...(v.hasTeachingRoom
+      ? [
+          [
+            words('查看智慧教室', 'View smart classroom'),
+            () => figure.value.inspect('classroom'),
+          ],
+        ]
+      : []),
   ]
 })
 
@@ -395,10 +403,12 @@ const card = computed(() => {
     ])
   }
 
-  if (p.teachingFacility === 'smart-classroom')
+  if (v.hasTeachingRoom)
     rows.push([
-      words('教学设施', 'Teaching facilities'),
-      words('智慧教室', 'Smart classroom'),
+      words('首层示例', 'Ground-floor example'),
+      p.teachingFacility === 'group-classroom'
+        ? words('分组研讨教室', 'Group discussion classroom')
+        : words('智慧黑板、实物展台', 'Interactive board and document camera'),
     ])
 
   if (roomSizes.value) {
@@ -1018,8 +1028,25 @@ onBeforeUnmount(() => {
               <p v-if="active?.teachingFacility === 'smart-classroom'">
                 {{
                   words(
-                    '学校公布四教、五教设有智慧教室。模型在首层各展示一间，设备位置与房间大小为示意。',
-                    'The university reports smart classrooms in Teaching Buildings 4 and 5. Each model shows one ground-floor example with illustrative dimensions and equipment placement.',
+                    '校基金会的项目评估记录了三教、四教使用的智慧黑板、书写板和教学实物展台。首层剖面展示一间配有这些设备的教室，房间位置和尺寸为示意。',
+                    'The university foundation lists interactive boards, writing boards and document cameras in Teaching Buildings 3 and 4. The ground-floor cutaway shows an example. Its location and dimensions are illustrative.',
+                  )
+                }}
+                <a
+                  href="https://jyjjh.cqupt.edu.cn/__local/A/86/C8/1E85B55E21EC2D062A0258C63AE_F4DB0C4A_380166.pdf#page=7"
+                  >{{
+                    words(
+                      '校基金会设备清单',
+                      'University foundation equipment list',
+                    )
+                  }}</a
+                >
+              </p>
+              <p v-if="active?.teachingFacility === 'group-classroom'">
+                {{
+                  words(
+                    '五教设有智慧教室。《重庆日报》曾在重邮采访一间分组研讨教室，师生围桌而坐，每桌配一块智慧屏。报道未注明房号。模型用五教首层展示这种布置，桌椅尺寸为示意。',
+                    'Building 5 has smart classrooms. A Chongqing Daily reporter visited a room on campus where groups sat around tables, each with its own screen. The report gives no room number. The model illustrates this layout on the ground floor of Building 5, with estimated furniture dimensions.',
                   )
                 }}
                 <a href="https://cqgjxh.com/bygj/shownews.php?id=2606">{{
@@ -1028,6 +1055,11 @@ onBeforeUnmount(() => {
                     'University teaching facilities report',
                   )
                 }}</a>
+                ·
+                <a
+                  href="https://news.cqupt.edu.cn/cquptCampus/subpages/pdf/pdf/2022/重庆邮电大学2022年度外媒报道合集.pdf#page=42"
+                  >{{ words('重邮课堂现场报道', 'Campus classroom report') }}</a
+                >
               </p>
               <p v-if="active?.kind === 'monument'">
                 <a
