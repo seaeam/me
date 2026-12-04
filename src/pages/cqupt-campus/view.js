@@ -172,6 +172,7 @@ export function mountCampus(
       ),
       speed: Number.isFinite(p?.speed) ? kmh(p.speed) : null,
       venue: p?.venue,
+      destination: p?.destination,
       lap: p?.lap,
       score: p?.score,
       carrier: p?.carrier,

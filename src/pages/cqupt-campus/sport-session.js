@@ -47,7 +47,7 @@ export function sportSessions(actors) {
         for (const [index, person] of group.people.entries()) {
           const p = person.actor.pose(group.playTime)
 
-          person.path = person.actor.sport.walk([p.x, p.y], index + 1)
+          person.path = person.actor.sport.walk?.([p.x, p.y], index + 1)
           person.along = 0
           person.wait = index * 0.85
           person.side = 0
@@ -185,7 +185,16 @@ export function sportSessions(actors) {
               : wait
                 ? 'packing'
                 : 'homebound',
-          venue: home ? '宿舍' : wait ? original.venue : null,
+          venue: home
+            ? path.destination || '宿舍'
+            : wait
+              ? original.venue
+              : null,
+          destination: home
+            ? null
+            : group.returning
+              ? original.venue
+              : path.destination,
           hidden: home,
           walkingHome: true,
         }

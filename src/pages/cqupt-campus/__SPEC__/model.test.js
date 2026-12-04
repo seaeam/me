@@ -262,6 +262,28 @@ it('明理苑与兴业苑沿迎新图的楼序命名，选中的每栋都按学�
   }
 })
 
+it('宁静苑一至五舍各对应唯一的楼体与迎新图楼号', async () => {
+  const { placeName } = await import('../landmarks')
+  const { venueKind } = await import('../venues')
+  const campus = loadCampus()
+
+  for (const [i, id] of [
+    'way/1336360619',
+    'way/1336360618',
+    'way/1206863307',
+    'way/1336751006',
+    'way/1336751007',
+  ].entries()) {
+    const name = '宁静苑' + (i + 1) + '舍'
+    const matches = campus.buildings.filter((b) => placeName(b, 'zh') === name)
+
+    expect(matches.map((b) => b.id)).toEqual([id])
+    expect(matches[0].formerNumber).toBe(i + 8)
+    expect(placeName(matches[0], 'en')).toBe('Ningjing Hall ' + (i + 1))
+    expect(venueKind(matches[0])).toBe('dorm')
+  }
+})
+
 it('雨红莲旁的中心食堂按历史轮廓单独点选，两个餐饮楼层共用营业时间', async () => {
   const { placeName } = await import('../landmarks')
   const { venueKind, venueOpen } = await import('../venues')

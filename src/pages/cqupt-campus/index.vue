@@ -274,6 +274,11 @@ const card = computed(() => {
         words('地点', 'Place'),
         placeName({ name: v.venue }, lang.value),
       ])
+    if (v.destination)
+      rows.push([
+        words('目的地', 'Destination'),
+        placeName({ name: v.destination }, lang.value),
+      ])
 
     if (p.lineNumber) {
       rows.push([

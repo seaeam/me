@@ -1264,6 +1264,29 @@ it('暂停跳到凌晨时球场立即散场，白天球员从宿舍走回球场'
   ).toBe(true)
 })
 
+it('只有教工住宅的球场也在凌晨休场，早上恢复比赛', async () => {
+  const { trafficController } = await import('../traffic-controller')
+
+  const field = {
+    name: '篮球场',
+    use: 'basketball',
+    frame: [
+      [0, 0],
+      [30, 0],
+      [30, 18],
+      [0, 18],
+    ],
+  }
+
+  const { place } = visitFixture({ name: '茶花园25栋', use: 'apartments' })
+  const actors = makeTraffic({ roads: [], fields: [field], buildings: [place] })
+  const sim = trafficController(actors)
+
+  expect(sim.at(0, 2).every((p) => p.hidden && !p.route)).toBe(true)
+  sim.at(0, 10)
+  expect(sim.at(1, 10).every((p) => !p.hidden)).toBe(true)
+})
+
 it('校车进第一站前、停靠期间和出校园时分别预告本站、下站和无站', async () => {
   const { throughService } = await import('../motor-traffic')
 

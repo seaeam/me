@@ -1,4 +1,6 @@
 import { occupies } from './clearance'
+import { contains } from './model'
+import { venueKind } from './venues'
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
@@ -9,10 +11,7 @@ export function shelterWalk(field, buildings, pools) {
   const centre = field.center ?? field.frame[0]
 
   const dorms = buildings
-    .filter(
-      (b) =>
-        b.use === 'dormitory' || /^(宁静苑|明志苑|茶花园|香樟园)/.test(b.name),
-    )
+    .filter((b) => venueKind(b) === 'dorm')
     .sort((a, b) => distance(a.center, centre) - distance(b.center, centre))
     .slice(0, 3)
 
@@ -73,24 +72,39 @@ export function shelterWalk(field, buildings, pools) {
   }
 
   return function walk(start, seed) {
-    const doors = []
+    const destinations = new Map()
+    const f = 0.12 + 0.76 * ((seed * 0.61803398875) % 1)
 
-    for (const { box } of dorms) {
-      const f = 0.12 + 0.76 * ((seed * 0.61803398875) % 1)
+    for (const dorm of dorms) {
+      const wall = dorm.rings[0]
 
-      const x = box.minX + (box.maxX - box.minX) * f,
-        y = box.minY + (box.maxY - box.minY) * f
+      for (let i = 1; i < wall.length; i++) {
+        const a = wall[i - 1],
+          b = wall[i]
 
-      for (const end of [
-        [box.minX - 1.4, y],
-        [box.maxX + 1.4, y],
-        [x, box.minY - 1.4],
-        [x, box.maxY + 1.4],
-      ])
-        if (clear(end, end)) doors.push(end)
+        const length = distance(a, b)
+
+        if (length < 4) continue
+
+        const dx = b[0] - a[0],
+          dy = b[1] - a[1]
+
+        const x = a[0] + f * dx,
+          y = a[1] + f * dy
+
+        const nx = -dy / length,
+          ny = dx / length
+
+        const offset = contains([x + 0.1 * nx, y + 0.1 * ny], wall) ? -1.4 : 1.4
+        const end = [x + offset * nx, y + offset * ny]
+
+        if (clear(end, end)) destinations.set(end, dorm.name)
+      }
     }
 
-    doors.sort((a, b) => distance(start, a) - distance(start, b))
+    const doors = [...destinations.keys()].sort(
+      (a, b) => distance(start, a) - distance(start, b),
+    )
 
     let goal = doors.find((end) => clear(start, end))
     let bestCost = goal ? distance(start, goal) : Infinity
@@ -145,6 +159,10 @@ export function shelterWalk(field, buildings, pools) {
 
     for (let i = tail; i >= 0; i = parents[i]) points.unshift(corners[i])
 
-    return new Path([start, ...points], 0.15)
+    const path = new Path([start, ...points], 0.15)
+
+    path.destination = destinations.get(goal)
+
+    return path
   }
 }
