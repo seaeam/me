@@ -890,6 +890,34 @@ it('阶梯教室的成排座椅面向板书，留中央通道，四人寝有四�
   expect(inside(6.4, 7, 'dorm').seats).toHaveLength(4)
 })
 
+it('滨湖餐厅的便利店只出现一次，货架和收银区内没有餐桌座位', async () => {
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { Box3 } = await import('three')
+  const { place } = visitFixture({ name: '滨湖餐厅' })
+  const building = makeBuilding(place, () => 0)
+
+  openSection(building, true)
+
+  const { floors, seats } = building.section
+  const shop = floors[0].getObjectByName('convenience-store')
+
+  expect(shop).toBeDefined()
+  expect(
+    floors.slice(1).some((f) => f.getObjectByName('convenience-store')),
+  ).toBe(false)
+
+  const food = new Box3().setFromObject(shop)
+
+  expect(seats.length).toBeGreaterThan(4)
+  for (const [x, y] of seats) {
+    expect(
+      x < food.min.x || x > food.max.x || y < food.min.z || y > food.max.z,
+    ).toBe(true)
+  }
+
+  expect(floors.every((f) => f.getObjectByName('dining-tables'))).toBe(true)
+})
+
 it('食堂扩大就餐区时，供餐窗口集中在边缘，取餐排队区不被座椅占用', async () => {
   const { roomInterior } = await import('../room-interior')
   const { Box3 } = await import('three')

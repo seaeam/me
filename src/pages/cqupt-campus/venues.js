@@ -1,6 +1,7 @@
 export function venueKind(place) {
   if (/图书馆/.test(place.name) || place.use === 'library') return 'reading'
-  if (/餐厅|食堂|美食城/.test(place.name)) return 'lunch'
+  if (place.use === 'canteen' || /餐厅|食堂|美食城/.test(place.name))
+    return 'lunch'
   if (/教学楼|长波楼/.test(place.name)) return 'class'
 
   if (place.kind !== 'building') return null

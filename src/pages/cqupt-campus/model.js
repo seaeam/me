@@ -138,11 +138,13 @@ export function makeCampus(
         ? 'documented-minimum'
         : properties.height
           ? 'mapped'
-          : levels
-            ? 'levels'
-            : estimate
-              ? 'satellite'
-              : 'illustrated',
+          : properties.levelsSource
+            ? 'published-levels'
+            : levels
+              ? 'levels'
+              : estimate
+                ? 'satellite'
+                : 'illustrated',
     })
   }
 

@@ -60,6 +60,23 @@ it('二教南侧的老图书馆和数字图书馆分别标名，旧馆按阅览�
   expect(digital.id).not.toBe(old.id)
 })
 
+it('大学城食堂按楼宇标为三层餐饮建筑，滨湖餐厅也使用餐饮用途', async () => {
+  const { placeName, labels } = await import('../landmarks')
+  const { venueKind } = await import('../venues')
+  const { buildings } = loadCampus()
+  const dining = buildings.find((p) => p.id === 'way/1336360620')
+
+  expect(placeName(dining, 'zh')).toBe('大学城食堂')
+  expect(placeName(dining, 'en')).toBe('University Town Dining Hall')
+  expect(labels).toContain(dining.name)
+  expect(dining.levels).toBe(3)
+  expect(dining.heightSource).toBe('published-levels')
+  for (const p of [dining, buildings.find((p) => p.name === '滨湖餐厅')]) {
+    expect(p.use).toBe('canteen')
+    expect(venueKind(p)).toBe('lunch')
+  }
+})
+
 it('未标校名的各栋房屋有独立的双语位置描述，已标楼名优先', async () => {
   const { placeName } = await import('../landmarks')
   const missing = loadCampus().buildings.filter((b) => !b.name)

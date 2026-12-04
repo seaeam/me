@@ -434,7 +434,10 @@ function furnish(b) {
       }
     }
 
-  const { furniture, seats, beds } = roomInterior(b, kind, stairs)
+  const typical = roomInterior(b, kind, stairs)
+
+  const ground =
+    place.name === '滨湖餐厅' ? roomInterior(b, kind, stairs, true) : typical
 
   const cut = new Group(),
     floors = [],
@@ -442,26 +445,25 @@ function furnish(b) {
 
   cut.name = 'cut'
 
-  // All levels instance the same illustrative furniture and shell geometry.
-  // Their metre elevations come from the exterior. No room plans are assumed.
+  // Share geometry between levels with the same layout.
   const slab = section.build('storey')
 
   const closedWall = visit || stairs ? upperWall.build('upper-wall') : null
   const flight = stairs ? stairFlight(stairs, z) : null
 
-  const people = Math.min(
-    seats.length,
+  const capacity =
     kind === 'class'
       ? 12
       : kind === 'lunch'
         ? 10
         : kind === 'dorm'
           ? 6
-          : Math.max(2, Math.ceil(9 / b.levels)),
-  )
+          : Math.max(2, Math.ceil(9 / b.levels))
 
   for (let floor = 0; floor < b.levels; floor++) {
     const layer = new Group()
+    const { furniture, seats, beds } = floor ? typical : ground
+    const people = Math.min(seats.length, capacity)
 
     layer.name = 'Floor ' + (floor + 1)
     layer.position.y = floor * storey
@@ -521,13 +523,13 @@ function furnish(b) {
   return {
     cut,
     floors,
-    seats,
+    seats: ground.seats,
     visitors,
     storey,
     stairs,
     climber,
     shown: 0,
-    center: seats[Math.floor(seats.length / 2)] ?? place.center,
+    center: ground.seats[Math.floor(ground.seats.length / 2)] ?? place.center,
   }
 }
 

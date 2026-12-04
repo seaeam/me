@@ -25,7 +25,7 @@ const names = {
   校医院: 'Campus Clinic',
   综合服务中心: 'Campus Services Centre',
   住宅楼: 'Residential Building',
-  衍生食堂: 'Yansheng Dining Hall',
+  大学城食堂: 'University Town Dining Hall',
   '信科大楼(Information Technology Building)':
     'Information Technology Building',
   先进制造工程学院实验中心: 'Advanced Manufacturing Laboratories',
@@ -51,6 +51,7 @@ export const landmarkKeys = {
   莘莘美食城: 'S',
   学术报告厅: 'R',
   老图书馆: 'L',
+  大学城食堂: 'U',
 }
 
 export const labels = Object.keys(landmarkKeys)
@@ -104,6 +105,7 @@ const shortNames = {
   莘莘美食城: ['莘莘', 'Food court'],
   学术报告厅: ['报告厅', 'Auditorium'],
   老图书馆: ['老图书馆', 'Old Library'],
+  大学城食堂: ['大学城食堂', 'University Town'],
 }
 
 export function siteLabel(place, lang) {

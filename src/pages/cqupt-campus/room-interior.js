@@ -103,6 +103,23 @@ function room(kind, w, d, capacity = 4) {
       p.box(dx, y + 0.35, 0.94, 0.57, 0.51, 0.075, 'k')
 
     p.box(x + 0.34, y + 1.13, 0.98, w - 0.68, 0.07, 0.44, 'g')
+  } else if (kind === 'shop') {
+    const p = piece('convenience-store')
+
+    // Wall shelves, a glazed drinks cabinet and a till leave an open central aisle.
+    for (const z of [0.12, 0.58, 1.04, 1.5]) {
+      p.box(x + 0.2, y + 0.18, z, w - 0.42, 0.43, 0.06)
+      for (let dx = x + 0.31; dx < -x - 0.55; dx += 0.4)
+        p.box(dx, y + 0.23, z + 0.06, 0.24, 0.29, 0.26, 'g')
+    }
+
+    for (const dx of [x + 0.2, -x - 0.29])
+      p.box(dx, y + 0.18, 0, 0.07, 0.44, 1.75)
+
+    p.box(x + 0.2, y + 0.81, 0, 0.65, 1.22, 1.74)
+    p.box(x + 0.85, y + 0.88, 0.16, 0.04, 1.07, 1.45, 'g')
+    p.box(-x - 1.51, -y - 0.85, 0, 1.28, 0.62, 0.88)
+    p.box(-x - 0.99, -y - 0.7, 0.88, 0.32, 0.2, 0.24, 'k')
   } else if (kind === 'lunch') {
     const patrons = { dine: [] }
 
@@ -152,7 +169,7 @@ function room(kind, w, d, capacity = 4) {
 
 // A room module is rotated to the building's longest facade. Its perimeter,
 // doorway and furniture must all fit inside the shell and avoid the stair bay.
-export function roomInterior(b, kind, stairs) {
+export function roomInterior(b, kind, stairs, withShop = false) {
   const { place, base, visit } = b
   const [outer, ...holes] = place.rings
 
@@ -253,6 +270,7 @@ export function roomInterior(b, kind, stairs) {
     return true
   }
 
+  const shop = withShop ? room('shop', w, d) : null
   const taken = []
   let serviceY
 
@@ -293,7 +311,10 @@ export function roomInterior(b, kind, stairs) {
           continue
         if (!fits(x, y, w, d)) continue
 
-        add(rooms[taken.length % rooms.length], x, y)
+        const layout =
+          shop && taken.length === 1 ? shop : rooms[taken.length % rooms.length]
+
+        add(layout, x, y)
         taken.push({ x, y, w, d })
       }
   }

@@ -93,6 +93,11 @@ const heightNote = computed(() => {
       '场地轮廓取自公开地图，划线为示意。',
       'Mapped field outline with illustrative markings.',
     )
+  if (p.heightSource === 'published-levels')
+    return words(
+      '模型绘出公开资料可确认的三个餐饮楼层，层高为估算。',
+      'The model shows the three documented dining floors. Storey heights are estimated.',
+    )
   if (p.heightSource === 'levels')
     return words(
       '地图记录 ' + p.levels + ' 层，模型高度按层数估算。',
@@ -195,6 +200,25 @@ const card = computed(() => {
         ' · ' +
         floorLabel(v.levels),
     ])
+
+  if (p.name === '大学城食堂') {
+    rows.push(
+      [words('餐饮', 'Dining'), words('千喜鹤美食城', 'Qianxihe Food Court')],
+      [
+        words('配套', 'Shop'),
+        words(
+          '晶星超市（二、三楼之间）',
+          'Jingxing Market (between 2F and 3F)',
+        ),
+      ],
+    )
+  }
+  if (p.name === '滨湖餐厅') {
+    rows.push([
+      words('配套', 'Shop'),
+      words('亲亲便利店', 'Qinqin Convenience Store'),
+    ])
+  }
 
   if (roomSizes.value) {
     const sizes = roomSizes.value
@@ -552,6 +576,23 @@ onBeforeUnmount(() => {
             <div class="sources">
               <h2>{{ words('模型资料', 'Model sources') }}</h2>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
+              <p v-if="active?.use === 'canteen'">
+                <template v-if="active.name === '滨湖餐厅'">{{
+                  words(
+                    '便利店在模型中绘于底层，所在楼层及货架排列为示意。',
+                    'The shop is shown on the ground floor. Its floor and shelving layout are illustrative.',
+                  )
+                }}</template>
+                <a
+                  href="https://app.gaokaozhitongche.com/newsguide/h/rgxn5p6N"
+                  >{{
+                    words(
+                      '餐厅与商店资料 · 2026 新生入学指南',
+                      'Dining and shops in the 2026 student guide',
+                    )
+                  }}</a
+                >
+              </p>
               <p v-if="roomSizes">
                 {{
                   words(
