@@ -1,9 +1,9 @@
-import { venueOpen } from './venues'
+import { acceptsVisits } from './venues'
 
 // These cohorts belong to the fictional six-minute teaching day. A clock
 // change can seek the timetable; ordinary motion finishes at a trip endpoint.
 export function admits(actor, hour) {
-  if (actor.visit) return venueOpen(hour, actor.visit.place)
+  if (actor.visit) return acceptsVisits(hour, actor.visit.place)
   if (!actor.service) return true
 
   const { rank } = actor.service

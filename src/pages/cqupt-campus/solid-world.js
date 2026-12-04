@@ -49,7 +49,8 @@ import {
 import { makeBuilding, openSection, displayFloor } from './architecture'
 import { grid, bounds, contains } from './model'
 import { occupies } from './clearance'
-import { venueActivity, venueOpen } from './venues'
+import { positionOccupant } from './indoor-occupants'
+import { venueKind, venueOpen } from './venues'
 
 function faceMesh(vertices, indices, material) {
   const geometry = new BufferGeometry()
@@ -319,33 +320,36 @@ export function createWorld(canvas, model, cover, actors, projection) {
       const { section, place, base } = nextBuilding
 
       section.anchor = project(section.center, base + 1)
-      guests = section.visitors.map(
-        ({ group, seat, animate, layer, floor }, i) => {
-          if (pickables.has(group)) return pickables.get(group)
 
-          const person = {
-            place: {
-              name: '访客 ' + (i + 1),
-              english: 'Visitor ' + (i + 1),
-              kind: 'guest',
-              mobile: true,
-              id: place.id + '-guest-' + i,
-            },
-            building: nextBuilding,
-            group,
-            seat,
-            layer,
-            floor,
-            animate,
-            anchor: project(seat, base + 1.5),
-            pose: { activity: 'enter', speed: 0, venue: place.name },
-          }
+      const role = {
+        dorm: ['住校生', 'Student resident'],
+        home: ['住户', 'Resident'],
+        hotel: ['住客', 'Hotel guest'],
+      }[venueKind(place)] ?? ['访客', 'Visitor']
 
-          pickables.set(group, person)
+      guests = section.visitors.map((occupant, i) => {
+        const { group, seat } = occupant
 
-          return person
-        },
-      )
+        if (pickables.has(group)) return pickables.get(group)
+
+        const person = {
+          place: {
+            name: role[0] + ' ' + (i + 1),
+            english: role[1] + ' ' + (i + 1),
+            kind: 'guest',
+            mobile: true,
+            id: place.id + '-guest-' + i,
+          },
+          building: nextBuilding,
+          ...occupant,
+          anchor: project(seat, base + 1.5),
+          pose: { activity: 'enter', speed: 0, venue: place.name },
+        }
+
+        pickables.set(group, person)
+
+        return person
+      })
       if (section.climber) {
         const { group, animate } = section.climber
 
@@ -499,11 +503,11 @@ export function createWorld(canvas, model, cover, actors, projection) {
             ? 0
             : Math.min(1, (hour - 18.5) / 2)
 
-    const tick = Math.floor(hour * 12) + 288 * Math.floor(day.elapsed / 360)
+    const tick = Math.floor(day.civilHours() * 12)
 
     if (tick !== lightingTick) {
       lightingTick = tick
-      for (const light of windows) light(hour, Math.floor(day.elapsed / 360))
+      for (const light of windows) light(hour, day.nightIndex())
     }
 
     pools.userData.setDusk(dusk)
@@ -539,39 +543,22 @@ export function createWorld(canvas, model, cover, actors, projection) {
     }
 
     for (const [i, guest] of guests.entries()) {
-      const state = venueActivity(openBuilding.place, day.elapsed + i * 2, hour)
-      const { group, seat, layer } = guest
+      const { group, layer } = guest
 
       if (!layer.visible) continue
 
-      const moving =
-        state.action === 'enter' ||
-        state.action === 'leave' ||
-        state.action === 'break'
-
-      const offset =
-        state.action === 'enter'
-          ? 1 - state.phase / 0.18
-          : state.action === 'break'
-            ? 0.5 - 0.5 * Math.cos(state.phase * 2 * Math.PI)
-            : state.action === 'leave'
-              ? (state.phase - 0.8) / 0.2
-              : 0
-
-      // A short aisle behind each chair leaves the tabletop on the opposite side.
-      const x = seat[0] - Math.cos(seat[2]) * offset * 0.68,
-        y = seat[1] - Math.sin(seat[2]) * offset * 0.68
-
-      group.position.set(
-        x,
-        openBuilding.base + (seat[3] ?? 0) + (moving ? 0 : -0.39),
-        y,
+      guest.pose = positionOccupant(
+        guest,
+        openBuilding,
+        day.elapsed + i * 2,
+        hour,
       )
-      group.visible = state.open
-      guest.animate(day.elapsed * 5, moving, !moving, false)
-      guest.pose.activity = state.action
-      guest.pose.speed = moving ? 0.2 : 0
-      guest.anchor = project([x, y], group.position.y + layer.position.y + 1.74)
+
+      const { x, y, z } = group.position
+      const height = y + layer.position.y
+
+      guest.footHeight = Math.max(openBuilding.base + layer.position.y, height)
+      guest.anchor = project([x, z], height + 1.74 * Math.cos(group.rotation.z))
     }
 
     if (stairGuest) {
@@ -598,6 +585,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       stairGuest.footHeight = foot
       stairGuest.pose.activity = open ? p.activity : 'closed'
       stairGuest.pose.speed = open ? p.speed : 0
+      stairGuest.pose.hidden = !open
       stairGuest.animate(day.elapsed * p.speed * 4.5, open, false, false)
       stairGuest.anchor = project([p.x, p.y], foot + 1.74)
     }

@@ -65,6 +65,31 @@ it('同一座图书馆的模拟借阅会依次经过入场、阅读与离场', a
   expect(venueActivity(library, 32, 3).open).toBe(false)
 })
 
+it('暂停快进时宿舍亮窗跨午夜仍属同一晚，次日晚间换班', () => {
+  const day = campusDay(true)
+
+  day.toggle()
+
+  const skip = () => {
+    day.skip()
+    day.tick(1)
+  }
+
+  skip()
+  skip()
+  expect(day.hour()).toBe(22)
+
+  const first = day.nightIndex()
+
+  skip()
+  expect(day.hour()).toBe(4)
+  expect(day.nightIndex()).toBe(first)
+  for (let i = 0; i < 3; i++) skip()
+
+  expect(day.hour()).toBe(22)
+  expect(day.nightIndex()).toBe(first + 1)
+})
+
 it('模拟阵雨渐强渐弱，暂停时雨势和雨线一同停止', () => {
   const day = campusDay()
   const sample = () => day.weather().rain
@@ -625,6 +650,24 @@ it('跟随上课的学生时，铃响前留在原座，课间从座位起身走�
   expect(Math.hypot(leaving.x - seat[0], leaving.y - seat[1])).toBeLessThan(1)
 })
 
+it('晚间教学楼进入自习时段，进楼的学生能坐下自习再离开', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const { venueActivity } = await import('../venues')
+  const { place, student } = visitFixture()
+
+  expect(venueActivity(place, 0, 19.4).action).toBe('selfStudy')
+
+  const sim = trafficController([student])
+  const poses = Array.from({ length: 500 }, (_, i) => sim.at(i / 10, 19.4)[0])
+  const seat = poses.findIndex((p) => p.seated)
+
+  expect(seat).toBeGreaterThan(0)
+  for (const p of poses.slice(seat, seat + 40))
+    expect(p).toMatchObject({ activity: 'selfStudy', seated: true })
+
+  expect(poses.slice(seat + 40).some((p) => p.activity === 'leave')).toBe(true)
+})
+
 it('普通车沿相连道路穿过校园，从不同边界进出，离场后有空档', () => {
   const roads = [
     {
@@ -891,6 +934,79 @@ it('晚间食堂结束营业后熄灯关门，同时段的图书馆仍可阅读'
   expect(litWindows(dining, 21.25, 0, 30)).toBe(0)
   expect(venueActivity(library, 12, 21.25).action).toBe('reading')
   expect(litWindows(library, 21.25, 0, 30)).toBeGreaterThan(0)
+})
+
+it.each([
+  ['滨湖餐厅', 21],
+  ['老图书馆', 22],
+  ['第二教学楼', 21.5],
+])(
+  '%s 即将关门时，入座的学生先起身，经门口走回街上才结束行程',
+  async (name, closing) => {
+    const { trafficController } = await import('../traffic-controller')
+    const { student } = visitFixture({ name })
+    const sim = trafficController([student])
+
+    const arrival = Array.from({ length: 800 }, (_, i) => i / 10).find(
+      (t) => student.pose(t).seated,
+    )
+
+    const start = closing - 0.25 - (arrival + 0.75) / 15
+
+    const poses = Array.from(
+      { length: Math.ceil((arrival + 55) * 10) },
+      (_, i) => sim.at(i / 10, start + i / 150)[0],
+    )
+
+    const seated = poses.findIndex((p) => p.seated && !p.hidden)
+
+    expect(seated).toBeGreaterThan(0)
+
+    const leaving = poses.findIndex(
+      (p, i) => i > seated && p.indoor && p.activity === 'leave' && !p.hidden,
+    )
+
+    expect(leaving).toBeGreaterThan(seated)
+    expect(start + leaving / 150).toBeLessThan(closing)
+
+    const outside = poses.findIndex(
+      (p, i) => i > leaving && !p.indoor && !p.hidden,
+    )
+
+    const off = poses.findIndex((p, i) => i > seated && p.hidden)
+
+    expect(outside).toBeGreaterThan(leaving)
+    expect(off).toBeGreaterThan(outside)
+    expect(poses[off].distance).toBeCloseTo(0)
+    for (let i = seated + 1; i < off; i++)
+      expect(
+        Math.hypot(poses[i].x - poses[i - 1].x, poses[i].y - poses[i - 1].y),
+      ).toBeLessThan(0.21)
+  },
+)
+
+it('闭馆前的楼宇提示告知清场，隔夜住房保留住户且不再接待日间来访', async () => {
+  const { venueActivity, acceptsVisits } = await import('../venues')
+  const library = { kind: 'building', name: '老图书馆' }
+
+  expect(venueActivity(library, 0, 21.85)).toMatchObject({
+    open: true,
+    action: 'closing',
+  })
+  expect(acceptsVisits(21.85, library)).toBe(false)
+  expect(venueActivity(library, 0, 22)).toMatchObject({
+    open: false,
+    action: 'closed',
+  })
+  for (const name of ['宁静苑4舍', '住宅楼', '重邮宾馆']) {
+    const place = { kind: 'building', name }
+
+    expect(venueActivity(place, 0, 2)).toMatchObject({
+      open: true,
+      action: 'sleeping',
+    })
+    expect(acceptsVisits(2, place)).toBe(false)
+  }
 })
 
 it('暂停跳到凌晨时球场立即散场，白天球员从宿舍走回球场', async () => {

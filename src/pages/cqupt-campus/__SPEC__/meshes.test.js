@@ -916,6 +916,150 @@ it('食堂扩大就餐区时，供餐窗口集中在边缘，取餐排队区不�
   expect(hall.seats.every((s) => s[1] > counter.max.z + 1.3)).toBe(true)
 })
 
+it('四人寝从门口到床梯留出通行宽度，四个书桌位分在通道两旁', async () => {
+  const { roomInterior } = await import('../room-interior')
+  const { Raycaster, Vector3 } = await import('three')
+
+  const ring = [
+    [0, 0],
+    [6.4, 0],
+    [6.4, 6],
+    [0, 6],
+    [0, 0],
+  ]
+
+  const room = roomInterior({ place: { rings: [ring] }, base: 0 }, 'dorm', null)
+  const desks = room.furniture.getObjectByName('study-desks')
+
+  desks.updateMatrixWorld()
+
+  const aisle = room.seats.reduce((sum, seat) => sum + seat[0], 0) / 4
+
+  for (const offset of [-0.36, 0, 0.36]) {
+    const ray = new Raycaster(
+      new Vector3(aisle + offset, 0.76, 5.05),
+      new Vector3(0, 0, -1),
+      0,
+      3.3,
+    )
+
+    const surfaces = desks.children.filter(
+      (mesh) => mesh.isMesh && !mesh.isLineSegments2,
+    )
+
+    expect(ray.intersectObjects(surfaces)).toHaveLength(0)
+  }
+
+  expect(
+    room.seats.map((seat) => Math.round(Math.cos(seat[2]))).sort(),
+  ).toEqual([-1, -1, 1, 1])
+})
+
+it('住宿人员各自对应房内的真实床面，宿舍同一张上下床有两个高度', async () => {
+  const { roomInterior } = await import('../room-interior')
+  const { Raycaster, Vector3 } = await import('three')
+
+  const ring = [
+    [0, 0],
+    [6.4, 0],
+    [6.4, 6],
+    [0, 6],
+    [0, 0],
+  ]
+
+  for (const kind of ['dorm', 'home', 'hotel']) {
+    const room = roomInterior({ place: { rings: [ring] }, base: 0 }, kind, null)
+
+    const frames = room.furniture.getObjectByName(
+      kind === 'dorm' ? 'bunks' : 'beds',
+    )
+
+    frames.updateMatrixWorld()
+
+    const berths = room.seats.map((s) => room.beds.get(s))
+
+    expect(new Set(berths.map((b) => b.foot.join(','))).size).toBe(
+      room.seats.length,
+    )
+    for (const bed of berths) {
+      const [x, y, z] = bed.foot
+
+      const ray = new Raycaster(
+        new Vector3(x, z + 0.09, y),
+        new Vector3(0, -1, 0),
+        0,
+        0.14,
+      )
+
+      const hit = ray.intersectObjects(
+        frames.children.filter((m) => m.isMesh && !m.isLineSegments2),
+      )[0]
+
+      expect(hit?.point.y).toBeCloseTo(z, 4)
+    }
+
+    if (kind === 'dorm')
+      expect(new Set(berths.map((b) => b.foot[2])).size).toBe(2)
+  }
+})
+
+it('寝室里的同一个学生从书桌走到床位，夜间躺下，清晨沿过道返回', async () => {
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { place } = visitFixture({ name: '宁静苑4舍', use: 'dormitory' })
+  const b = makeBuilding(place, () => 0)
+
+  openSection(b, true)
+
+  const resident = b.section.visitors[0]
+
+  expect(resident.bed).toBeDefined()
+
+  const { positionOccupant } = await import('../indoor-occupants')
+  const once = (hour) => positionOccupant(resident, b, 0, hour)
+  const pos = () => resident.group.position.clone()
+
+  const day = once(15),
+    desk = pos()
+
+  const night = once(1),
+    pillow = pos()
+
+  expect(day.activity).toBe('dorm')
+  expect(night).toMatchObject({ activity: 'sleeping', hidden: false, speed: 0 })
+  expect(resident.group.rotation.z).toBeCloseTo(Math.PI / 2)
+  expect(pillow.y).toBeCloseTo(b.base + resident.bed.foot[2] + 0.12)
+  expect([pillow.x, pillow.z]).toEqual(resident.bed.foot.slice(0, 2))
+  expect(pillow.distanceTo(desk)).toBeGreaterThan(0.8)
+  for (const [from, to, action] of [
+    [21, 24, 'bedtime'],
+    [5.5, 8, 'waking'],
+  ]) {
+    once(from)
+
+    const rotation = resident.group.quaternion.clone()
+
+    let previous = pos(),
+      moving = false
+
+    for (let h = from + 1 / 600; h <= to; h += 1 / 600) {
+      const p = once(h)
+
+      if (p.activity === action) moving = true
+
+      expect(pos().distanceTo(previous)).toBeLessThan(0.07)
+      expect(rotation.angleTo(resident.group.quaternion)).toBeLessThan(0.32)
+      rotation.copy(resident.group.quaternion)
+      previous = pos()
+    }
+
+    expect(moving).toBe(true)
+  }
+
+  once(12)
+  expect(pos().distanceTo(desk)).toBe(0)
+  expect(resident.group.rotation.z).toBe(0)
+})
+
 it.each(['shuttle', 'van'])(
   '%s 末班路段从地图驶出时只画剩余虚线，出口没有站点圆环',
   async (kind) => {

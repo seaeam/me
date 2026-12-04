@@ -1,0 +1,129 @@
+import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+import { venueActivity, venueKind } from './venues'
+
+function turn(from, to, progress) {
+  const delta = to - from
+
+  return from + Math.atan2(Math.sin(delta), Math.cos(delta)) * progress
+}
+
+// Keep each resident on the same chair-to-bed route overnight. Reading the
+// clock in reverse at dawn also works when the reader skips ahead or pauses.
+export function bedsideRoute(seat, bed, index) {
+  const path = new Path([seat, ...bed.approach], 0.14)
+  const [fx, fy, mattress] = bed.foot
+  const [bx, by] = bed.approach.at(-1)
+  const startHeading = path.at(0).h
+  const arrivalHeading = path.at(path.length).h
+  const facingBed = Math.atan2(fy - by, fx - bx)
+
+  const stand = 0.65,
+    walk = path.length / 1.12
+
+  const climb = mattress / 0.7,
+    settle = 1.4
+
+  const bedtime = 22.4 + (index % 11) / 13
+  const rise = 6.45 + (index % 8) / 12
+
+  return (hour) => {
+    const morning = hour < 12
+    const t = 15 * (morning ? rise - hour : hour - bedtime)
+
+    if (t <= 0) return null
+
+    const activity = morning ? 'waking' : 'bedtime'
+    const reverse = morning ? Math.PI : 0
+
+    if (t < stand)
+      return {
+        x: seat[0],
+        y: seat[1],
+        z: (t / stand - 1) * 0.39,
+        h: turn(seat[2], startHeading + reverse, t / stand),
+        activity,
+      }
+
+    const along = t - stand
+
+    if (along < walk) {
+      const p = path.at(along * 1.12)
+
+      return {
+        ...p,
+        z: 0,
+        h: p.h + reverse,
+        activity,
+        speed: 1.12,
+      }
+    }
+
+    const gettingIn = along - walk
+    const height = mattress + 0.12
+
+    if (gettingIn < climb)
+      return {
+        x: bx,
+        y: by,
+        z: (height * gettingIn) / climb,
+        h: turn(arrivalHeading + reverse, facingBed, gettingIn / climb),
+        activity,
+      }
+
+    const k = Math.min(1, (gettingIn - climb) / settle)
+
+    return {
+      x: bx + (fx - bx) * k,
+      y: by + (fy - by) * k,
+      z: height,
+      h: turn(facingBed, bed.h, k),
+      tilt: (k * Math.PI) / 2,
+      activity: k === 1 ? 'sleeping' : activity,
+    }
+  }
+}
+
+function atSeat(seat, state) {
+  const action = state.action
+  const moving = ['enter', 'leave', 'break', 'closing'].includes(action)
+
+  const offset =
+    action === 'enter'
+      ? 1 - state.phase / 0.18
+      : action === 'leave'
+        ? (state.phase - 0.8) / 0.2
+        : action === 'break'
+          ? 0.5 - 0.5 * Math.cos(state.phase * 2 * Math.PI)
+          : action === 'closing'
+            ? state.phase
+            : 0
+
+  return {
+    x: seat[0] - Math.cos(seat[2]) * offset * 0.68,
+    y: seat[1] - Math.sin(seat[2]) * offset * 0.68,
+    h: seat[2],
+    z: (seat[3] ?? 0) + (moving ? 0 : -0.39),
+    seated: !moving,
+    speed: moving ? 0.2 : 0,
+    activity: action,
+  }
+}
+
+export function positionOccupant(person, b, time, hour) {
+  const state = venueActivity(b.place, time, hour)
+
+  const p =
+    person.routine?.(hour) ??
+    atSeat(person.seat, person.bed ? { action: venueKind(b.place) } : state)
+
+  const speed = p.speed ?? 0
+  const hidden = !state.open || (state.action === 'sleeping' && !person.bed)
+  const group = person.group
+
+  group.visible = !hidden
+  group.position.set(p.x, b.base + p.z, p.y)
+  group.rotation.set(0, -p.h, p.tilt ?? 0)
+  person.animate(time * 5, speed > 0, !!p.seated, false)
+
+  return { activity: p.activity, speed, hidden, venue: b.place.name }
+}

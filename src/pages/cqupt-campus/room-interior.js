@@ -16,7 +16,9 @@ function desk(p, x, y, z = 0) {
   p.box(x - 0.21, y + 0.58, z, 0.42, 0.08, 0.4)
 }
 
-function bunk(p, x, y) {
+function bunk(p, x, y, left) {
+  const berths = []
+
   for (const dx of [0, 0.88])
     for (const dy of [0, 1.96]) p.box(x + dx, y + dy, 0, 0.07, 0.07, 1.98)
 
@@ -24,18 +26,27 @@ function bunk(p, x, y) {
     p.box(x, y, z, 0.95, 2.03, 0.11)
     p.box(x + 0.035, y + 0.035, z + 0.11, 0.88, 1.96, 0.09, 'g')
     p.box(x + 0.12, y + 0.13, z + 0.2, 0.67, 0.38, 0.08)
+    berths.push({
+      foot: [x + 0.475, y + 1.89, z + 0.2],
+      beside: [x + (left ? 1.3 : -0.35), y + 1.67],
+    })
   }
 
-  p.box(x + 0.89, y + 0.03, 1.88, 0.06, 1.23, 0.06)
-  for (const dy of [1.44, 1.9]) p.box(x + 0.96, y + dy, 0.05, 0.045, 0.05, 1.47)
+  const ladder = x + (left ? 0.96 : -0.055)
+
+  p.box(x + (left ? 0.89 : 0), y + 0.03, 1.88, 0.06, 1.23, 0.06)
+  for (const dy of [1.44, 1.9]) p.box(ladder, y + dy, 0.05, 0.045, 0.05, 1.47)
 
   for (let h = 0.27; h < 1.5; h += 0.3)
-    p.box(x + 0.96, y + 1.44, h, 0.05, 0.5, 0.04)
+    p.box(ladder, y + 1.44, h, 0.05, 0.5, 0.04)
+
+  return berths
 }
 
 function room(kind, w, d) {
   const parts = new Map(),
-    seats = []
+    seats = [],
+    berths = []
 
   function piece(name) {
     if (!parts.has(name)) parts.set(name, new Part())
@@ -61,26 +72,37 @@ function room(kind, w, d) {
     const beds = piece(kind === 'dorm' ? 'bunks' : 'beds')
 
     for (const offset of [x + 0.26, -x - 1.23]) {
-      if (kind === 'dorm') bunk(beds, offset, y + 0.3)
+      if (kind === 'dorm')
+        berths.push(...bunk(beds, offset, y + 0.3, offset < 0))
       else {
         beds.box(offset, y + 0.3, 0, 0.98, 2.1, 0.38)
         beds.box(offset + 0.03, y + 0.35, 0.38, 0.92, 1.99, 0.12, 'g')
         beds.box(offset + 0.13, y + 0.41, 0.5, 0.73, 0.32, 0.07)
+        berths.push({
+          foot: [offset + 0.49, y + 2.19, 0.5],
+          beside: [offset + (offset < 0 ? 1.3 : -0.35), y + 1.97],
+        })
       }
     }
 
     const desks = piece('study-desks')
 
     if (kind === 'dorm') {
-      for (const xx of [-1.82, -0.62, 0.62, 1.82]) {
-        desks.box(xx - 0.56, 0.25, 0.72, 1.12, 0.58, 0.08)
-        desks.box(xx - 0.53, 0.28, 0, 0.07, 0.48, 0.72)
-        desks.box(xx + 0.45, 0.28, 0, 0.07, 0.48, 0.72)
-        desks.box(xx - 0.2, 1.04, 0, 0.4, 0.4, 0.44)
-        seats.push([xx, 1.24, -Math.PI / 2, 0])
+      for (const side of [-1, 1]) {
+        const edge = side * (w / 2 - 0.53)
+        const chair = edge - side * 0.72
+
+        for (const yy of [0.64, 1.74]) {
+          desks.box(edge - 0.3, yy - 0.52, 0.72, 0.6, 1.04, 0.08)
+          for (const end of [-0.49, 0.43])
+            desks.box(edge - 0.26, yy + end, 0, 0.52, 0.06, 0.72)
+
+          desks.box(chair - 0.2, yy - 0.2, 0, 0.4, 0.4, 0.44)
+          seats.push([chair, yy, side < 0 ? Math.PI : 0, 0])
+        }
       }
 
-      desks.box(x + 0.2, -y - 0.85, 0, 0.75, 0.52, 1.7)
+      desks.box(-0.42, y + 0.19, 0, 0.84, 0.53, 1.7)
     } else {
       desk(desks, 0, 0.32)
       seats.push([0, 1.12, -Math.PI / 2, 0])
@@ -170,7 +192,7 @@ function room(kind, w, d) {
     if (kind === 'clinic') p.box(x + 0.4, y + 0.28, 0, w - 0.8, 0.68, 0.94)
   }
 
-  return { parts, seats }
+  return { parts, seats, berths }
 }
 
 // A room module is rotated to the building's longest facade. Its perimeter,
@@ -215,7 +237,8 @@ export function roomInterior(b, kind, stairs) {
     !(stairs && besideStair(stairs, ...p))
 
   const combined = new Map(),
-    seats = []
+    seats = [],
+    beds = new Map()
 
   function add(template, x, y) {
     const middle = toWorld(x, y)
@@ -226,8 +249,30 @@ export function roomInterior(b, kind, stairs) {
       combined.get(name).put(part, ...middle, h, base)
     }
 
-    for (const [dx, dy, rot, z] of template.seats)
-      seats.push([...toWorld(x + dx, y + dy), rot + h, z])
+    for (const [i, [dx, dy, rot, z]] of template.seats.entries()) {
+      const seat = [...toWorld(x + dx, y + dy), rot + h, z]
+
+      seats.push(seat)
+
+      const berth = template.berths[i]
+
+      if (!berth) continue
+
+      const [fx, fy, height] = berth.foot,
+        [bx, by] = berth.beside
+
+      const aisle = Math.sign(bx) * 0.76
+
+      beds.set(seat, {
+        foot: [...toWorld(x + fx, y + fy), height],
+        h: Math.PI / 2 + h,
+        approach: [
+          toWorld(x + aisle, y + dy),
+          toWorld(x + aisle, y + by),
+          toWorld(x + bx, y + by),
+        ],
+      })
+    }
   }
 
   const w = kind === 'class' ? 12.4 : kind === 'lunch' ? 4.2 : 5.2,
@@ -304,5 +349,5 @@ export function roomInterior(b, kind, stairs) {
   furniture.name = 'inside'
   for (const [name, part] of combined) furniture.add(part.build(name))
 
-  return { furniture, seats }
+  return { furniture, seats, beds }
 }

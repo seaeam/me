@@ -7,7 +7,7 @@ import {
   MeshBasicMaterial,
 } from 'three'
 import { FILL } from '../post/components/factory-yard/vendor/yard/theme'
-import { closingHour, venueKind } from './venues'
+import { closingHour, residentialKind, venueKind } from './venues'
 
 function seed(id, day) {
   let h = (day + 1) * 2654435761
@@ -19,7 +19,7 @@ function seed(id, day) {
 
 export function litWindows(place, hour, day, count) {
   const kind = venueKind(place),
-    home = ['dorm', 'home', 'hotel'].includes(kind)
+    home = residentialKind(kind)
 
   const n = seed(place.id, day)
 

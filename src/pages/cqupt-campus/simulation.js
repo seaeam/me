@@ -27,8 +27,14 @@ export function campusDay(reducedMotion = false) {
     skip() {
       target += 6
     },
+    civilHours() {
+      return 10 + this.elapsed / 15 + shift
+    },
     hour() {
-      return (10 + this.elapsed / 15 + shift) % 24
+      return this.civilHours() % 24
+    },
+    nightIndex() {
+      return Math.floor((this.civilHours() - 12) / 24)
     },
     weather() {
       // Fictional local weather, timed on simulation seconds so pause freezes it.
@@ -172,6 +178,11 @@ export const activityNames = {
   enter: ['入场', 'Arriving'],
   leave: ['离场', 'Leaving'],
   closed: ['休息时段', 'Closed for the night'],
+  closing: ['即将闭馆', 'Closing soon'],
+  sleeping: ['夜间休息', 'Asleep'],
+  selfStudy: ['自习', 'Independent study'],
+  bedtime: ['准备就寝', 'Getting ready for bed'],
+  waking: ['起床', 'Getting up'],
   boarding: ['停靠上下客', 'At the stop'],
   offDuty: ['休息中', 'Off duty'],
   offCampus: ['已驶离校园', 'Off campus'],

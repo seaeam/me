@@ -4,6 +4,7 @@ import {
   W,
   plane,
 } from '../post/components/factory-yard/vendor/yard/kernel/iso'
+import { bedsideRoute } from './indoor-occupants'
 import { roomInterior } from './room-interior'
 import { bounds } from './model'
 import { exteriorDoor, visitRamp, visitTable, wallSpans } from './visit-room'
@@ -433,7 +434,7 @@ function furnish(b) {
       }
     }
 
-  const { furniture, seats } = roomInterior(b, kind, stairs)
+  const { furniture, seats, beds } = roomInterior(b, kind, stairs)
 
   const cut = new Group(),
     floors = [],
@@ -483,7 +484,19 @@ function furnish(b) {
       guest.position.set(seat[0], z + seat[3] - 0.39, seat[1])
       guest.rotation.y = -seat[2]
       layer.add(guest)
-      visitors.push({ group: guest, seat, animate, layer, floor: floor + 1 })
+
+      const bed = beds.get(seat)
+      const routine = bed && bedsideRoute(seat, bed, floor * people + i)
+
+      visitors.push({
+        group: guest,
+        seat,
+        bed,
+        routine,
+        animate,
+        layer,
+        floor: floor + 1,
+      })
     }
 
     cut.add(layer)

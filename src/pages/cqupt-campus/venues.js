@@ -31,12 +31,20 @@ const closing = {
   foyer: 20,
 }
 
+export const residentialKind = (kind) =>
+  ['dorm', 'home', 'hotel'].includes(kind)
+
 export function closingHour(place) {
   return closing[venueKind(place)] ?? 22
 }
 
 export function venueOpen(hour, place) {
   return hour >= 7 && hour < closingHour(place)
+}
+
+// The last quarter-hour of the fictional day is for finishing up and leaving.
+export function acceptsVisits(hour, place) {
+  return hour >= 7 && hour < closingHour(place) - 0.25
 }
 
 // A fictional teaching day follows the same clock as the map and its time control.
@@ -46,24 +54,44 @@ export function classInSession(hour) {
   )
 }
 
+export function teachingActivity(hour) {
+  if (hour < 8 || hour >= 18) return 'selfStudy'
+
+  return classInSession(hour) ? 'class' : 'break'
+}
+
 // Each public venue runs a fictional programme shared by its visitors.
 export function venueActivity(place, seconds, hour) {
   const kind = venueKind(place)
   const period = kind === 'lunch' ? 24 : 32
   const phase = (seconds % period) / period
   const open = venueOpen(hour, place)
+  const completed = Math.floor(seconds / period)
+
+  if (residentialKind(kind))
+    return {
+      open: true,
+      action: hour >= 23.5 || hour < 6.5 ? 'sleeping' : kind,
+      phase,
+      completed,
+    }
+  if (open && !acceptsVisits(hour, place))
+    return {
+      open,
+      action: 'closing',
+      phase: 1 - (closingHour(place) - hour) / 0.25,
+      completed,
+    }
 
   const action = !open
     ? 'closed'
     : kind === 'class'
-      ? classInSession(hour)
-        ? 'class'
-        : 'break'
+      ? teachingActivity(hour)
       : phase < 0.18
         ? 'enter'
         : phase > 0.8
           ? 'leave'
           : kind
 
-  return { open, action, phase, completed: Math.floor(seconds / period) }
+  return { open, action, phase, completed }
 }

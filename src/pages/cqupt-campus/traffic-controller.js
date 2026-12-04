@@ -1,7 +1,7 @@
 import { admits, canDepart } from './attendance'
 import { walkingSpace } from './walking-space'
 import { sportSessions } from './sport-session'
-import { classInSession, venueKind, venueOpen } from './venues'
+import { acceptsVisits, teachingActivity, venueKind } from './venues'
 
 // Reserve the actual oriented body at each step, including the tail of a bus.
 // Waiting changes that traveller's journey clock. Passengers use their bus's
@@ -516,6 +516,7 @@ export function trafficController(actors) {
         const dt = Math.min(0.15, time - elapsed)
 
         const clock = (((hour - (time - elapsed - dt) / 15) % 24) + 24) % 24
+        const lesson = teachingActivity(clock)
 
         sports.step(elapsed + dt, dt, clock, space)
 
@@ -541,7 +542,9 @@ export function trafficController(actors) {
             } else if (
               !admits(t.actor, clock) &&
               (t.pose.hidden ||
-                (t.pose.waiting && !t.pose.waitingFor) ||
+                (t.pose.waiting &&
+                  !t.pose.waitingFor &&
+                  (!t.actor.visit || t.pose.distance === 0)) ||
                 (t.actor.kind === 'cycle' && (t.pose.distance ?? 0) < 2))
             ) {
               standDown(t)
@@ -556,21 +559,23 @@ export function trafficController(actors) {
             }
           }
           if (backUp(t, dt)) continue
-          if (t.classVisit && t.pose.seated) {
-            if (classInSession(clock)) continue
+          if (t.actor.visit && !acceptsVisits(clock, t.actor.visit.place)) {
+            // The displayed "yielding" pose can hide the journey's actual
+            // direction. Read its clock to reverse once, even at a blocked door.
+            const p = t.actor.pose(t.clock)
 
-            // Leave at the bell. The unused dwell is at the same chair.
-            t.clock += Math.max(0, 13 - t.pose.atStop)
+            if (p.seated) t.clock += Math.max(0, 13 - p.atStop)
+            else if (!p.returning && !p.waiting)
+              t.clock += 13 + (2 * (t.actor.path.length - p.distance)) / 1.52
+          } else if (t.classVisit && t.pose.seated) {
+            if (lesson === 'class') {
+              if (t.pose.activity !== lesson)
+                t.pose = { ...t.pose, activity: lesson }
+
+              continue
+            }
+            if (lesson === 'break') t.clock += Math.max(0, 13 - t.pose.atStop)
           }
-
-          // If a venue closes en route, take the return leg at the same spot.
-          if (
-            t.actor.visit &&
-            !venueOpen(clock, t.actor.visit.place) &&
-            !t.pose.returning &&
-            !t.pose.waiting
-          )
-            t.clock += 13 + (2 * (t.actor.path.length - t.pose.distance)) / 1.52
 
           const nominal = t.actor.pose(t.clock + dt)
           const next = resumeLane(t, nominal, dt)
@@ -655,7 +660,8 @@ export function trafficController(actors) {
 
           t.waited = 0
           t.clock += dt
-          t.pose = next
+          t.pose =
+            t.classVisit && next.seated ? { ...next, activity: lesson } : next
         }
 
         space.board()
