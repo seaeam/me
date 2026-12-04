@@ -503,6 +503,41 @@ export function trafficController(actors) {
     return { ...next, x: next.x + ox, y: next.y + oy }
   }
 
+  // Leave the walker's path clear even after the vehicle comes to rest.
+  // On a turn its front corner can reach the pavement before its centre.
+  function crossingBrake(t, walker, cruise, speed) {
+    const normal = 2.5
+    const stopping = (speed * speed) / (2 * normal)
+
+    if (stopping < 0.1 || walker.clock == null) return normal
+
+    const crossing = [walker.pose]
+    const [dx, dy] = walker.offset
+
+    for (let tick = 1; tick <= 12; tick++) {
+      const p = walker.actor.pose(walker.clock + tick * 0.3)
+
+      if (p.hidden || p.indoor) break
+
+      crossing.push({ ...p, x: p.x + dx, y: p.y + dy })
+    }
+
+    const steps = Math.ceil(stopping / 0.35)
+
+    for (let i = 1; i <= steps; i++) {
+      const distance = (stopping * i) / steps
+      const vehicle = t.actor.pose(t.clock + distance / cruise)
+
+      if (crossing.some((p) => bodiesMeet(vehicle, t.size, p, walker.size))) {
+        const room = Math.max(0.1, distance - stopping / steps - 0.35)
+
+        return Math.min(6, (speed * speed) / (2 * room))
+      }
+    }
+
+    return normal
+  }
+
   // A predicted crossing gives the driver room to brake. Advance the same
   // journey clock as the chassis and riders, integrating speed over this tick.
   function yieldToWalker(t, next, blocker, dt) {
@@ -518,7 +553,7 @@ export function trafficController(actors) {
     const before = Math.min(t.pose.speed, next.speed)
 
     const speed = pedestrian
-      ? Math.max(0, before - 2.5 * dt)
+      ? Math.max(0, before - crossingBrake(t, blocker, next.speed, before) * dt)
       : Math.min(next.speed, before + 1.6 * dt)
 
     t.braking = Boolean(pedestrian || speed < next.speed)
