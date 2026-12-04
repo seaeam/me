@@ -275,7 +275,8 @@ export function createWorld(canvas, model, cover, actors, projection) {
       place,
       group,
       person,
-      vehicle,
+      halfAxle: (halfAxleByKind[kind] ?? 0) * group.scale.x,
+      halfTrack: kind === 'cycle' ? 0 : kind === 'shuttle' ? 1.2 : 0.9,
       full,
       lite,
       destination: place.visit ? destinations.get(place.visit.place.id) : null,
@@ -465,13 +466,13 @@ export function createWorld(canvas, model, cover, actors, projection) {
       if (selected === o && o.destination) openFor(o)
       if (o.person && !pose.seated && pose.speed > 0.05)
         o.phase += dt * pose.speed * 4.5
-      if (o.vehicle)
+      if (o.halfAxle)
         placeRoadVehicle(
           o.group,
           pose,
           model.elevation,
-          halfAxleByKind[o.place.kind],
-          o.place.kind === 'shuttle' ? 1.2 : 0.9,
+          o.halfAxle,
+          o.halfTrack,
         )
       else {
         const seated = pose.seated ? 0.45 - (HIP_H - 0.07) * o.group.scale.y : 0

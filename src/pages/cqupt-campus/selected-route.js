@@ -49,6 +49,7 @@ function joinLane(intent, front, reach) {
 export function selectedRoute(path, ground, kind, destination, scale = 1) {
   const line = selectionLine()
   const station = kind === 'shuttle' || kind === 'van'
+  const reach = (frontOffset[kind] ?? 0) * scale
 
   // Sample the centre of each bend once. Collinear points collapse to the
   // actual destination, just as a Yard walk has only its pending walk steps.
@@ -115,6 +116,26 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
 
         return null
       }
+
+      const start = pose.distance ?? 0
+      const road = pose.road ?? path
+      const end = pose.returning ? 0 : path.length
+      const along = pose.roadAlong ?? start
+
+      const remaining =
+        pose.returning && !pose.road ? along : road.length - along
+
+      // A through vehicle ends its trace as its nose reaches the exit. A
+      // scheduled arrival may still have a stop ring for the next service.
+      if (
+        !road.closed &&
+        remaining <= reach + 1e-8 &&
+        !(station && !pose.terminal)
+      ) {
+        line.visible = false
+
+        return null
+      }
       if (
         line.visible &&
         returning === pose.returning &&
@@ -126,9 +147,6 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
       lastStop = pose.nextStopAlong
       lastTime = time
       returning = pose.returning
-
-      const start = pose.distance ?? 0,
-        end = returning ? 0 : path.length
 
       const first = path.at(start)
 
@@ -147,7 +165,6 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
 
         intent = walkingIntent(pose.x ?? first.x, pose.y ?? first.y, pending)
       } else if (kind in frontOffset) {
-        const road = pose.road ?? path
         const backwards = !pose.road && returning
 
         const lane = backwards
@@ -157,7 +174,6 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
         const centre =
           pose.roadAlong ?? (backwards ? road.length - start : start)
 
-        const reach = frontOffset[kind] * scale
         const bumper = centre + reach
         const nose = lane.closed ? bumper : Math.min(lane.length, bumper)
         let target = null

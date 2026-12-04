@@ -21,12 +21,12 @@ export const frontOffset = {
   cycle: 0.9,
 }
 
-export const halfAxleByKind = { shuttle: 3.7, van: 1.7, car: 1.35 }
+export const halfAxleByKind = { shuttle: 3.7, van: 1.7, car: 1.35, cycle: 0.57 }
 
 function bicycle() {
   const p = new Part()
 
-  for (const x of [-0.57, 0.57]) {
+  for (const x of [-halfAxleByKind.cycle, halfAxleByKind.cycle]) {
     const m = new Matrix4().makeTranslation(x, 0.36, 0)
 
     p.geo(new TorusGeometry(0.33, 0.031, 4, 14), m, 'k')
@@ -198,7 +198,10 @@ export function placeRoadVehicle(group, p, ground, halfAxle, halfTrack) {
     s = Math.sin(p.h)
 
   const z = (u, v) => ground(p.x + c * u - s * v, p.y + s * u + c * v)
-  const roll = (z(0, halfTrack) - z(0, -halfTrack)) / (2 * halfTrack)
+
+  const roll = halfTrack
+    ? (z(0, halfTrack) - z(0, -halfTrack)) / (2 * halfTrack)
+    : 0
 
   wheelDirection(p, ground, halfAxle)
   lateral.set(-s, roll, c)

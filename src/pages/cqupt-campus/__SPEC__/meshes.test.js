@@ -1607,3 +1607,71 @@ it('末节晚课只点亮仍在使用楼层的实际窗格，清场后整栋熄�
   expect(litFloors(20)).toEqual(expect.arrayContaining([1, 2]))
   expect(litFloors(20).some((floor) => floor > 2)).toBe(true)
 })
+
+it.each([
+  ['shuttle', 1.2],
+  ['van', 0.9],
+  ['car', 0.9],
+  ['cycle', 0],
+])('%s 在坡路上前后轮贴地，引导线从随车倾斜的前端起画', async (kind, track) => {
+  const { Group, Vector3 } = await import('three')
+
+  const { placeRoadVehicle, halfAxleByKind, frontOffset } =
+    await import('../actor-model')
+
+  const { selectedRoute } = await import('../selected-route')
+  const slope = (x, y) => 3 + x * 0.42 + y * 0.1
+  const path = { length: 50, at: (d) => ({ x: d, y: 0, h: 0 }) }
+  const pose = { ...path.at(10), distance: 10, terminal: true }
+  const body = new Group()
+  const scale = kind === 'cycle' ? 1.07 : 1
+
+  body.scale.setScalar(scale)
+
+  const axle = halfAxleByKind[kind]
+
+  placeRoadVehicle(body, pose, slope, axle * scale, track)
+  for (const sign of [-1, 1]) {
+    const p = body.localToWorld(new Vector3(sign * axle, 0, 0))
+
+    expect(p.y).toBeCloseTo(slope(p.x, p.z), 4)
+  }
+
+  const front = body.localToWorld(new Vector3(frontOffset[kind], 0, 0))
+  const route = selectedRoute(path, slope, kind, null, scale)
+
+  expect(route.update(pose, 0, front)).toBeNull()
+
+  const stroke = route.line.geometry.attributes.instanceStart
+
+  expect(stroke.getX(0)).toBeCloseTo(front.x, 4)
+  expect(stroke.getY(0)).toBeCloseTo(slope(front.x, front.z) + 0.24, 4)
+  route.dispose()
+})
+
+it.each([
+  ['student', 0],
+  ['shuttle', 5.7],
+  ['van', 2.6],
+  ['car', 2.1],
+  ['cycle', 0.9],
+])('%s 到达开放路线尽头的当帧收起最后一段虚线', async (kind, reach) => {
+  const { selectedRoute } = await import('../selected-route')
+  const path = { length: 30, at: (x) => ({ x, y: 0, h: 0 }) }
+  const route = selectedRoute(path, () => 0, kind)
+
+  for (const returning of [false, true]) {
+    const pose = (d) => ({
+      distance: returning ? d : path.length - d,
+      returning,
+      terminal: true,
+    })
+
+    route.update(pose(reach + 0.2), returning ? 1 : 0)
+    expect(route.line.visible).toBe(true)
+    expect(route.update(pose(reach), returning ? 1.05 : 0.05)).toBeNull()
+    expect(route.line.visible).toBe(false)
+  }
+
+  route.dispose()
+})
