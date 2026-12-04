@@ -36,6 +36,9 @@ export function motionFrames(sample) {
       return current.map((b, j) => {
         const a = previous[j]
 
+        // A handoff, arrival or disappearance belongs to its displayed tick.
+        // Keep discrete state with the earlier pose until the frame reaches it.
+        if (k >= 1) return b
         if (
           a === b ||
           a.hidden ||
@@ -44,16 +47,19 @@ export function motionFrames(sample) {
           a.route !== b.route ||
           Math.hypot(b.x - a.x, b.y - a.y) > 4
         )
-          return b
+          return a
 
         const angle = b.h - a.h
 
         const p = {
-          ...b,
+          ...a,
           x: a.x + (b.x - a.x) * k,
           y: a.y + (b.y - a.y) * k,
           h: a.h + Math.atan2(Math.sin(angle), Math.cos(angle)) * k,
         }
+
+        if (a.speed != null && b.speed != null)
+          p.speed = a.speed + (b.speed - a.speed) * k
 
         if (a.distance != null && b.distance != null) {
           const lap = b.route?.closed ? b.route.length : 0
@@ -70,8 +76,8 @@ export function motionFrames(sample) {
 
             p.distance = at - laps * lap
             if (lap && a.lap != null) p.lap = a.lap + laps
-            if (b.roadAlong != null)
-              p.roadAlong = b.roadAlong + (p.distance - b.distance)
+            if (a.roadAlong != null)
+              p.roadAlong = a.roadAlong + (p.distance - a.distance)
           }
         }
         if (a.altitude != null && b.altitude != null)

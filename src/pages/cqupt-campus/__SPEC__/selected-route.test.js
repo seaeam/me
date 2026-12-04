@@ -366,3 +366,70 @@ it.each(['student', 'cycle', 'car', 'van', 'shuttle'])(
     }
   },
 )
+
+it.each(['shuttle', 'van'])(
+  '%s 真正到站才切换下一站圆环，进站的最后几帧仍指着当前站',
+  async (kind) => {
+    const { motionFrames } = await import('../motion-frames')
+    const { throughService } = await import('../motor-traffic')
+    const lane = { ...road, length: 150 }
+    const trip = throughService(lane, lane, 5, 7)
+    const arrival = trip.runs[0].stops[0].arrival
+    const frames = motionFrames((t) => [trip(arrival - 0.04 + t)])
+    const [first] = frames.at(0)
+    const guide = selectedRoute(first.route, () => 0, kind)
+
+    try {
+      const arriving = guide.update(first, 0)
+
+      for (const t of [0.05, 0.075, 0.09]) {
+        const [pose] = frames.at(t)
+
+        expect(pose.x).toBeLessThan(arriving[0] - (kind === 'van' ? 2.6 : 5.7))
+        expect(pose.waiting).toBe(false)
+        expect(pose.speed).toBeGreaterThan(0)
+        expect(guide.update(pose, t)).toEqual(arriving)
+      }
+
+      const [stopped] = frames.at(0.1)
+
+      expect(stopped.waiting).toBe(true)
+      expect(stopped.speed).toBe(0)
+      expect(guide.update(stopped, 0.1)[0]).toBeGreaterThan(arriving[0])
+    } finally {
+      guide.dispose()
+    }
+  },
+)
+
+it.each(['student', 'rider', 'cycle', 'car', 'van', 'shuttle'])(
+  '%s 在最后一个可见画面仍有引导线，交接或离场后同时消失',
+  async (kind) => {
+    const { motionFrames } = await import('../motion-frames')
+
+    const frames = motionFrames((t) => [
+      {
+        ...road.at(10),
+        route: t < 0.05 ? road : null,
+        distance: 10,
+        terminal: true,
+        hidden: t >= 0.05,
+        carrier: kind === 'rider' && t >= 0.05 ? 'shuttle-1' : null,
+      },
+    ])
+
+    const guide = selectedRoute(road, () => 0, kind)
+
+    try {
+      frames.at(0)
+      for (const t of [0.05, 0.075, 0.099, 0.1]) {
+        const [pose] = frames.at(t)
+
+        guide.update(pose, t)
+        expect(guide.line.visible).toBe(t < 0.1)
+      }
+    } finally {
+      guide.dispose()
+    }
+  },
+)
