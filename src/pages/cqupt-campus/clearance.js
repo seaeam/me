@@ -1,4 +1,4 @@
-import { contains } from './model'
+import { contains } from './footprint'
 
 export function occupies(point, building, radius = 0) {
   const [x, y] = point

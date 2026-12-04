@@ -1,3 +1,5 @@
+import { occupies } from './clearance'
+import { bounds } from './footprint'
 import { raster } from './terrain-raster'
 
 const driving = new Set(['service', 'residential', 'unclassified', 'secondary'])
@@ -69,7 +71,9 @@ function indexRoads(roads, area, spacing, elevation) {
   return tiles
 }
 
-function roadLevel(x, y, sections, base, fade) {
+function roadLevel(x, y, sections, base, raw, fade) {
+  const ground = raw(x, y)
+
   let weight = 0,
     height = 0,
     influence = 0
@@ -94,7 +98,16 @@ function roadLevel(x, y, sections, base, fade) {
     const along = u * (s.levels.length - 1)
     const i = Math.min(s.levels.length - 2, Math.floor(along))
 
-    height += w * (s.levels[i] + (along - i) * (s.levels[i + 1] - s.levels[i]))
+    const profile = s.levels[i] + (along - i) * (s.levels[i + 1] - s.levels[i])
+    // A junction has one inclined surface across its intersecting approaches.
+    // Transfer the lateral DEM gradient near the shared vertex, then ease back
+    // to a level cross-section on each straight.
+    const toEnd = Math.min(u, 1 - u) * Math.sqrt(s.squared)
+
+    const lateral =
+      toEnd < s.apron ? (ground - raw(px, py)) * (1 - toEnd / s.apron) : 0
+
+    height += w * (profile + lateral)
     weight += w
     influence = Math.max(
       influence,
@@ -102,7 +115,13 @@ function roadLevel(x, y, sections, base, fade) {
     )
   }
 
-  return weight ? base + fade * influence * (height / weight - base) : base
+  if (!weight) return base
+
+  // At the district edge the road rejoins the original hillside. A raised
+  // playing surface can still be several metres above the road at this point.
+  const road = ground + fade * (height / weight - ground)
+
+  return base + influence * (road - base)
 }
 
 export function roadGradePatches(area, sports, roads, raw, terrace) {
@@ -116,21 +135,14 @@ export function roadGradePatches(area, sports, roads, raw, terrace) {
 
   const patches = new Map()
 
-  const platforms = sports.map(({ courts, box }) => {
-    if (!courts) return box
-
-    const corners = courts.flatMap((c) => c.frame)
-
-    const xs = corners.map((p) => p[0]),
-      ys = corners.map((p) => p[1])
-
-    return {
-      minX: Math.min(...xs),
-      maxX: Math.max(...xs),
-      minY: Math.min(...ys),
-      maxY: Math.max(...ys),
-    }
-  })
+  const platforms = sports.flatMap((field) =>
+    field.courts
+      ? field.courts.map(({ frame }) => ({
+          box: bounds(frame),
+          rings: [[...frame, frame[0]]],
+        }))
+      : [field],
+  )
 
   for (const [key, sections] of indexRoads(roads, area, spacing, raw)) {
     const cx = x0 + (key % cols) * step,
@@ -146,12 +158,8 @@ export function roadGradePatches(area, sports, roads, raw, terrace) {
         const base = terrace(x, y)
 
         if (
-          platforms.some(
-            (t) =>
-              x > t.minX - spacing &&
-              x < t.maxX + spacing &&
-              y > t.minY - spacing &&
-              y < t.maxY + spacing,
+          platforms.some((field) =>
+            occupies([x, y], field, spacing * Math.SQRT2),
           )
         )
           return base
@@ -161,7 +169,7 @@ export function roadGradePatches(area, sports, roads, raw, terrace) {
           Math.min(x - x0, x1 - x, y - y0, y1 - y) / (step * 4),
         )
 
-        const level = roadLevel(x, y, sections, base, fade)
+        const level = roadLevel(x, y, sections, base, raw, fade)
 
         if (Math.abs(level - base) > 1e-8) changed = true
 

@@ -1,9 +1,12 @@
+import { bounds } from './footprint'
 import { campusTerrain } from './terrain'
 import { mappedBasketballCourts } from './court'
 import { describeUnlabelled } from './landmarks'
 import { publishedSections, publishedShuttleLines } from './shuttle-lines'
 
 export { grid } from './terrain'
+
+export { bounds, contains } from './footprint'
 
 // Local tangent plane at the centre of the campus. Both axes and height are metres.
 const origin = [106.6042, 29.532]
@@ -19,32 +22,6 @@ const north =
 
 function local([lon, lat]) {
   return [(lon - origin[0]) * east, (origin[1] - lat) * north]
-}
-
-export function bounds(points) {
-  const xs = points.map((p) => p[0])
-  const ys = points.map((p) => p[1])
-
-  return {
-    minX: Math.min(...xs),
-    maxX: Math.max(...xs),
-    minY: Math.min(...ys),
-    maxY: Math.max(...ys),
-  }
-}
-
-export function contains([x, y], ring) {
-  let inside = false
-
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i]
-    const [bx, by] = ring[j]
-
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax)
-      inside = !inside
-  }
-
-  return inside
 }
 
 export function makeCampus(
