@@ -335,3 +335,39 @@ it('明理苑一、二、六舍的模型保留外观照片和校方寝室报道�
     expect(hall.levelsSource).toBe('published-minimum')
   }
 })
+
+it('校车底图上可逐栋辨认的十三处楼号对应独立轮廓，中文和英文使用同一编号', async () => {
+  const { placeName } = await import('../landmarks')
+  const campus = loadCampus()
+
+  const buildings = [
+    [50, 1336751052],
+    [52, 1336751054],
+    [55, 1336751061],
+    [56, 1336751030],
+    [57, 1336751031],
+    [58, 1336751032],
+    [59, 1336751099],
+    [68, 1336751100],
+    [69, 1336751101],
+    [71, 1336751103],
+    [73, 1336751105],
+    [77, 1336751109],
+    [80, 1336751112],
+  ]
+
+  for (const [number, id] of buildings) {
+    const place = campus.buildings.find((p) => p.id === 'way/' + id)
+
+    expect(placeName(place, 'zh')).toBe(number + '栋')
+    expect(placeName(place, 'en')).toBe('Building ' + number)
+    expect(place.nameSource).toBe('shuttle-basemap')
+  }
+
+  const terminal = campus.shuttleLines[3][0]
+  const destination = campus.buildings.find((p) => p.name === '80栋')
+
+  expect(terminal.name).toBe('南部校区80栋')
+  expect(destination.center[0]).toBeGreaterThan(terminal.center[0])
+  expect(destination.center[1]).toBeGreaterThan(terminal.center[1])
+})

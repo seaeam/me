@@ -834,6 +834,18 @@ onBeforeUnmount(() => {
                 }}
               </p>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
+              <p v-if="active?.nameSource === 'shuttle-basemap'">
+                {{
+                  words(
+                    '楼号取自掌上重邮校车底图，按建筑轮廓、相邻道路和楼栋排列配对。底图未标注测绘日期。',
+                    'Building numbers follow the Handheld CQUPT shuttle map. Outlines, adjacent streets and the order of buildings were used to match its labels. The map does not give a survey date.',
+                  )
+                }}
+                <a
+                  href="https://cdn.redrock.team/schoolbus/33c404bc3634b1c266c74e3a8753e2df.png"
+                  >{{ words('查看校车底图', 'Shuttle base map') }}</a
+                >
+              </p>
               <p v-if="active?.formerNumber">
                 {{
                   words(

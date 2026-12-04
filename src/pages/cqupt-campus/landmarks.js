@@ -83,6 +83,10 @@ const residences = {
 function englishName(name) {
   if (names[name]) return names[name]
 
+  const numbered = /^(\d+)栋$/.exec(name)
+
+  if (numbered) return 'Building ' + numbered[1]
+
   const hall = /^(宁静苑|香樟园|茶花园|明志苑|明理苑|兴业苑)(\d+)[栋舍]$/.exec(
     name,
   )
