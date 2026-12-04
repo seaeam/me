@@ -1,5 +1,6 @@
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import { courtAxes } from './court'
+import { markFieldEvents } from './field-events'
 
 const laneCount = 8
 
@@ -78,12 +79,13 @@ export function stadiumLayout(field) {
   const endOffset = Math.max(0, halfLength - straight / 2)
   const halfWidth = Math.min(34, Math.sqrt(radius ** 2 - endOffset ** 2) - 1.5)
 
-  return { lane, point, halfLength, halfWidth }
+  return { lane, point, halfLength, halfWidth, radius, straight, outer }
 }
 
 // Markings and moving runners both sample the same metre-based lane paths.
 export function markStadium(field, draw) {
-  const { lane, point, halfLength, halfWidth } = stadiumLayout(field)
+  const layout = stadiumLayout(field)
+  const { lane, point, halfLength, halfWidth } = layout
 
   for (let i = 0; i <= laneCount; i++) {
     const track = lane(i)
@@ -166,4 +168,6 @@ export function markStadium(field, draw) {
     arc(penalty, 0, 0.14, 0, 2 * Math.PI, 'line', false)
     arc(penalty, 0, 9.15, direction - spread, direction + spread)
   }
+
+  markFieldEvents(field, layout, draw)
 }

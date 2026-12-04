@@ -172,6 +172,11 @@ const heightNote = computed(() => {
       '九块球场的中心取自公开地图。场线和篮架按标准篮球场尺寸绘制，朝向和台面标高为估算。',
       'The nine court centres come from the public map. Court lines and baskets use regulation dimensions. Orientation and terrace elevation are estimated.',
     )
+  if (p.events)
+    return words(
+      '田赛项目的位置取自公开地图。投掷圈、沙坑和起跳板参照田径场地规则绘制，朝向与助跑道长度为估算。',
+      'The public map locates the field events. Throwing circles, pits and take-off boards follow athletics facility guidelines. Their orientation and the runway lengths are estimates.',
+    )
   if (p.kind === 'sport')
     return words(
       '场地轮廓取自公开地图，划线为示意。',
@@ -406,6 +411,18 @@ const card = computed(() => {
 
   if (p.basins)
     rows.push([words('室外标准泳池', 'Outdoor pools'), String(p.basins)])
+
+  if (p.events) {
+    for (const [type, zh, en] of [
+      ['shot_put', '铅球场地', 'Shot put areas'],
+      ['long_jump', '跳远场地', 'Long jump areas'],
+      ['triple_jump', '三级跳远场地', 'Triple jump areas'],
+    ]) {
+      const count = p.events.filter((event) => event.type === type).length
+
+      if (count) rows.push([words(zh, en), String(count)])
+    }
+  }
 
   if (p.courts)
     rows.push(
@@ -1128,6 +1145,21 @@ onBeforeUnmount(() => {
                     'The model seats four readers at each table and leaves an aisle along the shelves. Furniture counts and positions are illustrative. The simulated hours are 07:00–22:00. Current library hours await verification.',
                   )
                 }}
+              </p>
+              <p v-if="active?.events">
+                <a :href="'https://www.openstreetmap.org/' + active.id">{{
+                  words('运动场地图', 'Stadium map')
+                }}</a>
+                ·
+                <a
+                  href="https://worldathletics.org/about-iaaf/documents/technical-information"
+                  >{{
+                    words(
+                      '世界田联场地手册',
+                      'World Athletics facilities manual',
+                    )
+                  }}</a
+                >
               </p>
               <p v-if="active?.courts">
                 {{

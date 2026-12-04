@@ -63,6 +63,12 @@ export function makeCampus(
 
     if (kind === 'sport') {
       place.frame = properties.frame.map(local)
+      if (properties.events)
+        place.events = properties.events.map(({ node, type, coordinates }) => ({
+          node,
+          type,
+          point: local(coordinates),
+        }))
       if (properties.courtCenters)
         place.courts = mappedBasketballCourts(
           place.frame,
