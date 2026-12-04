@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { loanRegister } from '../staggered-record/projects'
 import BindingProof from './binding-proof.vue'
+import { useFigureTransition } from './use-figure-transition'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 
@@ -41,6 +42,7 @@ const applied = ref(false)
 const renamed = ref(false)
 const previewRenamed = ref(false)
 const reveal = ref(57)
+const transition = useFigureTransition()
 const stale = computed(() => renamed.value !== previewRenamed.value)
 const note = ref<'ready' | 'applied' | 'undone' | 'edited' | 'stale'>('ready')
 const binding = computed(() => (applied.value ? candidate : 'default@3'))
@@ -53,9 +55,28 @@ const previewName = computed(() =>
   previewRenamed.value ? copy.value.name : loanRegister[props.locale],
 )
 
+function moveDivider(to: number) {
+  const from = reveal.value
+
+  if (from === to) {
+    transition.stop()
+
+    return
+  }
+
+  transition.play((progress) => {
+    reveal.value = from + (to - from) * progress
+  })
+}
+
+function dragDivider(value: number) {
+  transition.stop()
+  reveal.value = value
+}
+
 function preview() {
   previewRenamed.value = renamed.value
-  reveal.value = 100
+  moveDivider(100)
   note.value = 'ready'
 }
 
@@ -63,7 +84,7 @@ function apply() {
   if (stale.value || applied.value) return
 
   applied.value = true
-  reveal.value = 0
+  moveDivider(0)
   note.value = 'applied'
 }
 
@@ -74,14 +95,15 @@ function rename() {
 
 function undo() {
   applied.value = false
-  reveal.value = 0
+  moveDivider(0)
   note.value = 'undone'
 }
 </script>
 <template>
   <div class="binding-bench">
     <BindingProof
-      v-model="reveal"
+      :model-value="reveal"
+      @update:model-value="dragDivider"
       :locale="locale"
       :binding="binding"
       :candidate="candidate"

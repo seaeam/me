@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FigureRange from '../figure-range.vue'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
+import { useFigureTransition } from './use-figure-transition'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 
@@ -30,10 +31,18 @@ const formats = [
 
 const selected = ref(samples[0])
 const budget = ref(samples[0].thumbnail)
+
+const shown = shallowRef({
+  original: selected.value.original,
+  thumbnail: selected.value.thumbnail,
+  budget: budget.value,
+})
+
+const transition = useFigureTransition()
 const bytes = computed(() => new Intl.NumberFormat(props.locale))
 
-const percent = computed(() =>
-  Number(((budget.value / selected.value.original) * 100).toFixed(1)),
+const percent = computed(
+  () => (shown.value.budget / shown.value.original) * 100,
 )
 
 const remaining = computed(() =>
@@ -54,13 +63,42 @@ const budgetResult = computed(() => {
     : 'Either set fits in full.'
 })
 
-function selectSample(sample: (typeof samples)[number]) {
+type Sample = (typeof samples)[number]
+
+function switchBudget(sample: Sample, value: number) {
+  if (selected.value.size === sample.size && budget.value === value) return
+
+  const from = shown.value
+
+  selected.value = sample
+  budget.value = value
+  transition.play((progress) => {
+    const bytesAt = (start: number, end: number) =>
+      Math.round(start + (end - start) * progress)
+
+    shown.value = {
+      original: bytesAt(from.original, sample.original),
+      thumbnail: bytesAt(from.thumbnail, sample.thumbnail),
+      budget: bytesAt(from.budget, value),
+    }
+  })
+}
+
+function scrubBudget(value: number) {
+  transition.stop()
+
+  const { original, thumbnail } = selected.value
+
+  budget.value = Math.round((value / shown.value.original) * original)
+  shown.value = { original, thumbnail, budget: budget.value }
+}
+
+function selectSample(sample: Sample) {
   if (selected.value.size === sample.size) return
 
   const useOriginal = budget.value === selected.value.original
 
-  selected.value = sample
-  budget.value = useOriginal ? sample.original : sample.thumbnail
+  switchBudget(sample, useOriginal ? sample.original : sample.thumbnail)
 }
 </script>
 <template>
@@ -108,15 +146,13 @@ function selectSample(sample: (typeof samples)[number]) {
           class="thumbnail-mark"
           :style="{
             transform:
-              'rotate(' +
-              (360 * selected.thumbnail) / selected.original +
-              'deg)',
+              'rotate(' + (360 * shown.thumbnail) / shown.original + 'deg)',
           }">
           <path d="M100 12 L97.5 7 L102.5 7 Z" />
         </g>
       </svg>
-      <output
-        ><b>{{ percent }}%</b
+      <output aria-live="off"
+        ><b>{{ Number(percent.toFixed(1)) }}%</b
         ><small>{{
           locale === 'zh' ? '占原图字节数' : 'of original bytes'
         }}</small></output
@@ -129,15 +165,15 @@ function selectSample(sample: (typeof samples)[number]) {
         type="button"
         :aria-pressed="budget === selected[item.key]"
         :aria-label="item.label[locale]"
-        @click="budget = selected[item.key]">
+        @click="switchBudget(selected, selected[item.key])">
         <span>{{ item.label[locale] }}</span><strong
-          >{{ bytes.format(selected[item.key]) }} B</strong
+          >{{ bytes.format(shown[item.key]) }} B</strong
         >
       </button>
       <p class="fine">
         {{ locale === 'zh' ? '节省' : 'Saved' }}
-        <b>{{ bytes.format(selected.original - selected.thumbnail) }} B</b> ·
-        {{ ((1 - selected.thumbnail / selected.original) * 100).toFixed(1) }}%
+        <b>{{ bytes.format(shown.original - shown.thumbnail) }} B</b> ·
+        {{ ((1 - shown.thumbnail / shown.original) * 100).toFixed(1) }}%
       </p>
     </div>
   </div>
@@ -145,13 +181,14 @@ function selectSample(sample: (typeof samples)[number]) {
     <label
       ><span
         >{{ locale === 'zh' ? '试调下载预算' : 'Try a byte budget' }}
-        <b class="mono">{{ bytes.format(budget) }} B</b></span
+        <b class="mono">{{ bytes.format(shown.budget) }} B</b></span
       >
       <FigureRange
-        v-model="budget"
-        :max="selected.original"
+        :model-value="shown.budget"
+        :max="shown.original"
+        @update:model-value="scrubBudget"
         :label="locale === 'zh' ? '下载预算' : 'Byte budget'"
-        :value-text="bytes.format(budget) + ' B'" />
+        :value-text="bytes.format(shown.budget) + ' B'" />
     </label>
     <p class="budget-result" role="status">{{ budgetResult }}</p>
   </div>
@@ -199,7 +236,6 @@ circle {
 }
 .thumbnail-mark {
   transform-origin: 100px 100px;
-  transition: transform 0.5s var(--ease);
   fill: var(--fig-ink);
 }
 .dial-track {

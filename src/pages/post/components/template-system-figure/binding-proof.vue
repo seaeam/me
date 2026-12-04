@@ -18,11 +18,13 @@ const copies = computed(() => [
   { binding: props.candidate, name: props.previewName },
 ])
 
-const splitLabel = computed(() =>
-  props.locale === 'zh'
-    ? `候选 ${reveal.value}% · 编辑器 ${100 - reveal.value}%`
-    : `Candidate ${reveal.value}% · Editor ${100 - reveal.value}%`,
-)
+const splitLabel = computed(() => {
+  const percent = Math.round(reveal.value)
+
+  return props.locale === 'zh'
+    ? `候选 ${percent}% · 编辑器 ${100 - percent}%`
+    : `Candidate ${percent}% · Editor ${100 - percent}%`
+})
 </script>
 <template>
   <div class="comparison" :style="{ '--cut': reveal + '%' }">
@@ -52,10 +54,15 @@ const splitLabel = computed(() =>
             :key="item.id"
             class="proof-entry">
             <small>{{ item.date }}</small>
-            <b>{{ item.id === 'loans' ? page.name : item.name[locale] }}</b>
+            <Transition v-if="item.id === 'loans'" name="proof-field">
+              <b :key="page.name">{{ page.name }}</b>
+            </Transition>
+            <b v-else>{{ item.name[locale] }}</b>
             <i /><i />
           </div>
-          <code>{{ page.binding }}</code>
+          <Transition name="proof-field">
+            <code :key="page.binding">{{ page.binding }}</code>
+          </Transition>
         </div>
       </div>
       <div class="split-guide" aria-hidden="true"><b>‹ ›</b></div>
@@ -181,6 +188,12 @@ const splitLabel = computed(() =>
 .proof-entry small {
   font: 0.57rem var(--mono);
   opacity: 0.74;
+}
+.proof-field-enter-active {
+  animation: fig-reveal 0.35s var(--ease);
+}
+.proof-field-leave-active {
+  display: none;
 }
 .proof-entry b {
   font-size: 0.87rem;

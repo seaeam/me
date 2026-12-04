@@ -153,10 +153,9 @@ export function present(key, value) {
 
 export function bindPanel(send, signal) {
   const colors = () => send('palette', palette())
+  const root = document.documentElement
 
   function toggleTheme() {
-    const root = document.documentElement
-
     const current =
       root.dataset.theme ||
       (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
@@ -171,6 +170,12 @@ export function bindPanel(send, signal) {
     colors()
   }
 
+  // WebKit can keep :focus-visible after a tap focuses the canvas in an iframe.
+  document.addEventListener(
+    'pointerdown',
+    () => root.classList.add('pointer-input'),
+    { capture: true, signal },
+  )
   document.addEventListener(
     'click',
     (event) => {
@@ -189,6 +194,7 @@ export function bindPanel(send, signal) {
   window.addEventListener(
     'keydown',
     (event) => {
+      root.classList.remove('pointer-input')
       if (
         event.key.toLowerCase() === 't' &&
         !event.metaKey &&

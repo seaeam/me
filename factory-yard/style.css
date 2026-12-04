@@ -15,6 +15,9 @@
 :root {
   --font-dm-mono: 'DM Mono';
 }
+.pointer-input canvas:focus {
+  outline: none;
+}
 .note {
   align-content: center;
   gap: 0.75rem;
