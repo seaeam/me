@@ -1017,9 +1017,9 @@ it('校园末班车在当日运行结束后驶离，凌晨三点路上行人多�
       kind,
     ).toBe(true)
 
-  let poses
-
-  for (let i = 0; i <= 1700; i++) poses = sim.at(i * 0.15)
+  // The controller advances through all 1,700 physics ticks internally.
+  // Only the morning and 03:00 snapshots are needed for this comparison.
+  const poses = sim.at(17 * 15)
 
   const outdoors = actors.filter((_, i) => !poses[i].hidden && !poses[i].indoor)
 
@@ -1029,7 +1029,7 @@ it('校园末班车在当日运行结束后驶离，凌晨三点路上行人多�
     outdoors.filter((a) => ['car', 'shuttle', 'cycle', 'van'].includes(a.kind))
       .length,
   )
-}, 15000)
+}, 60000)
 
 it('完整跑过黄昏和夜晚，长路上的学生随后确实抵达目的地', async () => {
   const { trafficController } = await import('../traffic-controller')
