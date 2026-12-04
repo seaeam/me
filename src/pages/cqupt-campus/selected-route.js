@@ -1,4 +1,4 @@
-import { frontOffset } from './actor-model'
+import { frontOffset, parkedFront } from './actor-model'
 import {
   selectionLine,
   drawSegments,
@@ -135,7 +135,7 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
       const terminus = path.at(end),
         person = kind === 'student' || pose.walkingHome
 
-      let next =
+      const next =
         (station && !pose.terminal) || person ? [terminus.x, terminus.y] : null
 
       let intent = { path, s: start, closed: path.closed, next }
@@ -165,8 +165,13 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
         if (station && !pose.terminal)
           target = pose.road ? pose.nextStopAlong : lane.length
 
-        intent = joinLane(vehicleIntent(lane, nose, target), front, reach)
-        next = intent.next
+        intent = vehicleIntent(lane, nose, target)
+        // Scheduled campus poses stop at the centre of the vehicle. A Yard
+        // stop ring marks the bumper, including its pitch and heading at rest.
+        if (pose.road && intent.next)
+          intent.next = parkedFront(lane.at(target), kind, reach, ground)
+
+        intent = joinLane(intent, front, reach)
       } else if (returning) {
         intent = {
           path: { length: start, at: (d) => path.at(start - d) },
@@ -181,7 +186,12 @@ export function selectedRoute(path, ground, kind, destination, scale = 1) {
       line.visible = !!data?.points.length
       if (line.visible) drawSegments(line, data.points)
 
-      stop = station || (destination && !returning) ? next : null
+      const marker = data?.next?.p
+
+      stop =
+        marker && (station || (destination && !returning))
+          ? [marker.x, marker.z]
+          : null
 
       return stop
     },

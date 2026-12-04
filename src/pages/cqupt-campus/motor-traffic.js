@@ -69,6 +69,64 @@ export function roadCars({ paths, metres }, add) {
   })
 }
 
+// Keep the full shuttle clear of junction mouths. Prefer a stretch on which
+// both bumpers fit along the kerb. Some mapped roads curve throughout.
+function stopAlong(road, ratio, low, high) {
+  const aim = road.length * ratio
+
+  const begin = road.length * low,
+    end = road.length * high
+
+  let nearest
+
+  for (let offset = 0; offset <= Math.max(end - aim, aim - begin); offset++) {
+    for (const d of offset ? [aim - offset, aim + offset] : [aim]) {
+      if (
+        d < begin ||
+        d > end ||
+        road.junctions?.some((j) => Math.abs(d - j.distance) < 12)
+      )
+        continue
+
+      nearest ??= d
+
+      const p = road.at(d)
+
+      const straight = [-6, 6].every((span) => {
+        const end = road.at(d + span)
+
+        return (
+          Math.hypot(
+            end.x - p.x - span * Math.cos(p.h),
+            end.y - p.y - span * Math.sin(p.h),
+          ) < 0.2
+        )
+      })
+
+      if (straight) return d
+    }
+  }
+
+  return nearest
+}
+
+function serviceStops(road) {
+  const stops = [{ along: 0 }]
+
+  for (const [number, ideal, low, high] of [
+    [1, 0.23, 0.08, 0.45],
+    [2, 0.67, 0.52, 0.92],
+  ]) {
+    const along = stopAlong(road, ideal, low, high)
+
+    if (along != null) stops.push({ along, number })
+  }
+
+  stops.push({ along: road.length })
+
+  return stops
+}
+
 // A service crosses the campus, stopping at the kerb. The opposite trip
 // starts after an off-map layover, on the other side of the same roads.
 export function throughService(outbound, inbound, speed, dwell) {
@@ -81,11 +139,11 @@ export function throughService(outbound, inbound, speed, dwell) {
   }
 
   for (const [direction, road] of [outbound, inbound].entries()) {
-    const stops = [0, road.length * 0.23, road.length * 0.67, road.length]
+    const stops = serviceStops(road)
 
     for (let i = 1; i < stops.length; i++) {
-      const start = stops[i - 1],
-        end = stops[i]
+      const start = stops[i - 1].along,
+        end = stops[i].along
 
       const route = {
         length: end - start,
@@ -94,7 +152,7 @@ export function throughService(outbound, inbound, speed, dwell) {
       }
 
       function at(d, waiting = false) {
-        const next = i + Number(waiting)
+        const next = stops[i + Number(waiting)]
 
         return {
           ...route.at(d),
@@ -105,15 +163,15 @@ export function throughService(outbound, inbound, speed, dwell) {
           speed: waiting ? 0 : speed,
           waiting,
           inbound: !!direction,
-          atStopNumber: waiting ? i : null,
-          nextStopNumber: next < stops.length - 1 ? next : null,
-          nextStopAlong: next < stops.length - 1 ? stops[next] : null,
+          atStopNumber: waiting ? stops[i].number : null,
+          nextStopNumber: next?.number ?? null,
+          nextStopAlong: next?.number ? next.along : null,
           terminal: i === stops.length - 1,
         }
       }
 
       append(route.length / speed, (t) => at(Math.min(route.length, t * speed)))
-      if (i < 3)
+      if (stops[i].number)
         append(dwell, (t) => ({ ...at(route.length, true), atStop: t }))
     }
 

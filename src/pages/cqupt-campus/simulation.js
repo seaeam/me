@@ -156,7 +156,7 @@ const actors = {
   runner: ['跑步者', 'Runner'],
 }
 
-export const activityNames = {
+const activityNames = {
   ascending: ['上楼', 'Going upstairs'],
   descending: ['下楼', 'Going downstairs'],
   dribbling: ['运球', 'Dribbling'],
@@ -205,6 +205,16 @@ export const activityNames = {
   backToCourt: ['返回运动场', 'Returning to the field'],
   carryingBall: ['抱球离场', 'Carrying the ball'],
   lunch: ['用餐', 'Having a meal'],
+}
+
+export function selectionStatus(place, activity, lang) {
+  const i = lang === 'en' ? 1 : 0
+
+  if (activityNames[activity]) return activityNames[activity][i]
+  if (place?.kind === 'sport') return ['运动场地', 'Sports ground'][i]
+  if (place?.kind === 'monument') return ['校门', 'Campus gate'][i]
+
+  return ''
 }
 
 export function makeTraffic({

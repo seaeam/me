@@ -6,7 +6,7 @@ import { displayFloor } from './architecture'
 import { MOUSE, TOUCH } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { venueActivity, venueKind } from './venues'
-import { campusDay, activityNames, shuttleSelection } from './simulation'
+import { campusDay, selectionStatus, shuttleSelection } from './simulation'
 import { paperLayer } from './plate'
 import { createWorld } from './solid-world'
 import { palette, present } from '../post/components/factory-yard/presentation'
@@ -387,12 +387,13 @@ export function mountCampus(
     const lang = language()
     const cn = lang === 'zh'
 
-    const selectedStatus =
-      activityNames[
-        selected?.pose?.activity ??
-          (selected?.section &&
-            venueActivity(selected.place, day.elapsed, day.hour()).action)
-      ]?.[cn ? 0 : 1]
+    const selectedStatus = selectionStatus(
+      selected?.place,
+      selected?.pose?.activity ??
+        (selected?.section &&
+          venueActivity(selected.place, day.elapsed, day.hour()).action),
+      lang,
+    )
 
     const caption = (o, detail) =>
       selectionText(placeName(o.place, lang), detail)

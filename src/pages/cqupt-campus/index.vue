@@ -7,7 +7,7 @@ import {
   shallowRef,
   watch,
 } from 'vue'
-import { makeTraffic, activityNames } from './simulation'
+import { makeTraffic, selectionStatus } from './simulation'
 import { makeCampus } from './model'
 import { hallRoomSizes } from './residence-room'
 import { yardText } from '../post/components/factory-yard/i18n'
@@ -43,10 +43,6 @@ const state = shallowRef({
   night: false,
   following: false,
 })
-
-const actorState = computed(
-  () => activityNames[state.value.activity]?.[zh.value ? 0 : 1] ?? '',
-)
 
 const figure = shallowRef(null)
 const roomSizes = computed(() => hallRoomSizes[active.value?.name])
@@ -245,11 +241,7 @@ const card = computed(() => {
           ? words('校园地标', 'Campus landmark')
           : words('校园建筑', 'Campus building'),
     title: placeName(p, lang.value),
-    status:
-      activityNames[v.activity ?? v.venueAction]?.[zh.value ? 0 : 1] ??
-      (p.kind === 'monument'
-        ? words('校门', 'Campus gate')
-        : words('运动场地', 'Sports ground')),
+    status: selectionStatus(p, v.activity ?? v.venueAction, lang.value),
     rows,
     actions: actions.value.map(([label]) => label),
     canFollow: !!p.mobile,
@@ -804,7 +796,7 @@ onBeforeUnmount(() => {
           >{{ state.paused ? words('已暂停 · ', 'paused · ') : ''
           }}{{
             active
-              ? [placeName(active, lang), actorState]
+              ? [placeName(active, lang), card.status]
                   .filter(Boolean)
                   .join(' · ')
               : words('未选中物件', 'nothing selected')

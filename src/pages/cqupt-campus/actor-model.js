@@ -21,6 +21,8 @@ export const frontOffset = {
   cycle: 0.9,
 }
 
+export const halfAxleByKind = { shuttle: 3.7, van: 1.7, car: 1.35 }
+
 function bicycle() {
   const p = new Part()
 
@@ -173,15 +175,32 @@ const forward = new Vector3(),
   normal = new Vector3(),
   basis = new Matrix4()
 
+// This direction is shared by the drawn chassis and its stopping marker.
+function wheelDirection(p, ground, axle) {
+  const c = Math.cos(p.h),
+    s = Math.sin(p.h)
+
+  const rise =
+    ground(p.x + c * axle, p.y + s * axle) -
+    ground(p.x - c * axle, p.y - s * axle)
+
+  return forward.set(c, rise / (2 * axle), s).normalize()
+}
+
+export function parkedFront(p, kind, reach, ground) {
+  const heading = wheelDirection(p, ground, halfAxleByKind[kind])
+
+  return [p.x + heading.x * reach, p.y + heading.z * reach]
+}
+
 export function placeRoadVehicle(group, p, ground, halfAxle, halfTrack) {
   const c = Math.cos(p.h),
     s = Math.sin(p.h)
 
   const z = (u, v) => ground(p.x + c * u - s * v, p.y + s * u + c * v)
-  const pitch = (z(halfAxle, 0) - z(-halfAxle, 0)) / (2 * halfAxle)
   const roll = (z(0, halfTrack) - z(0, -halfTrack)) / (2 * halfTrack)
 
-  forward.set(c, pitch, s).normalize()
+  wheelDirection(p, ground, halfAxle)
   lateral.set(-s, roll, c)
   normal.crossVectors(lateral, forward).normalize()
   lateral.crossVectors(forward, normal).normalize()

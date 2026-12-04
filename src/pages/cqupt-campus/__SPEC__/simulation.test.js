@@ -1188,3 +1188,75 @@ it('配送车在同一趟车程的两处停靠点依次装车和交货', () => {
 
   expect([...actions]).toEqual(['loading', 'delivering'])
 })
+
+it('班车发车前为往返线路分别选站，停稳后整车都在路口之外', async () => {
+  const { throughService } = await import('../motor-traffic')
+
+  const lane = (crossings) => ({
+    length: 200,
+    at: (d) => ({ x: d, y: 0, h: 0 }),
+    junctions: crossings.map((distance) => ({ distance })),
+  })
+
+  const outbound = lane([45, 50, 130, 136]),
+    inbound = lane([42, 134, 137])
+
+  const trip = throughService(outbound, inbound, 2, 5)
+  const served = new Set()
+
+  for (let t = 0; t < 260; t += 0.25) {
+    const p = trip(t)
+
+    if (!p.waiting) continue
+
+    served.add([p.inbound, p.atStopNumber].join('/'))
+    for (const j of p.road.junctions)
+      expect(Math.abs(p.roadAlong - j.distance)).toBeGreaterThanOrEqual(12)
+  }
+
+  expect(served.size).toBe(4)
+})
+
+it('站点遇急弯时移到附近直道，车头和车尾都沿着本车道停放', async () => {
+  const { throughService } = await import('../motor-traffic')
+
+  const { Path } =
+    await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+  const lane = new Path(
+    [
+      [0, 0],
+      [22, 0],
+      [22, 80],
+    ],
+    4,
+  )
+
+  const trip = throughService(lane, lane, 1, 5)
+  const p = trip(0)
+  const stop = lane.at(p.nextStopAlong)
+
+  for (const offset of [-6, 6]) {
+    const end = lane.at(p.nextStopAlong + offset)
+
+    expect(
+      Math.hypot(
+        stop.x + offset * Math.cos(stop.h) - end.x,
+        stop.y + offset * Math.sin(stop.h) - end.y,
+      ),
+    ).toBeLessThan(0.2)
+  }
+})
+
+it('选中提示和详情共用地点或活动状态，未提供状态的车辆没有运动场标签', async () => {
+  const { selectionStatus } = await import('../simulation')
+
+  expect(selectionStatus({ kind: 'monument' }, null, 'zh')).toBe('校门')
+  expect(selectionStatus({ kind: 'sport' }, null, 'en')).toBe('Sports ground')
+  expect(selectionStatus({ kind: 'building' }, 'reading', 'zh')).toBe('阅读')
+  expect(selectionStatus({ kind: 'shuttle' }, 'boarding', 'zh')).toBe(
+    '停靠上下客',
+  )
+  expect(selectionStatus({ kind: 'student' }, 'walking', 'en')).toBe('Walking')
+  expect(selectionStatus({ kind: 'car' }, undefined, 'zh')).toBe('')
+})

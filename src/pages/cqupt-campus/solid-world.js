@@ -44,6 +44,7 @@ import { visibleHit } from './picking'
 import {
   buildCampusActor,
   frontOffset,
+  halfAxleByKind,
   limbPose,
   placeRoadVehicle,
 } from './actor-model'
@@ -468,11 +469,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
           o.group,
           pose,
           model.elevation,
-          o.place.kind === 'shuttle'
-            ? 3.7
-            : o.place.kind === 'van'
-              ? 1.7
-              : 1.35,
+          halfAxleByKind[o.place.kind],
           o.place.kind === 'shuttle' ? 1.2 : 0.9,
         )
       else {

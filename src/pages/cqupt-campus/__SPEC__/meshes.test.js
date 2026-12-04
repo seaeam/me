@@ -1335,7 +1335,7 @@ it.each(['shuttle', 'van'])(
       24,
     )
 
-    expect(stop).toEqual([67, 0])
+    expect(stop).toEqual([67 + (kind === 'shuttle' ? 5.7 : 2.6), 0])
 
     const pos = route.line.geometry.attributes.instanceStart
 
@@ -1403,6 +1403,85 @@ it.each(['shuttle', 'van', 'car', 'cycle'])(
       Math.hypot(ends.getX(0) - front.x, ends.getZ(0) - front.z),
     ).toBeCloseTo(0.8)
     expect(starts.getX(starts.count - (service ? 33 : 1))).toBeCloseTo(15)
-    expect(stop).toEqual(service ? [target.x, target.y] : null)
+    expect(stop).toEqual(
+      service ? [target.x, target.y + frontOffset[kind]] : null,
+    )
   },
 )
+
+it.each(['shuttle', 'van'])(
+  '%s 进站圆环对准坡弯上停稳后的实际车头，往返两侧分别定位',
+  async (kind) => {
+    const { Group, Vector3 } = await import('three')
+    const { frontOffset, placeRoadVehicle } = await import('../actor-model')
+    const { throughService } = await import('../motor-traffic')
+    const { selectedRoute } = await import('../selected-route')
+
+    const lane = (direction) => ({
+      length: 100,
+      at(d) {
+        const a = (direction > 0 ? d : 100 - d) / 22
+
+        return {
+          x: 22 * Math.sin(a),
+          y: (1 - Math.cos(a)) * 22 + (direction < 0 ? 3 : 0),
+          h: a + (direction < 0 ? Math.PI : 0),
+        }
+      },
+    })
+
+    const ground = (x, y) => x * 0.25 + y * 0.18
+    const trip = throughService(lane(1), lane(-1), 1, 5)
+
+    for (const depart of [0, 127]) {
+      const approach = trip(depart + 22.99),
+        arrived = trip(depart + 23.01)
+
+      expect(approach.waiting).toBe(false)
+      expect(arrived.waiting).toBe(true)
+
+      const body = new Group()
+
+      placeRoadVehicle(
+        body,
+        arrived,
+        ground,
+        kind === 'shuttle' ? 3.7 : 1.7,
+        kind === 'shuttle' ? 1.2 : 0.9,
+      )
+
+      const front = body.localToWorld(new Vector3(frontOffset[kind], 0, 0))
+      const route = selectedRoute(approach.route, ground, kind)
+      const marker = route.update(approach, 0)
+
+      expect(marker[0]).toBeCloseTo(front.x, 5)
+      expect(marker[1]).toBeCloseTo(front.z, 5)
+
+      const rings = route.line.geometry.attributes.instanceStart
+      const first = rings.count - 32
+
+      const ringCentre = (axis) =>
+        Array.from({ length: 32 }, (_, i) => rings[axis](first + i)).reduce(
+          (a, b) => a + b,
+          0,
+        ) / 32
+
+      expect(ringCentre('getX')).toBeCloseTo(front.x, 4)
+      expect(ringCentre('getZ')).toBeCloseTo(front.z, 4)
+      route.dispose()
+    }
+  },
+)
+
+it('步行到终点且没有待走路段时，目的地标签和圆环同时收起', async () => {
+  const { selectedRoute } = await import('../selected-route')
+  const walk = { length: 20, at: (x) => ({ x, y: 0 }) }
+  const route = selectedRoute(walk, () => 0, 'student', { name: '图书馆' })
+
+  expect(route.update({ distance: 18, x: 18, y: 0 }, 0)).toEqual([20, 0])
+
+  const marker = route.update({ distance: 20, x: 20, y: 0 }, 1)
+
+  expect(route.line.visible).toBe(false)
+  expect(marker).toBeNull()
+})
