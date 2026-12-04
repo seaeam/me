@@ -41,6 +41,7 @@ import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
 import { selectedRoute } from './selected-route'
 import { topCenter } from '../post/components/factory-yard/vendor/yard/kernel/selection'
+import { plateBoundary } from './plate-boundary'
 import { visibleHit } from './picking'
 import {
   buildCampusActor,
@@ -187,6 +188,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   const ground = groundDepth(model)
   const trees = forest(model, cover)
+  const boundary = plateBoundary(model.boundary)
 
   const lamps = streetLights(model)
   const pools = lightPools(lamps.posts, model.elevation)
@@ -253,8 +255,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
   function prototype(kind, variant, lite) {
     const key = [kind, variant, lite].join(':')
 
-    if (!prototypes.has(key))
-      prototypes.set(key, buildCampusActor(kind, variant, lite))
+    if (!prototypes.has(key)) {
+      const group = buildCampusActor(kind, variant, lite)
+
+      group.traverse((node) => {
+        if (node.material) node.material = boundary.material(node.material)
+      })
+      prototypes.set(key, group)
+    }
 
     return prototypes.get(key)
   }
@@ -290,6 +298,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
       place,
       group,
       person,
+      clipMaterial: boundary.material,
+      halfLength: (frontOffset[kind] ?? 0.5) * group.scale.x,
+      halfWidth:
+        (kind === 'shuttle' ? 1.35 : vehicle ? 1.05 : 0.48) * group.scale.x,
       halfAxle: (halfAxleByKind[kind] ?? 0) * group.scale.x,
       halfTrack: kind === 'cycle' ? 0 : kind === 'shuttle' ? 1.2 : 0.9,
       full,
@@ -419,6 +431,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
     openFor(o)
     setOutline(selected, pickables, false)
     selected = o
+    reticle.line.material = o?.clipMaterial
+      ? boundary.material(LINE.live)
+      : LINE.live
     setOutline(o, pickables, true)
   }
 
@@ -479,6 +494,8 @@ export function createWorld(canvas, model, cover, actors, projection) {
       }
 
       o.pose = pose
+      o.offPlate =
+        !pose.hidden && !boundary.touches(pose, o.halfLength, o.halfWidth)
       if (selected === o && o.destination) openFor(o)
       if (o.person && !pose.seated && pose.speed > 0.05)
         o.phase += dt * pose.speed * 4.5
@@ -672,7 +689,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       camera,
     )
 
-    return visibleHit(ray, scene.children, pickables)
+    return visibleHit(ray, scene.children, pickables, boundary.inside)
   }
 
   return {
@@ -713,6 +730,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
           m.dispose()
         }
 
+      boundary.dispose(materials)
       renderer.dispose()
     },
   }

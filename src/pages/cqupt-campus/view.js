@@ -217,7 +217,7 @@ export function mountCampus(
   }
 
   function cycle(step) {
-    const available = vehicles.filter((o) => !o.pose?.hidden)
+    const available = vehicles.filter((o) => !o.pose?.hidden && !o.offPlate)
 
     if (!available.length) return
 
@@ -357,14 +357,15 @@ export function mountCampus(
     // Cutaway occupants take their pose in render, including on the final
     // frame of a paused time change. Publish and forget them after that pose.
     if (
-      selected?.pose?.hidden &&
-      selected.place.kind !== 'rider' &&
-      !selected.pose.walkingHome
+      selected?.offPlate ||
+      (selected?.pose?.hidden &&
+        selected.place.kind !== 'rider' &&
+        !selected.pose.walkingHome)
     ) {
       choose(null)
       nextStop = null
     }
-    if (hover?.pose?.hidden) pointerLeave()
+    if (hover?.pose?.hidden || hover?.offPlate) pointerLeave()
 
     const selectedStatus = publish()
 

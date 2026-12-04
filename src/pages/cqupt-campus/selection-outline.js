@@ -74,12 +74,15 @@ export function selectionOutline(ground) {
 export function setOutline(item, owners, active) {
   if (!item) return
 
+  const base = active ? LINE.live : LINE.line
+  const material = item.clipMaterial ? item.clipMaterial(base) : base
+
   function visit(node) {
     const owner = owners.get(node)
 
     if (owner && owner !== item) return
     if (node.isLineSegments2 && node.userData.line === 'line')
-      node.material = active ? LINE.live : LINE.line
+      node.material = material
 
     node.children.forEach(visit)
   }

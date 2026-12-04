@@ -212,3 +212,30 @@ it.each([
     }
   },
 )
+
+it('车辆尚在校外延长线上时清除选中和跟随，轮选跳过已出界的车辆', async () => {
+  const item = {
+    place: { id: 'van', name: '配送车', kind: 'van', mobile: true },
+    anchor: [0, 0],
+    pose: { h: 0, activity: 'driving', speed: 4 },
+  }
+
+  const { view, pointer, frame, onSelect, onState } = await setupScene(item)
+
+  try {
+    view.togglePause()
+    pointer('pointerdown')
+    pointer('pointerup')
+    view.toggleFollow()
+    expect(onState.mock.lastCall[0].following).toBe(true)
+    item.offPlate = true
+    frame(performance.now() + 100)
+    expect(item.pose.hidden).toBe(false)
+    expect(onSelect).toHaveBeenLastCalledWith(null)
+    expect(onState.mock.lastCall[0].following).toBe(false)
+    view.cycle(1)
+    expect(onSelect).toHaveBeenLastCalledWith(null)
+  } finally {
+    view.dispose()
+  }
+})
