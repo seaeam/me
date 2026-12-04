@@ -177,6 +177,55 @@ it.each(['综合服务中心', '滨湖餐厅'])(
   },
 )
 
+it('腾飞门两道弧梁横跨路面，斜柱和校徽接地并给车身留出净空', async () => {
+  const { Box3, Raycaster, Vector3 } = await import('three')
+  const { tengfeiGate } = await import('../tengfei-gate')
+  const place = { name: '腾飞门', kind: 'monument', center: [50, 10] }
+  const ground = (x, y) => 23 + (x - 50) * 0.03 + (y - 10) * 0.06
+  const item = tengfeiGate(place, ground, ([x, y], h) => [x, y - h])
+
+  item.group.updateMatrixWorld(true)
+
+  const beams = item.group.getObjectByName('curved-beams')
+  const surfaces = []
+
+  item.group.traverse((o) => {
+    if (o.isMesh && !o.isLineSegments2) surfaces.push(o)
+  })
+
+  expect(beams.children).toHaveLength(2)
+  for (const beam of beams.children) {
+    const box = new Box3().setFromObject(beam)
+    const x = (box.min.x + box.max.x) / 2
+    const ray = new Raycaster(new Vector3(x, 50, 10), new Vector3(0, -1, 0))
+    const hit = ray.intersectObjects(surfaces)[0]
+
+    expect(hit.point.y - ground(x, 10)).toBeGreaterThan(5)
+  }
+
+  for (const y of [7.5, 10, 12.5]) {
+    const clearance = new Raycaster(
+      new Vector3(44, ground(50, y) + 2.7, y),
+      new Vector3(1, 0, 0),
+      0,
+      12,
+    )
+
+    expect(clearance.intersectObjects(surfaces)).toHaveLength(0)
+  }
+
+  for (const name of ['inclined-pier', 'crest-plinth']) {
+    const box = new Box3().setFromObject(item.group.getObjectByName(name))
+
+    expect(box.min.y).toBeLessThanOrEqual(
+      ground(50, (box.min.z + box.max.z) / 2) + 0.12,
+    )
+    expect(box.max.y - box.min.y).toBeGreaterThan(4)
+  }
+
+  expect(item.box.maxX).toBeGreaterThan(item.box.minX)
+})
+
 it('数字图书馆正面的双语铭牌、斜顶和挑出墙面的雨棚随外壳一起揭开', async () => {
   const { makeBuilding, openSection } = await import('../architecture')
   const { Box3 } = await import('three')

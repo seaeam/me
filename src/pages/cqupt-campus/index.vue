@@ -78,6 +78,11 @@ const heightNote = computed(() => {
   const p = active.value
 
   if (!p) return ''
+  if (p.kind === 'monument')
+    return words(
+      '双弧梁、斜柱和三角校徽参考腾飞门的实景照片。位置参照公开地图和照片估算，跨度与高度为示意。',
+      'The twin curved beams, inclined pier and triangular crest follow the Tengfei Gate photograph. Placement is estimated from the photograph and public map. The span and height are illustrative.',
+    )
   if (p.heightSource === 'documented-minimum')
     return words(
       '校方资料可确认至少十九层。模型按这一层数绘制，层高与退台比例为估算。',
@@ -236,11 +241,15 @@ const card = computed(() => {
       ? mobileKind(p.kind)
       : p.kind === 'sport'
         ? words('运动场地', 'Sports ground')
-        : words('校园建筑', 'Campus building'),
+        : p.kind === 'monument'
+          ? words('校园地标', 'Campus landmark')
+          : words('校园建筑', 'Campus building'),
     title: placeName(p, lang.value),
     status:
       activityNames[v.activity ?? v.venueAction]?.[zh.value ? 0 : 1] ??
-      words('运动场地', 'Sports ground'),
+      (p.kind === 'monument'
+        ? words('校门', 'Campus gate')
+        : words('运动场地', 'Sports ground')),
     rows,
     actions: actions.value.map(([label]) => label),
     canFollow: !!p.mobile,
@@ -310,7 +319,7 @@ async function load() {
     }
 
     const model = makeCampus(osm, terrain, atlas)
-    const places = [...model.buildings, ...model.fields]
+    const places = [...model.buildings, ...model.fields, ...model.monuments]
 
     if (!places.length) {
       status.value = 'empty'
@@ -576,6 +585,17 @@ onBeforeUnmount(() => {
             <div class="sources">
               <h2>{{ words('模型资料', 'Model sources') }}</h2>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
+              <p v-if="active?.kind === 'monument'">
+                <a
+                  href="https://commons.wikimedia.org/wiki/File:Tengfei_Gate_Chongqing_University_of_Posts_and_Telecommunications.jpg"
+                  >{{
+                    words(
+                      '腾飞门实景照片 · Junyi Lou 摄',
+                      'Tengfei Gate photograph by Junyi Lou',
+                    )
+                  }}</a
+                >
+              </p>
               <p v-if="active?.use === 'canteen'">
                 <template v-if="active.name === '滨湖餐厅'">{{
                   words(

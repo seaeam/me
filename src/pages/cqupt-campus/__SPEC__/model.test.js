@@ -77,6 +77,18 @@ it('大学城食堂按楼宇标为三层餐饮建筑，滨湖餐厅也使用餐�
   }
 })
 
+it('腾飞门作为独立地标保存在校前道路旁，中英文名称均可定位', async () => {
+  const { placeName, labels } = await import('../landmarks')
+  const campus = loadCampus()
+  const gate = campus.monuments?.find((p) => p.name === '腾飞门')
+
+  expect(gate).toBeDefined()
+  expect(placeName(gate, 'en')).toBe('Tengfei Gate')
+  expect(labels).toContain(gate.name)
+  expect(campus.buildings).not.toContain(gate)
+  expect(gate.center.every(Number.isFinite)).toBe(true)
+})
+
 it('未标校名的各栋房屋有独立的双语位置描述，已标楼名优先', async () => {
   const { placeName } = await import('../landmarks')
   const missing = loadCampus().buildings.filter((b) => !b.name)

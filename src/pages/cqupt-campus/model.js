@@ -93,6 +93,7 @@ export function makeCampus(
   const { elevation, samples } = surface(terrain)
   const buildings = []
   const fields = []
+  const monuments = []
   const roads = []
   let boundary
 
@@ -102,6 +103,10 @@ export function makeCampus(
   ]) {
     const { kind } = properties
 
+    if (kind === 'monument') {
+      monuments.push({ ...properties, id, center: local(geometry.coordinates) })
+      continue
+    }
     if (kind === 'road') {
       roads.push({ ...properties, points: geometry.coordinates.map(local) })
       continue
@@ -152,5 +157,5 @@ export function makeCampus(
 
   describeUnlabelled(buildings, fields)
 
-  return { buildings, fields, roads, boundary, samples, elevation }
+  return { buildings, fields, monuments, roads, boundary, samples, elevation }
 }

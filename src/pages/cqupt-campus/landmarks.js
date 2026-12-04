@@ -1,5 +1,6 @@
 const names = {
   宿舍: 'Residence hall',
+  腾飞门: 'Tengfei Gate',
   数字图书馆: 'Digital Library',
   老图书馆: 'Old Library',
   太极运动场: 'Taiji Sports Ground',
@@ -52,6 +53,7 @@ export const landmarkKeys = {
   学术报告厅: 'R',
   老图书馆: 'L',
   大学城食堂: 'U',
+  腾飞门: 'G',
 }
 
 export const labels = Object.keys(landmarkKeys)

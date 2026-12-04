@@ -35,6 +35,7 @@ import {
 } from '../post/components/factory-yard/vendor/yard/models/people'
 import { facadeLights, lightPools } from './campus-lighting'
 import { streetLights, spectatorStand } from './campus-scenery'
+import { tengfeiGate } from './tengfei-gate'
 import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
@@ -209,6 +210,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   const windows = places.map(facadeLights)
   let lightingTick = -1
+
+  for (const place of model.monuments)
+    places.push(tengfeiGate(place, model.elevation, project))
 
   for (const place of model.fields) {
     const group = fieldPick(place, model.elevation)
