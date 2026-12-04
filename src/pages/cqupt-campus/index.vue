@@ -253,7 +253,9 @@ const actions = computed(() => {
     ...(v.hasTeachingRoom
       ? [
           [
-            words('查看智慧教室', 'View smart classroom'),
+            p.teachingFacility === 'lecture-hall'
+              ? words('查看学术报告厅', 'View lecture hall')
+              : words('查看智慧教室', 'View smart classroom'),
             () => figure.value.inspect('classroom'),
           ],
         ]
@@ -315,11 +317,11 @@ const card = computed(() => {
   } else if (v.levels > 1)
     rows.push([
       words('楼层', 'Floors'),
-      (v.floorMode
+      (v.floorMode > 0
         ? floorLabel(v.floorMode)
         : words('整栋', 'Whole building')) +
         ' · ' +
-        floorLabel(v.levels),
+        words('共 ' + v.levels + ' 层', v.levels + ' floors'),
     ])
 
   if (p.formerNumber)
@@ -405,10 +407,17 @@ const card = computed(() => {
 
   if (v.hasTeachingRoom)
     rows.push([
-      words('首层示例', 'Ground-floor example'),
-      p.teachingFacility === 'group-classroom'
-        ? words('分组研讨教室', 'Group discussion classroom')
-        : words('智慧黑板、实物展台', 'Interactive board and document camera'),
+      p.teachingFacility === 'lecture-hall'
+        ? floorLabel(1)
+        : words('首层示例', 'Ground-floor example'),
+      p.teachingFacility === 'lecture-hall'
+        ? words('学术报告厅', 'Academic lecture hall')
+        : p.teachingFacility === 'group-classroom'
+          ? words('分组研讨教室', 'Group discussion classroom')
+          : words(
+              '智慧黑板、实物展台',
+              'Interactive board and document camera',
+            ),
     ])
 
   if (roomSizes.value) {
@@ -1039,6 +1048,24 @@ onBeforeUnmount(() => {
                       '校基金会设备清单',
                       'University foundation equipment list',
                     )
+                  }}</a
+                >
+              </p>
+              <p v-if="active?.teachingFacility === 'lecture-hall'">
+                {{
+                  words(
+                    '校方讲座通知将报告厅标在老图书馆入口处。讲台、投影幕和排桌参考现场照片，房间尺寸、朝向和座位数为估算。',
+                    'The university places the lecture hall at the Old Library entrance. The lectern, projection screen and rows of desks follow an event photograph. Room dimensions, orientation and seat count are estimates.',
+                  )
+                }}
+                <a href="https://scie.cqupt.edu.cn/info/1632/29843.htm">{{
+                  words('校方讲座通知', 'University lecture notice')
+                }}</a>
+                ·
+                <a
+                  href="https://www.cqzgd.gov.cn/h5/article/1384222717525815298/h5/content_1384222717525815298.html"
+                  >{{
+                    words('报告厅现场照片', 'Photograph of the lecture hall')
                   }}</a
                 >
               </p>

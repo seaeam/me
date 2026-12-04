@@ -134,6 +134,68 @@ it('校园复用小城详情面板的状态、动作区和关闭后的焦点', a
   page.unmount()
 })
 
+it.each([
+  ['zh', '老图书馆', '查看学术报告厅', '学术报告厅'],
+  ['en', 'Old Library', 'View lecture hall', 'Academic lecture hall'],
+])(
+  '老图书馆的 %s 详情从实际房间进入报告厅',
+  async (lang, library, action, label) => {
+    const { readFileSync } = await import('node:fs')
+
+    window.history.replaceState({}, '', '?lang=' + lang)
+    vi.stubGlobal('matchMedia', () => new EventTarget())
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => ({
+        ok: true,
+        json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+      })),
+    )
+
+    const inspect = vi.fn()
+
+    vi.doMock('../view', () => ({
+      mountCampus(canvas, land, model, cover, { onSelect, onState }) {
+        return {
+          inspect,
+          dispose() {},
+          locate(id) {
+            onSelect(model.buildings.find((b) => b.id === id))
+            onState({
+              venueAction: 'reading',
+              levels: 4,
+              floorMode: 0,
+              hasTeachingRoom: true,
+            })
+          },
+        }
+      },
+    }))
+
+    const page = mount(Campus, { attachTo: document.body })
+
+    try {
+      const selector = 'button[aria-label="' + library + '"]'
+
+      await vi.waitFor(() =>
+        expect(page.get(selector).element.disabled).toBe(false),
+      )
+      await page.get(selector).trigger('click')
+      expect(page.get('#cardRows').text()).toContain(label)
+      expect(page.get('#cardRows').text()).toContain(
+        lang === 'zh' ? '共 4 层' : '4 floors',
+      )
+      await page.get('button[data-action="' + action + '"]').trigger('click')
+      expect(inspect).toHaveBeenCalledWith('classroom')
+      expect(page.find('a[href*="cqzgd.gov.cn"]').exists()).toBe(true)
+    } finally {
+      page.unmount()
+      vi.doUnmock('../view')
+      window.history.replaceState({}, '', '/')
+    }
+  },
+)
+
 it('从校园地图浏览四条校车线路，按站序点选并定位南部校区站点', async () => {
   const { readFileSync } = await import('node:fs')
 

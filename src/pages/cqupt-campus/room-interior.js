@@ -14,6 +14,7 @@ import {
 import { serviceBay } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
 import { discussionRoom, teachingEquipment } from './smart-classroom'
+import { placeLectureHall } from './lecture-hall'
 
 function desk(p, x, y, z = 0) {
   p.box(x - 0.7, y - 0.38, z + 0.72, 1.4, 0.76, 0.08)
@@ -321,7 +322,7 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
   const reserved = []
   const placed = []
 
-  const fits = (x, y, ww, dd) => {
+  const fits = (x, y, ww, dd, spacing = sports ? 1.5 : 0) => {
     if (
       reserved.some(
         (r) =>
@@ -331,8 +332,8 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
     )
       return false
 
-    const nx = sports ? Math.ceil(ww / 1.5) : 4
-    const ny = sports ? Math.ceil(dd / 1.5) : 4
+    const nx = spacing ? Math.ceil(ww / spacing) : 4
+    const ny = spacing ? Math.ceil(dd / spacing) : 4
 
     for (let i = 0; i <= nx; i++)
       for (let j = 0; j <= ny; j++)
@@ -377,7 +378,15 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
 
   const taken = []
   const classrooms = []
-  let teachingRoom
+
+  const hall =
+    facility === 'lecture-hall'
+      ? placeLectureHall(bnd, fits, toWorld, visit?.door ?? origin, h, base)
+      : null
+
+  if (hall) reserved.push(hall.reserved)
+
+  let teachingRoom = hall?.corners
   let serviceY
 
   if (kind === 'lunch') {
@@ -424,6 +433,7 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
         if (
           facility &&
           facility !== 'shop' &&
+          facility !== 'lecture-hall' &&
           !taken.length &&
           (facility !== 'group-classroom' || w >= 12.4)
         ) {
@@ -470,6 +480,8 @@ export function roomInterior(b, kind, stairs, facility, services = []) {
   const furniture = new Group()
 
   furniture.name = 'inside'
+  if (hall) furniture.add(hall.group)
+
   for (const [name, part] of combined) furniture.add(part.build(name))
 
   return {
