@@ -34,6 +34,7 @@ import {
   lookOf,
 } from '../post/components/factory-yard/vendor/yard/models/people'
 import { facadeLights, lightPools } from './campus-lighting'
+import { courtFloodlights } from './court-floodlights'
 import {
   streetLights,
   spectatorStand,
@@ -225,6 +226,8 @@ export function createWorld(canvas, model, cover, actors, projection) {
     places.push(gate(place, model.elevation, project))
   }
 
+  const courtLights = []
+
   for (const place of model.fields) {
     if (place.basins) {
       const { group, base } = swimmingPools(place, model.elevation)
@@ -244,6 +247,12 @@ export function createWorld(canvas, model, cover, actors, projection) {
     const group = fieldPick(place, model.elevation)
 
     if (place.courts) group.add(outdoorBasketball(place, model.elevation))
+    if (place.floodlit) {
+      const lights = courtFloodlights(place, model.elevation, boundary)
+
+      group.add(lights.group)
+      courtLights.push({ place, update: lights.update })
+    }
     if (place.use.includes('soccer'))
       group.add(
         spectatorStand(place, model.elevation),
@@ -336,6 +345,12 @@ export function createWorld(canvas, model, cover, actors, projection) {
   })
 
   const byId = new Map(items.map((o) => [o.place.id, o]))
+
+  for (const lights of courtLights)
+    lights.players = items.filter(
+      ({ place }) =>
+        place.sport?.field === lights.place && place.kind === 'player',
+    )
 
   let openBuilding = null,
     stairGuest = null,
@@ -594,6 +609,8 @@ export function createWorld(canvas, model, cover, actors, projection) {
     }
 
     pools.userData.setDusk(dusk)
+    for (const lights of courtLights) lights.update(hour, dusk, lights.players)
+
     shade(Math.max(dusk, weather.rain * 0.32 + weather.fog * 0.15))
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(

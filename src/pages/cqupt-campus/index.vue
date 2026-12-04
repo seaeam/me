@@ -1117,8 +1117,8 @@ onBeforeUnmount(() => {
               <p v-if="active?.courts">
                 {{
                   words(
-                    '公开地图在场地内分别标注了九块室外篮球场，每块有两个篮筐。模型按 28 米 × 15 米的全场布线，篮圈距场面 3.05 米。',
-                    'The public map marks nine outdoor courts, each with two baskets. The model uses a 28 m × 15 m playing area with the rims 3.05 m above the surface.',
+                    '公开地图在场地内分别标注了九块室外篮球场，每块有两个篮筐。模型按 28 米 × 15 米的全场布线，篮圈距场面 3.05 米。场边高杆灯的位置和开灯时段为模拟。晚间收场后，队员离开球场再熄灯。',
+                    'The public map marks nine outdoor courts, each with two baskets. The model uses a 28 m × 15 m playing area with the rims 3.05 m above the surface. Pole positions and lighting hours are illustrative. After evening play ends, the lights stay on until the players leave the courts.',
                   )
                 }}
                 <a href="https://www.openstreetmap.org/way/635792847">{{

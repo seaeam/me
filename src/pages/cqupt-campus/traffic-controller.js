@@ -1,7 +1,7 @@
 import { admits, canDepart } from './attendance'
 import { followingSpeed, safeSpeed, limitPace } from './car-following'
 import { walkingSpace } from './walking-space'
-import { sportSessions } from './sport-session'
+import { outdoorSportsOpen, sportSessions } from './sport-session'
 import { approachDistance, sweptLane } from './junction-clearance'
 import { acceptsVisits, venueKind } from './venues'
 import {
@@ -735,7 +735,7 @@ export function trafficController(actors) {
           }
         }
 
-        if (startHour < 5.75 || startHour >= 23)
+        if (!outdoorSportsOpen(startHour))
           sports.step(elapsed, 0, startHour, space, true)
 
         space.board(0, true)

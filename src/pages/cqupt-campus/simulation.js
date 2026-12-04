@@ -575,7 +575,7 @@ export function makeTraffic({
       fields.filter((f) => f.use === 'swimming'),
     )
 
-    const sport = { walk }
+    const sport = { walk, field }
 
     for (const actor of items.slice(start)) {
       actor.sport = sport

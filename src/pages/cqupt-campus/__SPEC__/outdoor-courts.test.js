@@ -92,3 +92,61 @@ it('十八副篮圈、球网和场线按相同坐标绘制，投中时球心穿�
     ),
   ).toBeLessThan(0.005)
 })
+
+it('球场两侧的高杆在黄昏开灯，闭场时照到最后一位离开，天亮后关闭', async () => {
+  const { courtFloodlights } = await import('../court-floodlights')
+
+  expect(courtFloodlights).toBeTypeOf('function')
+
+  const lights = courtFloodlights(field, campus.elevation)
+  const ground = lights.group.getObjectByName('lamp-light')
+  const heads = lights.group.getObjectByName('floodlight-lenses')
+  const lenses = heads.children.find((o) => o.userData.fill === 'lamp')
+  const on = lenses.material
+  const points = lenses.geometry.attributes.position
+  const min = field.courts.map(() => Infinity)
+
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i),
+      y = points.getZ(i)
+
+    expect(points.getY(i) - campus.elevation(x, y)).toBeGreaterThan(10)
+    for (const [j, c] of field.courts.entries()) {
+      const gx = x - c.center[0],
+        gy = y - c.center[1]
+
+      min[j] = Math.min(min[j], Math.hypot(gx, gy))
+    }
+  }
+
+  expect(Math.max(...min)).toBeLessThan(35)
+
+  const edge = { x: field.center[0], y: field.center[1] }
+
+  lights.update(16, 0, [])
+  expect(ground.visible).toBe(false)
+  lights.update(20, 0.75, [])
+  expect(ground.visible).toBe(true)
+  expect(lenses.material).toBe(on)
+  lights.update(21.02, 1, [{ pose: edge }])
+  expect(ground.visible).toBe(true)
+  lights.update(21.05, 1, [
+    { pose: { ...edge, hidden: true } },
+    { pose: { x: 0, y: 0 } },
+  ])
+  expect(ground.visible).toBe(false)
+  expect(lenses.material).not.toBe(on)
+  lights.update(4, 1, [])
+  expect(ground.visible).toBe(false)
+})
+
+it('暂停从下午快进到22点，灯光篮球场的球员和篮球已离场', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const team = makeTraffic(campus).filter((a) => a.sport?.field === field)
+  const sim = trafficController(team)
+
+  expect(sim.at(0, 16).some((p) => p.activity === 'dribbling')).toBe(true)
+  for (let hour = 16.25; hour <= 22; hour += 0.25) sim.at(0, hour, false)
+
+  expect(sim.at(0, 22, true).every((p) => p.hidden)).toBe(true)
+})

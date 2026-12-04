@@ -7,6 +7,10 @@ export function showerWindow(time) {
   return { start, end: start + 62 }
 }
 
+export function outdoorSportsOpen(hour) {
+  return hour >= 7 && hour < 21
+}
+
 export function sportSessions(actors) {
   const walkSpeed = 1.6
   const groups = new Map()
@@ -31,7 +35,7 @@ export function sportSessions(actors) {
 
   function step(time, dt, hour, space, seekHome = false) {
     const { start, end } = showerWindow(time)
-    const play = hour >= 7 && hour < 21 && !(time >= start - 22 && time < end)
+    const play = outdoorSportsOpen(hour) && !(time >= start - 22 && time < end)
 
     for (const group of groups.values()) {
       if (seekHome && !group.away) group.playTime = 0

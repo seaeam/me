@@ -171,16 +171,18 @@ export function facadeLights(building) {
   }
 }
 
-export function lightPools(posts, elevation, boundary) {
+// The dim edge of a kerb lamp reaches the opposite traffic lane.
+const streetBeam = { offset: 3, across: 5.4, along: 7.4 }
+
+export function lightPools(posts, elevation, boundary, beam = streetBeam) {
   const pos = [],
     colors = []
 
   for (const [x, y, ax, ay] of posts) {
     const vertex = (r, t) => {
-      // The arm points across the road. The longer spread runs along it;
-      // the dim far edge reaches the opposite lane on a two-way street.
-      const dx = 3 + r * 5.4 * Math.cos(t),
-        dy = r * 7.4 * Math.sin(t)
+      // Offset and spread are measured from the pole along the lamp arm.
+      const dx = beam.offset + r * beam.across * Math.cos(t),
+        dy = r * beam.along * Math.sin(t)
 
       const xx = x + ax * dx - ay * dy,
         yy = y + ay * dx + ax * dy
