@@ -55,14 +55,24 @@ export function motionFrames(sample) {
           h: a.h + Math.atan2(Math.sin(angle), Math.cos(angle)) * k,
         }
 
-        if (
-          a.distance != null &&
-          b.distance != null &&
-          Math.abs(b.distance - a.distance) < 5
-        ) {
-          p.distance = a.distance + (b.distance - a.distance) * k
-          if (b.roadAlong != null)
-            p.roadAlong = b.roadAlong + (p.distance - b.distance)
+        if (a.distance != null && b.distance != null) {
+          const lap = b.route?.closed ? b.route.length : 0
+          let travel = b.distance - a.distance
+
+          // On the tick crossing the start line the counter wraps while
+          // the actor keeps moving a fraction of a metre along the track.
+          if (lap && Math.abs(travel) > lap / 2)
+            travel -= Math.sign(travel) * lap
+
+          if (Math.abs(travel) < 5) {
+            const at = a.distance + travel * k
+            const laps = lap ? Math.floor(at / lap) : 0
+
+            p.distance = at - laps * lap
+            if (lap && a.lap != null) p.lap = a.lap + laps
+            if (b.roadAlong != null)
+              p.roadAlong = b.roadAlong + (p.distance - b.distance)
+          }
         }
         if (a.altitude != null && b.altitude != null)
           p.altitude = a.altitude + (b.altitude - a.altitude) * k

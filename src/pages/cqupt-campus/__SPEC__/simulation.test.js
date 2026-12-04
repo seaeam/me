@@ -1547,3 +1547,60 @@ it.each(['shuttle', 'van', 'cycle'])(
     expect(Math.max(...turns)).toBeLessThan(2.5)
   },
 )
+
+it.each(['runner', 'cycle'])(
+  '%s 越过闭合路线起点时，画面与引导线仍逐帧同步',
+  async (kind) => {
+    const { motionFrames } = await import('../motion-frames')
+
+    const roads = Array.from({ length: 6 }, (_, i) => ({
+      use: 'service',
+      points: [
+        [0, i * 15],
+        [120, i * 15],
+      ],
+    }))
+
+    const field = {
+      use: 'soccer;running',
+      name: '太极运动场',
+      frame: [
+        [0, 0],
+        [140, 0],
+        [140, 184],
+        [0, 184],
+      ],
+    }
+
+    const actor = makeTraffic({ roads, fields: [field], buildings: [] }).find(
+      (a) => a.kind === kind,
+    )
+
+    const loop = actor.path
+
+    expect(loop.closed).toBe(true)
+
+    // Find the actual first lap boundary in the simulation's 20 Hz ticks.
+    let tick = 1
+
+    for (; tick < 6000; tick++) {
+      if (actor.pose(tick / 20).distance < actor.pose((tick - 1) / 20).distance)
+        break
+    }
+
+    expect(tick).toBeLessThan(6000)
+
+    const start = (tick - 1) / 20
+    const frames = motionFrames((t) => [actor.pose(start + t)])
+
+    frames.at(0)
+    for (const t of [0.05, 0.0625, 0.075, 0.0875]) {
+      const [pose] = frames.at(t)
+      const guide = loop.at(pose.distance)
+
+      expect(Math.hypot(pose.x - guide.x, pose.y - guide.y)).toBeLessThan(0.01)
+      if (kind === 'runner')
+        expect(pose.lap).toBe(pose.distance > loop.length / 2 ? 1 : 2)
+    }
+  },
+)

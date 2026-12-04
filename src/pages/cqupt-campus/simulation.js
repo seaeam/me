@@ -453,6 +453,7 @@ export function makeTraffic({
 
         return {
           ...circuit.at(distance),
+          route: circuit,
           distance,
           speed,
           activity: 'cycling',
@@ -543,6 +544,7 @@ export function makeTraffic({
 
         return {
           ...track.at(offset),
+          route: track,
           distance: offset % track.length,
           speed,
           waiting: false,
