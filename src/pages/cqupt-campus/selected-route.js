@@ -246,6 +246,9 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
         }
       }
 
+      if (boundary && intent?.next && !contains(intent.next, boundary))
+        intent.next = null
+
       const data = routeGeometry(intent, person, (x, y, d) => {
         const at = returning ? start - d : person ? start + d : d
         const step = kind === 'rider' ? stepHeight(pose.activity, at, end) : 0
@@ -263,12 +266,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
 
       const marker = data?.next?.p
 
-      stop =
-        station &&
-        marker &&
-        (!boundary || contains([marker.x, marker.z], boundary))
-          ? [marker.x, marker.z]
-          : null
+      stop = station && marker ? [marker.x, marker.z] : null
 
       return stop
     },

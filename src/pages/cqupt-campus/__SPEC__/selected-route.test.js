@@ -135,6 +135,38 @@ it('校界外的下一站不显示标签，仍可看见校内的剩余路线', (
   route.dispose()
 })
 
+it.each(['student', 'rider', 'player', 'shuttle', 'van', 'car', 'cycle'])(
+  '%s 的目的地在校界外时，地图边缘只留下通向出口的虚线',
+  (kind) => {
+    const path = { ...road, length: 23.4 }
+    const reach = { shuttle: 5.7, van: 2.6 }[kind] ?? 0
+    const trace = selectedRoute(path, () => 0, kind, 1, boundary)
+
+    const stop = trace.update(
+      {
+        ...path.at(3),
+        distance: 3,
+        route: path,
+        road: path,
+        nextStopAlong: path.length - reach,
+        walkingHome: kind === 'player',
+      },
+      0,
+    )
+
+    expect(stop).toBeNull()
+    expect(trace.line.visible).toBe(true)
+    for (const name of ['instanceStart', 'instanceEnd']) {
+      const points = trace.line.geometry.getAttribute(name)
+
+      for (let i = 0; i < points.count; i++)
+        expect(points.getZ(i)).toBeCloseTo(0, 5)
+    }
+
+    trace.dispose()
+  },
+)
+
 it('小汽车倒车让行时，剩余行程仍从当前车头指向原出口', () => {
   const route = selectedRoute(road, () => 0, 'car')
 
