@@ -109,7 +109,10 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
 
   let lastTime = -Infinity,
     lastPaused,
-    lastRest,
+    lastAlong,
+    lastX,
+    lastY,
+    lastStill,
     returning,
     lastStop,
     lastActivity,
@@ -117,7 +120,7 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
 
   return {
     line,
-    update(pose, time, front, paused = false) {
+    update(pose, time, front, paused = false, zoom = 1) {
       if (
         !pose ||
         pose.hidden ||
@@ -140,12 +143,19 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
       const end = pose.returning ? 0 : path.length
       const along = pose.roadAlong ?? start
 
-      // The final physics sample can report zero speed while the display is
-      // still interpolating its last few centimetres to the stopping point.
-      const rest =
-        pose.speed === 0
-          ? [front?.x ?? pose.x, front?.z ?? pose.y, along].join('|')
-          : null
+      const x = front?.x ?? pose.x ?? 0,
+        y = front?.z ?? pose.y ?? 0
+
+      const still = pose.speed === 0
+
+      const moved = Math.max(
+        Math.abs(along - lastAlong),
+        Math.hypot(x - lastX, y - lastY),
+      )
+
+      // Tiny shifts at overview scale can wait for Yard's next route refresh.
+      // A close-up tracks the interpolated feet or bumper as soon as it moves.
+      const subpixel = !still && moved * zoom < 0.35 && time - lastTime < 0.25
 
       const remaining =
         pose.returning && !pose.road ? along : road.length - along
@@ -174,13 +184,16 @@ export function selectedRoute(path, ground, kind, scale = 1, boundary) {
         returning === pose.returning &&
         lastActivity === pose.activity &&
         lastStop === pose.nextStopAlong &&
-        lastRest === rest &&
-        (rest !== null || time - lastTime < 0.25)
+        still === lastStill &&
+        (moved === 0 || subpixel)
       )
         return stop
 
       lastPaused = paused
-      lastRest = rest
+      lastAlong = along
+      lastX = x
+      lastY = y
+      lastStill = still
       lastStop = pose.nextStopAlong
       lastActivity = pose.activity
       lastTime = time

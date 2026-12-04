@@ -214,3 +214,87 @@ it.each([
     route.dispose()
   },
 )
+
+it.each([
+  ['car', 2.1],
+  ['cycle', 0.9],
+  ['van', 2.6],
+  ['shuttle', 5.7],
+  ['student', 0],
+  ['rider', 0],
+  ['runner', 0],
+  ['player', 0],
+])('%s 匀速移动时线头跟随每一帧，站点或目的地留在原处', (kind, reach) => {
+  const trace = selectedRoute(road, slope, kind)
+  const service = kind === 'van' || kind === 'shuttle'
+
+  try {
+    for (const time of [0, 1 / 60, 2 / 60, 3 / 60]) {
+      const x = 5 + time * 4
+
+      const pose = {
+        ...road.at(x),
+        road,
+        distance: x,
+        roadAlong: x,
+        speed: 4,
+        route: road,
+        nextStopAlong: 28,
+        walkingHome: kind === 'player',
+      }
+
+      const stop = trace.update(
+        pose,
+        time,
+        reach ? { x: x + reach, z: 0 } : null,
+        false,
+        32,
+      )
+
+      const first = trace.line.geometry.getAttribute('instanceStart')
+      const end = trace.line.geometry.getAttribute('instanceEnd')
+
+      expect(first.getX(0)).toBeCloseTo(x + reach, 4)
+      expect(end.getX(0) - first.getX(0)).toBeCloseTo(0.8, 4)
+      if (service) {
+        expect(stop[0]).toBeCloseTo(28 + reach / Math.hypot(1, 0.2))
+        expect(first.getX(first.count - 32)).toBeCloseTo(stop[0] + 3.2)
+      } else {
+        expect(stop).toBeNull()
+        if (['student', 'rider', 'player'].includes(kind))
+          expect(first.getX(first.count - 32)).toBeCloseTo(road.length + 1.1)
+      }
+    }
+  } finally {
+    trace.dispose()
+  }
+})
+
+it('长路线分段裁剪和逐笔裁剪一致，保留跨过校界凹口的半笔', async () => {
+  const { clipRouteSegments } = await import('../route-boundary')
+
+  const outline = [
+    [-5, -24],
+    [140, -24],
+    [140, 24],
+    [72.3, 24],
+    [72.3, -2],
+    [72.1, -2],
+    [72.1, 24],
+    [-5, 24],
+    [-5, -24],
+  ]
+
+  const dashes = Array.from({ length: 150 }, (_, i) => [
+    i,
+    slope(i),
+    0,
+    i + 0.8,
+    slope(i + 0.8),
+    0,
+  ])
+
+  expect(clipRouteSegments(dashes.flat(), outline)).toEqual(
+    dashes.flatMap((segment) => clipRouteSegments(segment, outline)),
+  )
+})
