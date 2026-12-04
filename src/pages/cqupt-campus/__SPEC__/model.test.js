@@ -148,3 +148,27 @@ it('三教、四教和五教是教学区三个独立可定位的教学楼，四�
   expect(five.center[0]).toBeGreaterThan(four.center[0])
   expect(new Set(Object.values(landmarkKeys)).size).toBe(labels.length)
 })
+
+it('游泳池按校园引导图具名，地标入口和双语卡片使用同一处两池场地', async () => {
+  const { labels, placeName } = await import('../landmarks')
+  const field = loadCampus().fields.find((p) => p.use === 'swimming')
+
+  expect(field.basins).toBe(2)
+  expect(labels).toContain(field.name)
+  expect(placeName(field, 'zh')).toBe('游泳池')
+  expect(placeName(field, 'en')).toBe('Swimming Pools')
+})
+
+it('游泳场地整平衔接原地形，中央平台与池角之间没有山坡', () => {
+  const campus = loadCampus()
+  const field = campus.fields.find((p) => p.use === 'swimming')
+  const height = campus.elevation(...field.center)
+
+  for (const point of field.rings[0]) {
+    expect(campus.elevation(...point)).toBeCloseTo(height)
+  }
+
+  const far = campus.buildings.find((p) => p.name === '数字图书馆')
+
+  expect(Math.abs(campus.elevation(...far.center) - height)).toBeGreaterThan(1)
+})

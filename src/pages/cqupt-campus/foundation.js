@@ -1,6 +1,19 @@
+import { ShapeUtils, Vector2 } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { contains, grid } from './model'
+
+export function flatFace(part, rings, z, fill) {
+  const paths = rings.map((r) =>
+    r.slice(0, -1).map(([x, y]) => new Vector2(x, y)),
+  )
+
+  const triangles = ShapeUtils.triangulateShape(paths[0], paths.slice(1))
+  const points = paths.flat().map((p) => W(p.x, p.y, z))
+
+  for (const [a, b, c] of triangles)
+    part.tri(fill, points[a], points[b], points[c])
+}
 
 // Intersect a footprint edge with the three families of edges in the DEM
 // mesh. Within each resulting interval the hillside is a single plane.

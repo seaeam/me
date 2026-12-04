@@ -155,6 +155,29 @@ export function makeCampus(
 
   if (!boundary) throw new Error('Missing campus boundary')
 
+  // The terrain grid resolves the hillside but not the graded swimming deck.
+  // Level its supporting grid cells at the surveyed terrain's centre height;
+  // neighbouring triangles connect the terrace back to the original slope.
+  for (const field of fields.filter((f) => f.basins)) {
+    const height = elevation(...field.center)
+    const { minX, maxX, minY, maxY } = field.box
+    const left = Math.max(0, Math.floor((minX - grid.x) / grid.step))
+
+    const right = Math.min(
+      samples[0].length - 1,
+      Math.ceil((maxX - grid.x) / grid.step),
+    )
+
+    const top = Math.max(0, Math.floor((minY - grid.y) / grid.step))
+
+    const bottom = Math.min(
+      samples.length - 1,
+      Math.ceil((maxY - grid.y) / grid.step),
+    )
+
+    for (let j = top; j <= bottom; j++) samples[j].fill(height, left, right + 1)
+  }
+
   describeUnlabelled(buildings, fields)
 
   return { buildings, fields, monuments, roads, boundary, samples, elevation }

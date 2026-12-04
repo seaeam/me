@@ -4,6 +4,7 @@ import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import { lampPost } from '../post/components/factory-yard/vendor/yard/world/ground'
 import { occupies } from './clearance'
+import { flatFace, makeFoundation } from './foundation'
 import { courtAxes } from './court'
 import { contains } from './model'
 
@@ -174,4 +175,64 @@ export function spectatorStand(field, elevation) {
   )
 
   return group
+}
+
+export function swimmingPools(field, elevation) {
+  const { point, ab, bc } = courtAxes(field.frame)
+  const { foundation, base } = makeFoundation(field, elevation)
+  const water = base - 0.13
+  const terrace = new Part()
+  const holes = []
+
+  // Both basins run parallel to the tracks. The north-west corner of the
+  // mapped parcel is cut away, so the pools occupy its wider southern part.
+  const start = 0.055,
+    end = 0.69
+
+  const width = 0.4
+  const lanes = Math.max(2, Math.round((width * Math.min(ab, bc)) / 2.5))
+
+  for (const side of [0.055, 0.545]) {
+    const ring = [
+      point(start, side),
+      point(end, side),
+      point(end, side + width),
+      point(start, side + width),
+    ]
+
+    ring.push(ring[0])
+    holes.push(ring)
+    flatFace(terrace, [ring], water, 'sea')
+
+    for (let i = 1; i < ring.length; i++) {
+      const a = ring[i - 1],
+        b = ring[i]
+
+      terrace.poly('body', [
+        W(...a, water),
+        W(...b, water),
+        W(...b, base),
+        W(...a, base),
+      ])
+      terrace.seg('line', W(...a, base), W(...b, base))
+    }
+
+    for (let lane = 1; lane < lanes; lane++) {
+      const v = side + (width * lane) / lanes
+
+      terrace.seg(
+        'detail',
+        W(...point(start, v), water + 0.035),
+        W(...point(end, v), water + 0.035),
+      )
+    }
+  }
+
+  flatFace(terrace, [...field.rings, ...holes], base, 'deck')
+
+  const group = terrace.build('swimming-pools')
+
+  group.add(foundation)
+
+  return { group, base }
 }

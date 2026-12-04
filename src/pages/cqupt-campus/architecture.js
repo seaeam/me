@@ -1,4 +1,4 @@
-import { Group, ShapeUtils, Vector2 } from 'three'
+import { Group } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import {
   W,
@@ -10,22 +10,10 @@ import { roomInterior } from './room-interior'
 import { bounds } from './model'
 import { exteriorDoor, visitRamp, visitTable, wallSpans } from './visit-room'
 import { stairBay, stairFlight, stairWalk } from './stairs'
-import { makeFoundation } from './foundation'
+import { flatFace, makeFoundation } from './foundation'
 import { libraryEdge, libraryFront } from './library-front'
 import { venueKind } from './venues'
 import { buildCampusActor, limbPose } from './actor-model'
-
-function flatFace(part, rings, z, fill) {
-  const paths = rings.map((r) =>
-    r.slice(0, -1).map(([x, y]) => new Vector2(x, y)),
-  )
-
-  const triangles = ShapeUtils.triangulateShape(paths[0], paths.slice(1))
-  const points = paths.flat().map((p) => W(p.x, p.y, z))
-
-  for (const [a, b, c] of triangles)
-    part.tri(fill, points[a], points[b], points[c])
-}
 
 function roofOfHall(p, ring, eave) {
   const edges = ring

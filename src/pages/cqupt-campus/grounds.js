@@ -289,7 +289,10 @@ export function makeGrounds(model, cover, { project }) {
   }))
 
   const elevated = (p, h) => project(p, elevation(...p) + h)
-  const fields = model.fields.map((f) => makeField(f, ground, elevated))
+
+  const fields = model.fields
+    .filter((field) => !field.basins)
+    .map((f) => makeField(f, ground, elevated))
 
   return {
     rim,

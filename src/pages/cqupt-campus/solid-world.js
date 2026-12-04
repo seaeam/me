@@ -34,7 +34,7 @@ import {
   lookOf,
 } from '../post/components/factory-yard/vendor/yard/models/people'
 import { facadeLights, lightPools } from './campus-lighting'
-import { streetLights, spectatorStand } from './campus-scenery'
+import { streetLights, spectatorStand, swimmingPools } from './campus-scenery'
 import { tengfeiGate } from './tengfei-gate'
 import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
@@ -217,6 +217,21 @@ export function createWorld(canvas, model, cover, actors, projection) {
     places.push(tengfeiGate(place, model.elevation, project))
 
   for (const place of model.fields) {
+    if (place.basins) {
+      const { group, base } = swimmingPools(place, model.elevation)
+
+      places.push({
+        group,
+        place,
+        base,
+        top: base,
+        footHeight: base,
+        anchor: project(place.center, base),
+        box: bounds(place.rings[0].map((p) => project(p, base))),
+      })
+      continue
+    }
+
     const group = fieldPick(place, model.elevation)
 
     if (place.use.includes('soccer'))

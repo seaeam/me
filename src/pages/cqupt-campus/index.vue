@@ -90,6 +90,11 @@ const heightNote = computed(() => {
       '外墙的砖缝、多格窗、挑檐和白字铭牌参考了雨红莲的实景照片。屋脊高度和窗距为估算。',
       'Brickwork, divided windows, overhanging eaves and the white nameplate follow the exterior photograph. Roof pitch and window spacing are estimated.',
     )
+  if (p.basins)
+    return words(
+      '两座室外标准游泳池的位置与排列参考校园引导图。池岸标高、尺寸与泳道数为估算。',
+      'The campus guide shows two outdoor pools side by side. Deck elevation, pool dimensions and lane counts are estimated.',
+    )
   if (p.kind === 'sport')
     return words(
       '场地轮廓取自公开地图，划线为示意。',
@@ -234,6 +239,9 @@ const card = computed(() => {
         bellTime(end),
     ])
   }
+
+  if (p.basins)
+    rows.push([words('室外标准泳池', 'Outdoor pools'), String(p.basins)])
 
   if (p.sportsFloors)
     rows.push(
@@ -676,6 +684,16 @@ onBeforeUnmount(() => {
                     'The simulation opens the library from 07:00 to 22:00. Actual opening hours await verification.',
                   )
                 }}
+              </p>
+              <p v-if="active?.basins">
+                <a
+                  href="https://www.siemenscup-cimc.org.cn/uploadEditor/202306_2708/file/20230621/【竞赛通知】教育部2023年第十七届CIMC“西门子杯”中国智能制造挑战赛全国初赛西部五赛区（重庆邮电大学）竞赛通知6382296749292190751733177.pdf#page=5"
+                  >{{ words('赛事校园引导图', 'Tournament campus map') }}</a
+                >
+                ·
+                <a href="https://www.gccrcjob.com/detailsgc.aspx?aid=6749">{{
+                  words('体育学院设施简介', 'Sports department facilities')
+                }}</a>
               </p>
               <p v-if="active?.sportsFloors">
                 {{

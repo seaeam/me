@@ -1744,3 +1744,56 @@ it.each([
     }
   },
 )
+
+it('从上方分别点中两块水平水面，中间和外圈点中高于水面的池岸', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { Raycaster, Vector3 } = await import('three')
+  const { makeCampus } = await import('../model')
+  const { courtAxes } = await import('../court')
+  const { swimmingPools } = await import('../campus-scenery')
+
+  const model = makeCampus(
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/campus.geojson', 'utf8'),
+    ),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+  )
+
+  const field = model.fields.find((p) => p.use === 'swimming')
+  const { group } = swimmingPools(field, model.elevation)
+  const { point } = courtAxes(field.frame)
+
+  group.updateMatrixWorld(true)
+
+  const ray = new Raycaster()
+
+  function hit(u, v) {
+    const [x, z] = point(u, v)
+
+    ray.set(new Vector3(x, 1000, z), new Vector3(0, -1, 0))
+
+    return ray
+      .intersectObject(group, true)
+      .find(({ object }) => object.userData.fill)
+  }
+
+  const water = hit(0.34, 0.27)
+
+  expect(water.object.userData.fill).toBe('sea')
+  for (const v of [0.27, 0.73])
+    for (const u of [0.12, 0.34, 0.63]) {
+      const p = hit(u, v)
+
+      expect(p.object.userData.fill).toBe('sea')
+      expect(p.point.y).toBeCloseTo(water.point.y, 5)
+    }
+
+  for (const v of [0.02, 0.5, 0.98]) {
+    const p = hit(0.34, v)
+
+    expect(p.object.userData.fill).toBe('deck')
+    expect(p.point.y).toBeGreaterThan(water.point.y)
+  }
+
+  expect(hit(0.92, 0.85)).toBeUndefined()
+})
