@@ -44,6 +44,7 @@ export function mountCampus(
   )
 
   let following = false
+  let followLift = 0
   let viewId = ''
   let goal = null
   let manual = false
@@ -219,6 +220,7 @@ export function mountCampus(
     if (following) {
       homeView = false
       manual = false
+      measureFollowSpace()
     }
 
     publish()
@@ -304,7 +306,7 @@ export function mountCampus(
     const k = reduced.matches ? 1 : 1 - Math.exp(-dt * 6)
 
     if (goal || (following && selected)) {
-      const [gx, gy] =
+      const [gx, y] =
         following && selected
           ? (selected.focus ?? selected.anchor)
           : [goal.x, goal.y]
@@ -313,6 +315,7 @@ export function mountCampus(
         ty = -controls.target.dot(up)
 
       const gz = goal?.zoom ?? camera.zoom
+      const gy = following ? y + followLift / gz : y
 
       const done =
         Math.abs(camera.zoom - gz) < 0.002 && Math.hypot(gx - tx, gy - ty) < 0.1
@@ -611,6 +614,29 @@ export function mountCampus(
     )
   }
 
+  function freeStage() {
+    const card = canvas.parentElement
+      ?.querySelector('#card:not([hidden])')
+      ?.getBoundingClientRect()
+
+    if (!card?.width || !card.height) return { width, height }
+
+    const stage = canvas.getBoundingClientRect()
+
+    // Narrow layouts dock the card below the map, wide layouts on its right.
+    if (card.width > width / 2)
+      return { width, height: Math.max(1, card.top - stage.top - 8) }
+
+    return { width: Math.max(1, card.left - stage.left - 8), height }
+  }
+
+  function measureFollowSpace() {
+    if (!following) return
+
+    followLift = (height - freeStage().height) / 2
+    invalidate()
+  }
+
   function inspect(target) {
     if (!selected?.section) return
 
@@ -636,21 +662,7 @@ export function mountCampus(
       ]),
     )
 
-    let roomWidth = width,
-      roomHeight = height
-
-    const card = canvas.parentElement
-      ?.querySelector('#card:not([hidden])')
-      ?.getBoundingClientRect()
-
-    if (card?.width && card.height) {
-      const stage = canvas.getBoundingClientRect()
-
-      // The card docks below a narrow map and on the right of a wide one.
-      if (card.width > width / 2)
-        roomHeight = Math.max(1, card.top - stage.top - 8)
-      else roomWidth = Math.max(1, card.left - stage.left - 8)
-    }
+    const { width: roomWidth, height: roomHeight } = freeStage()
 
     const zoom = Math.max(
       controls.minZoom,
@@ -681,6 +693,7 @@ export function mountCampus(
 
     width = r.width
     height = r.height
+    measureFollowSpace()
 
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
 
@@ -849,6 +862,10 @@ export function mountCampus(
   canvas.addEventListener('pointercancel', cancelPointer)
 
   const observer = new ResizeObserver(resize)
+  const cardObserver = new ResizeObserver(measureFollowSpace)
+  const card = canvas.parentElement?.querySelector('#card')
+
+  if (card) cardObserver.observe(card)
 
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
@@ -891,6 +908,7 @@ export function mountCampus(
     dispose() {
       world.dispose()
       observer.disconnect()
+      cardObserver.disconnect()
       controls.dispose()
       cancelAnimationFrame(ticket)
       visibility.disconnect()

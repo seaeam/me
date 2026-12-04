@@ -21,7 +21,7 @@ vi.mock('../../post/components/factory-yard/presentation', () => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-async function setupScene(guest, placeActor = () => {}, rim) {
+async function setupScene(guest, placeActor = () => {}, rim, card) {
   configure({ colors: {}, locale: 'zh', present() {} })
 
   const { mountCampus } = await import('../view')
@@ -38,7 +38,18 @@ async function setupScene(guest, placeActor = () => {}, rim) {
     observe() {}
     disconnect() {}
   }
-  vi.stubGlobal('ResizeObserver', Observer)
+
+  const resizeCallbacks = new WeakMap()
+
+  vi.stubGlobal(
+    'ResizeObserver',
+    class extends Observer {
+      constructor(callback) {
+        super()
+        this.observe = (element) => resizeCallbacks.set(element, callback)
+      }
+    },
+  )
   vi.stubGlobal('IntersectionObserver', Observer)
 
   const canvas = document.createElement('canvas')
@@ -49,6 +60,7 @@ async function setupScene(guest, placeActor = () => {}, rim) {
     clientHeight: { value: 500 },
   })
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 500)
+  if (card) document.createElement('div').append(canvas, card)
 
   const land = document.createElement('canvas')
 
@@ -105,6 +117,8 @@ async function setupScene(guest, placeActor = () => {}, rim) {
   return {
     view,
     frame: (time) => draw(time),
+    notifyResize: (element) =>
+      resizeCallbacks.get(element)?.([{ target: element }]),
     pointer,
     onSelect,
     onState,
@@ -193,6 +207,62 @@ it.each(['car', 'shuttle', 'van', 'cycle', 'student', 'ball'])(
     }
   },
 )
+
+it.each([
+  'shuttle',
+  'van',
+  'car',
+  'cycle',
+  'student',
+  'runner',
+  'player',
+  'rider',
+  'ball',
+])('跟随 %s 时，底部详情卡变高或变矮都能看见同一帧的移动目标', async (kind) => {
+  const item = {
+    place: { id: kind, kind, name: '移动对象', mobile: true },
+    anchor: [10, 10],
+    pose: { speed: 3 },
+  }
+
+  const card = document.createElement('aside')
+
+  card.id = 'card'
+
+  let top = 220
+
+  card.getBoundingClientRect = () => new DOMRect(10, top, 780, 490 - top)
+
+  const { view, frame, pointer, notifyResize } = await setupScene(
+    item,
+    (t) => {
+      item.anchor = [10 + 3 * t, 10 + t]
+    },
+    undefined,
+    card,
+  )
+
+  try {
+    pointer('pointerdown')
+    pointer('pointerup')
+    view.toggleFollow()
+
+    let time = performance.now()
+
+    for (const cardTop of [220, 174, 304]) {
+      top = cardTop
+      notifyResize(card)
+      frame((time += 100))
+
+      const [, tag] = present.mock.calls.findLast(([key]) => key === 'tagSel')
+
+      expect(tag.x).toBe(400)
+      expect(tag.y).toBe((cardTop - 8) / 2)
+    }
+  } finally {
+    view.dispose()
+  }
+})
 
 it.each([
   ['student', undefined, undefined],
