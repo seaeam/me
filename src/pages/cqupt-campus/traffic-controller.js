@@ -275,12 +275,13 @@ export function trafficController(actors) {
         const p = other.pose
         const toCentre = held.gate.distance - (p.roadAlong ?? p.distance)
 
+        // A bus yielding inside the reserved approach still occupies it.
+        // An opposing turn must leave room for its nose to move off again.
         if (
           p.hidden ||
           (p.road ?? other.actor.path) !== held.path ||
           toCentre < -7 ||
-          toCentre > approachDistance(other.size[0]) + 1 ||
-          (toCentre > 6 && p.waitingFor)
+          toCentre > approachDistance(other.size[0]) + 1
         ) {
           owners.delete(other)
           continue
@@ -402,11 +403,17 @@ export function trafficController(actors) {
 
     const relative = nominal.h - blocker.pose.h
 
+    // A previous detour may have brought the walker to a second vehicle.
+    // Measure its outer edge from the original walk, including that offset.
+    const across =
+      (blocker.pose.x - nominal.x) * dx + (blocker.pose.y - nominal.y) * dy
+
     const clearance = walker
       ? 1.5
       : Math.max(
           4,
-          Math.abs(Math.sin(relative)) * blocker.size[0] +
+          Math.abs(across) +
+            Math.abs(Math.sin(relative)) * blocker.size[0] +
             Math.abs(Math.cos(relative)) * blocker.size[1] +
             0.7,
         )

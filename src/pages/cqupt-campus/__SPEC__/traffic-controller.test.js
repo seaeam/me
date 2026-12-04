@@ -532,3 +532,42 @@ it('原行程还在加减速时，跟车卡片的速度仍与每一帧实际驶�
     last = p
   }
 })
+
+it.each([
+  ['shuttle', [5.75, 1.38]],
+  ['van', [2.65, 1.12]],
+  ['car', [2.2, 1.02]],
+  ['cycle', [0.96, 0.35]],
+])('学生绕开横停校车后仍能绕过迎面的 %s 并走回人行道', (kind, size) => {
+  const parked = (id, kind, x, y, h) => ({
+    id,
+    kind,
+    pose: () => ({ x, y, h, speed: 0 }),
+  })
+
+  const across = parked('across', 'shuttle', 0.2, 0, 0)
+  const facing = parked('facing', kind, -5.7, 2.2 + size[0], -Math.PI / 2)
+
+  const student = {
+    id: 'student',
+    kind: 'student',
+    pose: (t) => ({ x: 0, y: -8 + t, h: Math.PI / 2, speed: 1 }),
+  }
+
+  const sim = trafficController([across, facing, student])
+  let previous = sim.at(0)[2]
+
+  for (let tick = 1; tick <= 960; tick++) {
+    const [bus, vehicle, person] = sim.at(tick * 0.05)
+
+    expect(bodiesMeet(person, [0.31, 0.31], bus, [5.75, 1.38])).toBe(false)
+    expect(bodiesMeet(person, [0.31, 0.31], vehicle, size)).toBe(false)
+    expect(
+      Math.hypot(person.x - previous.x, person.y - previous.y),
+    ).toBeLessThan(0.065)
+    previous = person
+  }
+
+  expect(previous.y).toBeGreaterThan(18)
+  expect(previous.x).toBeCloseTo(0)
+})

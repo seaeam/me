@@ -131,3 +131,25 @@ it('上午十点进入校园时四条线路均已开班，初次打开也能跟�
 
   expect(morning.map((b) => b.lineNumber)).toEqual([1, 2, 3, 4])
 })
+
+it('从清晨连续运行，四条校车都能离开首站、到达下一站并在夜间驶离校园', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const actors = makeTraffic(model())
+  const sim = trafficController(actors)
+
+  const buses = actors.flatMap((actor, i) =>
+    actor.lineNumber ? [[i, actor.lineNumber]] : [],
+  )
+
+  const arrivals = new Set()
+  let poses
+
+  for (let minute = 0; minute <= 21 * 60; minute++) {
+    poses = sim.at(minute / 4, (6 + minute / 60) % 24)
+    for (const [i, line] of buses)
+      if (!poses[i].hidden && poses[i].atStopNumber === 2) arrivals.add(line)
+  }
+
+  expect([...arrivals].sort()).toEqual([1, 2, 3, 4])
+  expect(buses.filter(([i]) => !poses[i].hidden)).toEqual([])
+}, 20000)
