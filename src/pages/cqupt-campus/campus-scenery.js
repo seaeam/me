@@ -8,18 +8,7 @@ import { flatFace, makeFoundation } from './foundation'
 import { stadiumLayout } from './athletics'
 import { courtAxes } from './court'
 import { contains } from './model'
-
-function segmentDistance(x, y, a, b) {
-  const dx = b[0] - a[0],
-    dy = b[1] - a[1]
-
-  const t = Math.max(
-    0,
-    Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)),
-  )
-
-  return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)
-}
+import { segmentDistance } from './footprint'
 
 export function streetLights(
   { roads, buildings, fields, boundary, elevation },

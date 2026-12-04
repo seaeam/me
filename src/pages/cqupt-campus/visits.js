@@ -4,10 +4,10 @@ import { contains } from './model'
 import { venueKind } from './venues'
 import { roadSide } from './road-side'
 import { surveyFoundation } from './foundation-survey'
+import { doorFraction } from './library-courtyard'
 import { entranceFlight } from './entrance-walk'
 
-// A public room in the simulation gets one invented doorway and one reserved
-// desk. The doorway, furniture and walk are derived together so they agree.
+// Place the reserved desk and the walk relative to the same threshold.
 const inset = 2.8
 const run = 4
 
@@ -30,20 +30,32 @@ export function planVisit(street, places, assigned, elevation) {
     )
       continue
 
-    const { rings, box } = place
+    const { rings, box, courtyardFront } = place
+    const outer = rings[0]
+
+    // The reader crosses the forecourt from the kerb beside the end of the wing.
+    const approachLimit = courtyardFront
+      ? 12 +
+        doorFraction *
+          Math.hypot(
+            outer[courtyardFront][0] - outer[courtyardFront - 1][0],
+            outer[courtyardFront][1] - outer[courtyardFront - 1][1],
+          )
+      : 35
 
     if (
-      end[0] < box.minX - 35 ||
-      end[0] > box.maxX + 35 ||
-      end[1] < box.minY - 35 ||
-      end[1] > box.maxY + 35
+      end[0] < box.minX - approachLimit ||
+      end[0] > box.maxX + approachLimit ||
+      end[1] < box.minY - approachLimit ||
+      end[1] > box.maxY + approachLimit
     )
       continue
 
-    const outer = rings[0]
     const high = Math.max(...outer.map((p) => elevation(...p)))
 
     for (let edge = 1; edge < outer.length; edge++) {
+      if (courtyardFront && edge !== courtyardFront) continue
+
       const a = outer[edge - 1],
         b = outer[edge]
 
@@ -53,10 +65,12 @@ export function planVisit(street, places, assigned, elevation) {
 
       const u = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
 
-      const pos = Math.min(
-        length - 3,
-        Math.max(3, (end[0] - a[0]) * u[0] + (end[1] - a[1]) * u[1]),
-      )
+      const pos = courtyardFront
+        ? length * doorFraction
+        : Math.min(
+            length - 3,
+            Math.max(3, (end[0] - a[0]) * u[0] + (end[1] - a[1]) * u[1]),
+          )
 
       const door = [a[0] + pos * u[0], a[1] + pos * u[1]]
       const n = [-u[1], u[0]]
@@ -77,7 +91,7 @@ export function planVisit(street, places, assigned, elevation) {
       const distance = Math.hypot(end[0] - outside[0], end[1] - outside[1])
 
       if (
-        distance > 35 ||
+        distance > approachLimit ||
         (end[0] - door[0]) * n[0] + (end[1] - door[1]) * n[1] > -1 ||
         high - elevation(...outside) > 2
       )

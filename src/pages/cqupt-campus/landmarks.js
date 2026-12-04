@@ -3,6 +3,7 @@ const names = {
   崇文门: 'Chongwen Gate',
   腾飞门: 'Tengfei Gate',
   数字图书馆: 'Digital Library',
+  新行政楼: 'New Administration Building',
   老图书馆: 'Old Library',
   太极运动场: 'Taiji Sports Ground',
   风华运动场: 'Fenghua Stadium',
@@ -85,6 +86,7 @@ export const landmarkKeys = {
   第三教学楼: 'T',
   第四教学楼: 'H',
   第五教学楼: 'W',
+  新行政楼: 'A',
 }
 
 export const labels = Object.keys(landmarkKeys)

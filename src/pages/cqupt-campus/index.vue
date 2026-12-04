@@ -208,8 +208,12 @@ const heightNote = computed(() => {
     )
   if (p.levelsSource === 'published-minimum')
     return words(
-      '公开资料可确认至少六层。模型按六层绘制，层高为估算。',
-      'Public records establish at least six storeys. The model shows six, with estimated storey heights.',
+      '公开资料可确认至少 ' +
+        p.levels +
+        ' 层，模型按这个层数绘制。层高为估算。',
+      'Public records confirm at least ' +
+        p.levels +
+        ' storeys. The model shows that many, with estimated storey heights.',
     )
   if (p.heightSource === 'published-levels')
     return words(
@@ -451,14 +455,19 @@ const card = computed(() => {
       ],
     )
 
+  const administration = p.id === 'new-administration-building'
+
   for (const [floor, facility] of Object.entries(p.floorFacilities ?? {})) {
     const name =
       facility === 'meeting-room'
-        ? words('学院会议室', 'Meeting room')
+        ? words(administration ? '会议室' : '学院会议室', 'Meeting room')
         : words('学院阅览室', 'Reading room')
 
     rows.push([floorLabel(Number(floor)), name])
   }
+
+  if (administration)
+    rows.push([floorLabel(4), words('教育信息化办公室', 'IT Office')])
 
   if (p.name === '大学城食堂')
     rows.push([
@@ -1046,7 +1055,22 @@ onBeforeUnmount(() => {
                   >{{ words('这栋楼的历史地图', 'Building map history') }}</a
                 >
               </p>
-              <p v-if="active?.floorFacilities">
+              <p v-if="active?.id === 'new-administration-building'">
+                {{
+                  words(
+                    '新行政楼位于数字图书馆旁。学校公告记载一楼设有会议室，教育信息化办公室位于四楼。两栋楼的分界和室内布置为估算。',
+                    'The New Administration Building adjoins the Digital Library. University records place a meeting room on the ground floor and the IT office on the fourth. The boundary between the wings and the furniture layout are estimates.',
+                  )
+                }}
+                <a href="https://cykkgs.cqupt.edu.cn/article/42">{{
+                  words('一楼会议室依据', 'Ground-floor meeting room')
+                }}</a>
+                ·
+                <a href="https://xxb.cqupt.edu.cn/">{{
+                  words('四楼办公地点', 'Fourth-floor office')
+                }}</a>
+              </p>
+              <p v-if="active?.name === '经济管理学院'">
                 {{
                   words(
                     '五楼会议室见学院 2026 年活动报道，六楼阅览室见 2022 级研究生报到通知。房间在本层的位置和家具摆放为示意。',
@@ -1504,10 +1528,17 @@ onBeforeUnmount(() => {
                     }}</a
                   >
                   ·
+                  <a href="https://xxb.cqupt.edu.cn/2023/img/01.jpg">{{
+                    words(
+                      '校方两翼外观照片',
+                      'University photograph of both wings',
+                    )
+                  }}</a>
+                  ·
                   {{
                     words(
-                      '馆名墙、玻璃分格和雨棚比例按照片估算。',
-                      'The sign wall, glazing and canopy proportions are estimated from the photograph.',
+                      '数字图书馆的斜向玻璃幕墙与新行政楼围合成广场，读者从雨棚下进馆。两翼分界、门洞宽度和铺装标高按地图轮廓与照片估算。',
+                      'The glazed front of the Digital Library and the administration wing enclose a forecourt. Readers enter beneath the canopy. The boundary between wings, doorway width and paving elevation are estimated from the mapped outline and photographs.',
                     )
                   }}
                 </li>

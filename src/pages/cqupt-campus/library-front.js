@@ -1,10 +1,12 @@
+import { halfDoor, doorHead } from './visit-room'
+import { doorFraction } from './library-courtyard'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import {
   W,
   plane,
 } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 
-// The long, plaza-facing edge of the mapped Digital Library runs west to east.
+// Use a south-facing edge for a simple footprint without a mapped courtyard.
 export function libraryEdge(ring) {
   let edge,
     south = -Infinity
@@ -27,9 +29,7 @@ export function libraryEdge(ring) {
   return edge
 }
 
-export function libraryFront(a, b, base, roof, top, ground) {
-  if (a[0] > b[0]) [a, b] = [b, a]
-
+export function libraryFront(a, b, base, roof, top, ground, open = false) {
   const dx = b[0] - a[0],
     dy = b[1] - a[1]
 
@@ -99,11 +99,31 @@ export function libraryFront(a, b, base, roof, top, ground) {
 
   const cols = Math.max(2, Math.round(width / 2.4))
 
-  p.fill2(front, 0, 0, width, height, 'glass')
+  const middle = width * doorFraction
+  const lintel = open ? height - doorHead : height
+
+  p.fill2(front, 0, 0, width, lintel, 'glass')
+  if (open) {
+    p.fill2(front, 0, lintel, middle - halfDoor, doorHead, 'glass')
+    p.fill2(
+      front,
+      middle + halfDoor,
+      lintel,
+      width - middle - halfDoor,
+      doorHead,
+      'glass',
+    )
+  }
+
   for (let col = 0; col < cols; col++) {
     const u = (col * width) / cols
 
-    p.draw(front, [u, 0, u, height], col % 3 ? 'detail' : 'line', 0.06)
+    p.draw(
+      front,
+      [u, 0, u, Math.abs(u - middle) < halfDoor ? lintel : height],
+      col % 3 ? 'detail' : 'line',
+      0.06,
+    )
   }
 
   for (let row = 0; row < 3; row++) {
@@ -112,65 +132,93 @@ export function libraryFront(a, b, base, roof, top, ground) {
 
     // A reading room shows through adjacent bays, behind the mullions.
     for (let col = (row * 2) % cols; col < cols; col += 7)
-      p.fill2(
-        front,
-        col * bay,
-        v + 0.28,
-        Math.min(2, cols - col) * bay,
-        height / 3 - 0.28,
-        'window',
-        0.045,
+      if (
+        !open ||
+        row !== 2 ||
+        (col + 2) * bay <= middle - halfDoor ||
+        col * bay >= middle + halfDoor
       )
+        p.fill2(
+          front,
+          col * bay,
+          v + 0.28,
+          Math.min(2, cols - col) * bay,
+          height / 3 - 0.28,
+          'window',
+          0.045,
+        )
 
     p.fill2(front, 0, v, width, 0.28, 'body', 0.07)
-    p.draw(
-      front,
-      [0, v, width, v, 0, v + height / 6, width, v + height / 6],
-      'detail',
-      0.09,
-    )
+    for (const y of [v, v + height / 6]) {
+      const bar =
+        y > lintel
+          ? [0, y, middle - halfDoor, y, middle + halfDoor, y, width, y]
+          : [0, y, width, y]
+
+      p.draw(front, bar, 'detail', 0.09)
+    }
   }
 
   const left = width * 0.45,
     right = width * 0.8,
     depth = Math.min(4.8, width * 0.07)
 
-  const middle = (left + right) / 2
   const [px, py] = at(middle, 0, 0)
   const plaza = ground(px, py)
   const canopy = plaza + (roof - plaza) * 0.46
-  const sill = roof - plaza
+  const sill = open ? height : roof - plaza
   const glazing = width * 0.2
+
+  const head = sill - doorHead
+  const transom = roof - canopy
 
   p.fill2(
     front,
     middle - glazing / 2,
-    roof - canopy,
+    transom,
     glazing,
-    canopy - plaza,
+    head - transom,
     'glass',
     0.12,
   )
-  p.rect2(
-    front,
-    middle - glazing / 2,
-    roof - canopy,
-    glazing,
-    canopy - plaza,
-    'line',
-    0.14,
-  )
-  for (let i = 0; i < 4; i++) {
-    const u = middle - glazing / 2 + (i * glazing) / 4
+  for (const side of [-1, 1]) {
+    const first = side === -1 ? middle - glazing / 2 : middle + halfDoor
+    const span = glazing / 2 - halfDoor
 
-    p.rect2(front, u, sill - 2.5, glazing / 4, 2.5, 'detail', 0.14)
+    if (span <= 0) continue
+
+    p.fill2(front, first, head, span, doorHead, 'glass', 0.12)
+    p.rect2(front, first, head, span, doorHead, 'line', 0.14)
     p.draw(
       front,
-      [u + glazing / 8, sill - 2.5, u + glazing / 8, sill],
-      'line',
+      [first + span / 2, head, first + span / 2, sill],
+      'detail',
       0.15,
     )
   }
+
+  if (!open) {
+    p.fill2(
+      front,
+      middle - halfDoor,
+      head,
+      halfDoor * 2,
+      doorHead,
+      'glass',
+      0.12,
+    )
+    p.draw(front, [middle, head, middle, sill], 'detail', 0.15)
+  }
+
+  p.rect2(
+    front,
+    middle - glazing / 2,
+    transom,
+    glazing,
+    head - transom,
+    'line',
+    0.14,
+  )
 
   p.extrude(
     [

@@ -410,3 +410,42 @@ it.each([
     }
   },
 )
+
+it('新行政楼单独标出一楼会议室和四楼教育信息化办公室', async () => {
+  const { readFileSync } = await import('node:fs')
+
+  vi.stubGlobal('matchMedia', () => new EventTarget())
+  vi.stubGlobal('fetch', async (url) => ({
+    ok: true,
+    json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+  }))
+  vi.doMock('../view', () => ({
+    mountCampus(canvas, land, model, cover, { onSelect }) {
+      return {
+        dispose() {},
+        locate(id) {
+          onSelect(model.buildings.find((b) => b.id === id))
+        },
+      }
+    },
+  }))
+
+  const page = mount(Campus, { attachTo: document.body })
+
+  try {
+    const selector = 'button[aria-label="新行政楼"]'
+
+    await vi.waitFor(() =>
+      expect(page.get(selector).element.disabled).toBe(false),
+    )
+    await page.get(selector).trigger('click')
+
+    const rows = page.get('#cardRows').text()
+
+    expect(rows).toContain('第 1 层会议室')
+    expect(rows).toContain('第 4 层教育信息化办公室')
+  } finally {
+    page.unmount()
+    vi.doUnmock('../view')
+  }
+})

@@ -23,3 +23,15 @@ export function contains([x, y], ring) {
 
   return inside
 }
+
+export function segmentDistance(x, y, a, b) {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1]
+
+  const t = Math.max(
+    0,
+    Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)),
+  )
+
+  return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)
+}

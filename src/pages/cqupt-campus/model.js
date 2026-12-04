@@ -1,3 +1,4 @@
+import { libraryCourtyard } from './library-courtyard'
 import { bounds } from './footprint'
 import { campusTerrain } from './terrain'
 import { mappedBasketballCourts } from './court'
@@ -35,7 +36,7 @@ export function makeCampus(
   const monuments = []
   const roads = []
   const shuttleLinks = []
-  let boundary
+  let boundary, courtyard
 
   for (const { id, properties, geometry } of [
     ...osm.features,
@@ -71,6 +72,10 @@ export function makeCampus(
     const center = [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]
     const place = { ...properties, id, rings, center, box }
 
+    if (kind === 'plaza') {
+      courtyard = place
+      continue
+    }
     if (kind === 'sport') {
       place.frame = properties.frame.map(local)
       if (properties.events)
@@ -122,13 +127,18 @@ export function makeCampus(
 
   const shuttleSections = publishedSections(local, shuttleLines, roads)
 
+  const relief = campusTerrain(terrain, fields, roads)
+  const library = buildings.find((b) => b.courtyardFront)
+
   return {
     buildings,
     fields,
     monuments,
     roads,
     boundary,
-    ...campusTerrain(terrain, fields, roads),
+    ...(library && courtyard
+      ? libraryCourtyard(relief, library, courtyard)
+      : relief),
     shuttleLines,
     shuttleLinks,
     shuttleSections,

@@ -1,4 +1,4 @@
-import { contains } from './model'
+import { contains } from './footprint'
 import { grid } from './terrain'
 
 // Intersect a footprint edge with the three families of edges in the DEM

@@ -110,6 +110,8 @@ function forest(model, cover) {
   const tiles = new Map(),
     obstacles = [...model.buildings, ...model.fields]
 
+  if (model.courtyard) obstacles.push(model.courtyard)
+
   const roads = new Path2D()
 
   for (const { points } of model.roads) {

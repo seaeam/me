@@ -9,7 +9,7 @@ import { campusShops } from './landmarks'
 import { mezzanineShop } from './campus-shops'
 import { commonFacilities } from './common-facilities'
 import { roomInterior } from './room-interior'
-import { bounds } from './model'
+import { bounds, contains } from './footprint'
 import { exteriorDoor, visitTable, wallSpans } from './visit-room'
 import { entranceApproach } from './entrance-approach'
 import { stairBay, stairFlight, stairWalk } from './stairs'
@@ -166,7 +166,10 @@ export function makeBuilding(place, elevation, visit) {
   const roof = glazed ? base + height * 0.68 : top
   const wallHeight = roof - base
   const levels = place.levels ?? Math.max(1, Math.round(wallHeight / 3.5))
-  const front = glazed ? libraryEdge(outer) : undefined
+
+  const front = glazed
+    ? (place.courtyardFront ?? libraryEdge(outer))
+    : undefined
 
   let signLength = 0,
     sign
@@ -283,10 +286,22 @@ export function makeBuilding(place, elevation, visit) {
 
   const shell = shellPart.build('shell')
 
-  if (front !== undefined)
+  if (front !== undefined) {
+    let a = outer[front - 1],
+      b = outer[front]
+
+    // Looking at the front from the plaza, lettering runs left to right.
+    const probe = [
+      (a[0] + b[0]) / 2 - (b[1] - a[1]) * 0.001,
+      (a[1] + b[1]) / 2 + (b[0] - a[0]) * 0.001,
+    ]
+
+    if (contains(probe, outer)) [a, b] = [b, a]
+
     shell.add(
-      libraryFront(outer[front - 1], outer[front], base, roof, top, elevation),
+      libraryFront(a, b, base, roof, top, elevation, visit?.edge === front),
     )
+  }
 
   group.add(foundation, shell)
 

@@ -4,7 +4,7 @@ import { dining } from '../post/components/factory-yard/vendor/yard/world/interi
 
 export const halfDoor = 1.15
 
-const head = 2.7
+export const doorHead = 2.7
 
 export function exteriorDoor(part, visit, length, base, roof) {
   const { pos, local } = visit
@@ -19,19 +19,19 @@ export function exteriorDoor(part, visit, length, base, roof) {
 
   wall(-pos, -halfDoor, base, roof)
   wall(halfDoor, length - pos, base, roof)
-  wall(-halfDoor, halfDoor, base + head, roof)
+  wall(-halfDoor, halfDoor, base + doorHead, roof)
   for (const side of [-halfDoor, halfDoor]) {
     part.seg(
       'line',
       W(...local(side, 0), base),
-      W(...local(side, 0), base + head),
+      W(...local(side, 0), base + doorHead),
     )
   }
 
   part.seg(
     'line',
-    W(...local(-halfDoor, 0), base + head),
-    W(...local(halfDoor, 0), base + head),
+    W(...local(-halfDoor, 0), base + doorHead),
+    W(...local(halfDoor, 0), base + doorHead),
   )
 }
 

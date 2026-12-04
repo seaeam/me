@@ -245,6 +245,9 @@ export function makeGrounds(model, cover, { project }) {
         : 5,
   }))
 
+  const courtyard =
+    model.courtyard && path([subdivide(model.courtyard.rings[0]).map(ground)])
+
   const elevated = (p, h) => project(p, elevation(...p) + h)
 
   const fields = model.fields
@@ -270,6 +273,12 @@ export function makeGrounds(model, cover, { project }) {
       }
 
       trace(ctx, contour, ink.detail, 0.65 / zoom)
+      if (courtyard) {
+        ctx.fillStyle = ink.sand
+        ctx.fill(courtyard)
+        trace(ctx, courtyard, ink.detail, 0.65 / zoom)
+      }
+
       ctx.lineJoin = 'round'
       ctx.lineCap = 'round'
       for (const road of roads)
