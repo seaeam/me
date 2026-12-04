@@ -172,3 +172,42 @@ it('游泳场地整平衔接原地形，中央平台与池角之间没有山坡'
 
   expect(Math.abs(campus.elevation(...far.center) - height)).toBeGreaterThan(1)
 })
+
+it('落在建筑轮廓内的两个公寓楼号可点选，中英文都保留地图编号和来源', async () => {
+  const { contains } = await import('../model')
+  const { placeName } = await import('../landmarks')
+
+  const source = (name) =>
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/' + name + '.geojson', 'utf8'),
+    )
+
+  const osm = source('campus'),
+    atlas = source('atlas')
+
+  const campus = makeCampus(
+    osm,
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    atlas,
+  )
+
+  for (const [id, node, pt, number] of [
+    ['gba/57533', 4925405020, [106.6058532, 29.5337863], 24],
+    ['way/1336751024', 4925405722, [106.6057559, 29.5335182], 25],
+  ]) {
+    const matches = [...osm.features, ...atlas.features].filter(
+      (f) =>
+        f.properties.kind === 'building' &&
+        contains(pt, f.geometry.coordinates[0]),
+    )
+
+    expect(matches.map((f) => f.id)).toEqual([id])
+
+    const p = campus.buildings.find((b) => b.id === id)
+
+    expect(p.mapNameNode).toBe(node)
+    expect(p.use).toBe('apartments')
+    expect(placeName(p, 'zh')).toBe('公寓' + number + '栋')
+    expect(placeName(p, 'en')).toBe('Apartment Building ' + number)
+  }
+})

@@ -1,5 +1,7 @@
 const names = {
   宿舍: 'Residence hall',
+  公寓24栋: 'Apartment Building 24',
+  公寓25栋: 'Apartment Building 25',
   腾飞门: 'Tengfei Gate',
   数字图书馆: 'Digital Library',
   老图书馆: 'Old Library',

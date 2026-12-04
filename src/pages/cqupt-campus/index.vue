@@ -632,6 +632,20 @@ onBeforeUnmount(() => {
             <div class="sources">
               <h2>{{ words('模型资料', 'Model sources') }}</h2>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
+              <p v-if="active?.mapNameNode">
+                {{
+                  words(
+                    '楼号取自落在该栋轮廓内的公开地图标注，现行校方门牌待核实。',
+                    'The building number comes from a map label within this footprint. Its current university designation awaits verification.',
+                  )
+                }}
+                <a
+                  :href="
+                    'https://www.openstreetmap.org/node/' + active.mapNameNode
+                  "
+                  >{{ words('查看原地图标注', 'Original map label') }}</a
+                >
+              </p>
               <p v-if="active?.footprintSource === 'overture-reconstruction'">
                 {{
                   words(
