@@ -206,8 +206,58 @@ it('落在建筑轮廓内的两个公寓楼号可点选，中英文都保留地�
     const p = campus.buildings.find((b) => b.id === id)
 
     expect(p.mapNameNode).toBe(node)
-    expect(p.use).toBe('apartments')
-    expect(placeName(p, 'zh')).toBe('公寓' + number + '栋')
-    expect(placeName(p, 'en')).toBe('Apartment Building ' + number)
+    expect(p.formerNumber).toBe(number)
+    expect(placeName(p, 'zh')).toBe('明理苑' + (number - 23) + '舍')
+    expect(placeName(p, 'en')).toBe('Mingli Hall ' + (number - 23))
+  }
+})
+
+it('明理苑与兴业苑沿迎新图的楼序命名，选中的每栋都按学生寝室使用', async () => {
+  const { venueKind } = await import('../venues')
+  const { placeName } = await import('../landmarks')
+
+  const data = (name) =>
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/' + name + '.geojson', 'utf8'),
+    )
+
+  const campus = makeCampus(
+    data('campus'),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    data('atlas'),
+  )
+
+  const groups = [
+    [
+      '明理苑',
+      'Mingli',
+      24,
+      [
+        'gba/57533',
+        'way/1336751024',
+        'way/1336751025',
+        'way/1336751026',
+        'way/1336751027',
+        'way/1336751028',
+        'way/1336751029',
+      ],
+    ],
+    [
+      '兴业苑',
+      'Xingye',
+      17,
+      ['way/1336751046', 'way/1336751047', 'way/1336751048', 'way/1336751049'],
+    ],
+  ]
+
+  for (const [area, english, first, ids] of groups) {
+    for (const [i, id] of ids.entries()) {
+      const building = campus.buildings.find((b) => b.id === id)
+
+      expect(placeName(building, 'zh')).toBe(area + (i + 1) + '舍')
+      expect(placeName(building, 'en')).toBe(english + ' Hall ' + (i + 1))
+      expect(building.formerNumber).toBe(first + i)
+      expect(venueKind(building)).toBe('dorm')
+    }
   }
 })

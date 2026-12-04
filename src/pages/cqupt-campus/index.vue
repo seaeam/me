@@ -211,6 +211,12 @@ const card = computed(() => {
         floorLabel(v.levels),
     ])
 
+  if (p.formerNumber)
+    rows.push([
+      words('原公寓楼号', 'Former building number'),
+      words(p.formerNumber + ' 栋', 'Building ' + p.formerNumber),
+    ])
+
   if (v.services?.length && !(v.floorMode > 1)) {
     const names = v.services
       .map((s) =>
@@ -632,14 +638,20 @@ onBeforeUnmount(() => {
             <div class="sources">
               <h2>{{ words('模型资料', 'Model sources') }}</h2>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
-              <p v-if="active?.mapNameNode">
+              <p v-if="active?.formerNumber">
                 {{
                   words(
-                    '楼号取自落在该栋轮廓内的公开地图标注，现行校方门牌待核实。',
-                    'The building number comes from a map label within this footprint. Its current university designation awaits verification.',
+                    '苑名和原公寓楼号据红岩网校 2019 级迎新地图，按相邻楼栋的排列与公开轮廓配对。',
+                    'Residence names and former building numbers follow the 2019 Redrock welcome map. Their order was matched to the mapped footprints.',
                   )
                 }}
                 <a
+                  href="https://github.com/RedrockTeam/welcome-2019-PC/blob/d890ed7a05814c9fc833a66ae1f9fbdd47815b8e/src/assets/img/Map/map.jpg"
+                  >{{ words('查看迎新地图', 'Welcome map') }}</a
+                >
+                <span v-if="active.mapNameNode"> · </span>
+                <a
+                  v-if="active.mapNameNode"
                   :href="
                     'https://www.openstreetmap.org/node/' + active.mapNameNode
                   "

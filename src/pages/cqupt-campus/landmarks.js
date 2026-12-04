@@ -1,7 +1,5 @@
 const names = {
   宿舍: 'Residence hall',
-  公寓24栋: 'Apartment Building 24',
-  公寓25栋: 'Apartment Building 25',
   腾飞门: 'Tengfei Gate',
   数字图书馆: 'Digital Library',
   老图书馆: 'Old Library',
@@ -73,12 +71,16 @@ const residences = {
   香樟园: 'Xiangzhang',
   茶花园: 'Chahua',
   明志苑: 'Mingzhi',
+  明理苑: 'Mingli',
+  兴业苑: 'Xingye',
 }
 
 function englishName(name) {
   if (names[name]) return names[name]
 
-  const hall = /^(宁静苑|香樟园|茶花园|明志苑)(\d+)[栋舍]$/.exec(name)
+  const hall = /^(宁静苑|香樟园|茶花园|明志苑|明理苑|兴业苑)(\d+)[栋舍]$/.exec(
+    name,
+  )
 
   return hall ? residences[hall[1]] + ' Hall ' + hall[2] : name
 }
