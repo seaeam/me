@@ -157,6 +157,7 @@ it.each(['zh', 'en'] as const)(
 
     await link.trigger('click')
     expect(bringMapIntoView).toHaveBeenCalledOnce()
+    expect(page.get('iframe').element).not.toBe(iframe)
     expect(page.get('iframe').attributes('src')).toBe(url)
     expect(page.get('figcaption a[target="_blank"]').attributes('href')).toBe(
       url,

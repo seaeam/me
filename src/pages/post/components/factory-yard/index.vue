@@ -39,6 +39,7 @@ defineExpose({ showCampus })
 <template>
   <figure class="yard-figure">
     <iframe
+      :key="frameUrl"
       ref="frame"
       loading="lazy"
       :src="frameUrl"
