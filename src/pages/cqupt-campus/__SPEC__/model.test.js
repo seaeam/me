@@ -100,3 +100,28 @@ it('未标校名的各栋房屋有独立的双语位置描述，已标楼名优�
     expect(labels.join(' ')).not.toMatch(/undefined/)
   }
 })
+
+it('三教、四教和五教是教学区三个独立可定位的教学楼，四教在三教北面、五教在东面', async () => {
+  const { placeName, labels, landmarkKeys } = await import('../landmarks')
+  const { venueKind } = await import('../venues')
+  const { buildings } = loadCampus()
+
+  const halls = ['第三教学楼', '第四教学楼', '第五教学楼'].map((name) =>
+    buildings.find((p) => p.name === name),
+  )
+
+  for (const [i, hall] of halls.entries()) {
+    expect(hall).toBeDefined()
+    expect(placeName(hall, 'en')).toBe('Teaching Building ' + (i + 3))
+    expect(labels).toContain(hall.name)
+    expect(venueKind(hall)).toBe('class')
+    expect(hall.rings.length - 1).toBe(i === 0 ? 2 : 1)
+    expect(hall.teachingFacility).toBe(i === 0 ? undefined : 'smart-classroom')
+  }
+
+  const [three, four, five] = halls
+
+  expect(four.center[1]).toBeLessThan(three.center[1])
+  expect(five.center[0]).toBeGreaterThan(four.center[0])
+  expect(new Set(Object.values(landmarkKeys)).size).toBe(labels.length)
+})

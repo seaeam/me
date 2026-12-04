@@ -436,8 +436,8 @@ function furnish(b) {
 
   const typical = roomInterior(b, kind, stairs)
 
-  const ground =
-    place.name === '滨湖餐厅' ? roomInterior(b, kind, stairs, true) : typical
+  const facility = place.name === '滨湖餐厅' ? 'shop' : place.teachingFacility
+  const ground = facility ? roomInterior(b, kind, stairs, facility) : typical
 
   const cut = new Group(),
     floors = [],

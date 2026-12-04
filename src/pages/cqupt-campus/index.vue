@@ -221,6 +221,12 @@ const card = computed(() => {
     ])
   }
 
+  if (p.teachingFacility === 'smart-classroom')
+    rows.push([
+      words('教学设施', 'Teaching facilities'),
+      words('智慧教室', 'Smart classroom'),
+    ])
+
   if (roomSizes.value) {
     const sizes = roomSizes.value
 
@@ -572,11 +578,41 @@ onBeforeUnmount(() => {
               :aria-label="
                 words('地图署名和模型资料', 'Map credits and sources')
               ">
-              © OpenStreetMap
+              © OpenStreetMap · Overture
             </summary>
             <div class="sources">
               <h2>{{ words('模型资料', 'Model sources') }}</h2>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
+              <p v-if="active?.footprintSource === 'overture-reconstruction'">
+                {{
+                  words(
+                    '楼名与历史地图核对，外墙按公开楼翼轮廓补绘。连接段、弧线和内院边缘为估算。',
+                    'The name follows the historical map. The exterior follows mapped wings, with estimated connections, curves and courtyard edges.',
+                  )
+                }}
+                <a
+                  :href="
+                    'https://www.openstreetmap.org/way/' +
+                    active.formerWay +
+                    '/history'
+                  "
+                  >{{ words('这栋楼的历史地图', 'Building map history') }}</a
+                >
+              </p>
+              <p v-if="active?.teachingFacility === 'smart-classroom'">
+                {{
+                  words(
+                    '学校公布四教、五教设有智慧教室。模型在首层各展示一间，设备位置与房间大小为示意。',
+                    'The university reports smart classrooms in Teaching Buildings 4 and 5. Each model shows one ground-floor example with illustrative dimensions and equipment placement.',
+                  )
+                }}
+                <a href="https://cqgjxh.com/bygj/shownews.php?id=2606">{{
+                  words(
+                    '校方教学建设记录',
+                    'University teaching facilities report',
+                  )
+                }}</a>
+              </p>
               <p v-if="active?.kind === 'monument'">
                 <a
                   href="https://commons.wikimedia.org/wiki/File:Tengfei_Gate_Chongqing_University_of_Posts_and_Telecommunications.jpg"
@@ -731,6 +767,27 @@ onBeforeUnmount(() => {
                     }}</a
                   >
                   · iChongqing
+                </li>
+                <li>
+                  <a
+                    href="https://stac.overturemaps.org/2026-11-18.0/buildings/building/collection.json"
+                    >© Overture Maps Foundation</a
+                  >
+                  ·
+                  <a href="https://opendatacommons.org/licenses/odbl/1-0/"
+                    >ODbL 1.0</a
+                  >
+                  ·
+                  <a href="https://doi.org/10.5281/zenodo.8174931">{{
+                    words(
+                      '东亚建筑轮廓（Qian Shi 等，2023）',
+                      'East Asian building footprints (Qian Shi et al., 2023)',
+                    )
+                  }}</a>
+                  ·
+                  <a href="https://creativecommons.org/licenses/by/4.0/"
+                    >CC BY 4.0</a
+                  >
                 </li>
                 <li>
                   © OpenStreetMap contributors ·

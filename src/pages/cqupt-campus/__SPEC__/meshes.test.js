@@ -939,6 +939,54 @@ it('阶梯教室的成排座椅面向板书，留中央通道，四人寝有四�
   expect(inside(6.4, 7, 'dorm').seats).toHaveLength(4)
 })
 
+it('智慧教室剖面在座位前面保留教学屏、书写板和讲台控制屏', async () => {
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { Box3 } = await import('three')
+
+  const { place } = visitFixture({
+    name: '第四教学楼',
+    teachingFacility: 'smart-classroom',
+  })
+
+  const building = makeBuilding(place, () => 0)
+
+  openSection(building, true)
+
+  const [ground, ...upper] = building.section.floors
+
+  const bounds = (name) => {
+    const item = ground.getObjectByName(name)
+
+    expect(item, name).toBeDefined()
+
+    return new Box3().setFromObject(item)
+  }
+
+  const screen = bounds('teaching-display')
+  const board = bounds('writing-board')
+  const console = bounds('lectern-display')
+  const { Raycaster, Vector3 } = await import('three')
+  const middle = screen.getCenter(new Vector3())
+
+  const ray = new Raycaster(
+    new Vector3(middle.x, screen.max.y + 1, middle.z),
+    new Vector3(0, -1, 0),
+  )
+
+  expect(
+    ray.intersectObject(ground.getObjectByName('teaching-display')).length,
+  ).toBeGreaterThan(0)
+  expect(
+    ray.intersectObject(ground.getObjectByName('writing-board')),
+  ).toHaveLength(0)
+  expect(board.max.y).toBeGreaterThan(console.max.y)
+  expect(screen.max.y).toBeGreaterThan(console.max.y)
+  expect(
+    upper.every((floor) => !floor.getObjectByName('teaching-display')),
+  ).toBe(true)
+  expect(building.section.seats.length).toBeGreaterThan(24)
+})
+
 it('滨湖餐厅的便利店只出现一次，货架和收银区内没有餐桌座位', async () => {
   const { makeBuilding, openSection } = await import('../architecture')
   const { Box3 } = await import('three')

@@ -8,6 +8,9 @@ const names = {
   重庆邮电大学雨红莲: 'Yuhonglian',
   第九教学楼: 'Teaching Building 9',
   第二教学楼: 'Teaching Building 2',
+  第三教学楼: 'Teaching Building 3',
+  第四教学楼: 'Teaching Building 4',
+  第五教学楼: 'Teaching Building 5',
   第八教学楼: 'Teaching Building 8',
   桂花篮球场: 'Guihua Basketball Courts',
   灯光篮球场: 'Floodlit Basketball Courts',
@@ -54,6 +57,9 @@ export const landmarkKeys = {
   老图书馆: 'L',
   大学城食堂: 'U',
   腾飞门: 'G',
+  第三教学楼: 'T',
+  第四教学楼: 'H',
+  第五教学楼: 'W',
 }
 
 export const labels = Object.keys(landmarkKeys)
@@ -101,6 +107,9 @@ const shortNames = {
   第八教学楼: ['八教', 'Hall 8'],
   桂花篮球场: ['桂花球场', 'Guihua'],
   第二教学楼: ['二教', 'Hall 2'],
+  第三教学楼: ['三教', 'Hall 3'],
+  第四教学楼: ['四教', 'Hall 4'],
+  第五教学楼: ['五教', 'Hall 5'],
   灯光篮球场: ['灯光球场', 'Courts'],
   风雨操场: ['风雨操场', 'Gym'],
   宜伦楼: ['宜伦楼', 'Yilun'],
