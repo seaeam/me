@@ -11,7 +11,7 @@ import {
 
 // A bumper can swing off the lane on a bend, and a walker can step aside.
 // Join the mapped route from the position actually shown on screen.
-function joinLane(intent, front, reach) {
+function joinLane(intent, front, reach, vehicleDirection) {
   const { path, s, closed } = intent
   const end = closed ? s + path.length : path.length
 
@@ -21,6 +21,24 @@ function joinLane(intent, front, reach) {
 
   if (Math.hypot(front.x - nominal.x, front.z - nominal.y) < 0.001)
     return intent
+
+  // Pitch shortens the bumper's horizontal reach. If it is already on the
+  // lane, start at that chainage and keep the curve immediately ahead of it.
+  if (vehicleDirection && Number.isFinite(nominal.h)) {
+    const shift =
+      vehicleDirection *
+      ((front.x - nominal.x) * Math.cos(nominal.h) +
+        (front.z - nominal.y) * Math.sin(nominal.h))
+
+    const along = closed ? s + shift : Math.max(0, Math.min(end, s + shift))
+    const at = path.at(along)
+
+    if (
+      Math.abs(shift) <= reach &&
+      Math.hypot(at.x - front.x, at.y - front.z) < 0.001
+    )
+      return { ...intent, s: along }
+  }
 
   const join = Math.min(s + reach, end)
   const target = path.at(join)
@@ -228,7 +246,7 @@ export function selectedRoute(
         if (pose.road && intent.next)
           intent.next = parkedFront(lane.at(stopAt), kind, reach, ground)
 
-        intent = joinLane(intent, front, reach)
+        intent = joinLane(intent, front, reach, backwards ? -1 : 1)
       } else if (returning) {
         intent = {
           path: { length: start, at: (d) => path.at(start - d) },

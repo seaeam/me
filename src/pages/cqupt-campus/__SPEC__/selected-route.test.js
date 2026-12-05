@@ -22,6 +22,55 @@ const road = { length: 40, at: (x) => ({ x, y: 0, h: 0 }) }
 const slope = (x) => x * 0.2
 
 it.each([
+  ['car', 2.1],
+  ['cycle', 0.9],
+  ['van', 2.6],
+  ['shuttle', 5.7],
+])('%s 在坡道弯前的车头仍在线上，虚线应沿车道转弯', async (kind, reach) => {
+  const { Path } =
+    await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+  const lane = new Path(
+    [
+      [0, 0],
+      [16, 0],
+      [16, 12],
+      [28, 12],
+    ],
+    0.22,
+  )
+
+  const trace = selectedRoute(lane, slope, kind)
+
+  try {
+    for (const returning of [false, true]) {
+      const direction = returning ? -1 : 1
+      const travelled = (returning ? 12 : 16) - 1.4 * reach
+      const distance = returning ? lane.length - travelled : travelled
+      const nose = distance + (direction * reach) / Math.hypot(1, 0.2)
+      const front = lane.at(nose)
+
+      trace.update(
+        { ...lane.at(distance), distance, returning, speed: 2, terminal: true },
+        Number(returning),
+        { x: front.x, z: front.y },
+      )
+
+      const ends = trace.line.geometry.getAttribute('instanceEnd')
+
+      for (let i = 0; i < 4; i++) {
+        const p = lane.at(nose + direction * (i * 1.6 + 0.8))
+
+        expect(ends.getX(i)).toBeCloseTo(p.x, 4)
+        expect(ends.getZ(i)).toBeCloseTo(p.y, 4)
+      }
+    }
+  } finally {
+    trace.dispose()
+  }
+})
+
+it.each([
   ['student', 0],
   ['rider', 0],
   ['runner', 0],
