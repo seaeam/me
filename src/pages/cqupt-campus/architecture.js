@@ -324,10 +324,19 @@ function trimOpening(part, hole, z) {
   }
 }
 
-function furnish(b, entranceLevel = true) {
+function furnish(b, entranceLevel = true, sharedStair) {
   if (b.upper) {
-    const section = furnish(b.podium),
-      top = furnish(b.upper, false)
+    // Fit the shared stair to the narrower tower so the last podium flight
+    // reaches an opening in the first tower slab.
+    const stairs = stairBay(b.upper.place, b.place.height / b.levels, b.visit)
+
+    const section = furnish(b.podium, true, stairs),
+      top = furnish(b.upper, false, stairs)
+
+    if (stairs) {
+      section.floors.at(-1).add(stairFlight(stairs, b.base))
+      section.climber.pose = stairWalk(stairs, b.levels)
+    }
 
     for (const [i, layer] of top.floors.entries()) {
       layer.position.y = (b.podium.levels + i) * section.storey
@@ -353,7 +362,8 @@ function furnish(b, entranceLevel = true) {
   const section = new Part()
 
   const stairs =
-    b.levels > 1 && kind !== 'foyer' ? stairBay(place, storey, visit) : null
+    sharedStair ??
+    (b.levels > 1 && kind !== 'foyer' ? stairBay(place, storey, visit) : null)
 
   const solidGround = new Part()
 
@@ -364,7 +374,7 @@ function furnish(b, entranceLevel = true) {
       ? mezzanineShop(place, stairs, z)
       : null
 
-  if (stairs) flatFace(solidGround, [stairs.hole], z, 'deck')
+  if (stairs && entranceLevel) flatFace(solidGround, [stairs.hole], z, 'deck')
 
   for (const ring of rings)
     for (let i = 1; i < ring.length; i++) {
@@ -538,13 +548,14 @@ function furnish(b, entranceLevel = true) {
     const gallery = floor === 2 && mezzanine
 
     layer.add(gallery ? gallerySlab : slab.clone(), furniture.clone())
-    if (floor && closedWall)
+    if ((floor || !entranceLevel) && closedWall)
       layer.add(gallery ? galleryWall : closedWall.clone())
     if (floor === 1 && mezzanine)
       layer.add(mezzanine.platform, mezzanine.fittings)
     if (gallery) layer.add(mezzanine.rail)
     if (!floor && visit) layer.add(visitTable(visit, z))
-    if (!floor && stairs) layer.add(solidGround.build('ground-slab'))
+    if (!floor && stairs && entranceLevel)
+      layer.add(solidGround.build('ground-slab'))
     if (flight && floor < b.levels - 1) layer.add(flight.clone())
 
     for (let i = 0; i < people; i++) {
@@ -628,7 +639,7 @@ function furnish(b, entranceLevel = true) {
 
   let climber = null
 
-  if (stairs) {
+  if (stairs && entranceLevel) {
     const group = buildCampusActor('student', 1)
 
     cut.add(group)

@@ -988,6 +988,83 @@ it('信科大楼的主塔从裙楼上收进，上层剖面与主塔占地一致'
   expect(upper.z).toBeLessThan(lower.z * 0.8)
 })
 
+it('信科大楼的楼梯访客沿同一座楼梯通过裙楼并登上顶层', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { makeCampus } = await import('../model')
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { Raycaster, Vector3 } = await import('three')
+
+  const campus = makeCampus(
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/campus.geojson', 'utf8'),
+    ),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+  )
+
+  const place = campus.buildings.find(
+    (p) => p.heightSource === 'documented-minimum',
+  )
+
+  const b = makeBuilding(place, campus.elevation)
+
+  openSection(b, true)
+
+  const { floors, climber, stairs, storey } = b.section
+  const transition = floors[b.podium.levels - 1]
+
+  expect(transition.getObjectByName('stair-flight')).toBeDefined()
+  b.group.updateMatrixWorld(true)
+
+  const seen = new Set()
+
+  for (let t = 0; t < 400; t += 0.13) {
+    const p = climber.pose(t)
+
+    seen.add(p.floor)
+    if (
+      p.floor !== b.podium.levels ||
+      p.returning ||
+      p.z < storey * (p.floor - 0.9)
+    )
+      continue
+
+    const ray = new Raycaster(
+      new Vector3(p.x, b.base + p.z + 0.08, p.y),
+      new Vector3(0, -1, 0),
+      0,
+      0.2,
+    )
+
+    expect(
+      ray
+        .intersectObject(transition, true)
+        .some(
+          (h) =>
+            h.object.userData.fill && Math.abs(h.point.y - b.base - p.z) < 0.03,
+        ),
+    ).toBe(true)
+  }
+
+  expect(seen.size).toBe(b.levels)
+
+  const slab = floors[b.podium.levels]
+
+  const ray = new Raycaster(
+    new Vector3(
+      stairs.x + stairs.run / 2,
+      b.base + storey * b.podium.levels + 0.05,
+      stairs.y + stairs.width / 4,
+    ),
+    new Vector3(0, -1, 0),
+    0,
+    0.15,
+  )
+
+  expect(
+    ray.intersectObject(slab, true).filter((h) => h.object.userData.fill),
+  ).toHaveLength(0)
+})
+
 it('信科大楼主立面的长窗连贯，屋顶挑檐伸出玻璃外墙', async () => {
   const { makeBuilding } = await import('../architecture')
   const { Box3, Raycaster, Vector3 } = await import('three')
