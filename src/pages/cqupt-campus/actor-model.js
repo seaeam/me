@@ -24,6 +24,10 @@ export const frontOffset = {
 
 export const halfAxleByKind = { shuttle: 3.7, van: 1.7, car: 1.35, cycle: 0.57 }
 
+export function actorDetailZoom(kind) {
+  return kind in frontOffset || kind === 'ball' ? 1.5 : 4.2
+}
+
 function bicycle() {
   const p = new Part()
 

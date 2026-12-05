@@ -361,14 +361,15 @@ it.each([
 
   try {
     for (const time of [0, 1 / 60, 2 / 60, 3 / 60]) {
-      const x = 5 + time * 4
+      const speed = 0.25
+      const x = 5 + time * speed
 
       const pose = {
         ...road.at(x),
         road,
         distance: x,
         roadAlong: x,
-        speed: 4,
+        speed,
         route: road,
         nextStopAlong: 28,
         walkingHome: kind === 'player',
@@ -481,7 +482,7 @@ it.each(['shuttle', 'van'])(
     try {
       const arriving = guide.update(first, 0)
 
-      for (const t of [0.05, 0.075, 0.09]) {
+      for (const t of [0.05, 0.075, 0.088]) {
         const [pose] = frames.at(t)
 
         expect(pose.x).toBeLessThan(arriving[0] - (kind === 'van' ? 2.6 : 5.7))
@@ -538,6 +539,47 @@ it.each(['student', 'rider', 'cycle', 'car', 'van', 'shuttle'])(
 
         guide.update(pose, t)
         expect(guide.line.visible).toBe(t < 0.1)
+      }
+    } finally {
+      guide.dispose()
+    }
+  },
+)
+
+it.each(['shuttle', 'van'])(
+  '%s 在两帧之间到站时，车头、虚线和停靠标记在实际停车时刻对齐',
+  async (kind) => {
+    const { motionFrames } = await import('../motion-frames')
+    const { throughService } = await import('../motor-traffic')
+    const { frontOffset } = await import('../actor-model')
+    const lane = { ...road, length: 150 }
+    const trip = throughService(lane, lane, 5, 7)
+    const arrival = trip.runs[0].stops[0].arrival
+    const frames = motionFrames((t) => [trip(arrival - 0.025 + t)])
+    const [first] = frames.at(0)
+    const guide = selectedRoute(first.route, () => 0, kind)
+
+    try {
+      for (const t of [0.06, 0.074, 0.076, 0.09, 0.1]) {
+        const actual = trip(arrival + t - 0.075)
+        const [shown] = frames.at(t)
+
+        expect(shown.waiting).toBe(actual.waiting)
+        expect(shown.x).toBeCloseTo(actual.x, 7)
+        expect(shown.speed).toBeCloseTo(actual.speed, 7)
+        expect(shown.roadAlong).toBeCloseTo(actual.roadAlong, 7)
+        if (actual.waiting) expect(shown.atStop).toBeCloseTo(actual.atStop, 7)
+
+        const marker = guide.update(shown, t, null, false, 32)
+        const firstDash = guide.line.geometry.getAttribute('instanceStart')
+
+        const stop =
+          kind === 'shuttle' && actual.waiting
+            ? actual.roadAlong
+            : actual.nextStopAlong
+
+        expect(firstDash.getX(0)).toBeCloseTo(actual.x + frontOffset[kind], 5)
+        expect(marker[0]).toBeCloseTo(stop + frontOffset[kind], 5)
       }
     } finally {
       guide.dispose()

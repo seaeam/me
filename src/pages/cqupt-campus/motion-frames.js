@@ -1,5 +1,25 @@
 import { simulationStartHour } from './teaching-day'
 
+function arrivingAtStop(a, b, elapsed, step) {
+  // atStop measures the part of this tick already spent at the kerb.
+  const moving = Math.max(0, step - b.atStop)
+
+  if (elapsed >= moving) return { ...b, atStop: b.atStop - (step - elapsed) }
+
+  const remaining = 1 - elapsed / moving
+  const metres = (b.distance - a.distance) * remaining ** 2
+  const distance = b.distance - metres
+
+  return {
+    ...a,
+    ...a.route.at(distance),
+    distance,
+    roadAlong: b.roadAlong - metres,
+    speed: a.speed * remaining,
+    acceleration: -a.speed / moving,
+  }
+}
+
 function leavingStop(a, b, fraction, step) {
   // The first metres of a service leg use constant acceleration from rest.
   // Only part of this tick may have elapsed since the doors closed.
@@ -81,6 +101,8 @@ export function motionFrames(sample) {
 
           return a
         }
+        if (b.atStopNumber && !a.atStopNumber && a.route && a.speed > 0)
+          return arrivingAtStop(a, b, k * step, step)
 
         const angle = b.h - a.h
 

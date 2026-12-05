@@ -54,6 +54,7 @@ import { plateBoundary } from './plate-boundary'
 import { visibleHit } from './picking'
 import {
   buildCampusActor,
+  actorDetailZoom,
   frontOffset,
   halfAxleByKind,
   limbPose,
@@ -658,7 +659,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
       const onFoot = o.person && o.place.kind !== 'cycle'
 
       const full =
-        camera.zoom >= (onFoot ? 4.2 : 1.5) || selected === o || !o.lite
+        camera.zoom >= actorDetailZoom(o.place.kind) ||
+        selected === o ||
+        !o.lite
 
       o.group.visible =
         !p.hidden && near && (!onFoot || camera.zoom >= 1.5 || selected === o)

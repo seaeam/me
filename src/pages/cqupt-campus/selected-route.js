@@ -1,7 +1,7 @@
 import { clipRouteSegments } from './route-boundary'
 import { contains } from './model'
 import { inReverse } from './motor-traffic'
-import { frontOffset, parkedFront } from './actor-model'
+import { actorDetailZoom, frontOffset, parkedFront } from './actor-model'
 import { serviceMarker, stepHeight } from './shuttle-stop'
 import {
   selectionLine,
@@ -103,6 +103,7 @@ export function selectedRoute(
   const line = selectionLine()
   const station = kind === 'shuttle' || kind === 'van'
   const reach = (frontOffset[kind] ?? 0) * scale
+  const detailZoom = actorDetailZoom(kind)
 
   const noTravelRoute = new Set([
     'resting',
@@ -167,7 +168,11 @@ export function selectedRoute(
 
       // Tiny shifts at overview scale can wait for Yard's next route refresh.
       // A close-up tracks the interpolated feet or bumper as soon as it moves.
-      const subpixel = !still && moved * zoom < 0.35 && time - lastTime < 0.25
+      const subpixel =
+        zoom < detailZoom &&
+        !still &&
+        moved * zoom < 0.35 &&
+        time - lastTime < 0.25
 
       const remaining =
         pose.returning && !pose.road ? along : road.length - along
