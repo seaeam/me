@@ -114,8 +114,41 @@ export function buildCampusActor(kind, variant = 0, lite = false) {
     return group
   }
 
-  const look = kind === 'runner' || kind === 'player' ? 'racer' : 'walker'
+  const look =
+    kind === 'runner' || kind === 'player'
+      ? 'racer'
+      : kind === 'diningStaff'
+        ? 'staff'
+        : 'walker'
+
   const person = buildPerson(look, variant % OUTFITS[look].length, lite)
+
+  if (kind === 'diningStaff') {
+    const apron = new Part()
+
+    apron.extrude(
+      [
+        [0.134, -0.11, 1.32],
+        [0.134, 0.11, 1.32],
+        [0.134, 0.16, 1.03],
+        [0.134, 0.19, 0.65],
+        [0.134, -0.19, 0.65],
+        [0.134, -0.16, 1.03],
+      ],
+      [0.012, 0, 0],
+      'nb',
+    )
+    for (const side of [-1, 1])
+      apron.seg('line', W(0.14, side * 0.105, 1.32), W(0, side * 0.08, 1.43))
+
+    person.add(
+      apron.build('apron'),
+      new Part()
+        .cylZ(-0.015, 0, 1.655, 0.145, 0.165, 10, 'nb')
+        .build('kitchen-cap'),
+    )
+  }
+
   const parcel = person.getObjectByName('carry')
 
   if (parcel) {

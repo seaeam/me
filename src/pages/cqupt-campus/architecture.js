@@ -607,7 +607,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
     schedule?.finish()
 
     for (const [i, seat] of room.counters.entries()) {
-      const group = buildCampusActor('guest', staffNumber)
+      const group = buildCampusActor('diningStaff', staffNumber)
 
       staffNumber++
       group.position.set(seat[0], z, seat[1])

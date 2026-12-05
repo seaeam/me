@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Raycaster, Vector3 } from 'three'
+import { Box3, Raycaster, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { configure } from '../../post/components/factory-yard/platform'
 import { visitFixture } from './visit-fixture'
@@ -19,6 +19,29 @@ function diningHall(properties) {
 
   return building
 }
+
+it('窗口工作人员穿围裙并戴工作帽，同层用餐者沿用自己的衣着', () => {
+  const b = diningHall()
+  const crew = b.section.visitors.filter((p) => p.counter)
+  const diner = b.section.visitors.find((p) => !p.counter)
+
+  expect(diner.group.getObjectByName('apron')).toBeUndefined()
+  for (const person of crew) {
+    const apron = person.group.getObjectByName('apron')
+    const cap = person.group.getObjectByName('kitchen-cap')
+
+    expect(apron).toBeDefined()
+    expect(cap).toBeDefined()
+
+    const bottom = b.base + person.layer.position.y
+    const cloth = new Box3().setFromObject(apron)
+    const hat = new Box3().setFromObject(cap)
+
+    expect(cloth.min.y - bottom).toBeLessThan(0.85)
+    expect(cloth.max.y - bottom).toBeGreaterThan(1.25)
+    expect(hat.min.y - bottom).toBeGreaterThan(1.58)
+  }
+})
 
 it('供餐员站在柜台内侧，按楼层和窗口点选，超市楼层不生成供餐员', () => {
   const b = diningHall({ name: '莘莘美食城', groundFloorUse: 'shop' })
