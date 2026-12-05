@@ -1,6 +1,95 @@
 import { expect, it } from 'vitest'
 import { sportSessions } from '../sport-session'
 
+it('离场侧身绕人时，速度和朝向随实际步伐，临近门口的最后半步也按位移计速', () => {
+  const path = {
+    length: 7.13,
+    at: (x) => ({ x, y: 0, h: 0 }),
+    destination: '宿舍',
+  }
+
+  const runner = {
+    kind: 'runner',
+    sport: { walk: () => path },
+    pose: () => ({ x: 0, y: 0, h: 0, activity: 'running' }),
+  }
+
+  const space = {
+    place() {},
+    canWalk: (_, { x, y }) => x < 2.2 || x > 3.2 || Math.abs(y) > 0.33,
+  }
+
+  const sessions = sportSessions([runner])
+
+  sessions.step(0, 0, 21, space)
+
+  let previous = sessions.positions.get(0)
+  let steppedAside = false
+
+  for (let tick = 1; tick <= 100; tick++) {
+    sessions.step(tick / 10, 0.1, 21, space)
+
+    const p = sessions.positions.get(0)
+
+    const dx = p.x - previous.x,
+      dy = p.y - previous.y
+
+    if (Math.abs(dy) > 0.01) steppedAside = true
+
+    expect(p.speed).toBeCloseTo(Math.hypot(dx, dy) / 0.1)
+    if (p.speed > 0) {
+      expect(Math.cos(p.h) * p.speed * 0.1).toBeCloseTo(dx)
+      expect(Math.sin(p.h) * p.speed * 0.1).toBeCloseTo(dy)
+    }
+
+    previous = p
+    if (p.hidden) break
+  }
+
+  expect(steppedAside).toBe(true)
+  expect(previous.hidden).toBe(true)
+})
+
+it('同一跑道的学生各自返场，先到的重新起跑时另一个人仍在步行', () => {
+  const sport = {
+    walk([x, y], slot) {
+      return {
+        length: slot === 1 ? 8 : 64,
+        at: (d) => ({ x: x + d, y, h: 0 }),
+        destination: '宿舍',
+      }
+    },
+  }
+
+  const runners = [0, 1].map((lane) => ({
+    kind: 'runner',
+    id: 'runner-' + lane,
+    sport,
+    pose: (t) => ({
+      x: lane * 2,
+      y: t * 2.5,
+      h: Math.PI / 2,
+      speed: 2.5,
+      activity: 'running',
+    }),
+  }))
+
+  const sessions = sportSessions(runners)
+  const space = { place() {}, canWalk: () => true }
+
+  sessions.step(0, 0, 3, space, true)
+  for (let tick = 1; tick <= 70; tick++)
+    sessions.step(tick / 10, 0.1, 7 + tick / 150, space)
+
+  expect(sessions.positions.get(0)).toMatchObject({
+    activity: 'running',
+    speed: 2.5,
+  })
+  expect(sessions.positions.get(0).y).toBeGreaterThan(1)
+  expect(sessions.positions.get(1).activity).toBe('backToCourt')
+  expect(sessions.positions.get(1).speed).toBeCloseTo(1.6)
+})
+
 it('雨停后按回场路程判断是否赶得上训练，次日清晨再从宿舍出发', () => {
   const route = {
     length: 80,

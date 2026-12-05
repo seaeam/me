@@ -14,21 +14,32 @@ export function outdoorSportsOpen(hour) {
 export function sportSessions(actors) {
   const walkSpeed = 1.6
   const groups = new Map()
+  const fieldCounts = new Map()
 
   for (const [i, actor] of actors.entries()) {
     if (!actor.sport) continue
-    if (!groups.has(actor.sport))
-      groups.set(actor.sport, {
+
+    // Basketball needs one shared play clock. Each runner can restart a lap
+    // as soon as they reach their own lane.
+    const key = actor.kind === 'runner' ? actor : actor.sport
+
+    if (!groups.has(key))
+      groups.set(key, {
         people: [],
         playTime: 0,
         away: false,
         ball: null,
       })
 
-    const group = groups.get(actor.sport)
+    const group = groups.get(key)
 
     if (actor.kind === 'ball') group.ball = { actor, i }
-    else group.people.push({ actor, i, path: null, along: 0 })
+    else {
+      const slot = (fieldCounts.get(actor.sport) ?? 0) + 1
+
+      fieldCounts.set(actor.sport, slot)
+      group.people.push({ actor, i, slot, path: null, along: 0 })
+    }
   }
 
   const positions = new Map()
@@ -48,12 +59,12 @@ export function sportSessions(actors) {
         group.returning = false
         group.departure = time
         group.returnSeconds = 0
-        for (const [index, person] of group.people.entries()) {
+        for (const person of group.people) {
           const p = person.actor.pose(group.playTime)
 
-          person.path = person.actor.sport.walk?.([p.x, p.y], index + 1)
+          person.path = person.actor.sport.walk?.([p.x, p.y], person.slot)
           person.along = 0
-          person.wait = index * 0.85
+          person.wait = (person.slot - 1) * 0.85
           person.side = 0
           group.returnSeconds = Math.max(
             group.returnSeconds,
@@ -175,10 +186,15 @@ export function sportSessions(actors) {
 
         const home = person.along >= path.length
 
+        const dx = p.x - last.x,
+          dy = p.y - last.y
+
+        const speed = dt > 0 ? Math.hypot(dx, dy) / dt : 0
+
         const pose = {
           ...p,
-          h: p === last ? last.h : p.h + (group.returning ? Math.PI : 0),
-          speed: person.along === previous ? 0 : walkSpeed,
+          h: speed > 0 ? Math.atan2(dy, dx) : last.h,
+          speed,
           route: home ? null : path,
           distance: person.along,
           returning: group.returning,
