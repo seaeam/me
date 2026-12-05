@@ -9,7 +9,7 @@ import { pedestrianCrossings } from './pedestrian-crossings'
 import { squareObstacles } from './spring-square-layout'
 import { entranceJourney } from './entrance-walk'
 import { clearRuns, walkingClearance } from './clearance'
-import { campusDrives, cyclingExit } from './road-network'
+import { campusDrives, campusExit } from './road-network'
 import { roadCars, roadCircuit, throughService } from './motor-traffic'
 import { drivingProfile } from './driving-profile'
 import { shuttlePassengers } from './shuttle-passengers'
@@ -516,6 +516,8 @@ export function makeTraffic({
         bus,
         time(0),
         wallClearance,
+        boundary,
+        monuments,
       )) {
         if (section && trip.origin) {
           const station = trip.road.stations[trip.origin.number - 1].station
@@ -566,7 +568,7 @@ export function makeTraffic({
 
     if (pair) {
       const cycle = throughService(...pair, 3.8, 0)
-      const exits = pair.map((lane) => cyclingExit(lane, boundary, monuments))
+      const exits = pair.map((lane) => campusExit(lane, boundary, monuments))
 
       const cyclist = add('cycle', pair[0], (t) => {
         const p = cycle(t + i * 8)

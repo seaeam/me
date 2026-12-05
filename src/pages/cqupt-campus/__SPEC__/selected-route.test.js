@@ -882,3 +882,36 @@ it('选中往返的通勤骑行者，路线指到当趟离开校园的校门', a
 
   expect(seen.size).toBe(2)
 })
+
+it('离站乘客的引导线收在可见的校门，实际走过校界后收起圆环', () => {
+  const path = { length: 30, at: (d) => ({ x: d, y: 0, h: 0 }) }
+
+  const map = [
+    [0, -6],
+    [20, -6],
+    [20, 6],
+    [0, 6],
+    [0, -6],
+  ]
+
+  const guide = selectedRoute(path, () => 0, 'rider', 1, map)
+
+  try {
+    const frame = (distance) =>
+      guide.update({
+        ...path.at(distance),
+        distance,
+        route: path,
+        activity: 'fromShuttle',
+        destination: '向东出校园',
+        destinationAlong: 19.95,
+      })
+
+    expect(frame(8)).toEqual([19.95, 0])
+    expect(guide.line.visible).toBe(true)
+    expect(frame(20.1)).toBeNull()
+    expect(guide.line.visible).toBe(false)
+  } finally {
+    guide.dispose()
+  }
+})

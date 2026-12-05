@@ -630,3 +630,224 @@ it('校车得到发车许可但还在校门外等路口时，乘客随实际进�
   space.board(0.05)
   expect(space.pose(traveller).carrier).toBe(bus.id)
 })
+
+it('国际学院站的乘客从较近一侧往返北校门，不随校车绕行整个街区', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { makeCampus } = await import('../model')
+
+  const geo = (name) =>
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/' + name + '.geojson', 'utf8'),
+    )
+
+  const campus = makeCampus(
+    geo('campus'),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    geo('atlas'),
+  )
+
+  const paths = new Set()
+
+  const north = campus.shuttleLines
+    .flat()
+    .find((s) => s.name === '北校门路口').center
+
+  for (const { shuttleTrip: trip } of makeTraffic(campus)) {
+    if (!trip) continue
+
+    for (const [stop, boarding] of [
+      [trip.origin, true],
+      [trip.destination, false],
+    ]) {
+      if (trip.road.stations[stop?.number - 1]?.station.name !== '国际学院')
+        continue
+
+      const path = stop.footway
+      const kerb = path.at(boarding ? path.length : 0)
+      const door = stop.route.at(boarding ? 0 : stop.route.length)
+      const gate = path.at(boarding ? 0 : path.length)
+
+      expect(Math.hypot(kerb.x - door.x, kerb.y - door.y)).toBeLessThan(0.01)
+      expect(Math.hypot(gate.x - north[0], gate.y - north[1])).toBeLessThan(40)
+      expect(path.length).toBeLessThan(260)
+      paths.add(path)
+    }
+  }
+
+  expect(paths.size).toBeGreaterThanOrEqual(4)
+})
+
+it('乘客还在校门时，赶不上的班次留在原处，下一班来得及才出发', () => {
+  const { bus, riders } = service()
+
+  const rider = riders.find(
+    (r) => r.shuttleTrip.origin && r.shuttleTrip.destination,
+  )
+
+  const vehicle = {
+    actor: bus,
+    clock: 0,
+    offDuty: true,
+    pose: bus.pose(0),
+    size: [5.75, 1.38],
+  }
+
+  const traveller = { actor: rider, pose: rider.pose(0) }
+
+  const space = walkingSpace(
+    [vehicle, traveller],
+    [vehicle],
+    new Map([[bus.id, vehicle]]),
+    bodiesMeet,
+  )
+
+  space.board(0)
+  expect(space.pose(traveller).hidden).toBe(true)
+
+  function advanceUntil(matches) {
+    for (let n = 0; n < 5000; n++) {
+      vehicle.clock += 0.25
+      vehicle.pose = bus.pose(vehicle.clock)
+      if (matches(rider.pose(vehicle.clock))) return
+    }
+
+    throw Error('未到达测试班次')
+  }
+
+  // A person starting at the gate would already be 15 seconds behind an
+  // on-time walker, longer than the entire dwell at this stop.
+  advanceUntil((p) => p.activity === 'toShuttle' && p.distance > 1.3 * 15)
+  vehicle.offDuty = false
+  space.board(0.05)
+  expect(space.pose(traveller).hidden).toBe(true)
+
+  advanceUntil((p) => p.activity === 'riding')
+  space.board(0.05)
+  expect(space.pose(traveller).hidden).toBe(true)
+
+  advanceUntil((p) => p.activity === 'toShuttle' && p.distance < 1)
+  space.board(0.05)
+  expect(space.pose(traveller)).toMatchObject({
+    activity: 'toShuttle',
+    distance: 0,
+  })
+})
+
+it('出门乘车前把下车后的步行也计入晚间到达时间', () => {
+  const { bus, riders } = service()
+
+  const rider = riders.find(
+    (a) => a.shuttleTrip.origin && a.shuttleTrip.destination,
+  )
+
+  let clock = 0
+
+  while (clock < 1000) {
+    const p = rider.pose(clock)
+
+    if (p.activity === 'toShuttle' && p.distance < 0.4) break
+
+    clock += 0.25
+  }
+  expect(clock).toBeLessThan(1000)
+
+  const arrival = rider.shuttleTrip.exitWalk.length / 1.3
+
+  expect(arrival).toBeGreaterThan(15)
+
+  // Find the actual scheduled alighting time, then leave only half the
+  // necessary walking time before the end of ordinary walking trips.
+  let alights = clock
+
+  while (
+    alights < clock + 300 &&
+    rider.pose(alights).activity !== 'fromShuttle'
+  )
+    alights += 0.25
+  expect(alights - clock).toBeLessThan(300)
+
+  const late = 23 - (alights - clock + arrival / 2) / 15
+
+  function departure(civil, seek = false) {
+    const vehicle = { actor: bus, clock, pose: bus.pose(clock), offDuty: true }
+    const t = { actor: rider, pose: rider.pose(clock) }
+
+    const space = walkingSpace(
+      [t],
+      [],
+      new Map([[bus.id, vehicle]]),
+      bodiesMeet,
+    )
+
+    space.board(0)
+    vehicle.offDuty = false
+    space.board(0.1, seek, civil)
+
+    return space.pose(t)
+  }
+
+  expect(departure(late, true).hidden).toBe(true)
+  expect(departure(late).hidden).toBe(true)
+  expect(departure(late - arrival / 15).activity).toBe('toShuttle')
+})
+
+it('乘客去站台时指向候车点，正常离站或收班折返时指向实际校门', () => {
+  const { bus, riders } = service()
+
+  const rider = riders.find(
+    (a) => a.shuttleTrip.origin && a.shuttleTrip.destination,
+  )
+
+  const trip = rider.shuttleTrip
+  const poses = new Map()
+
+  for (let t = 0; t < 500; t += 0.5) {
+    const p = rider.pose(t)
+
+    if (['toShuttle', 'fromShuttle'].includes(p.activity))
+      poses.set(p.activity, p)
+  }
+
+  const toward = poses.get('toShuttle')
+
+  expect(toward.destination).toBe('校车站 ' + trip.origin.number)
+  expect(toward.destinationEnglish).toBe('Shuttle stop ' + trip.origin.number)
+
+  function atGate(p) {
+    expect(p.destination).toMatch(/^向[东西]出校园$/)
+
+    const limit = p.route.at(p.destinationAlong)
+
+    expect(Math.min(Math.abs(limit.x), Math.abs(limit.x - 240))).toBeLessThan(
+      0.26,
+    )
+    expect(p.destinationAlong).toBeLessThan(p.route.length)
+  }
+
+  atGate(poses.get('fromShuttle'))
+
+  let t = 0
+
+  while (t < 500 && rider.pose(t).activity !== 'waiting') t += 0.25
+
+  const vehicle = {
+    actor: bus,
+    clock: t,
+    pose: bus.pose(t),
+    size: [5.75, 1.38],
+  }
+
+  const traveller = { actor: rider, pose: rider.pose(t) }
+
+  const space = walkingSpace(
+    [traveller],
+    [],
+    new Map([[bus.id, vehicle]]),
+    bodiesMeet,
+  )
+
+  space.board(0)
+  vehicle.offDuty = true
+  space.board(0.05)
+  atGate(space.pose(traveller))
+})

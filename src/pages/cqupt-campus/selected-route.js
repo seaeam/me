@@ -150,7 +150,7 @@ export function selectedRoute(
 
       const start = pose.distance ?? 0
       const road = pose.road ?? path
-      const end = pose.returning ? 0 : path.length
+      const end = pose.returning ? 0 : (pose.destinationAlong ?? path.length)
       const along = pose.roadAlong ?? start
 
       const x = front?.x ?? pose.x ?? 0,
@@ -220,6 +220,12 @@ export function selectedRoute(
       if (person && !path.closed) {
         // The simulator already has the remaining walk in metres, including
         // its curved doorway approaches. Yard can draw that path directly.
+        if (!returning && start >= end) {
+          line.visible = false
+
+          return null
+        }
+
         const leg = {
           length: Math.abs(end - start),
           at: (d) => path.at(returning ? start - d : start + d),

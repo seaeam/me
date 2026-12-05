@@ -210,13 +210,13 @@ export function campusDrives(roads, buildings, boundary) {
   return { paths, metres, lane }
 }
 
-// Through lanes extend past the map so the whole vehicle can leave.
+// Through lanes and their pavements extend beyond the displayed campus.
 // Place the destination at the last point on the campus side of that crossing.
-export function cyclingExit(lane, boundary, monuments) {
+export function campusExit(lane, boundary, monuments = []) {
   let along = lane.length
   let p = lane.at(along)
 
-  while (along > 0 && !contains([p.x, p.y], boundary)) {
+  while (boundary && along > 0 && !contains([p.x, p.y], boundary)) {
     along = Math.max(0, along - 0.25)
     p = lane.at(along)
   }

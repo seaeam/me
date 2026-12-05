@@ -59,12 +59,18 @@ export function admits(actor, civil, secondsToSeat = 0) {
   return rank < evening
 }
 
+export function finishesEveningWalk(civil, seconds) {
+  const hour = hourOfDay(civil)
+
+  return hour >= startOfMorningWalks && hour + seconds / 15 < 23
+}
+
 export function canDepart(actor, civil, pose) {
   const hour = hourOfDay(civil)
 
   if (!admits(actor, civil, pose.secondsToSeat)) return false
   if (pose.secondsToDestination != null && actor.service?.rank >= 0.008)
-    return hour + pose.secondsToDestination / 15 < 23
+    return finishesEveningWalk(civil, pose.secondsToDestination)
   if (actor.lineNumber && hour < simulationStartHour + actor.entryClock / 15)
     return false
   if (

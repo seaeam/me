@@ -1,7 +1,13 @@
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
-import { canDepart, startOfMorningWalks } from './attendance'
+import {
+  canDepart,
+  finishesEveningWalk,
+  startOfMorningWalks,
+} from './attendance'
 import { hourOfDay, simulationStartHour } from './teaching-day'
 import { roadSide } from './road-side'
+import { campusExit } from './road-network'
+import { serviceStopName } from './landmarks'
 import { doorAlong, doorTravel, shuttleDwell, stepHeight } from './shuttle-stop'
 
 const pace = 1.3
@@ -20,7 +26,7 @@ function section(path, from, to) {
   }
 }
 
-function platform(run, pavement, stop, front, gate) {
+function platform(run, pavement, stop, front, boundary, monuments) {
   const p = run.road.at(stop.along)
   const ahead = front ? doorAlong.front : doorAlong.rear
 
@@ -32,16 +38,40 @@ function platform(run, pavement, stop, front, gate) {
   const kerb = xy(pavement.at(along))
   const route = new Path(front ? [kerb, door] : [door, kerb])
 
-  const footway = front
-    ? section(pavement, gate, along)
-    : section(pavement, along, gate)
+  // The same pavement can meet one gate at both ends of a bus circuit.
+  const gate = along < pavement.length - along ? 0 : pavement.length
 
-  return { footway, route, arrival: stop.arrival, number: stop.number }
+  const gateWalk = section(pavement, along, gate)
+
+  gateWalk.target = campusExit(gateWalk, boundary, monuments)
+
+  const footway = front ? section(pavement, gate, along) : gateWalk
+
+  if (front) {
+    footway.target = {
+      destination: serviceStopName('shuttle', stop.number, 'zh', stop.station),
+      destinationEnglish: serviceStopName(
+        'shuttle',
+        stop.number,
+        'en',
+        stop.station,
+      ),
+    }
+  }
+
+  return {
+    footway,
+    gateWalk,
+    route,
+    arrival: stop.arrival,
+    number: stop.number,
+  }
 }
 
 function stride(route, distance, activity) {
   return {
     ...route.at(distance),
+    ...route.target,
     distance,
     route,
     speed: pace,
@@ -167,15 +197,28 @@ function passenger(run, origin, destination, period, bus, shift) {
   }
 
   const start = legs[0].start
-  const duration = legs.at(-1).end - start
+  const finish = legs.at(-1).end
+  const duration = finish - start
   const repeat = Math.ceil((duration + 1) / period) * period
+
+  const latestWalkStart = origin
+    ? origin.arrival +
+      shuttleDwell -
+      doorTravel -
+      (approach.length + origin.route.length) / pace
+    : -Infinity
 
   function pose(time) {
     const cycle = Math.floor((time + shift - start) / repeat)
     const t = time + shift - cycle * repeat
     const leg = legs.find((leg) => t < leg.end)
 
-    return { ...(leg ? leg.at(t) : off), cycle }
+    return {
+      ...(leg ? leg.at(t) : off),
+      cycle,
+      canStartAtGate: t <= latestWalkStart,
+      secondsToDestination: Math.max(0, finish - t),
+    }
   }
 
   return { pose, road: run.road, origin, destination, approach, exitWalk }
@@ -183,19 +226,20 @@ function passenger(run, origin, destination, period, bus, shift) {
 
 // Each traveller walks in or out through a real end of the mapped road.
 // Longer walks can span several departures before the next journey starts.
-export function shuttlePassengers(service, bus, shift, walkable) {
+export function shuttlePassengers(
+  service,
+  bus,
+  shift,
+  walkable,
+  boundary,
+  monuments,
+) {
   const people = []
 
   for (const run of service.runs) {
     if (!run.stops.length) continue
 
     const pavement = roadSide(run.road, 3.1, 0, run.road.length, walkable)
-
-    const first = run.stops[0],
-      last = run.stops.at(-1)
-
-    const nearestGate = (stop) =>
-      stop.along < run.road.length / 2 ? 0 : pavement.length
 
     // One traveller boards and one alights at each stop. On longer sections,
     // the other passenger stays on board through the intermediate stop.
@@ -206,24 +250,10 @@ export function shuttlePassengers(service, bus, shift, walkable) {
         off = run.stops[i + span]
 
       const origin =
-        on &&
-        platform(
-          run,
-          pavement,
-          on,
-          true,
-          on === last ? pavement.length : nearestGate(on),
-        )
+        on && platform(run, pavement, on, true, boundary, monuments)
 
       const destination =
-        off &&
-        platform(
-          run,
-          pavement,
-          off,
-          false,
-          off === first ? 0 : nearestGate(off),
-        )
+        off && platform(run, pavement, off, false, boundary, monuments)
 
       people.push(
         passenger(run, origin, destination, service.period, bus, shift),
@@ -299,6 +329,11 @@ export function movePassenger(
 
   const early = approachBeforeDispatch(t, bus, civil)
 
+  const arrivesInTime = (p) =>
+    !Number.isFinite(civil) ||
+    p.secondsToDestination == null ||
+    finishesEveningWalk(civil, p.secondsToDestination)
+
   if (!t.passengerReady) {
     const scheduled = early ?? t.actor.pose(bus.clock)
 
@@ -307,7 +342,11 @@ export function movePassenger(
     // The gate has not admitted this trip yet. Its passengers still belong to
     // the first departure even when playback begins before opening time.
     const outside =
-      (bus.offDuty && !early) || (scheduled.carrier && bus.pose.hidden)
+      (bus.offDuty && !early) ||
+      (scheduled.carrier && bus.pose.hidden) ||
+      (scheduled.activity === 'toShuttle' &&
+        scheduled.canStartAtGate &&
+        !arrivesInTime(scheduled))
 
     t.tripCycle = outside ? undefined : scheduled.cycle
 
@@ -321,6 +360,12 @@ export function movePassenger(
 
     if ((bus.offDuty && !early) || scheduled.cycle === t.tripCycle) return p
     if (scheduled.activity === 'offDuty') return p
+    if (
+      trip.approach &&
+      !early &&
+      (!scheduled.canStartAtGate || !arrivesInTime(scheduled))
+    )
+      return p
     // A gate can clear the timetable before its crossing clears the chassis.
     if (
       !trip.approach &&
@@ -354,7 +399,7 @@ export function movePassenger(
     (p.activity === 'waiting' || p.activity === 'toShuttle')
   ) {
     const length = trip.approach.length
-    const route = section(trip.approach, length, 0)
+    const route = trip.origin.gateWalk
     const distance = p.activity === 'waiting' ? 0 : length - p.distance
 
     return {
