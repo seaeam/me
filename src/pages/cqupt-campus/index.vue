@@ -169,8 +169,8 @@ const heightNote = computed(() => {
     )
   if (p.heightSource === 'documented-minimum')
     return words(
-      '校方资料可确认至少十九层。模型按这一层数绘制，层高与退台比例为估算。',
-      'University records establish at least nineteen storeys. Storey height and setbacks are estimated.',
+      `校方资料列有第 ${p.levels} 层的房间，模型画到这一层。横向带窗、端墙窄窗和屋顶挑出的三角桁架参考实景照片。总高度和退台尺寸为估算。`,
+      `Published university room numbers extend to floor ${p.levels}, the highest floor shown in the model. The ribbon windows, narrow end-wall windows and projecting roof truss follow a photograph. Overall height and setbacks are estimated.`,
     )
   if (p.name === '重庆邮电大学雨红莲')
     return words(
@@ -197,11 +197,30 @@ const heightNote = computed(() => {
       '九块球场的中心取自公开地图。场线和篮架按标准篮球场尺寸绘制，朝向和台面标高为估算。',
       'The nine court centres come from the public map. Court lines and baskets use regulation dimensions. Orientation and terrace elevation are estimated.',
     )
-  if (p.events)
-    return words(
-      '田赛项目的位置取自公开地图。投掷圈、沙坑和起跳板参照田径场地规则绘制，朝向与助跑道长度为估算。',
-      'The public map locates the field events. Throwing circles, pits and take-off boards follow athletics facility guidelines. Their orientation and the runway lengths are estimates.',
+  if (p.events) {
+    const stand =
+      p.name === '太极运动场'
+        ? words(
+            '西侧带顶看台分为七个座区，中央主席台后方还有座席。',
+            'The covered west stand has seven seating sections, with seats behind the central platform.',
+          )
+        : words(
+            '东侧主席台有顶棚，两翼是露天阶梯看台。',
+            'The east stand has a roof over the central platform and open terraces on either side.',
+          )
+
+    return (
+      stand +
+      words(
+        '看台尺寸和座位数为估算。',
+        ' Stand dimensions and seat counts are estimated. ',
+      ) +
+      words(
+        '田赛项目的位置取自公开地图。投掷圈、沙坑和起跳板参照田径场地规则绘制，朝向与助跑道长度为估算。',
+        'The public map locates the field events. Throwing circles, pits and take-off boards follow athletics facility guidelines. Their orientation and the runway lengths are estimates.',
+      )
     )
+  }
   if (p.kind === 'sport')
     return words(
       '场地轮廓取自公开地图，划线为示意。',
@@ -1462,7 +1481,7 @@ onBeforeUnmount(() => {
               </p>
               <p>
                 <a
-                  href="https://cs.cqupt.edu.cn/__local/D/82/A4/482868D9667507BCA8EC2F56744_CF11C9C5_15A125.pdf?e=.pdf"
+                  href="https://faculty.cqupt.edu.cn/yujianhang/zh_CN/index.htm"
                   >{{
                     words(
                       '信科大楼层数依据',
@@ -1477,6 +1496,13 @@ onBeforeUnmount(() => {
                     'University illustration of the tower and podium',
                   )
                 }}</a>
+                ·
+                <a
+                  href="https://h5.cqliving.com/info/detail/14490112.html?cid=14490112"
+                  >{{
+                    words('信科大楼立面照片', 'Photograph of the tower façade')
+                  }}</a
+                >
                 ·
                 <a href="https://m.cetv.cn/p/587460.html">{{
                   words('太极运动场看台实景', 'Taiji grandstand photograph')

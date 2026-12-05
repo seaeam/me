@@ -99,7 +99,7 @@ export function makeCampus(
 
     const estimate = atlas.matchedHeights[id] ?? properties.estimate
     const tower = id === 'way/1336751002'
-    const levels = tower ? 19 : properties.levels
+    const levels = tower ? 20 : properties.levels
 
     const height =
       properties.height ?? (levels ? levels * 3.3 : (estimate ?? 12))

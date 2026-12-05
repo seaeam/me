@@ -65,7 +65,7 @@ it('信科大楼中文标签不夹英文，并按校方资料能确认的高层�
 
   expect(placeName(tower, 'zh')).toBe('信科大楼')
   expect(placeName(tower, 'en')).toBe('Information Technology Building')
-  expect(tower.levels).toBeGreaterThanOrEqual(19)
+  expect(tower.levels).toBeGreaterThanOrEqual(20)
   expect(tower.heightSource).toBe('documented-minimum')
 })
 

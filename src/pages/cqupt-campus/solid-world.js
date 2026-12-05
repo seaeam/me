@@ -35,12 +35,8 @@ import {
 } from '../post/components/factory-yard/vendor/yard/models/people'
 import { facadeLights, lightPools } from './campus-lighting'
 import { courtFloodlights } from './court-floodlights'
-import {
-  streetLights,
-  spectatorStand,
-  footballGoals,
-  swimmingPools,
-} from './campus-scenery'
+import { streetLights, footballGoals, swimmingPools } from './campus-scenery'
+import { spectatorStand } from './spectator-stand'
 import { tengfeiGate } from './tengfei-gate'
 import { chongwenGate } from './chongwen-gate'
 import { motionFrames } from './motion-frames'

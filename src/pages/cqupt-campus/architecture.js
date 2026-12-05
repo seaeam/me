@@ -15,6 +15,7 @@ import { exteriorDoor, visitTable, wallSpans } from './visit-room'
 import { entranceApproach } from './entrance-approach'
 import { stairBay, stairFlight, stairWalk } from './stairs'
 import { flatFace, makeFoundation } from './foundation'
+import { towerCrown, towerFront, towerWindows } from './tower-front'
 import { libraryEdge, libraryFront } from './library-front'
 import { residentialKind, venueKind } from './venues'
 import { residenceWindows, roomHours } from './residence-hours'
@@ -90,6 +91,7 @@ function informationTower(place, elevation, visit) {
     rings,
     box: bounds(rings[0]),
     heightSource: 'tower',
+    facade: towerFront(rings[0]),
     height: place.height - podiumLevels * storey,
     levels: place.levels - podiumLevels,
   }
@@ -99,44 +101,9 @@ function informationTower(place, elevation, visit) {
   upper.shell.position.y = podiumLevels * storey
   podium.shell.add(upper.shell)
 
-  const crown = new Part(),
-    cap = podium.base + place.height
+  const cap = podium.base + place.height
 
-  const ridge = rings[0].slice(1).reduce(
-    (longest, p, i) => {
-      const a = rings[0][i],
-        length = Math.hypot(p[0] - a[0], p[1] - a[1])
-
-      return length > longest.length ? { a, p, length } : longest
-    },
-    { length: 0 },
-  )
-
-  const { a, p: end } = ridge
-
-  for (const t of [0, 0.5, 1]) {
-    const x = a[0] + t * (end[0] - a[0]),
-      y = a[1] + t * (end[1] - a[1])
-
-    crown.box(
-      x - 0.22,
-      y - 0.22,
-      podium.roof,
-      0.44,
-      0.44,
-      cap - podium.roof + 1.4,
-    )
-  }
-
-  crown.poly('glass', [
-    W(...a, cap),
-    W(...end, cap),
-    W(...end, cap + 1.4),
-    W(...a, cap + 1.4),
-  ])
-  crown.seg('line', W(...a, cap + 1.4), W(...end, cap + 1.4))
-  crown.seg('line', W(cx, cy, cap), W(cx, cy, cap + 4.8))
-  podium.shell.add(crown.build('tower-crown'))
+  podium.shell.add(towerCrown(upperPlace.facade, cap))
 
   return {
     ...podium,
@@ -213,6 +180,20 @@ export function makeBuilding(place, elevation, visit) {
         .reduce((area, p, j) => area + ring[j][0] * p[1] - ring[j][1] * p[0], 0)
 
       const lift = signed < 0 === (ring === outer) ? 0.05 : -0.05
+
+      if (place.facade && ring === outer) {
+        towerWindows(
+          shellPart,
+          face,
+          length,
+          levels,
+          wallHeight / levels,
+          lift,
+          i === place.facade.end,
+        )
+        continue
+      }
+
       const cols = Math.floor(length / (glazed ? 3.5 : 4.1))
 
       for (let level = 0; level < levels; level++)

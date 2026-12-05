@@ -862,7 +862,7 @@ it('路灯立于道路外侧，使用小城的夜灯材质，交叉口不立灯�
   )
 })
 it('太极长边的带顶看台和风华的主席台使用可见的阶梯、通道和顶棚', async () => {
-  const { spectatorStand } = await import('../campus-scenery')
+  const { spectatorStand } = await import('../spectator-stand')
 
   for (const name of ['太极运动场', '风华运动场']) {
     const field = {
@@ -881,6 +881,86 @@ it('太极长边的带顶看台和风华的主席台使用可见的阶梯、通�
     for (const part of ['seating-tiers', 'canopy', 'aisles'])
       expect(stand.getObjectByName(part)?.children.length).toBeGreaterThan(0)
   }
+})
+
+it.each(['太极运动场', '风华运动场'])(
+  '%s 主看台中央是水平主席台，两翼座席逐排升高',
+  async (name) => {
+    const { spectatorStand } = await import('../spectator-stand')
+    const { Raycaster, Vector3 } = await import('three')
+
+    const field = {
+      name,
+      use: 'soccer',
+      frame: [
+        [0, 0],
+        [100, 0],
+        [100, 180],
+        [0, 180],
+      ],
+    }
+
+    const stand = spectatorStand(field, () => 0)
+    const taiji = name === '太极运动场'
+
+    const surface = (depth, along) => {
+      const x = taiji ? depth : 100 - depth
+
+      const ray = new Raycaster(
+        new Vector3(x, 4.2, along),
+        new Vector3(0, -1, 0),
+      )
+
+      return ray
+        .intersectObject(stand, true)
+        .find((h) => h.object.userData.fill)?.point.y
+    }
+
+    stand.updateMatrixWorld(true)
+
+    const front = taiji ? 9.1 : 5.1
+    const h = surface(front, 90)
+
+    expect(h).toBeGreaterThan(1)
+    expect(surface(front - 1.8, 90)).toBeCloseTo(h)
+    expect(surface(2.1, 55)).toBeGreaterThan(surface(front, 55) + 0.6)
+    if (taiji) expect(surface(2.1, 90)).toBeGreaterThan(h + 0.5)
+    else expect(surface(2.1, 90)).toBeCloseTo(h)
+  },
+)
+
+it('选中太极看台时高亮雨棚轮廓，成排座椅保留细节线', async () => {
+  const { spectatorStand } = await import('../spectator-stand')
+  const { setOutline } = await import('../selection-outline')
+
+  const { LINE } =
+    await import('../../post/components/factory-yard/vendor/yard/theme')
+
+  const group = spectatorStand(
+    {
+      name: '太极运动场',
+      use: 'soccer',
+      frame: [
+        [0, 0],
+        [100, 0],
+        [100, 180],
+        [0, 180],
+      ],
+    },
+    () => 0,
+  )
+
+  setOutline({ group }, new Map(), true)
+
+  const lines = (name) =>
+    group
+      .getObjectByName(name)
+      .children.filter((m) => m.isLineSegments2)
+      .map((m) => m.material)
+
+  expect(lines('canopy')).toContain(LINE.live)
+  expect(lines('grandstand-seats')).toContain(LINE.detail)
+  expect(lines('grandstand-seats')).not.toContain(LINE.live)
 })
 
 it('信科大楼的主塔从裙楼上收进，上层剖面与主塔占地一致', async () => {
@@ -906,6 +986,76 @@ it('信科大楼的主塔从裙楼上收进，上层剖面与主塔占地一致'
 
   expect(upper.x).toBeLessThan(lower.x * 0.8)
   expect(upper.z).toBeLessThan(lower.z * 0.8)
+})
+
+it('信科大楼主立面的长窗连贯，屋顶挑檐伸出玻璃外墙', async () => {
+  const { makeBuilding } = await import('../architecture')
+  const { Box3, Raycaster, Vector3 } = await import('three')
+
+  const { place } = visitFixture({
+    name: '信科大楼',
+    heightSource: 'documented-minimum',
+    levels: 20,
+    height: 66,
+  })
+
+  const tower = makeBuilding(place, () => 0)
+
+  tower.group.updateMatrixWorld(true)
+
+  const box = tower.upper.place.box
+  // The long east elevation of this rectangular fixture faces the viewer.
+  const glass = []
+
+  for (let z = box.minY + 1; z < box.maxY - 1; z += 0.35) {
+    const ray = new Raycaster(
+      new Vector3(box.maxX + 2, tower.roof - 1, z),
+      new Vector3(-1, 0, 0),
+    )
+
+    glass.push(
+      ray
+        .intersectObject(tower.upper.shell, true)
+        .find((h) => h.object.userData.fill)?.object.userData.fill,
+    )
+  }
+
+  expect(glass.every((t) => t === 'glass' || t === 'window')).toBe(true)
+
+  const crown = new Box3().setFromObject(
+    tower.shell.getObjectByName('tower-crown'),
+  )
+
+  expect(crown.max.x).toBeGreaterThan(box.maxX + 0.5)
+  expect(crown.min.y).toBeGreaterThanOrEqual(tower.roof - 0.1)
+})
+
+it('信科大楼的带窗在开放时段局部透光，深夜熄灭', async () => {
+  const { makeBuilding } = await import('../architecture')
+  const { facadeLights } = await import('../campus-lighting')
+
+  const { place } = visitFixture({
+    name: '信科大楼',
+    use: 'university',
+    heightSource: 'documented-minimum',
+    levels: 20,
+    height: 66,
+  })
+
+  const tower = makeBuilding(place, () => 0)
+  const lights = facadeLights(tower)
+
+  const count = (hour) => {
+    lights(hour, 0)
+
+    return tower.upper.shell.children
+      .filter((m) => m.userData.fill === 'window')
+      .flatMap((m) => m.geometry.groups)
+      .reduce((n, g) => n + (g.materialIndex === 0 ? g.count : 0), 0)
+  }
+
+  expect(count(14)).toBeGreaterThan(0)
+  expect(count(2)).toBe(0)
 })
 
 it('小城与校园的同一路段共用终点圆环，驶出地图后不留引导线', async () => {
