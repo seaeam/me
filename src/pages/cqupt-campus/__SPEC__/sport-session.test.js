@@ -127,3 +127,23 @@ it('雨停后按回场路程判断是否赶得上训练，次日清晨再从宿�
     destination: '太极运动场',
   })
 })
+
+it('离闭场还够跑一段时，跑步者可以返场，不必额外预留一轮篮球攻防的时间', () => {
+  const path = { length: 12, at: (x) => ({ x, y: 0, h: 0 }) }
+  const sport = { walk: () => path }
+
+  const athlete = {
+    kind: 'runner',
+    sport,
+    pose: () => ({ x: 0, y: 0, h: 0, speed: 2.5, activity: 'running' }),
+  }
+
+  const space = { place() {}, canWalk: () => true }
+  const sessions = sportSessions([athlete])
+
+  sessions.step(0, 0, 3, space, true)
+  for (let tick = 1; tick <= 90; tick++)
+    sessions.step(tick / 10, 0.1, 20 + tick / 150, space)
+
+  expect(sessions.positions.get(0).activity).toBe('running')
+})

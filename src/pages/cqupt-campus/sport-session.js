@@ -93,9 +93,11 @@ export function sportSessions(actors) {
         for (const person of group.people)
           person.along = person.path?.length ?? 0
       }
-      // One campus hour is 15 simulation seconds. Leave the residence only
-      // when everyone can reach the venue and finish one play before dusk.
-      if (play && arrived && group.returnSeconds + 12 <= (21 - hour) * 15)
+
+      // A basketball team also needs time for a possession after it arrives.
+      const timeNeeded = group.returnSeconds + (group.ball ? 12 : 0)
+
+      if (play && arrived && timeNeeded < (21 - hour) * 15)
         group.returning = true
       if (!play) group.returning = false
 
