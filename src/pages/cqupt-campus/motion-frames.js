@@ -1,5 +1,26 @@
 import { simulationStartHour } from './teaching-day'
 
+function leavingStop(a, b, fraction, step) {
+  // The first metres of a service leg use constant acceleration from rest.
+  // Only part of this tick may have elapsed since the doors closed.
+  const moving = Math.min(step, (2 * b.distance) / b.speed)
+  const elapsed = moving - (1 - fraction) * step
+
+  if (elapsed <= 0) return { ...a, atStop: a.atStop + fraction * step }
+
+  const progress = elapsed / moving
+  const distance = b.distance * progress ** 2
+
+  return {
+    ...b,
+    ...b.route.at(distance),
+    distance,
+    roadAlong: b.roadAlong - b.distance + distance,
+    speed: b.speed * progress,
+    acceleration: b.speed / moving,
+  }
+}
+
 // Physics owns whole ticks. The display follows one tick behind so a slow
 // simulation and a fast screen share the same positions, gait and heading.
 export function motionFrames(sample) {
@@ -44,10 +65,22 @@ export function motionFrames(sample) {
           a.hidden ||
           b.hidden ||
           a.carrier !== b.carrier ||
-          a.route !== b.route ||
           Math.hypot(b.x - a.x, b.y - a.y) > 4
         )
           return a
+        if (a.route !== b.route) {
+          if (
+            a.atStopNumber &&
+            a.road &&
+            a.road === b.road &&
+            b.route &&
+            b.distance > 0 &&
+            b.speed > 0
+          )
+            return leavingStop(a, b, k, step)
+
+          return a
+        }
 
         const angle = b.h - a.h
 

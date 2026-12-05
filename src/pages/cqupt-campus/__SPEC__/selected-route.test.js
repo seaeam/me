@@ -545,6 +545,50 @@ it.each(['student', 'rider', 'cycle', 'car', 'van', 'shuttle'])(
   },
 )
 
+it.each(['shuttle', 'van'])(
+  '%s 离站跨过路段接缝的第一帧，车头和引导线同时从站位起步',
+  async (kind) => {
+    const { motionFrames } = await import('../motion-frames')
+    const { throughService } = await import('../motor-traffic')
+    const { frontOffset } = await import('../actor-model')
+    const lane = { ...road, length: 150 }
+    const trip = throughService(lane, lane, 5, 7)
+    const departure = trip.runs[0].stops[0].arrival + 7
+    const frames = motionFrames((t) => [trip(departure - 0.025 + t)])
+
+    frames.at(0)
+    for (const t of [0.06, 0.08, 0.09, 0.099]) {
+      const [shown] = frames.at(t)
+      const actual = trip(departure + t - 0.075)
+      const guide = selectedRoute(shown.route, () => 0, kind)
+
+      try {
+        expect(shown.x).toBeCloseTo(actual.x, 7)
+        expect(shown.roadAlong).toBeCloseTo(actual.roadAlong, 7)
+        expect(shown.distance).toBeCloseTo(actual.distance, 7)
+        expect(shown.speed).toBeCloseTo(actual.speed, 7)
+        expect(shown.waiting).toBe(actual.waiting)
+        if (actual.waiting) expect(shown.atStop).toBeCloseTo(actual.atStop, 7)
+
+        expect(shown.route).toBe(actual.route)
+
+        const marker = guide.update(shown, t)
+        const first = guide.line.geometry.getAttribute('instanceStart')
+
+        const target =
+          kind === 'shuttle' && actual.waiting
+            ? actual.roadAlong
+            : actual.nextStopAlong
+
+        expect(first.getX(0)).toBeCloseTo(actual.x + frontOffset[kind], 5)
+        expect(marker[0]).toBeCloseTo(target + frontOffset[kind], 5)
+      } finally {
+        guide.dispose()
+      }
+    }
+  },
+)
+
 it.each(['student', 'rider', 'runner', 'player'])(
   '%s 往返经过短弯和门厅转角时，每一笔都按实际行走里程落在路径上',
   async (kind) => {
