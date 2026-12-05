@@ -829,6 +829,51 @@ it('全线图绘制选中线路的道路折线，定位站点沿用原线，关�
   }
 })
 
+it('从同一公开站位切换行车方向时，站牌引线指向乘客候车的那一侧', async () => {
+  const bus = {
+    place: {
+      kind: 'shuttle',
+      id: 'shuttle-1',
+      lineNumber: 2,
+      boardingStops: [new Map([[6, [10, 4]]]), new Map([[6, [10, -7]]])],
+    },
+    pose: {},
+    anchor: [0, 0],
+  }
+
+  const { view, frame, onStopPositions } = await setupScene(bus, undefined, [
+    [-80, -80],
+    [80, 80],
+  ])
+
+  const fixed = { id: 34, center: [0, 0] }
+  const station = { id: 6, center: [12, 0] }
+  const stops = [fixed, station]
+  const t = performance.now()
+
+  function pin(stations, lineNumber, inbound) {
+    view.showStops(stations, fixed.id, lineNumber, inbound)
+    frame(t + 100)
+
+    const { x, y } = onStopPositions.mock.lastCall[0].find(
+      (p) => p.id === station.id,
+    )
+
+    return [x, y]
+  }
+
+  try {
+    const outbound = pin([fixed, { ...station, center: [10, 4] }])
+    const returning = pin([fixed, { ...station, center: [10, -7] }])
+
+    expect(outbound).not.toEqual(returning)
+    expect(pin(stops, 2, false)).toEqual(outbound)
+    expect(pin([...stops].reverse(), 2, true)).toEqual(returning)
+  } finally {
+    view.dispose()
+  }
+})
+
 it.each([
   ['student', '数字图书馆'],
   ['runner', '太极运动场'],

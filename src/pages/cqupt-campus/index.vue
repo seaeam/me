@@ -127,7 +127,12 @@ function leaderStyle(p) {
 
 function showStop(id) {
   stationId.value = id === '' ? '' : Number(id)
-  figure.value.showStops(routeStations.value, stationId.value || undefined)
+  figure.value.showStops(
+    routeStations.value,
+    stationId.value || undefined,
+    routeNumber.value,
+    routeInbound.value,
+  )
 }
 
 function leaveLine() {
@@ -1570,8 +1575,8 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
-                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线均为双向发车，模型在区段两端各安排一辆校车。全线图的虚线沿公开地图上的机动车道推算。各线车辆在标为“模拟停靠”的区段运行，靠直道一侧上下客。出入校路线、班次和客流为模拟。',
-                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes dispatch in both directions. The model starts one shuttle at each end of each simulated section. Dashed lines on the route map trace an estimated path along mapped roads. Each shuttle serves the section listed under “Simulated stops” and pulls over on straight stretches. Gate approaches, departures and passenger numbers are simulated.',
+                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线均为双向发车，模型在区段两端各安排一辆校车。全线图的往返虚线按公开道路推算，沿各自的行车方向靠右绘制。“模拟停靠”区段共覆盖五个站点，站标指向该方向乘客等车的路边。其余站标采用掌上重邮公布的坐标。出入校路线、班次和客流为模拟。',
+                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes dispatch in both directions. The model starts one shuttle at each end of each simulated section. On the route map, dashes follow the estimated right-hand lane in each direction. The sections listed under “Simulated stops” serve five distinct stops. Their markers point to the kerb where passengers wait in the selected direction. Other markers use the coordinates published by Handheld CQUPT. Gate approaches, departures and passenger numbers are simulated.',
                   )
                 }}
                 <a

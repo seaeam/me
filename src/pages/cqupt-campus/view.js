@@ -600,7 +600,7 @@ export function mountCampus(
     onCloseStops?.()
   }
 
-  function showStops(stations, focusId) {
+  function showStops(stations, focusId, lineNumber, inbound = false) {
     if (!stations.length) return closeStops()
 
     choose(null)
@@ -612,12 +612,18 @@ export function mountCampus(
 
       const paths = shuttleItinerary(stations, model.shuttleLinks ?? [])
 
+      const shuttle = vehicles.find(
+        ({ place }) => place.lineNumber === lineNumber,
+      )
+
+      const kerbs = shuttle?.place.boardingStops?.[Number(inbound)]
+
       const onMap = (point) =>
         projection.project(point, model.elevation(...point))
 
       stationAnchors = stations.map(({ id, center }) => ({
         id,
-        anchor: onMap(center),
+        anchor: onMap(kerbs?.get(id) ?? center),
       }))
       lineBounds = bounds([
         ...stationAnchors.map((s) => s.anchor),

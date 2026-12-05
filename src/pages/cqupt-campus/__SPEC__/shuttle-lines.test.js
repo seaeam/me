@@ -119,6 +119,32 @@ it('每一侧的站台、上下车门口与接续人行道都留出行人肩宽'
   expect(checked.size).toBeGreaterThan(0)
 })
 
+it('四条线路的双向候车标记落在该方向乘客实际等候前门的位置', () => {
+  const actors = makeTraffic(model())
+
+  for (const bus of actors.filter((actor) => actor.lineNumber)) {
+    for (const inbound of [false, true]) {
+      const order = inbound ? [...bus.stations].reverse() : bus.stations
+      const stops = bus.boardingStops?.[Number(inbound)]
+
+      expect(stops?.size).toBe(order.length)
+
+      for (const [index, station] of order.entries()) {
+        const trip = actors.find(
+          ({ vehicleId, shuttleTrip }) =>
+            vehicleId === bus.id &&
+            shuttleTrip?.origin?.number === index + 1 &&
+            shuttleTrip.road.stations[0].station.id === order[0].id,
+        ).shuttleTrip
+
+        const kerb = trip.origin.footway.at(trip.origin.footway.length)
+
+        expect(stops.get(station.id)).toEqual([kerb.x, kerb.y])
+      }
+    }
+  }
+})
+
 it('二号线在三四教和逸夫楼门前也有真实的上车与下车行程', () => {
   const actors = makeTraffic(model())
   const bus = actors.find((a) => a.lineNumber === 2)

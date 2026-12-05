@@ -425,6 +425,7 @@ export function makeTraffic({
       bus.lineNumber = section.lineNumber
       bus.stations = section.stations
       bus.fullLine = section.fullLine
+      bus.boardingStops = [new Map(), new Map()]
     }
 
     if (service) {
@@ -436,6 +437,15 @@ export function makeTraffic({
         time(0),
         wallClearance,
       )) {
+        if (section && trip.origin) {
+          const station = trip.road.stations[trip.origin.number - 1].station
+          const side = lanes.indexOf(trip.road)
+          const { footway } = trip.origin
+          const kerb = footway.at(footway.length)
+
+          bus.boardingStops[side].set(station.id, [kerb.x, kerb.y])
+        }
+
         const rider = add('rider', null, trip.pose)
 
         rider.vehicleId = bus.id
