@@ -1,5 +1,9 @@
 import { drivingProfile } from './driving-profile'
 
+export function inReverse(activity) {
+  return activity === 'givingWay' || activity === 'reverseWait'
+}
+
 // Two sides of the same mapped road form a circuit. At a turnaround the
 // tangent stays continuous, so vehicles do not jump into the opposing lane.
 export function roadCircuit(path) {

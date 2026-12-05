@@ -15,10 +15,19 @@ vi.mock('three', async (original) => ({
 }))
 
 async function makeWorld(actors, buildings = []) {
-  configure({ colors: {}, locale: 'zh', present() {} })
+  configure({
+    colors: { '--ink': '#333333' },
+    locale: 'zh',
+    present() {},
+    textureCanvas: () => document.createElement('canvas'),
+  })
   vi.stubGlobal('Path2D', class {})
 
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({})
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    measureText: (s) => ({ width: s.length * 40 }),
+    fillText() {},
+    clearRect() {},
+  })
 
   const model = {
     roads: [],
@@ -121,4 +130,188 @@ it('离开带亮窗的校园时释放渲染器，保留与小城共用的窗户�
   expect(renderer).toHaveBeenCalledOnce()
   expect(lit).not.toHaveBeenCalled()
   expect(dark).not.toHaveBeenCalled()
+})
+
+it.each(['car', 'van', 'shuttle'])(
+  '%s 减速和刹停时点亮车尾，暂停保持灯态，起步后恢复示廓灯',
+  async (kind) => {
+    const pose = (t) => {
+      const slowing = Math.min(0.5, Math.max(0, t - 0.2))
+      const leaving = Math.max(0, t - 1)
+      const speed = 1 - 2 * slowing + 2 * leaving
+
+      return {
+        x: Math.min(0.2, t) + slowing * (1 - slowing) + leaving ** 2,
+        y: 0,
+        h: 0,
+        speed,
+        activity: speed ? 'driving' : 'yielding',
+        waiting: !speed,
+      }
+    }
+
+    const { world, projection } = await makeWorld([{ kind, id: kind, pose }])
+    const clock = campusDay()
+    const [item] = world.items
+
+    try {
+      world.theme(
+        new Proxy(
+          {},
+          { get: (o, k) => (k === '--live' ? '#ffffff' : '#222222') },
+        ),
+      )
+
+      const rear = item.group.getObjectByName('rear-lights')
+      const high = item.group.getObjectByName('high-stop-light')
+
+      expect(rear).toBeDefined()
+      expect(high).toBeDefined()
+      projection.camera.left = projection.camera.bottom = -10
+      projection.camera.right = projection.camera.top = 10
+      for (const [t, braking, zoom] of [
+        [0, false, 0.6],
+        [0.4, true, 5],
+        [0.4, true, 0.6],
+        [0.9, true, 5],
+        [1.2, false, 5],
+      ]) {
+        projection.camera.zoom = zoom
+        projection.camera.updateProjectionMatrix()
+        world.update(t, 10 + t / 15)
+        world.render(clock)
+        expect(high.visible).toBe(braking)
+        expect(rear.material.color.getHexString()).toBe(
+          braking ? 'ffffff' : '222222',
+        )
+        expect(item.group.visible).toBe(true)
+      }
+
+      const unlit = rear.material.color.getHex()
+
+      world.render(clock, null, { rain: 1, shade: 0.32 })
+      expect(rear.material.color.getHex()).toBeGreaterThan(unlit)
+      expect(high.visible).toBe(false)
+
+      clock.tick(12 * 15)
+      world.render(clock)
+      expect(high.visible).toBe(false)
+      expect(rear.material.color.getHex()).toBeGreaterThan(unlit)
+      expect(rear.material.color.getHex()).toBeLessThan(
+        high.material.color.getHex(),
+      )
+    } finally {
+      world.dispose()
+    }
+  },
+)
+
+it('两辆配送车各自装卸时四角同步闪灯，暂停保持相位，驶离即关闭', async () => {
+  const actors = [0, 1].map((i) => ({
+    kind: 'van',
+    id: 'van-' + i,
+    pose(t) {
+      const parked = i === 0 ? t < 1.2 : t > 1.2
+
+      return {
+        x: 0,
+        y: i * 5,
+        h: 0,
+        speed: parked ? 0 : 2,
+        activity: parked ? (i ? 'loading' : 'delivering') : 'driving',
+      }
+    },
+  }))
+
+  const { world } = await makeWorld(actors)
+
+  try {
+    const lights = world.items.map(({ group }) =>
+      group.getObjectByName('hazard-lights'),
+    )
+
+    expect(lights.every(Boolean)).toBe(true)
+
+    const points = lights[0].geometry.getAttribute('position')
+    const corners = new Set()
+
+    for (let i = 0; i < points.count; i++)
+      corners.add(
+        [Math.sign(points.getX(i)), Math.sign(points.getZ(i))].join(','),
+      )
+
+    expect(corners.size).toBe(4)
+    for (const [t, expected] of [
+      [0.1, [true, false]],
+      [0.5, [false, false]],
+      [0.5, [false, false]],
+      [0.9, [true, false]],
+      [1.7, [false, true]],
+    ]) {
+      world.update(t, 10 + t / 15)
+      expect(lights.map((lamp) => lamp.visible)).toEqual(expected)
+    }
+  } finally {
+    world.dispose()
+  }
+})
+
+it('小汽车倒车让行时亮倒车灯并收起引导线，挂回前进挡时同步恢复', async () => {
+  const road = { length: 8, at: (x) => ({ x, y: 0, h: 0 }) }
+
+  const pose = (t) => {
+    const reversing = t > 0.2 && t < 0.8
+    const held = reversing && t > 0.5
+
+    const distance =
+      2 +
+      Math.min(t, 0.2) -
+      Math.min(0.3, Math.max(0, t - 0.2)) +
+      Math.max(0, t - 0.8)
+
+    return {
+      ...road.at(distance),
+      distance,
+      speed: held ? 0 : 1,
+      activity: held ? 'reverseWait' : reversing ? 'givingWay' : 'driving',
+    }
+  }
+
+  const { world } = await makeWorld([
+    { id: 'car-1', kind: 'car', path: road, pose },
+  ])
+
+  const clock = campusDay()
+
+  try {
+    const [car] = world.items
+    const light = car.group.getObjectByName('reverse-lights')
+
+    expect(light).toBeDefined()
+    world.setSelected(car)
+    for (const [t, backing] of [
+      [0, false],
+      [0.4, true],
+      [0.7, true],
+      [0.9, false],
+    ]) {
+      world.update(t, 10 + t / 15)
+      clock.elapsed = t
+      world.prepare(clock)
+
+      const route = car.group.parent.children
+        .flatMap((o) => o.children)
+        .find(
+          (o) =>
+            o.isLineSegments2 &&
+            !o.frustumCulled &&
+            o.geometry.attributes.instanceStart,
+        )
+
+      expect(route.visible).toBe(!backing)
+      expect(light.visible).toBe(backing)
+    }
+  } finally {
+    world.dispose()
+  }
 })

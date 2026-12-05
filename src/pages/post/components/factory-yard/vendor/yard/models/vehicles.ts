@@ -159,6 +159,7 @@ export function buildCarLite(van, tone) {
 }
 // Corner Market's parcel van: a tall box van with a two-tone band and PARCELS on both sides, and hazard lamps at the
 // corners that blink while the courier is at a door
+export const hazardFlash = t => t % 0.8 < 0.4;
 export function buildParcelVan() {
   const p = new Part();
   p.box(-5.4, -1.05, 0.35, 5.4, 2.1, 2.35);

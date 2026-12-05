@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { hooks } from '../shared';
 import { glow } from '../kernel/part';
+import { hazardFlash } from '../models/vehicles';
 import { pick, rand, rng } from '../kernel/math';
 import { Path } from '../kernel/path';
 import { PROTO, clock, hourAt, kmh, sim } from './core';
@@ -71,7 +72,7 @@ export class Courier extends Car {
   home() { this.state = 'base'; this.parked = true; this.path = new Path([[SPOT[0] - 6, SPOT[1]], SPOT]); this.s = this.path.length; this.park(); this.place(); }
   eta() { const left = this.path.length - this.s; return this.state === 'out' ? left / AVG + 2 : 0; }
   update(dt) {
-    glow(this.hazard, (this.state === 'delivering' || this.state === 'waiting') && sim.t % 0.8 < 0.4);
+    glow(this.hazard, (this.state === 'delivering' || this.state === 'waiting') && hazardFlash(sim.t));
     if (this.state === 'leaving' && laneClear(this, OUT[2][0], OUT[2][1], 0)) {
       const o = this.order; this.state = 'out'; this.parked = false;
       this.drive(this.pending, o.house.id, () => { this.state = 'delivering'; this.parked = true; o.state = 'arriving'; new Courierman(this, o); });

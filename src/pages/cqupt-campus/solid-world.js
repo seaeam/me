@@ -46,6 +46,7 @@ import { selectedRoute } from './selected-route'
 import { outdoorTennis } from './tennis-court'
 import { outdoorBasketball } from './sports-hall'
 import { setShuttleDoors } from './shuttle-body'
+import { vehicleLights } from './vehicle-lights'
 import { shuttleRouteLayer } from './shuttle-route-layer'
 import { doorOpening } from './shuttle-stop'
 import { topCenter } from '../post/components/factory-yard/vendor/yard/kernel/selection'
@@ -194,6 +195,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
   const ground = groundDepth(model)
   const trees = forest(model, cover)
   const boundary = plateBoundary(model.boundary)
+  const roadLights = vehicleLights(boundary)
 
   const visits = new Map(
     actors.filter((a) => a.visit).map((a) => [a.visit.place.id, a.visit]),
@@ -333,6 +335,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       halfTrack: kind === 'cycle' ? 0 : kind === 'shuttle' ? 1.2 : 0.9,
       full,
       lite,
+      signal: vehicle ? roadLights.attach(group, kind) : null,
       destination: place.visit ? destinations.get(place.visit.place.id) : null,
       pose: null,
       anchor: [0, 0],
@@ -546,6 +549,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       }
 
       o.pose = pose
+      o.signal?.(pose, time)
       if (o.place.kind === 'shuttle')
         setShuttleDoors(
           o.full,
@@ -619,6 +623,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     for (const lights of courtLights) lights.update(hour, dusk, lights.players)
 
     shade(weather.shade)
+    roadLights.shade(weather.shade)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
       matrix.multiplyMatrices(

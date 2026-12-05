@@ -1,5 +1,6 @@
 import { clipRouteSegments } from './route-boundary'
 import { contains } from './model'
+import { inReverse } from './motor-traffic'
 import { frontOffset, parkedFront } from './actor-model'
 import { serviceMarker, stepHeight } from './shuttle-stop'
 import {
@@ -104,9 +105,6 @@ export function selectedRoute(
   const reach = (frontOffset[kind] ?? 0) * scale
 
   const noTravelRoute = new Set([
-    // Yard hides the forward trace during an active reversing manoeuvre.
-    'givingWay',
-    'reverseWait',
     'resting',
     'closed',
     'offDuty',
@@ -136,6 +134,7 @@ export function selectedRoute(
         !pose ||
         pose.hidden ||
         pose.seated ||
+        inReverse(pose.activity) ||
         (kind === 'rider' && !pose.route) ||
         (noTravelRoute.has(pose.activity) &&
           !(

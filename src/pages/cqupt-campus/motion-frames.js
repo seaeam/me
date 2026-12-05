@@ -58,8 +58,10 @@ export function motionFrames(sample) {
           h: a.h + Math.atan2(Math.sin(angle), Math.cos(angle)) * k,
         }
 
-        if (a.speed != null && b.speed != null)
+        if (a.speed != null && b.speed != null) {
+          p.acceleration = (b.speed - a.speed) / step
           p.speed = a.speed + (b.speed - a.speed) * k
+        }
 
         if (a.distance != null && b.distance != null) {
           const lap = b.route?.closed ? b.route.length : 0
