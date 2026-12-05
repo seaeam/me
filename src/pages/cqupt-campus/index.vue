@@ -1771,8 +1771,8 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
-                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线都有往返班次。1 号线、2 号线分别增设经过留学生楼、国际学院的模拟区段，校车由北校门进出。全线图的往返虚线按公开道路推算，沿各自的行车方向靠右绘制。“模拟停靠”区段共覆盖七个站点。切换区段和方向，可以查看乘客等车的那一侧。其余站标采用掌上重邮公布的坐标。出入校路线、班次和客流为模拟。',
-                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes run in both directions. Additional sections of lines 1 and 2 serve the International Student Residence and International College respectively, entering and leaving through the North Gate. On the route map, dashes follow the estimated right-hand lane in each direction. The sections listed under “Simulated stops” serve seven distinct stops. Choose a section and direction to locate its boarding kerb. Other markers use the coordinates published by Handheld CQUPT. Gate approaches, departures and passenger numbers are simulated.',
+                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线都有往返班次。1 号线、2 号线分别增设经过留学生楼、国际学院的模拟区段，校车由北校门进出。3 号线在后勤处路口和南部校区十字路口双向停靠。全线图的往返虚线按公开道路推算，沿各自的行车方向靠右绘制。“模拟停靠”区段共覆盖九个站点。切换区段和方向，可以查看乘客等车的那一侧。其余站标采用掌上重邮公布的坐标。出入校路线、班次和客流为模拟。发班时为末站上下客预留时间，收班后校车会继续驶出地图。',
+                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes run in both directions. Additional sections of lines 1 and 2 serve the International Student Residence and International College respectively, entering and leaving through the North Gate. In the south, line 3 serves Logistics Office Junction and South Campus Junction in both directions. On the route map, dashes follow the estimated right-hand lane in each direction. The sections listed under “Simulated stops” serve nine distinct stops. Choose a section and direction to locate its boarding kerb. Other markers use the coordinates published by Handheld CQUPT. Gate approaches, departures and passenger numbers are simulated. Departures allow time for boarding and alighting at the last stop. Coaches can leave the map after service hours.',
                   )
                 }}
                 <a

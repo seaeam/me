@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { contains, makeCampus } from '../model'
 import { makeTraffic } from '../simulation'
+import { simulationStartHour } from '../teaching-day'
+import { shuttleDwell } from '../shuttle-stop'
 
 const geo = (name) =>
   JSON.parse(readFileSync('public/media/cqupt-campus/' + name + '.geojson'))
@@ -123,6 +125,43 @@ it('每一侧的站台、上下车门口与接续人行道都留出行人肩宽'
   expect(checked.size).toBeGreaterThan(0)
 })
 
+it('三号线在南部校区双向接送乘客，从不同道路进出校园', () => {
+  const campus = model()
+  const actors = makeTraffic(campus)
+
+  const fleet = actors.filter(
+    (a) => a.lineNumber === 3 && a.stations.some((s) => s.id === 38),
+  )
+
+  expect(fleet).toHaveLength(2)
+  for (const bus of fleet) {
+    const pose = bus.pose(bus.entryClock)
+    const order = pose.inbound ? [22, 38] : [38, 22]
+    const lane = pose.road
+
+    expect(lane.stations.map((s) => s.station.id)).toEqual(order)
+
+    const from = lane.at(0),
+      to = lane.at(lane.length)
+
+    for (const p of [from, to])
+      expect(contains([p.x, p.y], campus.boundary)).toBe(false)
+
+    expect(Math.hypot(from.x - to.x, from.y - to.y)).toBeGreaterThan(100)
+    for (const direction of bus.boardingStops)
+      expect([...direction.keys()].sort()).toEqual([22, 38])
+
+    expect(
+      actors.some(
+        (a) =>
+          a.vehicleId === bus.id &&
+          a.shuttleTrip?.origin &&
+          a.shuttleTrip.destination,
+      ),
+    ).toBe(true)
+  }
+})
+
 it('四条线路的双向候车标记落在该方向乘客实际等候前门的位置', () => {
   const actors = makeTraffic(model())
 
@@ -240,7 +279,7 @@ it('上午十点进入校园时四条线路均已开班，初次打开也能跟�
   }
 })
 
-it('从清晨连续运行，四条线路的十辆校车都能离开首站、到达下一站并在夜间驶离校园', async () => {
+it('从清晨连续运行，每辆校车都能抵达第二站，南部区段两侧的乘客能搭首班车', async () => {
   const { trafficController } = await import('../traffic-controller')
   const actors = makeTraffic(model())
   const sim = trafficController(actors)
@@ -252,18 +291,42 @@ it('从清晨连续运行，四条线路的十辆校车都能离开首站、到�
   const arrivals = new Set()
   const duration = 21 * 60
 
+  const south = actors.flatMap((a, i) =>
+    a.shuttleTrip?.origin &&
+    a.shuttleTrip.destination &&
+    a.shuttleTrip.road.stations?.some((s) => s.station?.id === 38)
+      ? [[a, i]]
+      : [],
+  )
+
+  const boardings = new Set(),
+    alightings = new Set()
+
   for (
     let minute = 0;
-    minute <= duration && arrivals.size < buses.length;
+    minute <= duration && (arrivals.size < buses.length || alightings.size < 2);
     minute++
   ) {
     const poses = sim.at(minute / 4, (6 + minute / 60) % 24)
+
+    for (const [rider, i] of south) {
+      const p = poses[i]
+
+      if (p.carrier === rider.vehicleId) boardings.add(rider.vehicleId)
+      if (p.activity === 'alighting') alightings.add(rider.vehicleId)
+    }
 
     for (const [i, id] of buses)
       if (!poses[i].hidden && poses[i].atStopNumber === 2) arrivals.add(id)
   }
 
   expect(arrivals).toEqual(new Set(buses.map(([, id]) => id)))
+
+  const southernBuses = new Set(south.map(([rider]) => rider.vehicleId))
+
+  expect(southernBuses.size).toBe(2)
+  expect(boardings).toEqual(southernBuses)
+  expect(alightings).toEqual(southernBuses)
 
   // After every bus reaches its second stop, continue the same simulation to 03:00.
   // Its fixed steps still process traffic and the last trips during the night.
@@ -347,17 +410,23 @@ it('清晨从同一端出发的校车按各自的发班时刻进场', async () =
   const sim = trafficController(actors)
   const departed = new Map()
 
-  sim.at(0, 7.45)
-  for (let i = 1; i <= 200; i++) {
+  const start = 7.45
+
+  const last =
+    (simulationStartHour - start) * 15 +
+    Math.max(...actors.map((a) => a.entryClock))
+
+  sim.at(0, start)
+  for (let i = 1; i * 0.15 < last + shuttleDwell + 3; i++) {
     const t = i * 0.15,
-      hour = 7.45 + t / 15,
+      hour = start + t / 15,
       poses = sim.at(t, hour)
 
     for (const [j, bus] of actors.entries()) {
       if (poses[j].hidden || departed.has(bus)) continue
 
       expect(hour, bus.id).toBeGreaterThanOrEqual(
-        10 + bus.entryClock / 15 - 1e-8,
+        simulationStartHour + bus.entryClock / 15 - 1e-8,
       )
       departed.set(bus, t)
     }

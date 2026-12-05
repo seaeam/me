@@ -1,4 +1,6 @@
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+import { canDepart, startOfMorningWalks } from './attendance'
+import { hourOfDay, simulationStartHour } from './teaching-day'
 import { roadSide } from './road-side'
 import { doorAlong, doorTravel, shuttleDwell, stepHeight } from './shuttle-stop'
 
@@ -225,9 +227,38 @@ export function shuttlePassengers(service, bus, shift, walkable) {
   return people
 }
 
+// Before the first coach is admitted at the gate, riders can already be
+// walking to their kerb. The coach clock is parked during this interval.
+function approachBeforeDispatch(t, bus, civil) {
+  const trip = t.actor.shuttleTrip
+
+  if (
+    !bus.offDuty ||
+    !bus.actor.lineNumber ||
+    !trip.approach ||
+    trip.road !== bus.actor.path ||
+    bus.clock !== bus.actor.entryClock ||
+    !Number.isFinite(civil)
+  )
+    return null
+
+  const hour = hourOfDay(civil)
+  const clock = (hour - simulationStartHour) * 15
+
+  if (
+    hour < startOfMorningWalks ||
+    (clock >= bus.clock && !canDepart(bus.actor, civil, bus.pose))
+  )
+    return null
+
+  const p = t.actor.pose(Math.min(clock, bus.clock))
+
+  return p.activity === 'toShuttle' || p.activity === 'waiting' ? p : null
+}
+
 // The timetable supplies the initial scene and arrivals from outside the
 // plate. Once on foot, a passenger has their own clock and can miss a bus.
-export function movePassenger(t, bus, dt, clear, canBoard) {
+export function movePassenger(t, bus, dt, clear, canBoard, civil) {
   const trip = t.actor.shuttleTrip
 
   const parked =
@@ -253,14 +284,17 @@ export function movePassenger(t, bus, dt, clear, canBoard) {
     carrier: null,
   })
 
+  const early = approachBeforeDispatch(t, bus, civil)
+
   if (!t.passengerReady) {
-    const scheduled = t.actor.pose(bus.clock)
+    const scheduled = early ?? t.actor.pose(bus.clock)
 
     t.passengerReady = true
 
     // The gate has not admitted this trip yet. Its passengers still belong to
     // the first departure even when playback begins before opening time.
-    const outside = bus.offDuty || (scheduled.carrier && bus.pose.hidden)
+    const outside =
+      (bus.offDuty && !early) || (scheduled.carrier && bus.pose.hidden)
 
     t.tripCycle = outside ? undefined : scheduled.cycle
 
@@ -270,9 +304,9 @@ export function movePassenger(t, bus, dt, clear, canBoard) {
   const p = t.pose
 
   if (p.activity === 'offDuty') {
-    const scheduled = t.actor.pose(bus.clock)
+    const scheduled = early ?? t.actor.pose(bus.clock)
 
-    if (bus.offDuty || scheduled.cycle === t.tripCycle) return p
+    if ((bus.offDuty && !early) || scheduled.cycle === t.tripCycle) return p
     if (scheduled.activity === 'offDuty') return p
     // A gate can clear the timetable before its crossing clears the chassis.
     if (
@@ -301,7 +335,11 @@ export function movePassenger(t, bus, dt, clear, canBoard) {
 
     return riding()
   }
-  if (bus.offDuty && (p.activity === 'waiting' || p.activity === 'toShuttle')) {
+  if (
+    bus.offDuty &&
+    !early &&
+    (p.activity === 'waiting' || p.activity === 'toShuttle')
+  ) {
     const length = trip.approach.length
     const route = section(trip.approach, length, 0)
     const distance = p.activity === 'waiting' ? 0 : length - p.distance

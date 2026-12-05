@@ -94,7 +94,7 @@ export function walkingSpace(travellers, road, byId, meet) {
     return Number(Boolean(pose.carrier) || pose.activity === 'alighting')
   }
 
-  function board(dt = 0, seek = false) {
+  function board(dt = 0, seek = false, civil) {
     // Clear the rear door before the front queue checks this same stop.
     passengers.sort((a, b) => leaving(b) - leaving(a))
     for (const t of passengers) {
@@ -109,6 +109,7 @@ export function walkingSpace(travellers, road, byId, meet) {
           dt,
           (p) => free(t, p),
           () => !unloading(bus),
+          civil,
         )
         put(t, t.pose)
         continue

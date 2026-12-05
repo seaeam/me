@@ -73,7 +73,9 @@ export function roadAlignment(points, overrun, shuttleWalls) {
           return true
       }
 
-      return false
+      // The curbside pavement narrows to 1.7 m from the lane centreline.
+      // Leave shoulder room there as well as clearance for the chassis.
+      return occupies([x - 1.7 * dy, y + 1.7 * dx], b, 0.56)
     })
   }
 

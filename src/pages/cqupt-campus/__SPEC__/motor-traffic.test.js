@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { roadCars, throughService } from '../motor-traffic'
 import { Path } from '../../post/components/factory-yard/vendor/yard/kernel/path'
-import { admits } from '../attendance'
+import { admits, canDepart } from '../attendance'
 import { campusDrives } from '../road-network'
 import { bodiesMeet, trafficController } from '../traffic-controller'
 
@@ -522,5 +522,38 @@ it('直路上的支路口被相邻的转弯圆弧覆盖时仍排在弯心之前'
 
     expect(approach.key).toBe('19.8,0')
     expect(approach.distance).toBeLessThan(turn.distance)
+  }
+})
+
+it('末班校车以最后一个公布站点的关门时刻判断能否发车，并计入下一程的停站', () => {
+  const road = {
+    length: 250,
+    at: (x) => ({ x, y: 0, h: 0 }),
+    stations: [
+      { along: 25, number: 1 },
+      { along: 80, number: 2 },
+    ],
+    junctions: [],
+  }
+
+  const trip = throughService(road, road, 5, 7)
+
+  const bus = {
+    kind: 'shuttle',
+    lineNumber: 3,
+    cruise: 5,
+    service: {},
+    path: road,
+    entryClock: -37.5,
+  }
+
+  for (const start of [0, trip.runs[0].end + 1]) {
+    const pose = trip(start)
+    const run = trip.runs[Number(Boolean(start))]
+    const untilDoorsClose = run.stops.at(-1).arrival - run.start + 7
+    const latest = 22 - untilDoorsClose / 15
+
+    expect(canDepart(bus, latest - 0.01, pose)).toBe(true)
+    expect(canDepart(bus, latest + 0.01, pose)).toBe(false)
   }
 })

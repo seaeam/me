@@ -7,6 +7,8 @@ export const shuttleOpens = 7.5
 
 const shuttleCloses = 22
 
+export const startOfMorningWalks = 5.75
+
 // These cohorts belong to the fictional six-minute teaching day. A clock
 // change can seek the timetable; ordinary motion finishes at a trip endpoint.
 export function admits(actor, civil) {
@@ -30,7 +32,7 @@ export function admits(actor, civil) {
   if (actor.kind === 'shuttle')
     return hour >= shuttleOpens && hour < shuttleCloses
 
-  if (hour < 5.75 || hour >= 23)
+  if (hour < startOfMorningWalks || hour >= 23)
     return actor.kind === 'student'
       ? rank < 0.008
       : rank < 0.003 && actor.kind === 'car'
@@ -39,7 +41,7 @@ export function admits(actor, civil) {
     hour >= 19.5
       ? Math.max(0.02, (23 - hour) / 3.5)
       : hour < 7
-        ? (hour - 5.75) / 1.25
+        ? (hour - startOfMorningWalks) / 1.25
         : 1
 
   if (actor.kind === 'student') return rank < evening * bellAt(civil).demand
@@ -76,6 +78,25 @@ export function canDepart(actor, civil, pose) {
   // or van already on its route follows its remaining scheduled journey.
   const underway =
     distance > 0 && (actor.kind === 'shuttle' || actor.kind === 'van')
+
+  const run = actor.lineNumber && pose.timetable
+
+  if (run?.lastDoorsClose != null) {
+    // The last advertised stop closes by 22:00. A coach that has finished
+    // serving it still drives the remaining road to the edge of the map.
+    const remaining = pose.secondsToExit - (run.end - run.lastDoorsClose)
+    const last = run.stops.at(-1).along
+
+    const crossings = underway
+      ? 0
+      : (run.road.junctions ?? []).filter((j) => j.distance < last).length
+
+    return (
+      hour +
+        (Math.max(0, remaining) + crossings * stopDelay(actor.cruise)) / 15 <
+      lastArrival
+    )
+  }
 
   const junctions = actor.lineNumber && (pose.road ?? actor.path)?.junctions
 

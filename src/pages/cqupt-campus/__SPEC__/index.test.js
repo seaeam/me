@@ -324,6 +324,30 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
     await page.get('button[aria-label="切换行车方向"]').trigger('click')
     expect(section.findAll('option')[1].text()).toBe('国际学院 → 北校门路口')
     expect(showStops.mock.lastCall[4]).toBe('shuttle-10')
+    await line.setValue('3')
+    expect(section.findAll('option').map((o) => o.text())).toEqual([
+      '崇文门 → 重邮信科楼',
+      '后勤处路口 → 南部校区十字路口',
+    ])
+    await section.setValue('1')
+    await stop.setValue('38')
+    expect(showStops.mock.lastCall.slice(1)).toEqual([
+      38,
+      3,
+      false,
+      'shuttle-11',
+    ])
+    await page.get('button[aria-label="切换行车方向"]').trigger('click')
+    expect(section.findAll('option')[1].text()).toBe(
+      '南部校区十字路口 → 后勤处路口',
+    )
+    expect(showStops.mock.lastCall.slice(1)).toEqual([
+      38,
+      3,
+      true,
+      'shuttle-11',
+    ])
+    expect(page.text()).toContain('共覆盖九个站点')
     await line.setValue('4')
     await page.get('button[aria-label="1 · 南部校区80栋"]').trigger('click')
     expect(stop.element.value).toBe('40')

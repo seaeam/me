@@ -245,6 +245,7 @@ export function throughService(
       if (stops[i].number) {
         stops[i].arrival = period
         append(dwell, (t) => ({ ...at(route.length, 0, t, true), atStop: t }))
+        if (i === stops.length - 2) run.lastDoorsClose = period
       }
     }
 
@@ -263,6 +264,7 @@ export function throughService(
         speed: 0,
         atStop: t,
         remainingLayover: layover - t,
+        timetable: next,
         secondsToExit: next.end - next.start,
         dwellToExit: next.dwell,
       }

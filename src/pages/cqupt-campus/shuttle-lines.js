@@ -111,6 +111,37 @@ const xinke = [
   [106.5993904, 29.5329912],
 ]
 
+// Enter at the west end of the Xinke road and leave by the south-west gate.
+// The two public stops share the north–south street through the junction.
+const southCampus = [
+  ...xinke.slice(-4).reverse(),
+  [106.6005561, 29.532775],
+  [106.6006298, 29.5323666],
+  [106.6006549, 29.532319],
+  [106.6006906, 29.5322852],
+  [106.6007394, 29.5322547],
+  [106.6007959, 29.5322396],
+  [106.6009742, 29.5322214],
+  [106.602571, 29.5322417],
+  [106.6032789, 29.532242],
+  [106.6032712, 29.5304998],
+  [106.6032676, 29.5297081],
+  [106.6019541, 29.5296804],
+  [106.6012057, 29.5296646],
+  [106.6011969, 29.529688],
+  [106.6011799, 29.5297077],
+  [106.6011565, 29.5297215],
+  [106.6011293, 29.529728],
+  [106.601101, 29.5297266],
+  [106.6010749, 29.5297173],
+  [106.6010533, 29.5297009],
+  [106.6010391, 29.5296792],
+  [106.600987, 29.5297331],
+  [106.6009582, 29.5297896],
+  [106.6008074, 29.5300814],
+  [106.6007382, 29.5300869],
+]
+
 export function publishedSections(local, lines, roads) {
   const vertices = new Set(
     roads.flatMap((r) => r.points.map((p) => p.join(','))),
@@ -123,6 +154,7 @@ export function publishedSections(local, lines, roads) {
     [4, [...xinke].reverse(), 32, 2],
     [1, northBlock, 6, 8],
     [2, [...northBlock].reverse(), 34, 36],
+    [3, southCampus, 38, 22],
   ]
     .map(([lineNumber, points, ...ids]) => ({
       lineNumber,

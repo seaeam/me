@@ -641,7 +641,7 @@ export function trafficController(actors) {
         if (!outdoorSportsOpen(startHour))
           sports.step(elapsed, 0, startHour, space, true)
 
-        space.board(0, true)
+        space.board(0, true, startCivil)
       }
 
       lastCivil = civil
@@ -844,7 +844,7 @@ export function trafficController(actors) {
             t.classVisit && next.seated ? { ...next, activity: lesson } : next
         }
 
-        space.board(dt)
+        space.board(dt, false, clock)
         elapsed = Math.min(time, elapsed + dt)
       }
 

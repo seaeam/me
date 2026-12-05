@@ -339,7 +339,7 @@ export function makeTraffic({
 
   const services = []
   const returning = []
-  const northGateServices = []
+  const extraServices = []
 
   for (const [i, section] of shuttleSections.entries()) {
     const lanes = shuttleRoads(network, section)
@@ -347,8 +347,11 @@ export function makeTraffic({
     if (lanes) {
       const run = { shuttle: true, section, lanes }
 
-      if (section.sharedGate) northGateServices.push(run)
-      else {
+      if (services.some((s) => s.section?.lineNumber === section.lineNumber)) {
+        extraServices.push(run)
+        if (!section.sharedGate)
+          extraServices.push({ ...run, startsInbound: true })
+      } else {
         services.push(run)
         returning.push({ ...run, startsInbound: true })
       }
@@ -357,7 +360,7 @@ export function makeTraffic({
   }
 
   services.push(...(shuttleSections.length ? returning : localServices))
-  services.push(...northGateServices)
+  services.push(...extraServices)
 
   const nextDeparture = new Map()
 
