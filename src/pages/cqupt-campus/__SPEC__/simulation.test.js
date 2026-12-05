@@ -873,7 +873,7 @@ it('同一路口的两条对向直行车道可以同时通行，横向车辆等�
   const sim = trafficController(actors)
   let waited = false
 
-  for (let i = 1; i <= 150; i++) {
+  for (let i = 1; i <= 160; i++) {
     const [east, west, north] = sim.at(i / 10, 10)
 
     expect(east.waitingFor).toBeUndefined()
@@ -882,8 +882,9 @@ it('同一路口的两条对向直行车道可以同时通行，横向车辆等�
 
     expect(bodiesMeet(north, [2.2, 1.02], east, [5.75, 1.38])).toBe(false)
     expect(bodiesMeet(north, [2.2, 1.02], west, [2.65, 1.12])).toBe(false)
-    if (north.y >= 0) expect(west.x).toBeLessThan(-3)
-    if (i === 150) expect(north.y).toBeGreaterThan(0)
+    if (west.x + 2.65 > -7) expect(north.y + 2.2).toBeLessThanOrEqual(-15)
+    // The van's tail needs another 2.65 m at 2.5 m/s to clear the crossing.
+    if (i === 160) expect(north.y).toBeGreaterThan(0)
   }
 
   expect(waited).toBe(true)

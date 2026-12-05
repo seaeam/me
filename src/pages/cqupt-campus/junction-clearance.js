@@ -1,4 +1,6 @@
-import { limitPace, safeSpeed } from './car-following'
+import { limitPace, safeSpeed, standstillGap } from './car-following'
+
+const farEdge = 7
 
 // Distance is measured at the centre of the vehicle. Keep its nose outside
 // the turning area until the junction has room for it.
@@ -13,7 +15,7 @@ function reservationRanges(gates, halfLength) {
 
   for (const gate of gates) {
     const start = gate.distance - entry,
-      end = gate.distance + 7
+      end = gate.distance + farEdge + halfLength
 
     if (!area || start > area.end) area = { start, end }
     else area.end = Math.max(area.end, end)
@@ -37,7 +39,11 @@ export function sweptLane(path, distance, [halfLength, halfWidth]) {
     low = Infinity,
     high = -Infinity
 
-  for (let d = -Math.ceil(approachDistance(halfLength)); d <= 7; d += 0.5) {
+  for (
+    let d = -Math.ceil(approachDistance(halfLength));
+    d <= farEdge + halfLength;
+    d += 0.5
+  ) {
     const p = path.at(Math.max(0, Math.min(path.length, distance + d)))
 
     samples.push(p)
@@ -63,11 +69,21 @@ export function sweptLane(path, distance, [halfLength, halfWidth]) {
   const x = (left + right) / 2,
     y = (low + high) / 2
 
+  // Park the rear at the far edge and reserve the following gap at the nose.
+  const clear = path.at(Math.min(path.length, distance + farEdge + halfLength))
+  const margin = standstillGap / 2
+
   return {
     x: origin.x + x * cos - y * sin,
     y: origin.y + x * sin + y * cos,
     h: origin.h,
     samples,
+    exit: {
+      x: clear.x + margin * Math.cos(clear.h),
+      y: clear.y + margin * Math.sin(clear.h),
+      h: clear.h,
+      size: [halfLength + margin, halfWidth],
+    },
     size: [(right - left) / 2 + 0.08, (high - low) / 2 + 0.08],
   }
 }
@@ -172,14 +188,14 @@ export function junctionReservations(road, bodiesMeet) {
       }
 
       if (!gate.bend && !conflict && gap > 4) {
-        const exit = path.at(gate.distance + 8)
+        const { exit } = box
 
         conflict = road.find(
           (o) =>
             o !== t &&
             !o.pose.hidden &&
             o.pose.speed < 0.1 &&
-            bodiesMeet(exit, [4.8, 1.25], o.pose, o.size),
+            bodiesMeet(exit, exit.size, o.pose, o.size),
         )
       }
 

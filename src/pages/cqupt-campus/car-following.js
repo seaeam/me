@@ -1,6 +1,8 @@
 const look = 30
 const lanes = new WeakMap()
 
+export const standstillGap = 1.5
+
 // Different journeys can share just a part of a road. Match the leader to
 // the next metres of the follower's lane, including the far side of a bend.
 function laneSegments(path) {
@@ -118,7 +120,10 @@ export function followingSpeed(follower, other) {
 
   const gap = ahead - follower.size[0] - other.size[0]
 
-  return safeSpeed(gap - 1.5, q.activity === 'givingWay' ? 0 : q.speed)
+  return safeSpeed(
+    gap - standstillGap,
+    q.activity === 'givingWay' ? 0 : q.speed,
+  )
 }
 
 // One second of headway plus room to brake if the obstruction brakes now:
