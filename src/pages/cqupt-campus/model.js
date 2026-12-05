@@ -100,9 +100,10 @@ export function makeCampus(
     const estimate = atlas.matchedHeights[id] ?? properties.estimate
     const tower = id === 'way/1336751002'
     const levels = tower ? 20 : properties.levels
+    const storey = properties.storeyEstimate ?? 3.3
 
     const height =
-      properties.height ?? (levels ? levels * 3.3 : (estimate ?? 12))
+      properties.height ?? (levels ? levels * storey : (estimate ?? 12))
 
     buildings.push({
       ...place,
@@ -110,15 +111,17 @@ export function makeCampus(
       levels: levels ?? properties.sportsFloors?.length,
       heightSource: tower
         ? 'documented-minimum'
-        : properties.height
-          ? 'mapped'
-          : properties.levelsSource
-            ? 'published-levels'
-            : levels
-              ? 'levels'
-              : estimate
-                ? 'satellite'
-                : 'illustrated',
+        : properties.storeyEstimate
+          ? 'estimated-storeys'
+          : properties.height
+            ? 'mapped'
+            : properties.levelsSource
+              ? 'published-levels'
+              : levels
+                ? 'levels'
+                : estimate
+                  ? 'satellite'
+                  : 'illustrated',
     })
   }
 

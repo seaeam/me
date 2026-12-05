@@ -23,6 +23,22 @@ it('保留九教的内院和地图记录的六层高度依据', () => {
   expect(college.height).toBeGreaterThan(12)
 })
 
+it('八层住宅和宁静苑一舍的楼板高于门楣，地图原始高度可追溯', () => {
+  const { buildings } = loadCampus()
+
+  for (const [id, spacing] of [
+    ['way/1336360617', 2.8],
+    ['way/1336360619', 3.2],
+  ]) {
+    const p = buildings.find((b) => b.id === id)
+
+    expect(p.height / p.levels).toBeCloseTo(spacing)
+    expect(p.levels).toBe(8)
+    expect(p.mappedHeight).toBe(16)
+    expect(p.heightSource).toBe('estimated-storeys')
+  }
+})
+
 it('地图地标共用米制平面坐标，山地高程在相邻采样点之间连续', () => {
   const campus = loadCampus()
   const centroid = campus.buildings.find((b) => b.name === '数字图书馆').center
@@ -336,6 +352,30 @@ it('重复的茶花园楼号不再指向十一处，已核实的紫竹园住宅�
   expect(campus.buildings.some((p) => p.name === '茶花园25栋')).toBe(false)
 })
 
+it('校车底图标出的四栋知行苑有各自的中英文楼名和原公寓号', async () => {
+  const { placeName } = await import('../landmarks')
+  const { venueKind } = await import('../venues')
+
+  const { buildings } = loadCampus(
+    JSON.parse(readFileSync('public/media/cqupt-campus/atlas.geojson', 'utf8')),
+  )
+
+  for (const [id, n, former] of [
+    ['gba/57390', 3, 3],
+    ['gba/57174', 5, 5],
+    ['gba/57204', 7, 15],
+    ['gba/57384', 8, 16],
+  ]) {
+    const hall = buildings.find((p) => p.id === id)
+
+    expect(placeName(hall, 'zh')).toBe('知行苑' + n + '舍')
+    expect(placeName(hall, 'en')).toBe('Zhixing Hall ' + n)
+    expect(hall.formerNumber).toBe(former)
+    expect(hall.nameSource).toBe('shuttle-basemap')
+    expect(venueKind(hall)).toBe('dorm')
+  }
+})
+
 it('楼号待核实的公寓以邻近的已命名住宅作为方位参照', async () => {
   const { placeName } = await import('../landmarks')
   const { buildings } = loadCampus()
@@ -455,6 +495,23 @@ it('校车底图上可逐栋辨认的十三处楼号对应独立轮廓，中文�
   expect(terminal.name).toBe('南部校区80栋')
   expect(destination.center[0]).toBeGreaterThan(terminal.center[0])
   expect(destination.center[1]).toBeGreaterThan(terminal.center[1])
+})
+
+it('知行苑五舍和八舍的剖面包括门牌外观照片能辨认的三个楼层', () => {
+  const { buildings } = loadCampus(
+    JSON.parse(readFileSync('public/media/cqupt-campus/atlas.geojson', 'utf8')),
+  )
+
+  for (const [name, photo] of [
+    ['知行苑5舍', 'zx1.jpg'],
+    ['知行苑8舍', 'zx3.jpg'],
+  ]) {
+    const hall = buildings.find((p) => p.name === name)
+
+    expect(hall.levels).toBe(3)
+    expect(hall.levelsSource).toBe('published-minimum')
+    expect(hall.storeyPhoto).toBe(photo)
+  }
 })
 
 it('两个室外田径场的跑道和内场在各自的平台上，与相邻泳池保留独立高程', () => {

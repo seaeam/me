@@ -85,6 +85,35 @@ export function commonFacilities(kind, place) {
 export function serviceBay(type) {
   const parts = new Map()
 
+  if (type === 'shared-washroom') {
+    const p = new Part()
+
+    const width = 4.2,
+      depth = 3.4
+
+    const x = -width / 2,
+      y = -depth / 2
+
+    // A cross aisle connects the basin, WC and screened shower to the door.
+    p.box(x, y, 0, width, 0.12, 1.28)
+    for (const wall of [x, -x - 0.12]) p.box(wall, y, 0, 0.12, depth, 1.28)
+
+    for (const wall of [x, 0.55])
+      p.box(wall, -y - 0.12, 0, -x - 0.55, 0.12, 1.28)
+
+    for (const divider of [-0.65, 0.65]) p.box(divider, y, 0, 0.1, 1.55, 1.4)
+
+    p.box(-1.7, y + 0.3, 0, 0.55, 0.72, 0.4)
+    p.box(-1.78, y + 0.13, 0.77, 0.72, 0.13, 0.29)
+    p.box(-0.44, y + 0.15, 0.76, 0.88, 0.54, 0.12)
+    p.box(-0.04, y + 0.21, 0.88, 0.08, 0.16, 0.12)
+    p.box(1.32, y + 0.14, 0.82, 0.06, 0.06, 1.06)
+    p.box(1.28, y + 0.15, 1.82, 0.16, 0.28, 0.06)
+    p.box(1.52, y + 1.42, 0, 0.46, 0.09, 1.4)
+    parts.set('shared-washroom', p)
+
+    return { parts, seats: [], w: width, d: depth }
+  }
   if (type === 'student-kiosk') {
     const cabinet = new Part(),
       screen = new Part(),

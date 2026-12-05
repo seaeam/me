@@ -556,6 +556,27 @@ it.each(['zh', 'en'])(
         }
       }
 
+      for (const [name, size, photo] of [
+        ['知行苑5舍', 4, 'zx2.jpg'],
+        ['知行苑7舍', 6, 'zx4.jpg'],
+        ['知行苑8舍', 6, 'zx4.jpg'],
+      ]) {
+        select(name)
+        await flushPromises()
+        expect(page.get('#cardRows').text()).toContain(
+          lang === 'zh'
+            ? '示例房型' + size + ' 人间'
+            : 'Modelled room type' + size + ' beds',
+        )
+        expect(page.find('.sources a[href$="/' + photo + '"]').exists()).toBe(
+          true,
+        )
+        expect(page.find('.sources a[href$="/zhixingyuan.vue"]').exists()).toBe(
+          true,
+        )
+        expect(page.find('.sources a[href*="12329601"]').exists()).toBe(false)
+      }
+
       for (const [name, number, photo] of [
         ['宁静苑2舍', 9, 'nj1.jpg'],
         ['宁静苑3舍', 10, 'nj4.jpg'],

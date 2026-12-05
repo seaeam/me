@@ -11,7 +11,12 @@ import { makeTraffic } from './simulation'
 import { venueKind } from './venues'
 import { undergraduateHall } from './residence-hours'
 import { makeCampus } from './model'
-import { balconyHalls, hallRoomSizes, mingliRoomSizes } from './residence-room'
+import {
+  balconyHalls,
+  hallRoomSizes,
+  mingliRoomSizes,
+  zhixingRooms,
+} from './residence-room'
 import { yardText } from '../post/components/factory-yard/i18n'
 import { configure } from '../post/components/factory-yard/platform'
 import {
@@ -58,6 +63,7 @@ const state = shallowRef({
 const figure = shallowRef(null)
 const roomSizes = computed(() => hallRoomSizes[active.value?.name])
 const balconyHall = computed(() => balconyHalls[active.value?.name])
+const zhixingRoom = computed(() => zhixingRooms[active.value?.name])
 
 const welcomeGuide =
   'https://github.com/RedrockTeam/welcome-2019-PC/blob/d890ed7a05814c9fc833a66ae1f9fbdd47815b8e/src/'
@@ -179,6 +185,11 @@ const heightNote = computed(() => {
   const p = active.value
 
   if (!p) return ''
+  if (p.heightSource === 'estimated-storeys')
+    return words(
+      `地图标注 ${p.levels} 层、总高 ${p.mappedHeight} 米，折算后每层仅 ${p.mappedHeight / p.levels} 米。剖面保留地图层数，参考历史设计资料按每层 ${p.storeyEstimate} 米绘制，总高估算为 ${p.height} 米。实际楼高待核实。`,
+      `The map lists ${p.levels} storeys in ${p.mappedHeight} m, just ${p.mappedHeight / p.levels} m per storey. The cutaway keeps the mapped floor count and uses ${p.storeyEstimate} m per storey from historical design guidance. The resulting ${p.height} m height is an estimate.`,
+    )
   if (p.id === 'chongwen-gate')
     return words(
       '崇文门是老校门。横廊、双高柱和临街校名参照 2020 年照片绘制。位置依据拍摄方向及崇文门站估算，柱距和檐高为示意。',
@@ -250,8 +261,8 @@ const heightNote = computed(() => {
     )
   if (p.storeyPhoto)
     return words(
-      '宿管会外观照片上可辨至少六层。模型绘出六层，层高为估算。',
-      'At least six storeys can be distinguished in the residence photograph. The model shows six, with estimated storey heights.',
+      `宿管会外观照片上可辨至少 ${p.levels} 层。模型绘出这 ${p.levels} 层，层高为估算。`,
+      `At least ${p.levels} storeys are visible in the residence photograph. The model shows these floors with estimated storey heights.`,
     )
   if (p.name === '明理苑2舍')
     return words(
@@ -457,6 +468,7 @@ const card = computed(() => {
     const serviceNames = {
       water: words('直饮水设备', 'Drinking water'),
       laundry: words('洗衣机和烘干机', 'Washer and dryer'),
+      'shared-washroom': words('公共卫浴', 'Communal washroom'),
       'student-kiosk': words('学生自助服务终端', 'Student self-service kiosk'),
     }
 
@@ -580,7 +592,7 @@ const card = computed(() => {
     const sizes = roomSizes.value
 
     rows.push([
-      mingliRoomSizes[p.name] || balconyHall.value
+      mingliRoomSizes[p.name] || balconyHall.value || zhixingRoom.value
         ? words('示例房型', 'Modelled room type')
         : words('房型', 'Room types'),
       zh.value
@@ -1062,6 +1074,25 @@ onBeforeUnmount(() => {
               </p>
               <p v-if="active && !active.mobile">
                 {{ heightNote }}
+                <template v-if="active.storeyPhoto">
+                  <a
+                    :href="
+                      welcomeGuide +
+                      'assets/img/Strategy/xueshengsushe/' +
+                      active.storeyPhoto
+                    "
+                    >{{ words('楼栋实景照片', 'Building photograph') }}</a
+                  >
+                </template>
+                <template v-if="active.storeyReference">
+                  <a :href="'https://www.openstreetmap.org/' + active.id">{{
+                    words('地图原始标注', 'Original map record')
+                  }}</a>
+                  ·
+                  <a :href="active.storeyReference">{{
+                    words('层高估算参考', 'Storey height reference')
+                  }}</a>
+                </template>
                 <a
                   v-if="active.levelsReference"
                   :href="active.levelsReference"
@@ -1598,18 +1629,7 @@ onBeforeUnmount(() => {
                   "
                   >{{ words('寝室实景照片', 'Room photograph') }}</a
                 >
-                <template v-if="active.storeyPhoto">
-                  ·
-                  <a
-                    :href="
-                      welcomeGuide +
-                      'assets/img/Strategy/xueshengsushe/' +
-                      active.storeyPhoto
-                    "
-                    >{{ words('楼栋实景照片', 'Building photograph') }}</a
-                  >
-                </template>
-                <template v-else-if="active.name === '明理苑2舍'">
+                <template v-if="active.name === '明理苑2舍'">
                   ·
                   <a
                     href="https://news.cqupt.edu.cn/#/xwzx/article/27cebd10840111f1b876d5bf54c80b9d"
@@ -1618,6 +1638,35 @@ onBeforeUnmount(() => {
                     }}</a
                   >
                 </template>
+              </p>
+              <p v-else-if="zhixingRoom">
+                {{
+                  zhixingRoom.layout === 'shared-table'
+                    ? words(
+                        '2019 年迎新照片中，两组上下铺之间摆着一张合用长桌。指南记载这类四人间使用楼层公共卫浴。剖面按照片摆放床桌，房间尺寸和数量为估算。',
+                        'The 2019 welcome photograph shows a shared table between two bunks. The guide describes four-bed rooms with communal bathrooms on each floor. The cutaway follows the furniture arrangement. Room dimensions and counts are estimates.',
+                      )
+                    : words(
+                        '迎新指南把原 15、16 栋列为带阳台和独立卫浴的六人间。示例寝室参照 2019 年照片，在过道两边布置上下铺、书桌和上铺。房间尺寸和数量为估算。',
+                        'The welcome guide records six-bed rooms with balconies and private bathrooms in former Halls 15 and 16. The cutaway follows the 2019 photograph, with bunks and loft beds with desks on either side of the aisle. Room dimensions and counts are estimates.',
+                      )
+                }}
+                <a
+                  :href="
+                    welcomeGuide +
+                    'components/strategy/xsssCarousel/zhixingyuan.vue'
+                  "
+                  >{{ words('知行苑住宿指南', 'Zhixing residence guide') }}</a
+                >
+                ·
+                <a
+                  :href="
+                    welcomeGuide +
+                    'assets/img/Strategy/xueshengsushe/' +
+                    zhixingRoom.photo
+                  "
+                  >{{ words('寝室实景照片', 'Room photograph') }}</a
+                >
               </p>
               <p v-else-if="balconyHall">
                 {{

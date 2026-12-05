@@ -459,12 +459,14 @@ function furnish(b, entranceLevel = true, sharedStair) {
     kind,
   ]
 
+  const floorServices = place.floorServices ?? []
+
   const typical = roomInterior(
     b,
     upperFloor,
     stairs,
     undefined,
-    [],
+    floorServices,
     mezzanine?.corners,
   )
 
@@ -477,7 +479,9 @@ function furnish(b, entranceLevel = true, sharedStair) {
         ? place.teachingFacility
         : undefined
 
-  const services = entranceLevel ? commonFacilities(kind, place) : []
+  const services = entranceLevel
+    ? [...commonFacilities(kind, place), ...floorServices]
+    : floorServices
 
   const ground =
     mezzanine || groundFacility || services.length || firstFloor !== upperFloor
@@ -533,7 +537,13 @@ function furnish(b, entranceLevel = true, sharedStair) {
         : place.floorFacilities?.[floor + 1]
 
     const room = facility
-      ? roomInterior(b, kind, stairs, facility, floor ? [] : services)
+      ? roomInterior(
+          b,
+          kind,
+          stairs,
+          facility,
+          floor ? floorServices : services,
+        )
       : floor
         ? typical
         : ground

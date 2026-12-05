@@ -27,9 +27,19 @@ export const balconyHalls = {
   },
 }
 
+// Photographs zx2 and zx4 are captioned with the former dormitory numbers.
+export const zhixingRooms = {
+  知行苑5舍: { size: 4, layout: 'shared-table', photo: 'zx2.jpg' },
+  知行苑7舍: { size: 6, layout: 'balcony', photo: 'zx4.jpg' },
+  知行苑8舍: { size: 6, layout: 'balcony', photo: 'zx4.jpg' },
+}
+
 export const hallRoomSizes = {
   ...Object.fromEntries(
-    Object.entries(balconyHalls).map(([name, hall]) => [name, [hall.size]]),
+    Object.entries({ ...balconyHalls, ...zhixingRooms }).map(([name, hall]) => [
+      name,
+      [hall.size],
+    ]),
   ),
   ...mingliRoomSizes,
   明志苑1舍: [3, 4, 6],
@@ -68,6 +78,42 @@ function bedFrame(p, x, y, left, tiers) {
     p.box(ladder, y + ladderStart, h, 0.05, 0.5, 0.04)
 
   return berths
+}
+
+export function furnishSharedTableDorm(piece, w, d) {
+  const frames = piece('bunks')
+  const table = piece('shared-study-table')
+  const back = -d / 2 + 0.36
+
+  const seats = [],
+    berths = []
+
+  table.box(-0.52, back, 0.74, 1.04, 2.2, 0.07)
+  for (const x of [-0.47, 0.4])
+    for (const y of [back + 0.04, back + 2.08])
+      table.box(x, y, 0, 0.07, 0.07, 0.74)
+
+  for (const side of [-1, 1]) {
+    const left = side < 0
+    const x = left ? -w / 2 + 0.26 : w / 2 - 1.21
+    const beds = bedFrame(frames, x, back, left, [0.35, 1.47])
+    const chair = side * 0.98
+
+    for (const [i, bed] of beds.entries()) {
+      const y = back + 0.56 + 1.08 * i
+      const [bx, by] = bed.beside
+
+      table.box(chair - 0.2, y - 0.2, 0, 0.4, 0.4, 0.43)
+      seats.push([chair, y, left ? 0 : Math.PI, 0])
+      bed.approach = [
+        [bx, y],
+        [bx, by],
+      ]
+      berths.push(bed)
+    }
+  }
+
+  return { seats, berths }
 }
 
 export function furnishDorm(piece, w, d, capacity) {

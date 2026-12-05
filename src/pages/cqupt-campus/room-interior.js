@@ -7,11 +7,13 @@ import { besideStair } from './stairs'
 import { byDoor, byVisitTable } from './visit-room'
 import {
   furnishDorm,
+  furnishSharedTableDorm,
   balconyHalls,
   furnishLoftDorm,
   placeBalconyRooms,
   hallRoomSizes,
   mingliRoomSizes,
+  zhixingRooms,
 } from './residence-room'
 import { bayByLobby, serviceBay } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
@@ -32,7 +34,9 @@ function desk(p, x, y, z = 0) {
   p.box(x - 0.21, y + 0.58, z, 0.42, 0.08, 0.4)
 }
 
-function room(kind, w, d, capacity = 4, loftDesks = false, balcony = false) {
+function room(kind, w, d, capacity = 4, dormLayout) {
+  const balcony = dormLayout === 'balcony'
+
   const parts = new Map(),
     seats = [],
     berths = []
@@ -80,9 +84,12 @@ function room(kind, w, d, capacity = 4, loftDesks = false, balcony = false) {
     p.box(0.62, -y - th, 0, w * 0.5 - 0.62, th, h)
   }
   if (kind === 'dorm') {
-    const dorm = loftDesks
-      ? furnishLoftDorm(piece, w, d, capacity, balcony)
-      : furnishDorm(piece, w, d, capacity)
+    const dorm =
+      dormLayout === 'shared-table'
+        ? furnishSharedTableDorm(piece, w, d)
+        : balcony || dormLayout === 'loft'
+          ? furnishLoftDorm(piece, w, d, capacity, balcony)
+          : furnishDorm(piece, w, d, capacity)
 
     seats.push(...dorm.seats)
     berths.push(...dorm.berths)
@@ -369,14 +376,21 @@ export function roomInterior(
 
   const sizes = kind === 'dorm' ? hallRoomSizes[place.name] : undefined
 
-  const balcony = kind === 'dorm' && Boolean(balconyHalls[place.name])
+  const dormLayout =
+    sizes &&
+    (zhixingRooms[place.name]?.layout ??
+      (balconyHalls[place.name]
+        ? 'balcony'
+        : mingliRoomSizes[place.name]
+          ? 'loft'
+          : undefined))
 
-  const loftDesks =
-    balcony || (kind === 'dorm' && Boolean(mingliRoomSizes[place.name]))
+  const balcony = dormLayout === 'balcony'
+  const loftDesks = balcony || dormLayout === 'loft'
 
   const w = loftDesks
       ? 4.8
-      : sizes
+      : sizes && dormLayout !== 'shared-table'
         ? 6.6
         : kind === 'class'
           ? 12.4
@@ -385,7 +399,7 @@ export function roomInterior(
             : 5.2,
     d = loftDesks
       ? 6.9
-      : sizes
+      : sizes && dormLayout !== 'shared-table'
         ? 6.4
         : kind === 'class'
           ? 8.55
@@ -679,7 +693,7 @@ export function roomInterior(
   if (sports) furnishSportsHall(kind, bnd, fits, add)
   else if (kind !== 'shop') {
     const templates = (sizes ?? [4]).map((size) =>
-      room(kind, w, d, size, loftDesks, balcony),
+      room(kind, w, d, size, dormLayout),
     )
 
     if (balcony) {
@@ -693,7 +707,7 @@ export function roomInterior(
     } else {
       furnishRows(templates, w, d, w + 0.38, d + 1.6)
       // End walls and entrance facilities can offset a whole row on a narrow wing.
-      if (loftDesks) furnishRows(templates, w, d, 0.8, 0.8)
+      if (dormLayout) furnishRows(templates, w, d, 0.8, 0.8)
     }
   }
   if (kind === 'class')

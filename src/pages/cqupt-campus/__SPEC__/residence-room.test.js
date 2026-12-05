@@ -7,6 +7,39 @@ configure({ colors: {}, locale: 'zh', present() {} })
 const { roomInterior } = await import('../room-interior')
 const { hallRoomSizes } = await import('../residence-room')
 
+it.each([
+  ['知行苑5舍', 4, 'shared-study-table'],
+  ['知行苑7舍', 6, 'loft-desks'],
+  ['知行苑8舍', 6, 'loft-desks'],
+])(
+  '%s 的示例房间按迎新实拍区分合用长桌、上床下桌和卫浴',
+  (name, size, desk) => {
+    const ring = [
+      [0, 0],
+      [9, 0],
+      [9, 8.8],
+      [0, 8.8],
+      [0, 0],
+    ]
+
+    const room = roomInterior(
+      { place: { name, rings: [ring] }, base: 0 },
+      'dorm',
+    )
+
+    expect(room.seats).toHaveLength(size)
+    expect(room.beds.size).toBe(size)
+    expect(room.furniture.getObjectByName(desk)).toBeDefined()
+    expect(Boolean(room.furniture.getObjectByName('ensuite'))).toBe(size === 6)
+    expect(Boolean(room.furniture.getObjectByName('wash-balcony'))).toBe(
+      size === 6,
+    )
+    expect(
+      [...room.beds.values()].filter((bed) => bed.foot[2] < 1),
+    ).toHaveLength(2)
+  },
+)
+
 it('明理苑六人间把四个上铺和两个下铺分放在通道两侧，保留六个桌位与独立卫浴', () => {
   const ring = [
     [0, 0],
@@ -133,6 +166,38 @@ it('明理苑一舍的真实轮廓在首层饮水、洗衣设施旁仍能布置�
   expect(building.section.services).toEqual(['water', 'laundry'])
   expect(ground.getObjectByName('loft-desks')).toBeDefined()
   expect(ground.getObjectByName('ensuite')).toBeDefined()
+})
+
+it.each([
+  ['知行苑5舍', 'shared-washroom', 'shared-study-table'],
+  ['知行苑7舍', 'wash-balcony', 'loft-desks'],
+  ['知行苑8舍', 'wash-balcony', 'loft-desks'],
+])('%s 的真实轮廓每层都容得下示例寝室与卫浴', async (name, washroom, desk) => {
+  const { readFileSync } = await import('node:fs')
+  const { makeCampus } = await import('../model')
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { makeTraffic } = await import('../simulation')
+
+  const data = (n) =>
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/' + n + '.geojson', 'utf8'),
+    )
+
+  const campus = makeCampus(
+    data('campus'),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    data('atlas'),
+  )
+
+  const place = campus.buildings.find((p) => p.name === name)
+  const visit = makeTraffic(campus).find((a) => a.visit?.place === place)?.visit
+  const building = makeBuilding(place, campus.elevation, visit)
+
+  openSection(building, true)
+  for (const floor of building.section.floors) {
+    expect(floor.getObjectByName(washroom)).toBeDefined()
+    expect(floor.getObjectByName(desk)).toBeDefined()
+  }
 })
 
 it.each([

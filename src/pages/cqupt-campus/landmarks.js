@@ -98,6 +98,7 @@ export const landmarkKeys = {
 export const labels = Object.keys(landmarkKeys)
 
 const housingNames = {
+  知行苑: 'Zhixing',
   宁静苑: 'Ningjing',
   香樟园: 'Xiangzhang',
   茶花园: 'Chahua',
