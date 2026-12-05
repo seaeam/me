@@ -12,7 +12,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { serviceMarker } from './shuttle-stop'
 import { shuttleItinerary } from './shuttle-lines'
 import { weekday } from './teaching-day'
-import { venueActivity, venueKind } from './venues'
+import { venueActivity } from './venues'
 import { campusDay, selectionStatus, shuttleSelection } from './simulation'
 import { paperLayer } from './plate'
 import {
@@ -489,7 +489,7 @@ export function mountCampus(
       hovered &&
         caption(
           hovered,
-          venueKind(hovered.place) && !hovered.section?.cut.visible
+          hovered.shell && !hovered.section?.cut.visible
             ? cn
               ? '查看内部'
               : 'Look inside'

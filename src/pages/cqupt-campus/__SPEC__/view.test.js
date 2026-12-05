@@ -158,6 +158,42 @@ it('十二月日落后地图和页头同步进入夜间', async () => {
   }
 })
 
+it('悬停浮签只为可剖开的楼体提示查看内部，名称带有食堂的工作人员显示姓名', async () => {
+  const staff = {
+    place: { name: '食堂工作人员 1', kind: 'guest', mobile: true },
+    anchor: [2, 8],
+    pose: { activity: 'servingMeal' },
+  }
+
+  const building = {
+    shell: {},
+    place: { name: '中心食堂', kind: 'building' },
+    anchor: [5, 8],
+  }
+
+  const { view, frame, pointer } = await setupScene(staff)
+  const hit = createWorld.mock.results.at(-1).value.hit
+
+  const tag = () =>
+    present.mock.calls.findLast(([id]) => id === 'tagHover')[1].text
+
+  const now = performance.now()
+
+  try {
+    view.togglePause()
+    hit.mockReturnValue(building)
+    pointer('pointermove', 20, 10)
+    frame(now + 20)
+    expect(tag()).toBe('中心食堂 · 查看内部')
+    hit.mockReturnValue(staff)
+    pointer('pointermove', 28, 10)
+    frame(now + 40)
+    expect(tag()).toBe('食堂工作人员 1')
+  } finally {
+    view.dispose()
+  }
+})
+
 it('快速划过行人和车辆时，每帧只拾取鼠标最后指向的对象', async () => {
   const car = {
     place: { id: 'car', kind: 'car', name: '小汽车', mobile: true },
