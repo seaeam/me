@@ -764,12 +764,17 @@ it.each([
       card = document.createElement('aside')
 
     card.id = 'card'
-    card.getBoundingClientRect = () => new DOMRect(x, y, w, h)
+
+    let cardRect = new DOMRect()
+
+    card.getBoundingClientRect = () => cardRect
     stage.append(canvas, card)
     try {
       pointer('pointerdown')
       pointer('pointerup')
       view.inspect('classroom')
+      // Vue lays out the new floor's rows and actions before the next paint.
+      cardRect = new DOMRect(x, y, w, h)
       frame(performance.now() + 250)
       for (const [px, pz] of room)
         for (const z of [0, 4]) {

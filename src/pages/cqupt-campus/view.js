@@ -329,6 +329,7 @@ export function mountCampus(
 
     const k = reduced.matches ? 1 : 1 - Math.exp(-dt * 6)
 
+    if (goal?.room) goal = roomView(goal.room)
     if (goal || (following && selected)) {
       const [x, y] =
         following && selected
@@ -740,13 +741,21 @@ export function mountCampus(
     const offset = section.floors[highest - 1].position.y
     const z = target === 'shop' ? bottom + 2.4 : base + offset + section.storey
 
-    const b = bounds(
-      outline.flatMap((p) => [
-        projection.project(p, bottom),
-        projection.project(p, z),
-      ]),
-    )
+    // Measure the visible stage in draw(), after the new floor's card has
+    // laid out its rows and buttons. Narrow cards can gain or lose a row.
+    manual = false
+    goal = {
+      room: bounds(
+        outline.flatMap((p) => [
+          projection.project(p, bottom),
+          projection.project(p, z),
+        ]),
+      ),
+    }
+    invalidate()
+  }
 
+  function roomView(b) {
     const { width: roomWidth, height: roomHeight } = freeStage()
 
     const zoom = Math.max(
@@ -761,12 +770,11 @@ export function mountCampus(
       ),
     )
 
-    aim(
-      (b.minX + b.maxX) / 2 + (width - roomWidth) / (2 * zoom),
-      (b.minY + b.maxY) / 2 + (height - roomHeight) / (2 * zoom),
+    return {
+      x: (b.minX + b.maxX) / 2 + (width - roomWidth) / (2 * zoom),
+      y: (b.minY + b.maxY) / 2 + (height - roomHeight) / (2 * zoom),
       zoom,
-    )
-    invalidate()
+    }
   }
 
   function resize() {
