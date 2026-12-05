@@ -1695,8 +1695,8 @@ onBeforeUnmount(() => {
               <p v-if="active && undergraduateHall(active)">
                 {{
                   words(
-                    '模型参考住校生的记录安排熄灯。周日至周四，各寝室最晚在 23:30 关主灯，周五、周六延至零点。夜里偶尔还能看见几扇窗透着微光。各楼实际作息可能不同。',
-                    'In the model, the last room lights go out by 23:30 on Sunday through Thursday and by midnight on Friday and Saturday. A few windows may still glow faintly overnight. These times follow student accounts and can vary by hall.',
+                    '模型参考住校生的记录安排熄灯。周日至周四，各寝室最晚在 23:30 关主灯，周五、周六延至零点。深夜偶尔有几扇窗透着微光。点开剖面能看到，临窗寝室关掉主灯后，书桌上的小灯只照亮桌面。灯具位置为示意，各楼实际作息可能不同。',
+                    'In the model, the last room lights go out by 23:30 on Sunday through Thursday and by midnight on Friday and Saturday. A few windows may still glow faintly overnight. In the cutaway, a small lamp in a room by one of these windows casts light on the desk after the ceiling light goes out. The fittings are illustrative. The times follow student accounts and can vary by hall.',
                   )
                 }}
                 <a

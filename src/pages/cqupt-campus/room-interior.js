@@ -288,6 +288,10 @@ function room(kind, w, d, capacity = 4, dormLayout) {
         : kind === 'drawing-studio'
           ? studioPitch
           : 0.86,
+    bedroom:
+      kind === 'dorm' && seats.length
+        ? { w, d, deskHeight: dormLayout === 'shared-table' ? 0.81 : 0.8 }
+        : null,
   }
 }
 
@@ -341,25 +345,33 @@ export function roomInterior(
   const good = (p) => walkable(p) && !(visit && byDoor(visit, ...p))
 
   const circuits = new Map()
+  const bedrooms = []
 
-  const combined = new Map(),
-    seats = [],
+  const placements = []
+
+  const seats = [],
     beds = new Map(),
     players = []
 
   function addParts(parts, x, y, angle = h) {
-    const middle = toWorld(x, y)
-
-    for (const [name, part] of parts) {
-      if (!combined.has(name)) combined.set(name, new Part())
-
-      combined.get(name).put(part, ...middle, angle, base)
-    }
+    placements.push({ parts, middle: toWorld(x, y), angle })
   }
 
   function add(template, x, y, sign = 1) {
     const angle = sign === 1 ? h : h + Math.PI
     const point = (dx, dy) => toWorld(x + sign * dx, y + sign * dy)
+
+    if (template.bedroom) {
+      const [dx, dy, facing] = template.seats[0]
+
+      bedrooms.push({
+        ...template.bedroom,
+        center: point(0, 0),
+        angle,
+        chair: point(dx, dy),
+        facing: angle + facing,
+      })
+    }
 
     if (template.practice && !players.length)
       players.push(...template.practice(point, place, angle))
@@ -757,17 +769,36 @@ export function roomInterior(
         if (fits(x, y, 3, 2)) add(small, x, y)
   }
 
-  const furniture = new Group()
+  let furniture
 
-  furniture.name = 'inside'
-  if (hall) furniture.add(hall.group)
+  function buildFurniture() {
+    const combined = new Map()
 
-  addTableLights(furniture, circuits, base, (b.roof - base) / b.levels || 3.2)
+    for (const { parts, middle, angle } of placements)
+      for (const [name, part] of parts) {
+        if (!combined.has(name)) combined.set(name, new Part())
 
-  for (const [name, part] of combined) furniture.add(part.build(name))
+        combined.get(name).put(part, ...middle, angle, base)
+      }
+
+    placements.length = 0
+
+    const group = new Group()
+
+    group.name = 'inside'
+    if (hall) group.add(hall.group)
+
+    addTableLights(group, circuits, base, (b.roof - base) / b.levels || 3.2)
+    for (const [name, part] of combined) group.add(part.build(name))
+
+    return group
+  }
 
   return {
-    furniture,
+    get furniture() {
+      return (furniture ??= buildFurniture())
+    },
+    bedrooms,
     seats,
     beds,
     performers: hall ? [...players, ...hall.participants] : players,

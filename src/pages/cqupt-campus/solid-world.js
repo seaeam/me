@@ -659,6 +659,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     }
 
     openBuilding?.section?.lightTables?.(day.civilHours(), dusk)
+    openBuilding?.section?.lightBedrooms?.(dusk)
     pools.userData.setDusk(dusk)
     garden?.light.userData.setDusk(dusk)
     for (const lights of courtLights) lights.update(hour, dusk, lights.players)

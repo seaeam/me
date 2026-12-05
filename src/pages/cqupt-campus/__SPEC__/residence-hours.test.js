@@ -162,3 +162,139 @@ it('三盏夜间小灯能分布在不同立面，同一晚的窗不会重新抽�
 
   expect(dispersed).toBeGreaterThan(0)
 })
+
+it.each([
+  ['明理苑5舍', 'loft-desks'],
+  ['知行苑5舍', 'shared-study-table'],
+  ['明志苑1舍', 'study-desks'],
+])(
+  '%s 熄灯后的外墙亮窗对应同层桌面小灯，重新打开剖面仍是同一间',
+  async (name, deskType) => {
+    const { makeBuilding, openSection } = await import('../architecture')
+    const { facadeLights } = await import('../campus-lighting')
+
+    const { FILL } =
+      await import('../../post/components/factory-yard/vendor/yard/theme')
+
+    const { Raycaster, Vector3 } = await import('three')
+
+    const { place } = visitFixture({
+      name,
+      use: 'dormitory',
+      levels: 6,
+      height: 19.8,
+    })
+
+    const b = makeBuilding(place, () => 0)
+    const facade = facadeLights(b)
+
+    function litPanes() {
+      const { groups, index } = b.residence.mesh.geometry
+      const lit = groups[0]
+
+      return Array.from(
+        { length: lit.count / 6 },
+        (_, i) => b.residence.panes[index.getX(lit.start + i * 6) / 6],
+      )
+    }
+
+    facade(24, 0)
+
+    const beforeOpening = litPanes()
+
+    openSection(b, true)
+    b.group.updateMatrixWorld(true)
+
+    const fixtures = b.section.floors.flatMap((floor) =>
+      floor.getObjectsByProperty('name', 'bedroom-lamps').map((room) => ({
+        room,
+        floor,
+        main: room.getObjectByName('ceiling-diffuser'),
+        desk: room.getObjectByName('desk-diffuser'),
+        pool: room.getObjectByName('lamp-light'),
+      })),
+    )
+
+    expect(fixtures.length).toBeGreaterThan(1)
+
+    function at(civil, night, dusk = 1) {
+      facade(civil, night)
+      b.section.lightBedrooms(dusk)
+
+      return fixtures.filter(({ pool }) => pool.visible)
+    }
+
+    expect(at(21, 0)).toHaveLength(0)
+    expect(
+      fixtures.every(
+        ({ main, desk }) =>
+          main.material === FILL.lamp && desk.material === FILL.glass,
+      ),
+    ).toBe(true)
+
+    let litNights = 0
+    const ray = new Raycaster()
+
+    for (let night = 0; night < 16; night++) {
+      const late = at(24 + night * 24, night)
+
+      expect(fixtures.every(({ main }) => main.material === FILL.glass)).toBe(
+        true,
+      )
+
+      const panes = litPanes()
+
+      if (night === 0) expect(panes).toEqual(beforeOpening)
+
+      expect(late).toHaveLength(panes.length)
+
+      const remaining = new Set(panes)
+
+      if (late.length) litNights++
+
+      for (const { main, desk, floor, pool } of late) {
+        expect(desk.material).toBe(FILL.lamp)
+
+        const onFloor = [...remaining].filter(
+          (p) => p.floor === b.section.floors.indexOf(floor) + 1,
+        )
+
+        const distance = (p) =>
+          Math.hypot(p.x - main.position.x, p.y - main.position.z)
+
+        const closest = onFloor.sort((a, b) => distance(a) - distance(b))[0]
+
+        expect(closest).toBeDefined()
+        expect(distance(closest)).toBeLessThan(7)
+        remaining.delete(closest)
+
+        const p = new Vector3().fromBufferAttribute(
+          pool.children[0].geometry.attributes.position,
+          0,
+        )
+
+        pool.children[0].localToWorld(p)
+        ray.set(p, new Vector3(0, -1, 0))
+
+        const tables = floor
+          .getObjectByName(deskType)
+          .children.filter((o) => o.isMesh && !o.isLineSegments2)
+
+        const hit = ray.intersectObjects(tables)[0]
+
+        expect(hit?.distance).toBeGreaterThan(0)
+        expect(hit.distance).toBeLessThan(0.012)
+      }
+
+      openSection(b, false)
+      openSection(b, true)
+      expect(at(26 + night * 24, night)).toEqual(late)
+    }
+
+    expect(litNights).toBeGreaterThan(0)
+    expect(at(10, 0, 0)).toHaveLength(0)
+    expect(fixtures.every(({ main }) => main.material === FILL.glass)).toBe(
+      true,
+    )
+  },
+)

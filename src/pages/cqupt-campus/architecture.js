@@ -21,6 +21,7 @@ import { towerCrown, towerFront, towerWindows } from './tower-front'
 import { libraryEdge, libraryFront } from './library-front'
 import { simulationStartHour } from './teaching-day'
 import { residentialKind, venueKind } from './venues'
+import { bedroomLightClock, connectBedroomWindows } from './bedroom-lighting'
 import { residenceWindows, roomHours } from './residence-hours'
 import { buildCampusActor, limbPose } from './actor-model'
 
@@ -301,7 +302,7 @@ export function makeBuilding(place, elevation, visit) {
 
   if (approach) group.add(approach.group)
 
-  return {
+  const building = {
     place,
     group,
     shell,
@@ -317,6 +318,13 @@ export function makeBuilding(place, elevation, visit) {
     routeHeight: approach?.surface ?? elevation,
     section: null,
   }
+
+  if (building.residence && venueKind(place) === 'dorm') {
+    building.bedroomPlan = floorPlan(building)
+    connectBedroomWindows(building.residence, building.bedroomPlan.rooms)
+  }
+
+  return building
 }
 
 function trimOpening(part, hole, z) {
@@ -332,6 +340,82 @@ function trimOpening(part, hole, z) {
     ])
     part.seg('line', W(...a, z), W(...end, z))
   }
+}
+
+// The shell and the cutaway use the same floor plan. Three.js furniture
+// geometry is created on first inspection, including for shared typical floors.
+function floorPlan(b, entranceLevel = true, sharedStair) {
+  const { place, base: z, visit } = b
+  const kind = venueKind(place)
+  const storey = (b.roof - z) / b.levels
+
+  const stairs =
+    sharedStair ??
+    (b.levels > 1 && kind !== 'foyer' ? stairBay(place, storey, visit) : null)
+
+  const market = campusShops[place.name]
+
+  const mezzanine =
+    market?.level === 2.5 && stairs && b.levels >= 3
+      ? mezzanineShop(place, stairs, z)
+      : null
+
+  const [firstFloor, upperFloor] = place.sportsFloors ?? [
+    place.groundFloorUse ?? kind,
+    kind,
+  ]
+
+  const floorServices = place.floorServices ?? []
+
+  const typical = roomInterior(
+    b,
+    upperFloor,
+    stairs,
+    undefined,
+    floorServices,
+    mezzanine?.corners,
+  )
+
+  const teachingLevel = place.teachingLevel ?? 1
+
+  const groundFacility =
+    market?.level === 1
+      ? 'shop'
+      : teachingLevel === 1
+        ? place.teachingFacility
+        : undefined
+
+  const services = entranceLevel
+    ? [...commonFacilities(kind, place), ...floorServices]
+    : floorServices
+
+  const ground =
+    mezzanine || groundFacility || services.length || firstFloor !== upperFloor
+      ? roomInterior(b, firstFloor, stairs, groundFacility, services)
+      : typical
+
+  const rooms = Array.from({ length: b.levels }, (_, floor) => {
+    const facility =
+      floor > 0 && floor + 1 === teachingLevel
+        ? (place.teachingFacility ?? place.floorFacilities?.[floor + 1])
+        : place.floorFacilities?.[floor + 1]
+
+    const room = facility
+      ? roomInterior(
+          b,
+          kind,
+          stairs,
+          facility,
+          floor ? floorServices : services,
+        )
+      : floor
+        ? typical
+        : ground
+
+    return { facility, room }
+  })
+
+  return { stairs, mezzanine, ground, rooms, teachingLevel }
 }
 
 function furnish(b, entranceLevel = true, sharedStair) {
@@ -371,18 +455,10 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
   const section = new Part()
 
-  const stairs =
-    sharedStair ??
-    (b.levels > 1 && kind !== 'foyer' ? stairBay(place, storey, visit) : null)
+  const { stairs, mezzanine, ground, rooms, teachingLevel } =
+    b.bedroomPlan ?? floorPlan(b, entranceLevel, sharedStair)
 
   const solidGround = new Part()
-
-  const market = campusShops[place.name]
-
-  const mezzanine =
-    market?.level === 2.5 && stairs && b.levels >= 3
-      ? mezzanineShop(place, stairs, z)
-      : null
 
   if (stairs && entranceLevel) flatFace(solidGround, [stairs.hole], z, 'deck')
 
@@ -455,40 +531,6 @@ function furnish(b, entranceLevel = true, sharedStair) {
       }
     }
 
-  const [firstFloor, upperFloor] = place.sportsFloors ?? [
-    place.groundFloorUse ?? kind,
-    kind,
-  ]
-
-  const floorServices = place.floorServices ?? []
-
-  const typical = roomInterior(
-    b,
-    upperFloor,
-    stairs,
-    undefined,
-    floorServices,
-    mezzanine?.corners,
-  )
-
-  const teachingLevel = place.teachingLevel ?? 1
-
-  const groundFacility =
-    market?.level === 1
-      ? 'shop'
-      : teachingLevel === 1
-        ? place.teachingFacility
-        : undefined
-
-  const services = entranceLevel
-    ? [...commonFacilities(kind, place), ...floorServices]
-    : floorServices
-
-  const ground =
-    mezzanine || groundFacility || services.length || firstFloor !== upperFloor
-      ? roomInterior(b, firstFloor, stairs, groundFacility, services)
-      : typical
-
   const cut = new Group(),
     floors = [],
     visitors = []
@@ -534,22 +576,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
   for (let floor = 0; floor < b.levels; floor++) {
     const layer = new Group()
 
-    const facility =
-      floor > 0 && floor + 1 === teachingLevel
-        ? (place.teachingFacility ?? place.floorFacilities?.[floor + 1])
-        : place.floorFacilities?.[floor + 1]
-
-    const room = facility
-      ? roomInterior(
-          b,
-          kind,
-          stairs,
-          facility,
-          floor ? floorServices : services,
-        )
-      : floor
-        ? typical
-        : ground
+    const { facility, room } = rooms[floor]
 
     const { furniture, seats, beds, performers, classrooms } = room
 
@@ -711,6 +738,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
     meetingRooms,
     computerLabs,
     lightTables: tableLightClock(floors, place),
+    lightBedrooms: bedroomLightClock(b, floors, storey),
     kioskBay: ground.kioskBay,
     shop: ground.shopCorners
       ? { level: 1, corners: ground.shopCorners }

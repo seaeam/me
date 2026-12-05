@@ -63,7 +63,7 @@ export function litWindows(place, civil, day, count, floor = 1) {
   return Math.ceil(readyPanes * Math.min(0.8, (close - hour) * 0.8))
 }
 
-function residenceLights({ mesh, panes }) {
+function residenceLights({ mesh, panes, nightSlots }) {
   const g = mesh.geometry
   const count = panes.length
   const tones = new Uint8BufferAttribute(new Uint8Array(count * 6 * 3), 3, true)
@@ -86,14 +86,16 @@ function residenceLights({ mesh, panes }) {
     let changed = lastNight === undefined
 
     if (lastNight !== night) {
-      lamps = nightWindows(count, night)
+      lamps = nightSlots
+        ? nightWindows(nightSlots.length, night).map((i) => nightSlots[i])
+        : nightWindows(count, night)
       lastNight = night
     }
 
     for (const [i, pane] of panes.entries()) {
-      const tone = Math.round(
-        255 * roomBrightness(pane, hour, delay, lamps.includes(i)),
-      )
+      pane.brightness = roomBrightness(pane, hour, delay, lamps.includes(i))
+
+      const tone = Math.round(255 * pane.brightness)
 
       const start = i * 18
 
