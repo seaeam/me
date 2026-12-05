@@ -81,7 +81,13 @@ export function walkingSpace(travellers, road, byId, meet) {
     )
   }
 
+  function leaving({ pose }) {
+    return Number(Boolean(pose.carrier) || pose.activity === 'alighting')
+  }
+
   function board(dt = 0, seek = false) {
+    // Clear the rear door before the front queue checks this same stop.
+    passengers.sort((a, b) => leaving(b) - leaving(a))
     for (const t of passengers) {
       const bus = byId.get(t.actor.vehicleId)
 
@@ -141,12 +147,14 @@ export function walkingSpace(travellers, road, byId, meet) {
   return {
     board,
     holds(bus) {
-      return passengers.some(
-        (t) =>
-          t.actor.vehicleId === bus.actor.id &&
-          t.actor.shuttleTrip &&
-          (t.pose.activity === 'boardingShuttle' ||
-            t.pose.activity === 'alighting'),
+      return (
+        unloading(bus) ||
+        passengers.some(
+          (t) =>
+            t.actor.vehicleId === bus.actor.id &&
+            t.actor.shuttleTrip &&
+            t.pose.activity === 'boardingShuttle',
+        )
       )
     },
     blocks,

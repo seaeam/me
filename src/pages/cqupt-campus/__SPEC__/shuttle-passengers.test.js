@@ -163,6 +163,68 @@ it('后门被挡时车上乘客留在车内，前门候车者等下客完成', (
   expect(observed).toBe(true)
 })
 
+it.each([true, false])(
+  '延长停站时先下后上，前门已在等候的乘客都能上车（先处理候车者 %s）',
+  (frontFirst) => {
+    const { bus, riders } = service()
+    const off = riders.find((a) => !a.shuttleTrip.origin)
+
+    const on = riders.find(
+      (a) =>
+        a.shuttleTrip.origin?.number === off.shuttleTrip.destination.number,
+    )
+
+    const stop = off.shuttleTrip.destination
+    const door = stop.route.at(0)
+    let blocked = true
+
+    const barrier = {
+      id: 'waiting-by-platform',
+      kind: 'student',
+      pose: () => ({
+        ...door,
+        y: door.y + 0.6,
+        h: 0,
+        speed: 0,
+        hidden: !blocked,
+        activity: 'resting',
+      }),
+    }
+
+    const orders = frontFirst ? [on, off] : [off, on]
+    const sim = trafficController([bus, ...orders, barrier])
+    let arrived, leftRear, boarded, released
+
+    for (let t = 0; t < 75; t += 0.05) {
+      const [b, ...people] = sim.at(t, 10)
+
+      const alighter = people[orders.indexOf(off)],
+        boarder = people[orders.indexOf(on)]
+
+      if (b.atStopNumber === stop.number) arrived ??= t
+      if (arrived === undefined) continue
+      if (t > arrived + shuttleDwell + 1) blocked = false
+      if (alighter.activity === 'alighting') {
+        expect(boarder.carrier).toBeFalsy()
+        leftRear ??= t
+      }
+      if (boarder.activity === 'boardingShuttle') {
+        expect(alighter.activity).toBe('fromShuttle')
+        expect(doorOpening(b.atStop)).toBe(1)
+      }
+      if (boarder.carrier) boarded ??= t
+      if (b.atStopNumber !== stop.number) {
+        released = t
+        break
+      }
+    }
+
+    expect(leftRear).toBeGreaterThan(arrived + shuttleDwell)
+    expect(boarded).toBeGreaterThan(leftRear)
+    expect(released).toBeGreaterThan(boarded)
+  },
+)
+
 it('已下车的乘客从后门步行离站，校车驶出校界也会继续走完人行道', () => {
   const { bus, riders } = service()
   const sim = trafficController([bus, ...riders])
@@ -192,6 +254,74 @@ it('已下车的乘客从后门步行离站，校车驶出校界也会继续走�
   }
 
   expect(stillWalking).toBe(true)
+})
+
+it('末班车的后门临时被挡，收班后仍让到站乘客下车，再关门驶离', () => {
+  const { bus, riders } = service()
+
+  const rider = riders.find(
+    (a) => a.shuttleTrip.origin && a.shuttleTrip.destination,
+  )
+
+  const stop = rider.shuttleTrip.destination
+  const start = stop.arrival + bus.entryClock - 1
+  const shift = (actor) => ({ ...actor, pose: (t) => actor.pose(start + t) })
+  const before = bus.pose(start)
+  const startHour = 22 - (before.secondsToExit + 3) / 15
+  const door = stop.route.at(0)
+  const vehicle = rider.shuttleTrip.road.at(before.roadAlong)
+  let blocked = true
+
+  const obstacle = {
+    kind: 'student',
+    id: 'at-last-stop',
+    pose: () => ({
+      x: door.x - 0.6 * Math.sin(vehicle.h),
+      y: door.y + 0.6 * Math.cos(vehicle.h),
+      h: vehicle.h,
+      activity: 'resting',
+      speed: 0,
+      hidden: !blocked,
+    }),
+  }
+
+  const sim = trafficController([shift(bus), shift(rider), obstacle])
+  let dwell, cleared, alighted, closed, departed
+
+  for (let tick = 0; tick < 2200; tick++) {
+    const time = tick * 0.05,
+      civil = startHour + time / 15
+
+    const [b, p] = sim.at(time, civil)
+
+    dwell ??= b.atStopNumber === stop.number ? time : undefined
+    if (dwell === undefined) continue
+    if (blocked && time > dwell + shuttleDwell + 1) {
+      expect(b.atStopNumber).toBe(stop.number)
+      expect(b.speed).toBe(0)
+      expect(doorOpening(b.atStop)).toBe(1)
+      expect(p.carrier).toBe(bus.id)
+      if (civil >= 22.02) {
+        blocked = false
+        cleared = time
+      }
+    }
+    if (!blocked && p.activity === 'alighting') {
+      expect(b.atStopNumber).toBe(stop.number)
+      expect(doorOpening(b.atStop)).toBe(1)
+      alighted ??= time
+    }
+    if (alighted && b.atStopNumber === stop.number && doorOpening(b.atStop) < 1)
+      closed ??= time
+    if (closed && b.hidden) {
+      departed = time
+      break
+    }
+  }
+
+  expect(alighted).toBeGreaterThan(cleared)
+  expect(closed).toBeGreaterThan(alighted)
+  expect(departed).toBeGreaterThan(closed)
 })
 
 it('班车在路口受阻时，尚未上车的行人照常走向站台', () => {
