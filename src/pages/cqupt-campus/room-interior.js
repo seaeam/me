@@ -21,6 +21,7 @@ import { discussionRoom, teachingEquipment } from './smart-classroom'
 import { shopFittings } from './campus-shops'
 import { conferenceRoom } from './meeting-room'
 import { mediaLab } from './media-lab'
+import { addTableLights } from './table-lighting'
 import { placeLectureHall } from './lecture-hall'
 import { classroomWalk, rowExit } from './classroom-walk'
 
@@ -42,7 +43,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     berths = []
 
   const exits = kind === 'group-classroom' ? new Map() : undefined
-  let treadHeight
+  let tableLight, treadHeight
 
   function piece(name) {
     if (!parts.has(name)) parts.set(name, new Part())
@@ -186,6 +187,8 @@ function room(kind, w, d, capacity = 4, dormLayout) {
   } else if (kind === 'counter') {
     const p = piece('serving-counter')
 
+    tableLight = { kind: 'counter', y: y + 1.69, length: w - 0.6 }
+
     p.box(x + 0.3, y + 1.3, 0, w - 0.6, 0.78, 0.94)
     for (let dx = x + 0.6; dx < -x - 0.6; dx += 0.84)
       p.box(dx, y + 1.4, 0.94, 0.57, 0.51, 0.075, 'k')
@@ -196,6 +199,9 @@ function room(kind, w, d, capacity = 4, dormLayout) {
   } else if (kind === 'lunch' || kind === 'meeting-room') {
     const meeting = kind === 'meeting-room'
     const patrons = { dine: [] }
+    const length = Math.min(w - 1, meeting ? 3.6 : 2.6)
+
+    if (!meeting) tableLight = { kind: 'dining', y: 0, length }
 
     dining(
       piece(meeting ? 'meeting-table' : 'dining-tables'),
@@ -203,7 +209,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
       0,
       0,
       0,
-      Math.min(w - 1, meeting ? 3.6 : 2.6),
+      length,
       meeting ? 8 : 4,
     )
     for (const s of patrons.dine) seats.push([...s.at, s.h, 0])
@@ -226,6 +232,8 @@ function room(kind, w, d, capacity = 4, dormLayout) {
       const readers = { dine: [] }
       const length = w - 2.6
       const middle = 0.72
+
+      tableLight = { kind: 'reading', y: middle, length }
 
       dining(desks, readers, 0, middle, 0, length, 4)
       for (const s of readers.dine) seats.push([...s.at, s.h, 0])
@@ -267,6 +275,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     parts,
     seats,
     berths,
+    tableLight,
     exits,
     treadHeight,
     chairSpacing: kind === 'media-lab' ? 1.08 : 0.86,
@@ -322,6 +331,8 @@ export function roomInterior(
 
   const good = (p) => walkable(p) && !(visit && byDoor(visit, ...p))
 
+  const circuits = new Map()
+
   const combined = new Map(),
     seats = [],
     beds = new Map(),
@@ -343,6 +354,16 @@ export function roomInterior(
 
     if (template.practice && !players.length)
       players.push(...template.practice(point, place, angle))
+
+    if (template.tableLight) {
+      const { kind, length, y: offset } = template.tableLight
+
+      if (!circuits.has(kind)) circuits.set(kind, { length, positions: [] })
+
+      circuits
+        .get(kind)
+        .positions.push([...point(0, offset), Math.cos(angle), Math.sin(angle)])
+    }
 
     addParts(template.parts, x, y, angle)
 
@@ -731,6 +752,8 @@ export function roomInterior(
 
   furniture.name = 'inside'
   if (hall) furniture.add(hall.group)
+
+  addTableLights(furniture, circuits, base, (b.roof - base) / b.levels || 3.2)
 
   for (const [name, part] of combined) furniture.add(part.build(name))
 

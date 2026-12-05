@@ -14,6 +14,7 @@ import { shuttleRoads } from './shuttle-lines'
 import { doorTravel, shuttleDwell } from './shuttle-stop'
 import { serviceStopName } from './landmarks'
 import { shuttleOpens } from './attendance'
+import { floorUse } from './venues'
 import { simulationStartHour } from './teaching-day'
 import { campusSun } from './campus-sun'
 import { shelterWalk } from './shelter-walk'
@@ -234,9 +235,38 @@ const activityNames = {
   lunch: ['用餐', 'Having a meal'],
 }
 
-export function selectionStatus(place, activity, lang, pose) {
+const serviceLabels = {
+  reading: {
+    open: ['开放阅览', 'Open for reading'],
+    closing: ['即将闭馆', 'Library closing soon'],
+    closed: ['已闭馆', 'Library closed'],
+  },
+  lunch: {
+    open: ['供餐中', 'Serving meals'],
+    closing: ['即将收餐', 'Meal service ending'],
+    closed: ['暂停供餐', 'Meal service closed'],
+  },
+  shop: {
+    closing: ['即将打烊', 'Shop closing soon'],
+    closed: ['未营业', 'Shop closed'],
+  },
+}
+
+export function selectionStatus(place, activity, lang, pose, floor) {
   const i = lang === 'en' ? 1 : 0
 
+  if (place?.kind === 'building') {
+    const kind = floorUse(place, floor)
+
+    const state =
+      activity === kind || activity === 'enter' || activity === 'leave'
+        ? 'open'
+        : activity
+
+    const label = serviceLabels[kind]?.[state]
+
+    if (label) return label[i]
+  }
   if (pose?.atStopNumber) {
     const stop = serviceStopName(
       place?.kind,

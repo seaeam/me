@@ -5,6 +5,7 @@ import {
   plane,
 } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { bedsideRoute } from './indoor-occupants'
+import { tableLightClock } from './table-lighting'
 import { classroomSchedule } from './classroom-walk'
 import { campusShops } from './landmarks'
 import { mezzanineShop } from './campus-shops'
@@ -705,6 +706,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
     teachingRoom,
     meetingRooms,
     computerLabs,
+    lightTables: tableLightClock(floors, place),
     kioskBay: ground.kioskBay,
     shop: ground.shopCorners
       ? { level: 1, corners: ground.shopCorners }

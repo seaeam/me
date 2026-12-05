@@ -219,6 +219,12 @@ export function facadeLights(building) {
   }
 }
 
+// Three.js clones the mesh when the same room layout is used on another floor.
+// A patch of light must never intercept a pick on the furniture below it.
+class LightPatch extends Mesh {
+  raycast() {}
+}
+
 // The dim edge of a kerb lamp reaches the opposite traffic lane.
 const streetBeam = { offset: 3, across: 5.4, along: 7.4 }
 
@@ -235,7 +241,7 @@ export function lightPools(posts, elevation, boundary, beam = streetBeam) {
       const xx = x + ax * dx - ay * dy,
         yy = y + ay * dx + ax * dy
 
-      pos.push(xx, elevation(xx, yy) + 0.11, yy)
+      pos.push(xx, elevation(xx, yy) + (beam.lift ?? 0.11), yy)
       colors.push(1, 1, 1, (1 - r) ** 1.7)
     }
 
@@ -271,19 +277,20 @@ export function lightPools(posts, elevation, boundary, beam = streetBeam) {
     side: DoubleSide,
   })
 
-  const glow = new Mesh(g, boundary ? boundary.material(m) : m)
+  const glow = new LightPatch(g, boundary ? boundary.material(m) : m)
 
-  glow.raycast = () => {}
   glow.renderOrder = 1
 
   const group = new Group()
 
   group.name = 'lamp-light'
   group.add(glow)
-  group.userData.setDusk = (dusk) => {
-    group.visible = dusk > 0.08
-    glow.material.opacity = 0.22 * dusk
-  }
+  group.userData.setDusk = (dusk) => setPoolLight(group, dusk)
 
   return group
+}
+
+export function setPoolLight(group, dusk) {
+  group.visible = dusk > 0.08
+  group.children[0].material.opacity = 0.22 * dusk
 }

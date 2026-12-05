@@ -185,6 +185,7 @@ export function mountCampus(
         p?.activity ?? venue?.action,
         language(),
         p,
+        selected?.section?.shown,
       ),
       ...(vehicle &&
         vehicleLocation(p, selected.place.path, stops, language())),

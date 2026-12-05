@@ -59,3 +59,67 @@ it('莘莘美食城楼上备餐时，一楼超市仍未亮灯', () => {
   expect(selectionStatus(mixed, preparing.action, 'zh')).toBe('营业准备中')
   expect(venueActivity(mixed, 0, 7, 1).action).toBe('shopOpen')
 })
+
+it.each([
+  [
+    library,
+    1,
+    22,
+    '即将闭馆',
+    '已闭馆',
+    'Library closing soon',
+    'Library closed',
+  ],
+  [
+    hall,
+    2,
+    21,
+    '即将收餐',
+    '暂停供餐',
+    'Meal service ending',
+    'Meal service closed',
+  ],
+  [
+    { ...hall, groundFloorUse: 'shop' },
+    1,
+    21,
+    '即将打烊',
+    '未营业',
+    'Shop closing soon',
+    'Shop closed',
+  ],
+])(
+  '闭馆、收餐和打烊时，卡片按所选楼层说明服务状态',
+  (place, floor, close, closing, closed, closingEn, closedEn) => {
+    for (const [hour, zh, en] of [
+      [close - 0.1, closing, closingEn],
+      [close, closed, closedEn],
+      [5, closed, closedEn],
+    ]) {
+      const { action } = venueActivity(place, 0, hour, floor)
+
+      expect(selectionStatus(place, action, 'zh', null, floor)).toBe(zh)
+      expect(selectionStatus(place, action, 'en', null, floor)).toBe(en)
+    }
+  },
+)
+
+it.each([
+  [hall, '供餐中', 'Serving meals'],
+  [library, '开放阅览', 'Open for reading'],
+])(
+  '营业中的建筑显示本楼服务，访客进出和落座时只改变人物标签',
+  (place, zh, en) => {
+    const guest = { kind: 'guest', mobile: true }
+
+    for (const seconds of [0, 12, 23, 31]) {
+      const { action } = venueActivity(place, seconds, 12, 1)
+
+      expect(selectionStatus(place, action, 'zh', null, 1)).toBe(zh)
+      expect(selectionStatus(place, action, 'en', null, 1)).toBe(en)
+    }
+
+    expect(selectionStatus(guest, 'enter', 'zh')).toBe('入场')
+    expect(selectionStatus(guest, 'leave', 'en')).toBe('Leaving')
+  },
+)
