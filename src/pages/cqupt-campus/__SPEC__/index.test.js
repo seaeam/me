@@ -142,13 +142,13 @@ it('校园复用小城详情面板的状态、动作区和关闭后的焦点', a
 })
 
 it.each([
-  ['zh', '第八教学楼', '查看传媒机房', '传媒机房', 'classroom'],
+  ['zh', '第八教学楼', '查看 8321 机房', '传媒机房', '8321'],
   [
     'en',
     'Teaching Building 8',
-    'View media lab',
+    'View computer lab 8332',
     'Media computer labs',
-    'classroom',
+    '8332',
   ],
   ['zh', '老图书馆', '查看学术报告厅', '学术报告厅', 'classroom'],
   [
@@ -212,7 +212,10 @@ it.each([
               venueAction: 'reading',
               levels: 4,
               floorMode: 0,
-              hasTeachingRoom: target === 'classroom',
+              hasTeachingRoom: ['8321', '8332', 'classroom'].includes(target),
+              computerLabs: ['8321', '8332'].includes(target)
+                ? ['8321', '8331', '8332']
+                : [],
               hasShop: target === 'shop',
               services: target === 'kiosk' ? ['water', 'student-kiosk'] : [],
             })
@@ -250,12 +253,10 @@ it.each([
         page
           .find(
             {
+              8321: 'a[href*="668027"]',
+              8332: 'a[href*="668027"]',
               kiosk: 'a[href*="7411104.html"]',
-              classroom: ['第八教学楼', 'Teaching Building 8'].includes(
-                landmark,
-              )
-                ? 'a[href*="cmsy.cqupt.edu.cn"]'
-                : 'a[href*="cqzgd.gov.cn"]',
+              classroom: 'a[href*="cqzgd.gov.cn"]',
               shop: 'a[href*="rgxn5p6N"]',
             }[target],
           )

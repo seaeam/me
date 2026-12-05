@@ -363,7 +363,11 @@ const actions = computed(() => {
         ]
       : []),
     [words('查看内部', 'Look inside'), () => figure.value.inspect()],
-    ...(v.hasTeachingRoom
+    ...(v.computerLabs ?? []).map((number) => [
+      words('查看 ' + number + ' 机房', 'View computer lab ' + number),
+      () => figure.value.inspect(number),
+    ]),
+    ...(v.hasTeachingRoom && !v.computerLabs?.length
       ? [
           [
             ['lecture-hall', 'yifu-forum'].includes(p.teachingFacility)
@@ -1434,8 +1438,8 @@ onBeforeUnmount(() => {
               <p v-if="active?.teachingFacility === 'media-lab'">
                 {{
                   words(
-                    '2024 年复试公告记载，八教三层有两间传媒机房。2026 年传媒专业上机考试仍在八教举行。模型按每人一台电脑绘制，机房在三层的具体位置、机位数和桌椅间距为示意。',
-                    'The 2024 admissions notice identifies two media computer labs on the third floor of Building 8. The 2026 media exam also took place in Building 8. The model shows a computer at each seat. Room positions on the floor, workstation counts and furniture spacing are illustrative.',
+                    '2026 年学校复试公告列出八教三楼的三间传媒机房，房号为 8321、8331 和 8332。模型为每个座位配置一台电脑，房间在楼层内的位置、机位数和桌椅间距为示意。',
+                    'The university’s 2026 admissions notice lists three media computer labs on the third floor of Building 8 — rooms 8321, 8331 and 8332. The model shows a computer at each seat. Room positions on the floor, workstation counts and furniture spacing are illustrative.',
                   )
                 }}
                 <a href="https://cmsy.cqupt.edu.cn/">{{
@@ -1450,7 +1454,7 @@ onBeforeUnmount(() => {
                 }}</a>
                 ·
                 <a
-                  href="https://www.chinakaoyan.com/graduate/info/nid/668019/schoolID/751.shtml"
+                  href="https://www.chinakaoyan.com/graduate/info/nid/668027/schoolID/751.shtml"
                   >{{
                     words(
                       '2026 年校方复试安排（转载）',

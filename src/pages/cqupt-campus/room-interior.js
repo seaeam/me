@@ -541,6 +541,8 @@ export function roomInterior(
     if (!shop) placed.push(type)
   }
 
+  const computerLabs = {}
+  const labNumbers = facility === 'media-lab' ? place.computerLabs : null
   const taken = []
   const classrooms = []
   const counters = []
@@ -645,17 +647,21 @@ export function roomInterior(
           facility !== 'shop' &&
           facility !== 'yifu-meetings' &&
           !lecture &&
-          taken.length < (facility === 'media-lab' ? 2 : 1) &&
+          taken.length < (labNumbers?.length ?? 1) &&
           (facility !== 'group-classroom' || w >= 12.4)
         ) {
           layout = room(facility, w, d)
-          if (kind === 'class' && !teachingRoom)
-            teachingRoom = [
+          if (kind === 'class') {
+            const corners = [
               toWorld(x - w / 2, y - d / 2),
               toWorld(x + w / 2, y - d / 2),
               toWorld(x + w / 2, y + d / 2),
               toWorld(x - w / 2, y + d / 2),
             ]
+
+            teachingRoom ??= corners
+            if (labNumbers) computerLabs[labNumbers[taken.length]] = corners
+          }
         }
 
         const start = seats.length
@@ -739,6 +745,7 @@ export function roomInterior(
     shopCorners,
     teachingRoom,
     meetingRooms,
+    computerLabs,
     classrooms,
   }
 }

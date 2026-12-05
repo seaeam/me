@@ -170,6 +170,7 @@ export function mountCampus(
       floorMode: selected?.section?.shown,
       hasShop: Boolean(selected?.section?.shop),
       hasTeachingRoom: Boolean(selected?.section?.teachingRoom),
+      computerLabs: Object.keys(selected?.section?.computerLabs ?? {}),
       meetingRooms: Object.keys(selected?.section?.meetingRooms ?? {}),
       visitorFloor: selected?.floor,
       venueAction: venue?.action,
@@ -714,7 +715,9 @@ export function mountCampus(
       let level = 1
 
       const room =
-        target === 'shop' ? section.shop : section.meetingRooms?.[target]
+        target === 'shop'
+          ? section.shop
+          : (section.computerLabs?.[target] ?? section.meetingRooms?.[target])
 
       if (room) {
         outline = room.corners

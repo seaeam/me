@@ -8,7 +8,7 @@ import { makeTraffic } from '../simulation'
 
 configure({ colors: {}, locale: 'zh', present() {} })
 
-it('八教三楼的学生面向电脑就座，两间机房都留出由后门通往讲台的走道', async () => {
+it('八教三楼的学生面向电脑就座，公告列出的三间机房都留出由后门通往讲台的走道', async () => {
   const { makeBuilding, openSection } = await import('../architecture')
 
   const data = (name) =>
@@ -89,7 +89,28 @@ it('八教三楼的学生面向电脑就座，两间机房都留出由后门通�
     panel.expandByPoint(corner)
   }
 
-  expect(boards).toHaveLength(2)
+  expect(boards).toHaveLength(3)
+
+  const labs = building.section.computerLabs
+
+  expect(Object.keys(labs)).toEqual(['8321', '8331', '8332'])
+
+  const located = new Set()
+
+  for (const lab of Object.values(labs)) {
+    expect(lab.level).toBe(3)
+
+    const inRoom = boards.filter((board) => {
+      const p = board.getCenter(new Vector3())
+
+      return contains([p.x, p.z], lab.corners)
+    })
+
+    expect(inRoom).toHaveLength(1)
+    located.add(inRoom[0])
+  }
+
+  expect(located.size).toBe(3)
 
   const [a, b, , d] = teachingRoom
   const width = Math.hypot(b[0] - a[0], b[1] - a[1])
