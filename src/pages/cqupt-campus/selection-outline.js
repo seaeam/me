@@ -12,6 +12,8 @@ export function selectionOutline(ground) {
   let key = ''
 
   function boundsOf(item) {
+    if (item.worldBounds) return bounds.copy(item.worldBounds)
+
     item.group.updateWorldMatrix(true, false)
     if (item.place.box && item.top != null) {
       const { minX, minY, maxX, maxY } = item.place.box

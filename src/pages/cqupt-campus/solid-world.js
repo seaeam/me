@@ -10,7 +10,6 @@ import {
   MeshBasicMaterial,
   Raycaster,
   Scene,
-  ShapeUtils,
   Sphere,
   Vector2,
   Vector3,
@@ -175,30 +174,6 @@ function forest(model, cover, visits) {
   return Array.from(tiles.values(), (p) => p.build('trees'))
 }
 
-function fieldPick(place, ground) {
-  const ring = place.rings[0].slice(0, -1)
-  const v = ring.flatMap(([x, y]) => [x, ground(x, y) + 0.18, y])
-
-  const idx = ShapeUtils.triangulateShape(
-    ring.map(([x, y]) => new Vector2(x, y)),
-    [],
-  ).flat()
-
-  const surface = faceMesh(
-    v,
-    idx,
-    new MeshBasicMaterial({
-      colorWrite: false,
-      depthWrite: false,
-      side: DoubleSide,
-    }),
-  )
-
-  surface.userData.campusField = true
-
-  return surface
-}
-
 export function createWorld(canvas, model, cover, actors, projection) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -256,12 +231,13 @@ export function createWorld(canvas, model, cover, actors, projection) {
   }
 
   const courtLights = []
+  const fields = []
 
   for (const place of model.fields) {
     if (place.basins) {
       const { group, base } = swimmingPools(place, model.elevation)
 
-      places.push({
+      fields.push({
         group,
         place,
         base,
@@ -273,7 +249,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       continue
     }
 
-    const group = fieldPick(place, model.elevation)
+    const group = new Group()
 
     if (place.tennisCenters) group.add(outdoorTennis(place, model.elevation))
     if (place.courts) group.add(outdoorBasketball(place, model.elevation))
@@ -289,13 +265,31 @@ export function createWorld(canvas, model, cover, actors, projection) {
         footballGoals(place, model.elevation),
       )
 
-    places.push({
+    const worldBounds = new Box3().setFromObject(group)
+    const corner = new Vector3()
+
+    for (const [x, z] of place.rings[0])
+      worldBounds.expandByPoint(corner.set(x, model.elevation(x, z), z))
+
+    fields.push({
       place,
       group,
+      worldBounds,
       anchor: project(place.center, model.elevation(...place.center)),
       box: bounds(place.rings[0].map((p) => project(p, model.elevation(...p)))),
     })
   }
+
+  places.push(...fields)
+  // The field marking follows the terrain. A polygon spanning its corners can
+  // float metres above a lower court and intercept a click on a visible player.
+  pickables.set(ground, {
+    resolve({ x, z }) {
+      const point = [x, z]
+
+      return fields.find(({ place }) => occupies(point, place)) ?? null
+    },
+  })
 
   for (const place of places) {
     scene.add(place.group)

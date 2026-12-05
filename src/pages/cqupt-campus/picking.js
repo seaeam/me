@@ -14,7 +14,7 @@ export function visibleHit(ray, objects, owners, inside) {
     if (node) continue
     if (owner?.place?.mobile && inside && !inside(point.x, point.z)) continue
 
-    return owner ?? null
+    return owner?.resolve ? owner.resolve(point) : (owner ?? null)
   }
 
   return null

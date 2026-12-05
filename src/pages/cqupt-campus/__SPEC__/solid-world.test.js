@@ -14,7 +14,7 @@ vi.mock('three', async (original) => ({
   },
 }))
 
-async function makeWorld(actors, buildings = [], cover = []) {
+async function makeWorld(actors, buildings = [], cover = [], terrain = {}) {
   configure({
     colors: { '--ink': '#333333' },
     locale: 'zh',
@@ -44,6 +44,7 @@ async function makeWorld(actors, buildings = [], cover = []) {
     ],
     elevation: () => 0,
     terrainCells: () => [],
+    ...terrain,
   }
 
   const projection = makeProjection()
@@ -161,6 +162,79 @@ it.each([
     world.dispose()
   }
 })
+
+it.each(['student', 'player', 'ball', 'shuttle', 'van', 'car', 'cycle'])(
+  '%s 能在下沉场地里被直接点选，点一旁的空地仍能选中场地',
+  async (kind) => {
+    const xs = [-9, -3, 3, 9]
+
+    const elevation = (x, z) =>
+      (Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 3) * 2) / 3
+
+    const field = {
+      id: 'court',
+      kind: 'sport',
+      use: 'basketball',
+      center: [0, 0],
+      box: { minX: -9, maxX: 9, minY: -9, maxY: 9 },
+      rings: [
+        [
+          [-9, -9],
+          [9, -9],
+          [9, 9],
+          [-9, 9],
+          [-9, -9],
+        ],
+      ],
+    }
+
+    const cells = []
+
+    for (const [i, x] of xs.slice(1).entries())
+      for (const [j, z] of xs.slice(1).entries())
+        cells.push(
+          [
+            [xs[i], xs[j]],
+            [x, xs[j]],
+            [x, z],
+            [xs[i], z],
+          ].map(([u, v]) => [u, v, elevation(u, v)]),
+        )
+
+    const pose = () => ({ x: 0, y: 0, h: 0, speed: 0, activity: 'waiting' })
+
+    const {
+      world,
+      projection: { camera },
+    } = await makeWorld([{ kind, id: kind, pose }], [], [], {
+      fields: [field],
+      elevation,
+      terrainCells: () => cells,
+    })
+
+    try {
+      camera.left = camera.bottom = -20
+      camera.right = camera.top = 20
+      camera.zoom = 2
+      camera.position.set(0, 30, 0)
+      camera.up.set(0, 0, -1)
+      camera.lookAt(0, 0, 0)
+      camera.updateProjectionMatrix()
+      world.update(0, 10)
+      world.items[0].group.parent.updateMatrixWorld(true)
+      world.render(campusDay())
+
+      // Aim at the bike's saddle. Its frame has open space at the pivot.
+      const x = kind === 'cycle' ? 48.5 : 50
+
+      expect(world.hit(x, 50, 100, 100)?.place.id).toBe(kind)
+      expect(world.hit(50, 75, 100, 100)?.place).toBe(field)
+      expect(world.hit(50, 98, 100, 100)).toBeNull()
+    } finally {
+      world.dispose()
+    }
+  },
+)
 
 it('离开带亮窗的校园时释放渲染器，保留与小城共用的窗户材质', async () => {
   const { place } = visitFixture({ name: '中心食堂' })
