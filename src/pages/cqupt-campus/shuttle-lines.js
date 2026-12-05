@@ -1,3 +1,6 @@
+import { approachDistance, exitDistance } from './junction-clearance'
+import { BUS_LEN } from '../post/components/factory-yard/vendor/yard/models/vehicle-spec'
+
 // Handheld CQUPT public route table, retrieved 2026-12-04. The map API uses
 // AMap coordinates. These stop positions were converted from GCJ-02 to WGS84.
 // https://be-prod.redrock.cqupt.edu.cn/schoolbus/map/line
@@ -131,7 +134,11 @@ export function shuttleRoads(network, section) {
 
         if (
           distance >= nearest ||
-          lane.junctions.some((j) => Math.abs(d - j.distance) < 12)
+          lane.conflicts.some(
+            ({ distance }) =>
+              d > distance - approachDistance(BUS_LEN / 2) &&
+              d < distance + exitDistance(BUS_LEN / 2),
+          )
         )
           continue
 

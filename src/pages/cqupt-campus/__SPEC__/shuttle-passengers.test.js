@@ -449,3 +449,108 @@ it('末班车收班后，等车的人沿原来的人行道走回校门', () => {
   expect(space.pose(traveller).carrier).toBeFalsy()
   expect(space.pose(traveller).x).toBeLessThan(0)
 })
+
+it('从开班前连续播放，随首班车入校的乘客在第一站走下后门', () => {
+  const { bus, riders } = service()
+
+  const rider = riders.find(
+    (a) =>
+      !a.shuttleTrip.origin &&
+      a.shuttleTrip.destination.number === 1 &&
+      a.shuttleTrip.road === bus.path,
+  )
+
+  const sim = trafficController([bus, rider])
+  let entered = false
+  let alighted = false
+
+  for (let n = 0; n <= 700; n++) {
+    const t = n / 10
+    const [vehicle, person] = sim.at(t, 7 + t / 15)
+
+    if (vehicle.hidden) continue
+    if (!entered) {
+      expect(person.carrier).toBe(bus.id)
+      expect([person.x, person.y]).toEqual([vehicle.x, vehicle.y])
+      entered = true
+    }
+    if (person.activity === 'alighting') {
+      expect(vehicle.atStopNumber).toBe(1)
+      expect(doorOpening(vehicle.atStop)).toBe(1)
+      alighted = true
+    }
+    if (person.activity === 'fromShuttle') break
+  }
+
+  expect(entered && alighted).toBe(true)
+})
+
+it.each(['toShuttle', 'fromShuttle'])(
+  '乘客沿人行道横过车道时，车辆在相遇前为 %s 预留通行空间',
+  (activity) => {
+    const path = {
+      length: 12,
+      at: (d) => ({ x: 0, y: -3 + d, h: Math.PI / 2 }),
+    }
+
+    const rider = {
+      actor: {
+        id: 'rider',
+        kind: 'rider',
+        vehicleId: 'bus',
+        shuttleTrip: {},
+        pose: () => ({
+          ...path.at(0),
+          distance: 0,
+          speed: 1.3,
+          route: path,
+          activity,
+        }),
+      },
+    }
+
+    const car = {
+      actor: { kind: 'car', pose: (t) => ({ x: -6 + 4 * t, y: 0, h: 0 }) },
+      clock: 0,
+      size: [2.2, 1.02],
+    }
+
+    const bus = { actor: { id: 'bus' }, pose: {}, clock: 0 }
+    const space = walkingSpace([rider], [], new Map([['bus', bus]]), bodiesMeet)
+
+    space.board(0)
+
+    const next = car.actor.pose(0.05)
+
+    expect(bodiesMeet(next, car.size, space.pose(rider), [0.31, 0.31])).toBe(
+      false,
+    )
+    expect(space.crossing(car, next)?.actor).toBe(rider.actor)
+  },
+)
+
+it('校车预判雨后返场的人会沿原路反向过街', () => {
+  const path = { length: 12, at: (d) => ({ x: 0, y: d - 6, h: Math.PI / 2 }) }
+  const runner = { actor: { id: 'runner', kind: 'runner' } }
+  const space = walkingSpace([runner], [], new Map(), bodiesMeet)
+
+  space.place(0, {
+    ...path.at(9),
+    h: -Math.PI / 2,
+    route: path,
+    distance: 9,
+    speed: 1.3,
+    walkingHome: true,
+    returning: true,
+  })
+
+  const shuttle = {
+    actor: { kind: 'shuttle', pose: (t) => ({ x: -14 + 5 * t, y: 0, h: 0 }) },
+    size: [5.75, 1.38],
+    clock: 0,
+  }
+
+  expect(space.crossing(shuttle, shuttle.actor.pose(0.05))?.actor).toBe(
+    runner.actor,
+  )
+})

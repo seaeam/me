@@ -359,3 +359,33 @@ it('清晨从同一端出发的校车按各自的发班时刻进场', async () =
 
   expect(departed.size).toBe(actors.length)
 })
+
+it('各站前门的候车人站在所有行驶方向的校车车身范围外', async () => {
+  const { bodiesMeet } = await import('../traffic-controller')
+  const actors = makeTraffic(model())
+  const points = new Map()
+  const lanes = new Set()
+
+  for (const { shuttleTrip: trip } of actors) {
+    if (!trip) continue
+
+    lanes.add(trip.road)
+    if (trip.origin) {
+      const waiting = trip.origin.route.at(0)
+      const station = trip.road.stations[trip.origin.number - 1].station
+
+      points.set(waiting.x + ',' + waiting.y, { waiting, station })
+    }
+  }
+
+  for (const road of lanes) {
+    for (let d = 0; d < road.length; d += 0.25) {
+      const bus = road.at(d)
+
+      for (const { waiting, station } of points.values()) {
+        if (bodiesMeet(bus, [5.75, 1.38], waiting, [0.31, 0.31]))
+          throw Error(station.name + '的候车处与行驶中的车身相交')
+      }
+    }
+  }
+})

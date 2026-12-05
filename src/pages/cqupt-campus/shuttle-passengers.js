@@ -257,7 +257,9 @@ export function movePassenger(t, bus, dt, clear, canBoard) {
     const scheduled = t.actor.pose(bus.clock)
 
     t.passengerReady = true
-    t.tripCycle = scheduled.cycle
+    // The gate has not admitted this trip yet. Its passengers still belong to
+    // the first departure even when playback begins before opening time.
+    t.tripCycle = bus.offDuty ? undefined : scheduled.cycle
 
     return bus.offDuty ? gone() : scheduled
   }

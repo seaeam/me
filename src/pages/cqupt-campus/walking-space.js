@@ -35,22 +35,31 @@ export function walkingSpace(travellers, road, byId, meet) {
       const q = body.pose
 
       if (
-        !q.walkingHome ||
+        (!q.walkingHome &&
+          q.activity !== 'toShuttle' &&
+          q.activity !== 'fromShuttle') ||
         q.speed < 0.05 ||
         Math.abs(p.x - q.x) > 14 ||
         Math.abs(p.y - q.y) > 14
       )
         continue
 
-      for (const lead of [0.45, 0.9, 1.35]) {
-        const at = {
-          ...q,
-          x: q.x + Math.cos(q.h) * q.speed * lead,
-          y: q.y + Math.sin(q.h) * q.speed * lead,
-        }
+      const origin = q.route?.at(q.distance)
 
-        if (meet(t.actor.pose(t.clock + lead), t.size, at, shoulder))
-          return body
+      for (const lead of [0.45, 0.9, 1.35, 1.8, 2.25, 2.7, 3.15]) {
+        const d = q.speed * lead
+        const along = q.distance + (q.returning ? -d : d)
+
+        const walk =
+          origin && q.route.at(Math.max(0, Math.min(q.route.length, along)))
+
+        const at = walk
+          ? { ...walk, x: walk.x + q.x - origin.x, y: walk.y + q.y - origin.y }
+          : { x: q.x + Math.cos(q.h) * d, y: q.y + Math.sin(q.h) * d, h: q.h }
+
+        const vehicle = t.actor.pose(t.clock + lead)
+
+        if (!vehicle.hidden && meet(vehicle, t.size, at, shoulder)) return body
       }
     }
 
