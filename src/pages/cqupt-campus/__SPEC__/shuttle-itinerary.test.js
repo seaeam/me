@@ -123,3 +123,41 @@ it('缺少一段道路时断开该段，离开站点图后清除引导线', asyn
     layer.line.geometry.dispose()
   }
 })
+
+it('全线图经过连续站点时延续 Yard 的虚线间距，只在道路断开处重新起笔', async () => {
+  const { shuttleRouteLayer } = await import('../shuttle-route-layer')
+  const layer = shuttleRouteLayer(() => 0)
+
+  try {
+    layer.show([
+      [
+        [0, 0],
+        [1.9, 0],
+      ],
+      [
+        [1.9, 0],
+        [4.1, 0],
+      ],
+      [
+        [4.1, 0],
+        [7, 0],
+      ],
+      [
+        [10, 0],
+        [12, 0],
+      ],
+    ])
+
+    const { instanceStart, instanceEnd } = layer.line.geometry.attributes
+
+    const distances = (points) =>
+      Array.from({ length: points.count }, (_, i) =>
+        Number(points.getX(i).toFixed(2)),
+      )
+
+    expect(distances(instanceStart)).toEqual([0, 1.6, 3.2, 4.8, 6.4, 10, 11.6])
+    expect(distances(instanceEnd)).toEqual([0.8, 2.4, 4, 5.6, 7, 10.8, 12])
+  } finally {
+    layer.line.geometry.dispose()
+  }
+})
