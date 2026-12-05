@@ -11,7 +11,7 @@ export function withHeights(path, zOf) {
 // round when the path is a closed loop (start it in the middle of a straight).
 export class Path {
   declare length: number; declare closed: boolean; declare segs: any[];
-  constructor(pts, r = 6, closed = false) {
+  constructor(pts, r: number | ((point: number[]) => number) = 6, closed = false) {
     // a point repeated back to back would make a zero-length leg (and a corner with no direction): drop it
     pts = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-6);
     this.closed = closed;
@@ -26,7 +26,8 @@ export class Path {
       const turn = Math.atan2(d1x * d2y - d1y * d2x, d1x * d2x + d1y * d2y);
       if (Math.abs(turn) < 1e-4) continue;
       const tanH = Math.tan(Math.abs(turn) / 2);
-      const t = Math.min(r * tanH, Math.hypot(b[0] - cur[0], b[1] - cur[1]), l2 / 2), rr = t / tanH;
+      const radius = typeof r === 'function' ? r(b) : r;
+      const t = Math.min(radius * tanH, Math.hypot(b[0] - cur[0], b[1] - cur[1]), l2 / 2), rr = t / tanH;
       const p1 = [b[0] - d1x * t, b[1] - d1y * t], sg = Math.sign(turn);
       line(cur, p1);
       const cx = p1[0] - d1y * rr * sg, cy = p1[1] + d1x * rr * sg;

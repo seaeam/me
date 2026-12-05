@@ -1,6 +1,5 @@
-import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import { occupies } from './clearance'
-import { roadSide } from './road-side'
+import { roadAlignment } from './road-alignment'
 
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -50,9 +49,7 @@ function shortestPaths(start) {
 }
 
 function outgoingLane(points, isJunction, extend) {
-  const centre = new Path(points, 5)
-  const overrun = extend ? 10 : 0
-  const lane = roadSide(centre, 1.45, -overrun, centre.length + overrun)
+  const { centre, lane } = roadAlignment(points, extend ? 10 : 0)
 
   const junctions = [],
     conflicts = []

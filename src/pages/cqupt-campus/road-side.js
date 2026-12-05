@@ -1,8 +1,23 @@
+export function trafficLane(centre, overrun = 0, clear) {
+  // A 1:20 taper moves a bus nose less than 0.3 m sideways in half a body length.
+  return roadSide(centre, 1.45, -overrun, centre.length + overrun, clear, {
+    minimum: -1.45,
+    taper: 0.05,
+  })
+}
+
 // A kerb and the road centre cover different distances through a bend.
 // Measure the offset line once; both traffic and route dashes then use metres
 // on that line. Looking across the bend keeps the inside kerb from folding
 // back on itself where the centreline radius is smaller than its offset.
-export function roadSide(path, offset, start = 0, end = path.length, walkable) {
+export function roadSide(
+  path,
+  offset,
+  start = 0,
+  end = path.length,
+  clear,
+  { minimum = 1.7, taper = 0.35 } = {},
+) {
   const count = Math.max(1, Math.ceil((end - start) / 0.45))
   const reach = Math.abs(offset) * 2
   const points = []
@@ -22,20 +37,20 @@ export function roadSide(path, offset, start = 0, end = path.length, walkable) {
 
     let width = offset
 
-    if (walkable) {
-      // At a narrow frontage keep a shoulder between the bus and the wall.
+    if (clear) {
+      // Pull in gradually before a narrow frontage, within the usable strip.
       while (
-        width > 1.7 &&
-        !walkable(p.x - width * Math.sin(h), p.y + width * Math.cos(h))
+        width > minimum &&
+        !clear(p.x - width * Math.sin(h), p.y + width * Math.cos(h), h)
       )
-        width = Math.max(1.7, width - 0.1)
+        width = Math.max(minimum, width - 0.1)
     }
 
     points.push({ x: p.x, y: p.y, width, h })
   }
 
-  if (walkable) {
-    const slope = (0.35 * (end - start)) / count
+  if (clear) {
+    const slope = (taper * (end - start)) / count
 
     for (let i = 1; i <= count; i++)
       points[i].width = Math.min(points[i].width, points[i - 1].width + slope)

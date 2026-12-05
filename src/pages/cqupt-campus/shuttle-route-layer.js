@@ -1,50 +1,56 @@
-import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+import { BUS_LEN } from '../post/components/factory-yard/vendor/yard/models/vehicle-spec'
+import { roadAlignment } from './road-alignment'
 import {
   selectionLine,
   drawSegments,
   routeGeometry,
 } from '../post/components/factory-yard/vendor/yard/kernel/selection'
 
-// Keep each surveyed station approach, including a turn back along the same
-// street. Yard measures the dashes once along the whole connected run.
+const samePoint = (a, b) => a && b && a[0] === b[0] && a[1] === b[1]
+
+// Consecutive stop links share their last and first road vertices. A stop pin
+// snapped onto a side street can introduce a short out-and-back at a junction.
 function connectedRuns(paths) {
   const runs = []
-  let run, previous
+  let road
 
   for (const vertices of paths) {
-    const leg = new Path(vertices, 0.01)
-
-    if (!leg.length) continue
-    if (
-      !previous ||
-      previous[0] !== vertices[0][0] ||
-      previous[1] !== vertices[0][1]
-    ) {
-      const legs = []
-
-      run = {
-        legs,
-        length: 0,
-        at(distance) {
-          const part = legs.find(({ end }) => distance <= end) ?? legs.at(-1)
-
-          return part.leg.at(distance - part.start)
-        },
-      }
-      runs.push(run)
+    if (vertices.length < 2) continue
+    if (!samePoint(road?.at(-1), vertices[0])) {
+      road = [...vertices]
+      runs.push(road)
+      continue
     }
 
-    const start = run.length
+    let i = 1
+    let spur = 0
 
-    run.length += leg.length
-    run.legs.push({ leg, start, end: run.length })
-    previous = vertices.at(-1)
+    while (i < road.length && samePoint(road.at(-1 - i), vertices[i])) {
+      const a = vertices[i - 1],
+        b = vertices[i]
+
+      spur += Math.hypot(b[0] - a[0], b[1] - a[1])
+      i++
+    }
+
+    if (
+      spur &&
+      (spur > BUS_LEN || i === road.length || i === vertices.length)
+    ) {
+      // Both directions serve this spur. The map has no surveyed turning
+      // circle, so draw the two lanes separately up to the last known point.
+      road = [...vertices]
+      runs.push(road)
+    } else {
+      road.length -= i - 1
+      road.push(...vertices.slice(i))
+    }
   }
 
   return runs
 }
 
-export function shuttleRouteLayer(elevation) {
+export function shuttleRouteLayer(elevation, buildings = []) {
   const line = selectionLine()
 
   return {
@@ -52,7 +58,11 @@ export function shuttleRouteLayer(elevation) {
     show(paths) {
       const points = []
 
-      for (const path of connectedRuns(paths)) {
+      for (const road of connectedRuns(paths)) {
+        const { lane: path } = roadAlignment(road, 0, buildings)
+
+        if (!path) continue
+
         const route = routeGeometry({ path }, false, elevation)
 
         for (const value of route.points) points.push(value)

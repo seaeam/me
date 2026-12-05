@@ -373,7 +373,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
   const routeGroup = new Group()
 
   const reticle = selectionOutline(model.elevation)
-  const shuttleMap = shuttleRouteLayer(model.elevation)
+  const shuttleMap = shuttleRouteLayer(model.elevation, model.buildings)
 
   scene.add(routeGroup, reticle.line, shuttleMap.line)
 

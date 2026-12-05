@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { FRONT, SIDE, TOP, W } from '../kernel/iso';
 import { Part } from '../kernel/part';
+import { BUS_LEN } from './vehicle-spec';
+export { BUS_LEN } from './vehicle-spec';
 
 // ---- models (local: +x forward, origin at the front) ----
 // headlights are lamp-toned, so they light up after dusk
@@ -73,7 +75,6 @@ export function buildVan() {
   return g;
 }
 // The town bus: a long box with a band of windows, doors on the kerb side, the line number up front.
-export const BUS_LEN = 11.4;
 export function buildBus(passengerBody?, sign = 'LINE 1') {
   const p = new Part(), L = BUS_LEN, H = 2.9, Z = 0.45, Y = 1.25;
   const doors = passengerBody?.(p, L, Y, Z, H);
