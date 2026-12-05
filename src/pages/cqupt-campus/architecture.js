@@ -512,6 +512,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
           : Math.max(2, Math.ceil(9 / b.levels))
 
   let teachingRoom = ground.teachingRoom
+  let staffNumber = 0
 
   for (let floor = 0; floor < b.levels; floor++) {
     const layer = new Group()
@@ -604,6 +605,25 @@ function furnish(b, entranceLevel = true, sharedStair) {
     }
 
     schedule?.finish()
+
+    for (const [i, seat] of room.counters.entries()) {
+      const group = buildCampusActor('guest', staffNumber)
+
+      staffNumber++
+      group.position.set(seat[0], z, seat[1])
+      group.rotation.y = -seat[2]
+      layer.add(group)
+      visitors.push({
+        name: '食堂工作人员 ' + staffNumber,
+        english: 'Dining hall staff ' + staffNumber,
+        counter: i + 1,
+        group,
+        seat,
+        animate: limbPose(group),
+        layer,
+        floor: floor + 1,
+      })
+    }
 
     for (const [i, player] of players.entries()) {
       const group = buildCampusActor(player.kind, i)

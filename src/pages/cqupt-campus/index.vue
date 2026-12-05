@@ -1223,6 +1223,14 @@ onBeforeUnmount(() => {
                   }}</a
                 >
               </p>
+              <p v-if="active && venueKind(active) === 'lunch'">
+                {{
+                  words(
+                    '模拟食堂从 06:30 开始备餐，07:00 开门。早、中、晚餐时各窗口供餐，两餐之间每层保留一个供餐窗口，其余人员备餐。20:45 开始收拾柜台，21:00 熄灯。窗口位置和排班为示意。',
+                    'In the simulation, preparation starts at 06:30 and the dining hall opens at 07:00. All counters serve at mealtimes. Between meals, one counter per dining floor stays open while the other staff prepare food. Cleanup starts at 20:45 and the lights go out at 21:00. Counter positions and shifts are illustrative.',
+                  )
+                }}
+              </p>
               <p v-if="active && venueKind(active) === 'reading'">
                 {{
                   words(

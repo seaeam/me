@@ -196,6 +196,8 @@ const activityNames = {
   libraryPrep: ['准备开馆', 'Preparing to open'],
   shopPrep: ['营业准备中', 'Preparing the shop'],
   mealPrep: ['备餐中', 'Preparing meals'],
+  servingMeal: ['窗口供餐', 'Serving meals'],
+  cleaningCounter: ['收拾供餐台', 'Cleaning the counter'],
   sleeping: ['夜间休息', 'Asleep'],
   selfStudy: ['自习', 'Independent study'],
   bedtime: ['准备就寝', 'Getting ready for bed'],

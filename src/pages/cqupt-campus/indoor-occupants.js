@@ -114,6 +114,21 @@ function atSeat(seat, state) {
   }
 }
 
+function atCounter({ seat, counter }, state, hour, time) {
+  const [x, y, h] = seat
+
+  const peak =
+    hour < 9 || (hour >= 11 && hour < 13.5) || (hour >= 17 && hour < 19.5)
+
+  let activity = state.action
+
+  if (activity === 'closing') activity = 'cleaningCounter'
+  else if (state.open)
+    activity = peak || counter === 1 ? 'servingMeal' : 'mealPrep'
+
+  return { x, y, h, activity, swing: 0.55 + 0.22 * Math.sin(time * 2) }
+}
+
 export function positionOccupant(person, b, time, civil) {
   const hour = hourOfDay(civil)
   const state = venueActivity(b.place, time, civil, person.floor)
@@ -126,7 +141,10 @@ export function positionOccupant(person, b, time, civil) {
     state.action !== 'class' &&
     state.action !== 'shortBreak'
 
+  const counter = person.counter && atCounter(person, state, hour, time)
+
   const p =
+    counter ??
     walk ??
     person.play?.(time) ??
     person.routine?.(hour) ??
@@ -142,7 +160,9 @@ export function positionOccupant(person, b, time, civil) {
   const speed = p.speed ?? 0
 
   const hidden =
-    (!state.open && walk?.activity !== 'leave') ||
+    (!state.open &&
+      walk?.activity !== 'leave' &&
+      counter?.activity !== 'mealPrep') ||
     p.hidden ||
     (person.studySeat === false && weekend) ||
     (person.play && state.action === 'closing') ||

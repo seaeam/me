@@ -175,11 +175,11 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
   } else if (kind === 'counter') {
     const p = piece('serving-counter')
 
-    p.box(x + 0.3, y + 0.25, 0, w - 0.6, 0.78, 0.94)
+    p.box(x + 0.3, y + 1.3, 0, w - 0.6, 0.78, 0.94)
     for (let dx = x + 0.6; dx < -x - 0.6; dx += 0.84)
-      p.box(dx, y + 0.35, 0.94, 0.57, 0.51, 0.075, 'k')
+      p.box(dx, y + 1.4, 0.94, 0.57, 0.51, 0.075, 'k')
 
-    p.box(x + 0.34, y + 1.13, 0.98, w - 0.68, 0.07, 0.44, 'g')
+    p.box(x + 0.34, y + 2.18, 0.98, w - 0.68, 0.07, 0.44, 'g')
   } else if (kind === 'lunch' || kind === 'meeting-room') {
     const meeting = kind === 'meeting-room'
     const patrons = { dine: [] }
@@ -519,6 +519,7 @@ export function roomInterior(
 
   const taken = []
   const classrooms = []
+  const counters = []
 
   const hall =
     facility === 'lecture-hall'
@@ -531,16 +532,22 @@ export function roomInterior(
   let serviceY
 
   if (kind === 'lunch') {
-    const counter = room('counter', 5.2, 2)
+    const depth = 3.2
+    const counter = room('counter', 5.2, depth)
 
     for (
-      let y = bnd.minY + 1.4;
-      y < bnd.maxY - 1 && serviceY === undefined;
+      let y = bnd.minY + 0.4 + depth / 2;
+      y < bnd.maxY - depth / 2 && serviceY === undefined;
       y += 1.2
     )
       for (let x = bnd.minX + 3; x < bnd.maxX - 2.8; x += 5.6)
-        if (fits(x, y, 5.2, 2)) {
+        if (fits(x, y, 5.2, depth)) {
           add(counter, x, y)
+          counters.push([
+            ...toWorld(x, y - depth / 2 + 0.68),
+            h + Math.PI / 2,
+            0,
+          ])
           serviceY = y
         }
   }
@@ -651,6 +658,7 @@ export function roomInterior(
     seats,
     beds,
     players,
+    counters,
     services: placed,
     kioskBay,
     shopCorners,
