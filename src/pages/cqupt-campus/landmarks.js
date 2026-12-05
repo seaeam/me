@@ -8,6 +8,7 @@ const names = {
   太极运动场: 'Taiji Sports Ground',
   风华运动场: 'Fenghua Stadium',
   游泳池: 'Swimming Pools',
+  中心网球场: 'Central Tennis Courts',
   重庆邮电大学雨红莲: 'Yuhonglian',
   第九教学楼: 'Teaching Building 9',
   第二教学楼: 'Teaching Building 2',
@@ -74,6 +75,7 @@ export const landmarkKeys = {
   灯光篮球场: 'E',
   风雨操场: 'V',
   游泳池: 'Y',
+  中心网球场: 'K',
   宜伦楼: 'O',
   莘莘美食城: 'S',
   学术报告厅: 'R',
@@ -188,6 +190,7 @@ export function describeUnlabelled(buildings, fields) {
     university: ['校舍', 'university building'],
     swimming: ['游泳池', 'swimming pool'],
     basketball: ['篮球场', 'basketball court'],
+    tennis: ['网球场', 'tennis court'],
   }
 
   for (const place of [...buildings, ...fields]) {

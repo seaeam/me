@@ -176,6 +176,16 @@ const heightNote = computed(() => {
       '两座室外标准游泳池的位置与排列参考校园引导图。池岸标高、尺寸与泳道数为估算。',
       'The campus guide shows two outdoor pools side by side. Deck elevation, pool dimensions and lane counts are estimated.',
     )
+  if (p.tennisCenters)
+    return words(
+      '校车底图在数字图书馆北侧标出中心网球场。卫星影像可辨四片场地，位置和朝向据此估算。单双打场线和球网按国际网联规则绘制。',
+      'The shuttle map places Central Tennis Courts north of the Digital Library. Four courts are visible in satellite imagery, which was used to estimate their positions and orientation. Singles and doubles lines and nets follow ITF rules.',
+    )
+  if (p.use === 'tennis')
+    return words(
+      '公开地图将这块约 18 米 × 10 米的用地标为网球场。场线和球网的位置待核实。',
+      'The public map labels this roughly 18 m × 10 m site as a tennis court. Its line markings and net position are unconfirmed.',
+    )
   if (p.courts)
     return words(
       '九块球场的中心取自公开地图。场线和篮架按标准篮球场尺寸绘制，朝向和台面标高为估算。',
@@ -433,6 +443,12 @@ const card = computed(() => {
       if (count) rows.push([words(zh, en), String(count)])
     }
   }
+
+  if (p.tennisCenters)
+    rows.push([
+      words('网球场', 'Tennis courts'),
+      String(p.tennisCenters.length),
+    ])
 
   if (p.courts)
     rows.push(
@@ -1201,6 +1217,27 @@ onBeforeUnmount(() => {
                     )
                   }}</a
                 >
+              </p>
+              <p v-if="active?.tennisCenters">
+                <a
+                  href="https://cdn.redrock.team/schoolbus/33c404bc3634b1c266c74e3a8753e2df.png"
+                  >{{ words('校车底图', 'Campus shuttle map') }}</a
+                >
+                ·
+                <a
+                  href="https://www.arcgis.com/apps/mapviewer/index.html?layers=10df2279f9684e4a9f6a7f08febac2a9&amp;center=106.60266,29.53857&amp;level=19"
+                  >{{ words('场地影像', 'Court imagery') }}</a
+                >
+                ·
+                <a
+                  href="https://www.itftennis.com/media/7221/2026-rules-of-tennis-english.pdf"
+                  >{{ words('国际网联场地规则', 'ITF court rules') }}</a
+                >
+              </p>
+              <p v-else-if="active?.use === 'tennis'">
+                <a :href="'https://www.openstreetmap.org/' + active.id">{{
+                  words('查看场地轮廓', 'Mapped field outline')
+                }}</a>
               </p>
               <p v-if="active?.courts">
                 {{

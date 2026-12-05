@@ -47,6 +47,7 @@ import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
 import { selectedRoute } from './selected-route'
+import { outdoorTennis } from './tennis-court'
 import { outdoorBasketball } from './sports-hall'
 import { setShuttleDoors } from './shuttle-body'
 import { shuttleRouteLayer } from './shuttle-route-layer'
@@ -249,6 +250,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     const group = fieldPick(place, model.elevation)
 
+    if (place.tennisCenters) group.add(outdoorTennis(place, model.elevation))
     if (place.courts) group.add(outdoorBasketball(place, model.elevation))
     if (place.floodlit) {
       const lights = courtFloodlights(place, model.elevation, boundary)

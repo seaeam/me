@@ -64,7 +64,7 @@ function makeField(field, ground, elevated) {
         chalk,
         true,
       )
-  } else {
+  } else if (field.use === 'basketball') {
     const cols = columns
 
     for (let i = 0; i < cols; i++)
@@ -84,66 +84,54 @@ function makeField(field, ground, elevated) {
           chalk,
           true,
         )
-        if (field.use === 'tennis') {
-          rect(x + w * 0.21, y + h * 0.12, w * 0.58, h * 0.76, chalk, true)
-          strip(
-            [
-              [x + w * 0.21, y + h * 0.5],
-              [x + w * 0.79, y + h * 0.5],
-            ],
-            chalk,
-            true,
+        for (const [end, direction] of [
+          [0.1, -1],
+          [0.9, 1],
+        ]) {
+          const xy = (u, v) => point((i + u) / cols, (j + v) / rows)
+          const pole = xy(end + direction * 0.035, 0.5)
+          const rim = xy(end, 0.5)
+          const up = elevated(pole, 3.4)
+
+          baskets.moveTo(...ground(pole))
+          baskets.lineTo(...up)
+
+          const corners = [
+            [-0.045, 2.9],
+            [0.045, 2.9],
+            [0.045, 3.9],
+            [-0.045, 3.9],
+          ]
+
+          const board = corners.map(([v, h]) =>
+            elevated(xy(end + direction * 0.012, 0.5 + v), h),
           )
-        } else {
-          for (const [end, direction] of [
-            [0.1, -1],
-            [0.9, 1],
-          ]) {
-            const xy = (u, v) => point((i + u) / cols, (j + v) / rows)
-            const pole = xy(end + direction * 0.035, 0.5)
-            const rim = xy(end, 0.5)
-            const up = elevated(pole, 3.4)
 
-            baskets.moveTo(...ground(pole))
-            baskets.lineTo(...up)
+          baskets.addPath(path([board]))
 
-            const corners = [
-              [-0.045, 2.9],
-              [0.045, 2.9],
-              [0.045, 3.9],
-              [-0.045, 3.9],
-            ]
+          const hoop = Array.from({ length: 17 }, (_, k) => {
+            const angle = (k * Math.PI) / 8
 
-            const board = corners.map(([v, h]) =>
-              elevated(xy(end + direction * 0.012, 0.5 + v), h),
+            return elevated(
+              [
+                rim[0] + 0.24 * Math.cos(angle),
+                rim[1] + 0.24 * Math.sin(angle),
+              ],
+              3.05,
             )
+          })
 
-            baskets.addPath(path([board]))
-
-            const hoop = Array.from({ length: 17 }, (_, k) => {
-              const angle = (k * Math.PI) / 8
-
-              return elevated(
-                [
-                  rim[0] + 0.24 * Math.cos(angle),
-                  rim[1] + 0.24 * Math.sin(angle),
-                ],
-                3.05,
-              )
-            })
-
-            baskets.addPath(path([hoop]))
-          }
-
-          const circle = Array.from({ length: 25 }, (_, k) => [
-            x + w * (0.5 + 0.07 * Math.cos((k * Math.PI) / 12)),
-            y + h * (0.5 + 0.13 * Math.sin((k * Math.PI) / 12)),
-          ])
-
-          strip(circle, chalk, true)
-          for (const dx of [0, 0.83])
-            rect(x + w * dx, y + h * 0.34, w * 0.17, h * 0.32, chalk, true)
+          baskets.addPath(path([hoop]))
         }
+
+        const circle = Array.from({ length: 25 }, (_, k) => [
+          x + w * (0.5 + 0.07 * Math.cos((k * Math.PI) / 12)),
+          y + h * (0.5 + 0.13 * Math.sin((k * Math.PI) / 12)),
+        ])
+
+        strip(circle, chalk, true)
+        for (const dx of [0, 0.83])
+          rect(x + w * dx, y + h * 0.34, w * 0.17, h * 0.32, chalk, true)
       }
   }
 

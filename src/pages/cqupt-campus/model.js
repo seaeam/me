@@ -1,4 +1,5 @@
 import { libraryCourtyard } from './library-courtyard'
+import { terrainTerrace } from './terrain-terrace'
 import { bounds } from './footprint'
 import { campusTerrain } from './terrain'
 import { mappedBasketballCourts } from './court'
@@ -84,6 +85,8 @@ export function makeCampus(
           type,
           point: local(coordinates),
         }))
+      if (properties.tennisCenters)
+        place.tennisCenters = properties.tennisCenters.map(local)
       if (properties.courtCenters)
         place.courts = mappedBasketballCourts(
           place.frame,
@@ -127,7 +130,12 @@ export function makeCampus(
 
   const shuttleSections = publishedSections(local, shuttleLines, roads)
 
-  const relief = campusTerrain(terrain, fields, roads)
+  let relief = campusTerrain(terrain, fields, roads)
+
+  for (const field of fields)
+    if (field.tennisCenters)
+      relief = terrainTerrace(relief, field, relief.elevation(...field.center))
+
   const library = buildings.find((b) => b.courtyardFront)
 
   return {
