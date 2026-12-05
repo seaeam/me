@@ -50,7 +50,7 @@ function stride(route, distance, activity) {
   }
 }
 
-function walkStep(p, dt, clear) {
+function walkStep(p, dt, clear, besideVehicle) {
   const { route, activity } = p
   const along = Math.min(route.length, p.distance + dt * pace)
 
@@ -73,12 +73,19 @@ function walkStep(p, dt, clear) {
 
     for (const lateral of offsets) {
       if (d === p.distance && Math.abs(lateral) <= Math.abs(side)) continue
-      if (Math.abs(lateral) > Math.min(1.4, d, route.length - d)) continue
+      if (Math.abs(lateral) > Math.min(d, route.length - d)) continue
 
       const x = step.x - lateral * Math.sin(step.h)
       const y = step.y + lateral * Math.cos(step.h)
       const candidate = { ...step, x, y, lateral }
 
+      // A shoulder-width sidestep clears a person. Along a stopped vehicle
+      // keep walking around its actual body until the forward step is free.
+      if (
+        Math.abs(lateral) > Math.max(1.4, Math.abs(side)) &&
+        !besideVehicle(candidate)
+      )
+        continue
       if (clear(candidate))
         return {
           ...candidate,
@@ -258,7 +265,13 @@ function approachBeforeDispatch(t, bus, civil) {
 
 // The timetable supplies the initial scene and arrivals from outside the
 // plate. Once on foot, a passenger has their own clock and can miss a bus.
-export function movePassenger(t, bus, dt, clear, canBoard, civil) {
+export function movePassenger(
+  t,
+  bus,
+  dt,
+  civil,
+  { clear, canBoard, besideStoppedVehicle },
+) {
   const trip = t.actor.shuttleTrip
 
   const parked =
@@ -372,7 +385,7 @@ export function movePassenger(t, bus, dt, clear, canBoard, civil) {
     return p
   }
 
-  const next = walkStep(p, dt, clear)
+  const next = walkStep(p, dt, clear, besideStoppedVehicle)
 
   if (next.distance < p.route.length) return next
   if (p.activity === 'toShuttle')

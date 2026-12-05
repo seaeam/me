@@ -106,6 +106,49 @@ it.each([
   expect(last.x).toBeGreaterThan(5)
 })
 
+it.each([
+  ['shuttle', [5.75, 1.38]],
+  ['van', [2.65, 1.12]],
+  ['car', [2.2, 1.02]],
+  ['cycle', [0.96, 0.35]],
+])('%s 到达前学生已走出车道时，双方保持原速通过', (kind, size) => {
+  const vehicle = {
+    kind,
+    id: 'vehicle',
+    pose: (t) => ({
+      x: -size[0] - 9 + t * 4,
+      y: 0,
+      h: 0,
+      speed: 4,
+      activity: 'driving',
+    }),
+  }
+
+  const walker = {
+    kind: 'student',
+    id: 'walker',
+    pose: (t) => ({
+      x: 0,
+      y: size[1] - 0.12 + t * 1.4,
+      h: Math.PI / 2,
+      speed: 1.4,
+      activity: 'walking',
+    }),
+  }
+
+  const sim = trafficController([vehicle, walker])
+
+  for (let tick = 1; tick <= 120; tick++) {
+    const time = tick / 20
+    const [car, person] = sim.at(time)
+
+    expect(car.speed).toBe(4)
+    expect(car.x).toBeCloseTo(vehicle.pose(time).x, 5)
+    expect(person.y).toBeCloseTo(walker.pose(time).y, 5)
+    expect(bodiesMeet(car, size, person, [0.31, 0.31])).toBe(false)
+  }
+})
+
 it('为行人减速时仍留足前方静止校车的整段车身', () => {
   const bus = {
     id: 'following',

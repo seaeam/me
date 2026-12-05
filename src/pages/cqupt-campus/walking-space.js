@@ -38,7 +38,6 @@ export function walkingSpace(travellers, road, byId, meet) {
         (!q.walkingHome &&
           q.activity !== 'toShuttle' &&
           q.activity !== 'fromShuttle') ||
-        q.speed < 0.05 ||
         Math.abs(p.x - q.x) > 14 ||
         Math.abs(p.y - q.y) > 14
       )
@@ -80,6 +79,16 @@ export function walkingSpace(travellers, road, byId, meet) {
     )
   }
 
+  function besideStoppedVehicle(p) {
+    return road.some(
+      (other) =>
+        other.actor.kind !== 'student' &&
+        !other.pose.hidden &&
+        other.pose.speed === 0 &&
+        meet(p, [0.85, 0.85], other.pose, other.size),
+    )
+  }
+
   function unloading(bus) {
     return passengers.some(
       ({ actor, pose }) =>
@@ -103,14 +112,11 @@ export function walkingSpace(travellers, road, byId, meet) {
       if (t.actor.shuttleTrip) {
         if (seek) t.passengerReady = false
 
-        t.pose = movePassenger(
-          t,
-          bus,
-          dt,
-          (p) => free(t, p),
-          () => !unloading(bus),
-          civil,
-        )
+        t.pose = movePassenger(t, bus, dt, civil, {
+          clear: (p) => free(t, p),
+          canBoard: () => !unloading(bus),
+          besideStoppedVehicle,
+        })
         put(t, t.pose)
         continue
       }

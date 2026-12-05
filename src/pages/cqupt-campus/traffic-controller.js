@@ -131,10 +131,9 @@ export function trafficController(actors) {
         !other.pose.indoor &&
         Math.hypot(next.x - other.pose.x, next.y - other.pose.y) < 22
       ) {
-        // A walker at our flank may already be waiting for the tail to
-        // clear. Protect their actual position while they wait.
-        const standing =
-          other.pose.waitingFor === t.actor.id && !other.pose.speed
+        // A walker held in the crossing stays at their observed position
+        // until the obstruction clears, even when a third traveller holds them.
+        const standing = other.pose.waitingFor && !other.pose.speed
 
         const [ox, oy] = other.offset
 
@@ -198,14 +197,13 @@ export function trafficController(actors) {
       }
       if (
         t.actor.kind !== 'student' &&
+        other.actor.kind !== 'student' &&
         Math.abs(next.x - other.pose.x) < 16 &&
         Math.abs(next.y - other.pose.y) < 16
       ) {
         // Leave room to clear the junction, including the sweep of the tail.
         // A waiting vehicle stays back from the other lane's turning path.
-        const sameLane =
-          other.actor.kind !== 'student' &&
-          Math.cos(next.h - other.pose.h) > 0.9
+        const sameLane = Math.cos(next.h - other.pose.h) > 0.9
 
         if (sameLane && other.pose.speed > 0) continue
         if (t.aheadClock !== t.clock) {

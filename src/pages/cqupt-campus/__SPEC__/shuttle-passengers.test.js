@@ -358,51 +358,57 @@ it('班车在路口受阻时，尚未上车的行人照常走向站台', () => {
   expect(end.carrier).toBeFalsy()
 })
 
-it('乘客沿人行道遇到驻足行人时减速侧身通过，随后走回原来的路线', () => {
-  const { bus, riders } = service()
-  const rider = riders.find((actor) => actor.pose(0).activity === 'toShuttle')
+it.each([
+  ['student', [0.31, 0.31], 0],
+  ['van', [2.65, 1.12], Math.PI / 2],
+])(
+  '乘客遇到停在步行路线上的 %s，绕过实际占地后回到人行道',
+  (kind, size, turn) => {
+    const { bus, riders } = service()
+    const rider = riders.find((actor) => actor.pose(0).activity === 'toShuttle')
 
-  const start = rider.pose(0),
-    ahead = start.route.at(start.distance + 2.5)
+    const start = rider.pose(0),
+      ahead = start.route.at(start.distance + 2.5)
 
-  const bystander = {
-    actor: { id: 'walker', kind: 'student' },
-    pose: { ...ahead, speed: 0 },
-    size: [0.31, 0.31],
-  }
+    const bystander = {
+      actor: { id: 'obstacle', kind },
+      pose: { ...ahead, h: ahead.h + turn, speed: 0 },
+      size,
+    }
 
-  const vehicle = {
-    actor: bus,
-    clock: 0,
-    pose: bus.pose(0),
-    size: [5.75, 1.38],
-  }
+    const vehicle = {
+      actor: bus,
+      clock: 0,
+      pose: bus.pose(0),
+      size: [5.75, 1.38],
+    }
 
-  const traveller = { actor: rider, pose: start }
+    const traveller = { actor: rider, pose: start }
 
-  const space = walkingSpace(
-    [vehicle, traveller, bystander],
-    [vehicle, bystander],
-    new Map([[bus.id, vehicle]]),
-    bodiesMeet,
-  )
-
-  space.board(0)
-  for (let i = 0; i < 70; i++) {
-    const before = space.pose(traveller)
-
-    space.board(0.1)
-
-    const p = space.pose(traveller)
-
-    expect(Math.hypot(p.x - before.x, p.y - before.y)).toBeLessThan(0.18)
-    expect(bodiesMeet(p, bystander.size, bystander.pose, bystander.size)).toBe(
-      false,
+    const space = walkingSpace(
+      [vehicle, traveller, bystander],
+      [vehicle, bystander],
+      new Map([[bus.id, vehicle]]),
+      bodiesMeet,
     )
-  }
 
-  expect(space.pose(traveller).distance).toBeGreaterThan(start.distance + 5)
-})
+    space.board(0)
+    for (let i = 0; i < 130; i++) {
+      const before = space.pose(traveller)
+
+      space.board(0.1)
+
+      const p = space.pose(traveller)
+
+      expect(Math.hypot(p.x - before.x, p.y - before.y)).toBeLessThan(0.18)
+      expect(bodiesMeet(p, [0.31, 0.31], bystander.pose, size)).toBe(false)
+      if (p.distance > start.distance + 5 && p.lateral === 0) break
+    }
+
+    expect(space.pose(traveller).distance).toBeGreaterThan(start.distance + 5)
+    expect(space.pose(traveller).lateral).toBeCloseTo(0, 4)
+  },
+)
 
 it('末班车收班后，等车的人沿原来的人行道走回校门', () => {
   const { bus, riders } = service()
@@ -553,6 +559,38 @@ it('校车预判雨后返场的人会沿原路反向过街', () => {
   expect(space.crossing(shuttle, shuttle.actor.pose(0.05))?.actor).toBe(
     runner.actor,
   )
+})
+
+it('乘客在过街途中停下时，配送车提前留出车头前的过街空间', () => {
+  const path = { length: 12, at: (d) => ({ x: 0, y: d - 6, h: Math.PI / 2 }) }
+
+  const rider = {
+    actor: {
+      id: 'rider',
+      kind: 'rider',
+      vehicleId: 'bus',
+      shuttleTrip: {},
+      pose: () => ({
+        ...path.at(6),
+        distance: 6,
+        route: path,
+        speed: 0,
+        activity: 'toShuttle',
+      }),
+    },
+  }
+
+  const bus = { actor: { id: 'bus' }, pose: {}, clock: 0 }
+  const space = walkingSpace([rider], [], new Map([['bus', bus]]), bodiesMeet)
+
+  const van = {
+    actor: { kind: 'van', pose: (t) => ({ x: -10 + 4 * t, y: 0, h: 0 }) },
+    clock: 0,
+    size: [2.65, 1.12],
+  }
+
+  space.board(0)
+  expect(space.crossing(van, van.actor.pose(0.05))?.actor).toBe(rider.actor)
 })
 
 it('校车得到发车许可但还在校门外等路口时，乘客随实际进场的车抵达', () => {
