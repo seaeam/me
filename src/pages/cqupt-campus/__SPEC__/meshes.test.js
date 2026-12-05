@@ -1424,7 +1424,11 @@ it('同班学生在一间研讨教室分桌就座，上课期间保留各自的�
 
   const { visitors, teachingRoom, seats } = building.section
   const classroom = seats.filter((s) => contains(s, teachingRoom))
-  const students = visitors.filter((person) => person.floor === 1)
+
+  const students = visitors.filter(
+    (person) => person.floor === 1 && contains(person.seat, teachingRoom),
+  )
+
   const seated = new Set(students.map((person) => person.seat))
 
   expect(classroom).toHaveLength(28)

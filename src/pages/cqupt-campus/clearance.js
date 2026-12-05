@@ -43,9 +43,54 @@ export function occupies(point, building, radius = 0) {
   return false
 }
 
+// Each walker checks the same static walls as the paths are planned and again
+// while passing someone. Search the cells touched by the actual body radius.
+export function walkingClearance(buildings) {
+  const columns = new Map()
+  const cell = (metres) => Math.floor(metres / 32)
+
+  for (const building of buildings) {
+    if (!building.rings) continue
+
+    const { minX, minY, maxX, maxY } = building.box
+
+    for (let i = cell(minX); i <= cell(maxX); i++) {
+      if (!columns.has(i)) columns.set(i, new Map())
+
+      const column = columns.get(i)
+
+      for (let j = cell(minY); j <= cell(maxY); j++) {
+        if (!column.has(j)) column.set(j, [])
+
+        column.get(j).push(building)
+      }
+    }
+  }
+
+  return (x, y, radius = 0.48) => {
+    const point = [x, y]
+
+    for (let i = cell(x - radius); i <= cell(x + radius); i++) {
+      const column = columns.get(i)
+
+      if (!column) continue
+
+      for (let j = cell(y - radius); j <= cell(y + radius); j++)
+        if (column.get(j)?.some((b) => occupies(point, b, radius))) return false
+    }
+
+    return true
+  }
+}
+
 // Keep the continuous, collision-free stretches of the original filleted
 // path. Slicing by arc length preserves the curvature and heading at corners.
-export function clearRuns(path, buildings, radius) {
+export function clearRuns(
+  path,
+  buildings,
+  radius,
+  clear = walkingClearance(buildings),
+) {
   if (!buildings.length) return [path]
 
   const runs = []
@@ -58,9 +103,7 @@ export function clearRuns(path, buildings, radius) {
     const s = (path.length * i) / count
     const p = path.at(s)
 
-    const free = !buildings.some((b) =>
-      occupies([p.x, p.y], b, radius + step / 2),
-    )
+    const free = clear(p.x, p.y, radius + step / 2)
 
     if (free && start === null) start = s
     if (start !== null && (!free || i === count)) {

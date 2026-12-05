@@ -5,18 +5,21 @@ const shoulder = [0.31, 0.31]
 
 // People leaving the courts and passengers at the kerb use the same occupied
 // space as ordinary traffic. An onboard passenger is represented by the bus.
-export function walkingSpace(travellers, road, byId, meet) {
+export function walkingSpace(travellers, road, byId, meet, near = () => road) {
   const people = new Map()
   const passengers = travellers.filter((t) => t.actor.kind === 'rider')
 
   function put(t, p) {
+    const body = people.get(t)
+
+    if (body) body.pose = p
     if (p.hidden) {
       people.delete(t)
 
       return
     }
 
-    people.set(t, { actor: t.actor, pose: p, size: shoulder })
+    if (!body) people.set(t, { actor: t.actor, pose: p, size: shoulder })
   }
 
   function blocks(t, p, size = t.size) {
@@ -70,7 +73,7 @@ export function walkingSpace(travellers, road, byId, meet) {
 
     return (
       !blocks(t, p, shoulder) &&
-      !road.some(
+      !near(p).some(
         (other) =>
           !other.pose.hidden &&
           meet(p, shoulder, other.pose, other.size) &&
@@ -80,7 +83,7 @@ export function walkingSpace(travellers, road, byId, meet) {
   }
 
   function besideStoppedVehicle(p) {
-    return road.some(
+    return near(p).some(
       (other) =>
         other.actor.kind !== 'student' &&
         !other.pose.hidden &&
@@ -161,6 +164,7 @@ export function walkingSpace(travellers, road, byId, meet) {
   }
 
   return {
+    people: () => people.values(),
     board,
     holds(bus) {
       return (
@@ -182,7 +186,7 @@ export function walkingSpace(travellers, road, byId, meet) {
       const t = travellers[i]
 
       if (p.walkingHome && !p.hidden) put(t, p)
-      else people.delete(t)
+      else if (people.has(t)) put(t, { ...p, hidden: true })
     },
     pose(t) {
       return t.actor.kind === 'rider' || t.size ? t.pose : undefined

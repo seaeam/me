@@ -36,10 +36,10 @@ export function conferenceRoom(piece, width) {
 
         tables.box(x - 0.68, y - 0.22 * side, 0.23, 1.36, 0.04, 0.48, 'g')
         for (const shift of [-0.395, 0.395]) {
-          const at = [x + shift, y + 0.67 * side]
+          const at = [x + shift, y + 0.83 * side]
 
           chairs.put(chair, ...at, side === 1 ? 0 : Math.PI)
-          seats.push([...at, (-side * Math.PI) / 2, 0])
+          seats.push([...at, (-side * Math.PI) / 2, 0, 0.48])
         }
 
         if (!observer) {

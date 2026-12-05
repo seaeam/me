@@ -1,7 +1,10 @@
-import { Group, Matrix4, Vector3, SphereGeometry, TorusGeometry } from 'three'
+import { Group, Matrix4, Vector3, SphereGeometry } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { beam } from '../post/components/factory-yard/vendor/yard/models/works'
 import { shuttleBody } from './shuttle-body'
+import { chairLegs } from './chair-legs'
+import { seatedThigh } from './chair-motion'
+import { buildBicycle, pedalPose, wheelBase } from './bicycle'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import {
   buildPerson,
@@ -14,6 +17,8 @@ import {
   buildCarLite,
 } from '../post/components/factory-yard/vendor/yard/models/vehicles'
 
+export const studentOutfits = OUTFITS.walker.length
+
 // The campus simulation tracks centres; Yard's route parameter tracks the nose.
 export const frontOffset = {
   shuttle: BUS_LEN / 2,
@@ -22,50 +27,15 @@ export const frontOffset = {
   cycle: 0.9,
 }
 
-export const halfAxleByKind = { shuttle: 3.7, van: 1.7, car: 1.35, cycle: 0.57 }
+export const halfAxleByKind = {
+  shuttle: 3.7,
+  van: 1.7,
+  car: 1.35,
+  cycle: wheelBase / 2,
+}
 
 export function actorDetailZoom(kind) {
   return kind in frontOffset || kind === 'ball' ? 1.5 : 4.2
-}
-
-function bicycle() {
-  const p = new Part()
-
-  for (const x of [-halfAxleByKind.cycle, halfAxleByKind.cycle]) {
-    const m = new Matrix4().makeTranslation(x, 0.36, 0)
-
-    p.geo(new TorusGeometry(0.33, 0.031, 4, 14), m, 'k')
-  }
-
-  const joints = [
-    [-0.57, 0.36],
-    [-0.18, 0.8],
-    [0.04, 0.36],
-    [0.43, 0.86],
-    [0.57, 0.36],
-  ]
-
-  for (const [i, j] of [
-    [0, 1],
-    [1, 2],
-    [2, 0],
-    [2, 3],
-    [1, 3],
-    [3, 4],
-  ]) {
-    p.seg(
-      'koline',
-      W(joints[i][0], 0, joints[i][1]),
-      W(joints[j][0], 0, joints[j][1]),
-    )
-  }
-
-  p.box(-0.33, -0.1, 0.79, 0.32, 0.2, 0.07, 'k')
-  p.box(0.4, -0.24, 0.94, 0.06, 0.48, 0.06, 'k')
-  p.box(0.45, -0.046, 0.94, 0.08, 0.092, 0.064, 'l')
-  p.box(-0.35, -0.035, 0.79, 0.05, 0.07, 0.055, 'l')
-
-  return p.build('bicycle')
 }
 
 // The upper arm drops to the elbow and the forearm brings the handle up
@@ -93,6 +63,7 @@ function umbrellaArm(person, tone) {
 }
 
 export function buildCampusActor(kind, variant = 0, lite = false) {
+  if (kind === 'cycle') return buildBicycle(variant, lite)
   if (kind === 'ball')
     return new Part()
       .geo(new SphereGeometry(0.12, 8, 6), new Matrix4(), 'k')
@@ -160,19 +131,19 @@ export function buildCampusActor(kind, variant = 0, lite = false) {
 
     const outfit = OUTFITS[look][variant % OUTFITS[look].length]
 
+    person.userData.chairLegs = {
+      width: outfit.lower === 'skirt' ? 0.12 : 0.15,
+      tone: outfit.lower !== 'skirt' && outfit.bottom === 'k' ? 'kb' : 'nb',
+    }
     umbrellaArm(person, outfit.top === 'k' ? 'kb' : 'nb')
   }
-  if (kind !== 'cycle') return person
 
-  const group = bicycle()
-
-  person.position.set(-0.2, 0.36, 0)
-  group.add(person)
-
-  return group
+  return person
 }
 
 export function limbPose(group) {
+  if (group.name === 'bicycle') return pedalPose(group)
+
   const leftLeg = group.getObjectByName('legL'),
     rightLeg = group.getObjectByName('legR')
 
@@ -191,15 +162,36 @@ export function limbPose(group) {
     .add(bent.getObjectByName('umbrellaHand').position)
     .sub(W(0.08, -0.22, 1.25))
 
-  return (phase, walking, sitting = false, wet = false, carryBall = false) => {
+  let bendLegs
+
+  return (
+    phase,
+    walking,
+    sitting = false,
+    wet = false,
+    carryBall = false,
+    drop = 0.39,
+  ) => {
+    const bend = Number(sitting)
+
+    if (bend > 0 && bend < 1) bendLegs ??= chairLegs(group)
+
+    bendLegs?.(bend, drop)
+
     const swing = walking && !sitting ? Math.sin(phase) * 0.5 : 0
 
     leftLeg.visible = rightLeg.visible = !sitting
     leftLeg.rotation.z = swing
     rightLeg.rotation.z = -swing
-    seated.visible = Boolean(sitting)
-    leftArm.rotation.z = carryBall ? 0.55 : sitting ? 0.35 : -swing * 0.7
-    rightArm.rotation.z = sitting ? 0.35 : swing * 0.7
+    seated.visible = bend === 1
+    if (seated.visible) {
+      // The Yard mesh has its soles at 0.36 m and thigh undersides at 0.79 m.
+      seated.scale.y = (seatedThigh - drop) / (seatedThigh - 0.36)
+      seated.position.y = seatedThigh * (1 - seated.scale.y)
+    }
+
+    leftArm.rotation.z = carryBall ? 0.55 : sitting ? 0.35 * bend : -swing * 0.7
+    rightArm.rotation.z = sitting ? 0.35 * bend : swing * 0.7
     umbrella.visible = Boolean(wet && !sitting)
     bent.visible = umbrella.visible
     rightArm.visible = !bent.visible

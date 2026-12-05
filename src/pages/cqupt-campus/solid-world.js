@@ -30,10 +30,7 @@ import {
   shade,
 } from '../post/components/factory-yard/vendor/yard/theme'
 import { platform } from '../post/components/factory-yard/platform'
-import {
-  HIP_H,
-  lookOf,
-} from '../post/components/factory-yard/vendor/yard/models/people'
+import { lookOf } from '../post/components/factory-yard/vendor/yard/models/people'
 import { facadeLights, lightPools } from './campus-lighting'
 import { courtFloodlights } from './court-floodlights'
 import { libraryGarden } from './library-garden'
@@ -41,9 +38,11 @@ import { streetLights, footballGoals, swimmingPools } from './campus-scenery'
 import { spectatorStand } from './spectator-stand'
 import { tengfeiGate } from './tengfei-gate'
 import { chongwenGate } from './chongwen-gate'
+import { crankAdvance } from './bicycle'
 import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
+import { pedestrianApproaches } from './outdoor-walk'
 import { selectedRoute } from './selected-route'
 import { outdoorTennis } from './tennis-court'
 import { outdoorBasketball } from './sports-hall'
@@ -69,6 +68,7 @@ import { occupies } from './clearance'
 import { segmentDistance } from './footprint'
 import { halfDoor } from './visit-room'
 import { positionOccupant } from './indoor-occupants'
+import { sittingDrop } from './chair-motion'
 import { venueKind, venueOpen } from './venues'
 
 function faceMesh(vertices, indices, material) {
@@ -198,8 +198,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
     actors.filter((a) => a.visit).map((a) => [a.visit.place.id, a.visit]),
   )
 
-  const trees = forest(model, cover, visits.values())
-  const lamps = streetLights(model, visits.values())
+  const approaches = pedestrianApproaches(actors)
+  const trees = forest(model, cover, approaches)
+  const lamps = streetLights(model, approaches)
   const pools = lightPools(lamps.posts, model.elevation, boundary)
 
   const garden =
@@ -373,6 +374,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       pose: null,
       anchor: [0, 0],
       limbs: limbPose(full),
+      pedalLite: kind === 'cycle' ? limbPose(lite) : null,
       phase: 0,
     }
 
@@ -584,6 +586,37 @@ export function createWorld(canvas, model, cover, actors, projection) {
         o.floor = indoors ? 1 : undefined
       }
 
+      let heading = h
+
+      if (o.place.kind === 'cycle') {
+        if (o.pose && !o.pose.hidden && !pose.hidden && !restore) {
+          const metres = Math.hypot(x - o.pose.x, y - o.pose.y)
+
+          o.phase += crankAdvance(metres / o.group.scale.x)
+        }
+      } else if (
+        o.place.kind === 'student' &&
+        !pose.indoor &&
+        !pose.bend &&
+        !pose.seated &&
+        pose.speed > 0 &&
+        o.pose &&
+        !o.pose.hidden &&
+        !pose.hidden &&
+        !restore
+      ) {
+        const dx = x - o.pose.x
+        const dy = y - o.pose.y
+        const metres = Math.hypot(dx, dy)
+
+        // A new trip may start elsewhere on the map after a clock change.
+        if (metres < 4) {
+          heading = metres > 0.00001 ? Math.atan2(dy, dx) : -o.group.rotation.y
+          o.phase += metres * 4.5
+        }
+      } else if (o.person && !pose.seated && pose.speed > 0.05)
+        o.phase += dt * pose.speed * 4.5
+
       o.pose = pose
       o.signal?.(pose, time)
       if (o.place.kind === 'shuttle')
@@ -595,8 +628,6 @@ export function createWorld(canvas, model, cover, actors, projection) {
       o.offPlate =
         !pose.hidden && !boundary.touches(pose, o.halfLength, o.halfWidth)
       if (selected === o && o.destination) openFor(o)
-      if (o.person && !pose.seated && pose.speed > 0.05)
-        o.phase += dt * pose.speed * 4.5
       if (o.halfAxle)
         placeRoadVehicle(
           o.group,
@@ -606,10 +637,13 @@ export function createWorld(canvas, model, cover, actors, projection) {
           o.halfTrack,
         )
       else {
-        const seated = pose.seated ? 0.45 - (HIP_H - 0.07) * o.group.scale.y : 0
+        const bend = pose.bend ?? Number(Boolean(pose.seated))
+
+        const seated =
+          -bend * sittingDrop(0.45, o.group.scale.y) * o.group.scale.y
 
         o.group.position.set(x, base + seated, y)
-        o.group.rotation.y = -h
+        o.group.rotation.y = -heading
       }
 
       o.anchor = project(
@@ -638,9 +672,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
     o.limbs(
       o.phase,
       p.speed > 0.05,
-      o.place.kind === 'cycle' || p.seated,
+      p.bend ?? p.seated,
       !p.indoor && rain > 0.3,
       p.carryBall,
+      sittingDrop(0.45, o.group.scale.y),
     )
   }
 
@@ -678,17 +713,18 @@ export function createWorld(canvas, model, cover, actors, projection) {
       actorBounds.set(o.group.position, o.viewRadius)
 
       const near = frustum.intersectsSphere(actorBounds)
-      const onFoot = o.person && o.place.kind !== 'cycle'
 
       const full =
         camera.zoom >= actorDetailZoom(o.place.kind) ||
+        p.bend > 0 ||
+        p.seated ||
         selected === o ||
         !o.lite
 
-      o.group.visible =
-        !p.hidden && near && (!onFoot || camera.zoom >= 1.5 || selected === o)
+      o.group.visible = !p.hidden && near
       o.full.visible = full
       if (o.lite) o.lite.visible = !full
+      if (o.group.visible && !full && o.pedalLite) o.pedalLite(o.phase)
       if (
         o.group.visible &&
         full &&

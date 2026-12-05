@@ -1,4 +1,12 @@
 const names = {
+  向东出校园: 'Eastbound campus exit',
+  向西出校园: 'Westbound campus exit',
+  向南出校园: 'Southbound campus exit',
+  向北出校园: 'Northbound campus exit',
+  步道东端: 'East end of the footpath',
+  步道西端: 'West end of the footpath',
+  步道南端: 'South end of the footpath',
+  步道北端: 'North end of the footpath',
   宿舍: 'Residence hall',
   报告厅出口: 'Hall exit',
   听众席: 'Audience seats',

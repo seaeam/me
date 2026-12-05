@@ -59,6 +59,9 @@ it('沿用小城的线稿图版和读者上次选择的主题', async () => {
   expect(page.get('.coarse').text()).toBe(
     '拖动平移 · 双指缩放 · 轻点物件查看详情',
   )
+  expect(page.get('footer').text()).not.toContain('OpenStreetMap')
+  expect(page.find('footer details').exists()).toBe(false)
+  expect(page.find('footer .readout').exists()).toBe(true)
   expect(document.documentElement.dataset.theme).toBe('dark')
   await page.get('#theme').trigger('click')
   expect(document.documentElement.dataset.theme).toBe('light')
@@ -204,7 +207,7 @@ it.each([
   async (lang, landmark, action, label, target) => {
     const { readFileSync } = await import('node:fs')
 
-    window.history.replaceState({}, '', '?lang=' + lang)
+    window.history.replaceState({}, '', '?sources&lang=' + lang)
     vi.stubGlobal('matchMedia', () => new EventTarget())
     vi.stubGlobal(
       'fetch',
@@ -375,7 +378,6 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
       true,
       'shuttle-11',
     ])
-    expect(page.text()).toContain('共覆盖九个站点')
     await line.setValue('4')
     await page.get('button[aria-label="1 · 南部校区80栋"]').trigger('click')
     expect(stop.element.value).toBe('40')
@@ -415,7 +417,7 @@ it.each([
   async (lang, aboard, empty, label, west) => {
     const { readFileSync } = await import('node:fs')
 
-    window.history.replaceState({}, '', '?lang=' + lang)
+    window.history.replaceState({}, '', '?sources&lang=' + lang)
     vi.stubGlobal('matchMedia', () => new EventTarget())
     vi.stubGlobal('fetch', async (url) => ({
       ok: true,
@@ -437,6 +439,9 @@ it.each([
     try {
       await settleCampus()
       expect(selection).toBeDefined()
+      expect(page.get('.sources').text()).toContain(
+        lang === 'zh' ? '共覆盖九个站点' : 'serve nine distinct stops',
+      )
 
       const stops = [
         { name: '崇文门', english: 'Chongwen Gate' },
@@ -562,7 +567,7 @@ it.each(['zh', 'en'])(
   async (lang) => {
     const { readFileSync } = await import('node:fs')
 
-    window.history.replaceState({}, '', '?lang=' + lang)
+    window.history.replaceState({}, '', '?sources&lang=' + lang)
     vi.stubGlobal('matchMedia', () => new EventTarget())
     vi.stubGlobal(
       'fetch',
@@ -683,7 +688,7 @@ it.each([
   async (lang, name, small, source) => {
     const { readFileSync } = await import('node:fs')
 
-    window.history.replaceState({}, '', '?lang=' + lang)
+    window.history.replaceState({}, '', '?sources&lang=' + lang)
     vi.stubGlobal('matchMedia', () => new EventTarget())
     vi.stubGlobal('fetch', async (url) => ({
       ok: true,
@@ -720,3 +725,47 @@ it.each([
     }
   },
 )
+
+it('沿用快进按钮，短按跳六小时，长按在同一时刻比较不同日期', async () => {
+  const { readFileSync } = await import('node:fs')
+  const skip = vi.fn()
+  const cycleDay = vi.fn()
+
+  vi.stubGlobal('matchMedia', () => new EventTarget())
+  vi.stubGlobal('fetch', async (url) => ({
+    ok: true,
+    json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+  }))
+  vi.doMock('../view', () => ({
+    mountCampus: () => ({ skip, cycleDay, dispose() {} }),
+  }))
+
+  const page = mount(Campus, { attachTo: document.body })
+
+  try {
+    await settleCampus()
+    expect(page.find('.cap select').exists()).toBe(false)
+
+    const button = page.get('#time')
+
+    const dispatch = (type, timeStamp) => {
+      const event = new MouseEvent(type, { bubbles: true })
+
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp })
+      button.element.dispatchEvent(event)
+    }
+
+    dispatch('pointerdown', 250)
+    dispatch('click', 300)
+    dispatch('pointerdown', 400)
+    dispatch('pointerup', 1000)
+    dispatch('pointerleave', 1000)
+    dispatch('click', 1000)
+    expect(skip).toHaveBeenCalledTimes(1)
+    expect(cycleDay).toHaveBeenCalledTimes(1)
+  } finally {
+    page.unmount()
+    vi.restoreAllMocks()
+    vi.doUnmock('../view')
+  }
+})

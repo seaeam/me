@@ -4,7 +4,7 @@ import { dining } from '../post/components/factory-yard/vendor/yard/world/interi
 import { bench } from '../post/components/factory-yard/vendor/yard/world/ground'
 import { bounds, contains } from './model'
 import { besideStair } from './stairs'
-import { byDoor, byVisitTable } from './visit-room'
+import { byDoor, byVisitTable, diningChairOffset } from './visit-room'
 import {
   furnishDorm,
   furnishSharedTableDorm,
@@ -27,9 +27,9 @@ import { placeLectureHall } from './lecture-hall'
 import { classroomWalk, rowExit } from './classroom-walk'
 
 function desk(p, x, y, z = 0) {
-  p.box(x - 0.7, y - 0.38, z + 0.72, 1.4, 0.76, 0.08)
+  p.box(x - 0.7, y - 0.44, z + 0.72, 1.4, 0.7, 0.08)
   for (const dx of [-0.65, 0.56])
-    for (const dy of [-0.33, 0.25]) p.box(x + dx, y + dy, z, 0.09, 0.09, 0.72)
+    for (const dy of [-0.39, 0.17]) p.box(x + dx, y + dy, z, 0.09, 0.09, 0.72)
 
   p.box(x - 0.23, y + 0.58, z + 0.4, 0.46, 0.44, 0.07)
   p.box(x - 0.21, y + 0.94, z, 0.42, 0.08, 0.84)
@@ -110,7 +110,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     }
 
     desk(piece('study-desks'), 0, 0.32)
-    seats.push([0, 1.12, -Math.PI / 2, 0])
+    seats.push([0, 1.12, -Math.PI / 2, 0, 0.47])
   } else if (kind === 'media-lab') {
     seats.push(...mediaLab(piece, w, d))
   } else if (kind === 'drawing-studio') {
@@ -146,16 +146,23 @@ function room(kind, w, d, capacity = 4, dormLayout) {
         const bank = perBank * 0.86,
           centre = side * (0.75 + bank / 2)
 
-        p.box(centre - bank / 2, yy, height + 0.7, bank, 0.38, 0.08)
+        p.box(centre - bank / 2, yy - 0.09, height + 0.7, bank, 0.34, 0.08)
         for (const leg of [-1, 1])
-          p.box(centre + leg * (bank / 2 - 0.14), yy, height, 0.08, 0.32, 0.7)
+          p.box(
+            centre + leg * (bank / 2 - 0.14),
+            yy - 0.09,
+            height,
+            0.08,
+            0.3,
+            0.7,
+          )
 
         for (let i = 0; i < perBank; i++) {
           const xx = centre - bank / 2 + (i + 0.5) * 0.86
 
           p.box(xx - 0.22, yy + 0.55, height, 0.44, 0.44, 0.44)
           p.box(xx - 0.22, yy + 0.94, height + 0.44, 0.44, 0.055, 0.37)
-          seats.push([xx, yy + 0.77, -Math.PI / 2, height])
+          seats.push([xx, yy + 0.77, -Math.PI / 2, height, 0.44])
         }
       }
     }
@@ -236,6 +243,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
       0,
       length,
       meeting ? 8 : 4,
+      diningChairOffset,
     )
     for (const s of patrons.dine) seats.push([...s.at, s.h, 0])
   } else if (kind === 'reading' || kind === 'reading-room') {
@@ -260,7 +268,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
 
       tableLight = { kind: 'reading', y: middle, length }
 
-      dining(desks, readers, 0, middle, 0, length, 4)
+      dining(desks, readers, 0, middle, 0, length, 4, diningChairOffset)
       for (const s of readers.dine) seats.push([...s.at, s.h, 0])
 
       const book = -length / 4
@@ -270,7 +278,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
         desks.box(book + dx, middle - 0.33, 0.785, 0.177, 0.25, 0.015)
     } else {
       desk(desks, 0, 0.25)
-      seats.push([0, 1.05, -Math.PI / 2, 0])
+      seats.push([0, 1.05, -Math.PI / 2, 0, 0.47])
     }
   } else if (kind === 'lab' || kind === 'office') {
     const p = piece(kind === 'lab' ? 'workbenches' : 'office-desks')
@@ -278,7 +286,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     for (const xx of [-w * 0.23, w * 0.23]) {
       desk(p, xx, -0.45)
       p.box(xx - 0.3, -0.65, 0.81, 0.6, 0.08, 0.42, 'g')
-      seats.push([xx, 0.35, -Math.PI / 2, 0])
+      seats.push([xx, 0.35, -Math.PI / 2, 0, 0.47])
     }
 
     p.box(x + 0.3, y + 0.3, 0, w - 0.6, 0.6, 0.9)
@@ -292,7 +300,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     )
 
     bench(p, 0, 0.4, 's', 0)
-    seats.push([0, 0.4, Math.PI / 2, 0])
+    seats.push([0, 0.4, Math.PI / 2, 0, 0.48, 1.2])
     if (kind === 'clinic') p.box(x + 0.4, y + 0.28, 0, w - 0.8, 0.68, 0.94)
   }
 
@@ -416,8 +424,11 @@ export function roomInterior(
 
     addParts(template.parts, x, y, angle)
 
-    for (const [i, [dx, dy, rot, z]] of template.seats.entries()) {
-      const seat = [...point(dx, dy), rot + angle, z]
+    for (const [
+      i,
+      [dx, dy, rot, z, surface = 0.45, aisleDistance],
+    ] of template.seats.entries()) {
+      const seat = [...point(dx, dy), rot + angle, z, surface, aisleDistance]
 
       seats.push(seat)
 
@@ -832,6 +843,7 @@ export function roomInterior(
   }
 
   return {
+    kind,
     get furniture() {
       return (furniture ??= buildFurniture())
     },

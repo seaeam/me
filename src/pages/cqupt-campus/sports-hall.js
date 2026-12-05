@@ -9,7 +9,7 @@ import { basketballPractice, tablePractice } from './sports-practice'
 
 function seating(part, seats, x, y, face) {
   bench(part, x, y, face, 0)
-  seats.push([x, y, face === 'w' ? Math.PI : Math.PI / 2, 0])
+  seats.push([x, y, face === 'w' ? Math.PI : Math.PI / 2, 0, 0.48, 1.2])
 }
 
 function circle(part, ink, x, y, radius, height, count) {

@@ -32,7 +32,7 @@ export function drawingStudio(piece, width, depth) {
           )
 
         beam(easels, [x, y - 0.48, 0], [x, y - 0.14, 1.08], 0.045, 'k')
-        easels.box(x - 0.33, y - 0.09, 0.69, 0.66, 0.13, 0.035)
+        easels.box(x - 0.33, y - 0.1, 0.69, 0.66, 0.11, 0.035)
         boards.extrude(
           [
             [x - 0.3, y, 0.725],
@@ -43,7 +43,7 @@ export function drawingStudio(piece, width, depth) {
           [0, -0.015, 0],
         )
 
-        const seatY = y + 0.44
+        const seatY = y + 0.5
 
         stools.cylZ(x, seatY, 0.405, 0.19, 0.045, 12)
         for (const [dx, dy] of [

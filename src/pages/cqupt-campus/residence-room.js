@@ -97,14 +97,14 @@ export function furnishSharedTableDorm(piece, w, d) {
     const left = side < 0
     const x = left ? -w / 2 + 0.26 : w / 2 - 1.21
     const beds = bedFrame(frames, x, back, left, [0.35, 1.47])
-    const chair = side * 0.98
+    const chair = side * 1.06
 
     for (const [i, bed] of beds.entries()) {
       const y = back + 0.56 + 1.08 * i
       const [bx, by] = bed.beside
 
       table.box(chair - 0.2, y - 0.2, 0, 0.4, 0.4, 0.43)
-      seats.push([chair, y, left ? 0 : Math.PI, 0])
+      seats.push([chair, y, left ? 0 : Math.PI, 0, 0.43])
       bed.approach = [
         [bx, y],
         [bx, by],
@@ -142,7 +142,7 @@ export function furnishDorm(piece, w, d, capacity) {
 
   for (const side of [-1, 1]) {
     const edge = side * (w / 2 - 0.53)
-    const chair = edge - side * 0.72
+    const chair = edge - side * 0.82
     const count = side < 0 ? Math.ceil(capacity / 2) : Math.floor(capacity / 2)
 
     for (let i = 0; i < count; i++) {
@@ -153,7 +153,7 @@ export function furnishDorm(piece, w, d, capacity) {
         desks.box(edge - 0.26, yy + end, 0, 0.52, 0.06, 0.72)
 
       desks.box(chair - 0.2, yy - 0.2, 0, 0.4, 0.4, 0.44)
-      seats.push([chair, yy, side < 0 ? Math.PI : 0, 0])
+      seats.push([chair, yy, side < 0 ? Math.PI : 0, 0, 0.44])
     }
   }
 
@@ -280,7 +280,7 @@ export function furnishLoftDorm(piece, w, d, capacity, balcony) {
         const y = start + 0.1 + (i + 0.5) * (1.8 / row.length)
 
         desks.box(chair - 0.18, y - 0.18, 0, 0.36, 0.36, 0.44)
-        seats.push([chair, y, left ? Math.PI : 0, 0])
+        seats.push([chair, y, left ? Math.PI : 0, 0, 0.44])
 
         const [bx, by] = berth.beside
         const aisle = side * 0.48

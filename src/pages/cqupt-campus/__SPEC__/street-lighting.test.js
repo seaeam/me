@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { Mesh, Raycaster, Vector3 } from 'three'
+import { pedestrianApproaches } from '../outdoor-walk'
 import { expect, it } from 'vitest'
 import { configure } from '../../post/components/factory-yard/platform'
 import { makeCampus } from '../model'
@@ -76,8 +77,7 @@ it('灯杆为校内人行、进楼转弯、骑行和机动车路线留出净距'
   )
 
   const actors = makeTraffic(model)
-  const visits = actors.filter((a) => a.visit).map((a) => a.visit)
-  const { posts } = streetLights(model, visits)
+  const { posts } = streetLights(model, pedestrianApproaches(actors))
   const routes = new Map()
 
   function checkRoute(path, clearance) {
@@ -114,8 +114,13 @@ it('灯杆为校内人行、进楼转弯、骑行和机动车路线留出净距'
     for (let at = 0; at < path.length; at += 0.4) {
       const p = path.at(at)
 
-      for (const [x, y] of nearby)
-        nearest = Math.min(nearest, Math.hypot(x - p.x, y - p.y))
+      for (const [x, y] of nearby) {
+        const dx = x - p.x
+        const dy = y - p.y
+
+        if (Math.abs(dx) <= clearance && Math.abs(dy) <= clearance)
+          nearest = Math.min(nearest, Math.hypot(dx, dy))
+      }
     }
 
     expect(nearest).toBeGreaterThan(clearance)

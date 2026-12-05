@@ -1,4 +1,6 @@
+import { sittingDrop } from './chair-motion'
 import { Group } from 'three'
+import { floorSample, seatingGroups } from './campus-population'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import {
   W,
@@ -23,7 +25,7 @@ import { simulationStartHour } from './teaching-day'
 import { residentialKind, venueKind } from './venues'
 import { bedroomLightClock, connectBedroomWindows } from './bedroom-lighting'
 import { residenceWindows, roomHours } from './residence-hours'
-import { buildCampusActor, limbPose } from './actor-model'
+import { buildCampusActor, limbPose, studentOutfits } from './actor-model'
 
 function roofOfHall(p, ring, eave) {
   const edges = ring
@@ -557,14 +559,14 @@ function furnish(b, entranceLevel = true, sharedStair) {
   const closedWall = visit || stairs ? upperWall.build('upper-wall') : null
   const flight = stairs ? stairFlight(stairs, z) : null
 
-  const capacity =
-    kind === 'class'
-      ? 12
-      : kind === 'lunch'
-        ? 10
-        : kind === 'dorm'
-          ? 6
-          : Math.max(2, Math.ceil(9 / b.levels))
+  const outfits = new Map()
+
+  function studentModel(variant) {
+    if (!outfits.has(variant))
+      outfits.set(variant, buildCampusActor('student', variant))
+
+    return outfits.get(variant).clone()
+  }
 
   let teachingRoom = ground.teachingRoom
   let drawingStudio
@@ -577,7 +579,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
     const { facility, room } = rooms[floor]
 
-    const { furniture, seats, beds, performers, classrooms } = room
+    const { kind: roomKind, furniture, beds, performers } = room
 
     if (floor + 1 === teachingLevel) teachingRoom = room.teachingRoom
     if (facility === 'drawing-studio' && room.teachingRoom)
@@ -588,17 +590,6 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
     for (const [number, corners] of Object.entries(room.computerLabs))
       computerLabs[number] = { level: floor + 1, corners }
-
-    // Classmates use the featured classroom on its own floor.
-    const classroom = classrooms.length
-      ? classrooms[room.teachingRoom ? 0 : floor % classrooms.length]
-      : null
-
-    const occupied = classroom?.seats ?? seats
-
-    const schedule = classroom && classroomSchedule(place, floor + 1)
-
-    const people = Math.min(occupied.length, capacity)
 
     layer.name = 'Floor ' + (floor + 1)
     layer.position.y = floor * storey
@@ -616,52 +607,62 @@ function furnish(b, entranceLevel = true, sharedStair) {
       layer.add(solidGround.build('ground-slab'))
     if (flight && floor < b.levels - 1) layer.add(flight.clone())
 
-    for (let i = 0; i < people; i++) {
-      const index =
-        (Math.floor((i * occupied.length) / people) + floor * 7) %
-        occupied.length
+    for (const group of seatingGroups(room, floor)) {
+      const occupied = group.seats
+      const schedule = group.walk && classroomSchedule(place, floor + 1)
+      const people = floorSample(roomKind, occupied.length, group.walk)
 
-      const seat = occupied[index]
+      for (let i = 0; i < people; i++) {
+        const index =
+          (Math.floor((i * occupied.length) / people) + floor * 7) %
+          occupied.length
 
-      const guest = buildCampusActor('student', floor + i)
-      const animate = limbPose(guest)
+        const seat = occupied[index]
 
-      animate(0, false, true, false)
-      guest.position.set(seat[0], z + seat[3] - 0.39, seat[1])
-      guest.rotation.y = -seat[2]
-      layer.add(guest)
+        const guest = studentModel((floor + i) % studentOutfits)
+        const animate = limbPose(guest)
 
-      const bed = beds.get(seat)
-      const studySeat = kind === 'class' ? (i + floor) % 4 === 0 : undefined
+        const drop = sittingDrop(seat[4])
 
-      const routine =
-        bed &&
-        bedsideRoute(
+        animate(0, false, true, false, false, drop)
+        guest.position.set(seat[0], z + seat[3] - drop, seat[1])
+        guest.rotation.y = -seat[2]
+        layer.add(guest)
+
+        const bed = beds.get(seat)
+        const studySeat = kind === 'class' ? (i + floor) % 4 === 0 : undefined
+
+        const routine =
+          bed &&
+          bedsideRoute(
+            seat,
+            bed,
+            b.residence?.atDesk(seat, floor + 1) ??
+              roomHours(place, floor * people + i),
+          )
+
+        visitors.push({
+          group: guest,
           seat,
+          seatRank: ((i + floor) * 0.61803398875) % 1,
+          roomKind,
           bed,
-          b.residence?.atDesk(seat, floor + 1) ??
-            roomHours(place, floor * people + i),
-        )
-
-      visitors.push({
-        group: guest,
-        seat,
-        bed,
-        routine,
-        studySeat,
-        classWalk: classroom?.walk(
-          index,
-          schedule,
-          ((i + floor) % people) * 0.2,
+          routine,
           studySeat,
-        ),
-        animate,
-        layer,
-        floor: floor + 1,
-      })
-    }
+          classWalk: group.walk?.(
+            index,
+            schedule,
+            ((i + floor) % people) * 0.2,
+            studySeat,
+          ),
+          animate,
+          layer,
+          floor: floor + 1,
+        })
+      }
 
-    schedule?.finish()
+      schedule?.finish()
+    }
 
     for (const [i, seat] of room.counters.entries()) {
       const group = buildCampusActor('diningStaff', staffNumber)

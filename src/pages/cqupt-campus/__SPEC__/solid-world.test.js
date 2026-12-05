@@ -529,3 +529,118 @@ it.each([
     world.dispose()
   }
 })
+
+it('校园总览用简化人物显示正在路上行走的学生', async () => {
+  const pose = () => ({ x: 0, y: 0, h: 0, speed: 1.5, activity: 'walking' })
+
+  const { world, projection } = await makeWorld([
+    { kind: 'student', id: 'student-1', pose },
+  ])
+
+  try {
+    projection.camera.zoom = 0.6
+    projection.camera.updateProjectionMatrix()
+    world.update(0, 10)
+    world.render(campusDay())
+    expect(world.items[0].group.visible).toBe(true)
+    expect(world.items[0].lite.visible).toBe(true)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('骑行近远景的车轮和踏频随实际位移变化，停车后保持脚位', async () => {
+  const pose = (t) => {
+    const x = Math.min(0.8, t) + 2 * Math.max(0, Math.min(0.8, t - 1.3))
+
+    return {
+      x,
+      y: 0,
+      h: 0,
+      speed: t < 0.8 ? 1 : t < 1.3 ? 0 : 2,
+      activity: 'cycling',
+    }
+  }
+
+  const { world, projection } = await makeWorld([
+    { kind: 'cycle', id: 'bike', pose },
+  ])
+
+  const [bike] = world.items
+  const clock = campusDay()
+
+  try {
+    projection.camera.left = projection.camera.bottom = -10
+    projection.camera.right = projection.camera.top = 10
+
+    for (const time of [0, 0.4, 0.9, 1.2, 1.6, 2]) {
+      world.update(time, 10 + time / 15)
+
+      const distance = bike.pose.x / bike.group.scale.x
+
+      for (const zoom of [5, 0.6]) {
+        projection.camera.zoom = zoom
+        projection.camera.updateProjectionMatrix()
+        world.render(clock)
+
+        const model = zoom > 1 ? bike.full : bike.lite
+        const crank = model.getObjectByName('crank')
+
+        expect(model.visible).toBe(true)
+        expect(crank.rotation.z).toBeCloseTo(-distance / (2 * 0.36), 5)
+
+        for (const name of ['frontWheel', 'rearWheel']) {
+          const wheel = model.getObjectByName(name)
+
+          expect(wheel, name).toBeDefined()
+          expect(wheel.rotation.z).toBeCloseTo(-distance / 0.36, 5)
+        }
+      }
+    }
+  } finally {
+    world.dispose()
+  }
+})
+
+it('会车绕行时身体朝向每一步的实际位移，步幅随绕行距离变化', async () => {
+  const walkers = [1, -1].map((direction, i) => ({
+    kind: 'student',
+    id: 'walker-' + i,
+    pose: (t) => ({
+      x: direction * (t - 4),
+      y: 0,
+      h: i * Math.PI,
+      speed: 1,
+      activity: 'walking',
+    }),
+  }))
+
+  const { world } = await makeWorld(walkers)
+  const [walker] = world.items
+
+  try {
+    world.update(0, 10)
+
+    let passing = false
+
+    for (let i = 1; i <= 160; i++) {
+      const { x, y } = walker.pose
+      const phase = walker.phase
+
+      world.update(i / 20, 10 + i / 300)
+
+      const dx = walker.pose.x - x
+      const dy = walker.pose.y - y
+
+      if (Math.abs(dy) < 0.005) continue
+
+      passing = true
+      expect(-walker.group.rotation.y).toBeCloseTo(Math.atan2(dy, dx), 4)
+      expect(walker.phase - phase).toBeCloseTo(Math.hypot(dx, dy) * 4.5, 4)
+    }
+
+    expect(passing).toBe(true)
+  } finally {
+    world.dispose()
+  }
+})

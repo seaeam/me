@@ -182,8 +182,8 @@ it('逸夫楼剖面中的中央讲台、三块报告屏和逐排升高的弧形�
     expect(
       height(
         'lecture-tables',
-        (r - 0.46) * Math.sin(angle),
-        focus + (r - 0.46) * Math.cos(angle),
+        (r - 0.65) * Math.sin(angle),
+        focus + (r - 0.65) * Math.cos(angle),
       ),
     ).toBeCloseTo(1.25, 2)
   }

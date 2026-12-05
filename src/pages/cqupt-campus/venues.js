@@ -5,7 +5,7 @@ import {
   lastBell,
   lastLesson,
   teachingActivity,
-  weekday,
+  isTeachingDay,
 } from './teaching-day'
 
 export function venueKind(place) {
@@ -69,7 +69,7 @@ export function openingProgress(kind, hour) {
 export function closingHour(place, floor, civil = 0) {
   const kind = venueKind(place)
 
-  if (kind === 'class' && weekday(civil) < 5)
+  if (kind === 'class' && isTeachingDay(civil))
     return Math.max(closing.class, lastBell(place, floor) + 0.25)
 
   return closing[kind] ?? 22

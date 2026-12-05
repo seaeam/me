@@ -1,6 +1,11 @@
 import { acceptsVisits, venueKind } from './venues'
 import { stopDelay } from './driving-profile'
-import { bellAt, hourOfDay, weekday, simulationStartHour } from './teaching-day'
+import {
+  bellAt,
+  hourOfDay,
+  campusDayType,
+  simulationStartHour,
+} from './teaching-day'
 
 // All four published campus shuttle lines share these operating hours.
 export const shuttleOpens = 7.5
@@ -13,11 +18,12 @@ export const startOfMorningWalks = 5.75
 // change can seek the timetable; ordinary motion finishes at a trip endpoint.
 export function admits(actor, civil, secondsToSeat = 0) {
   const hour = hourOfDay(civil)
-  const weekend = weekday(civil) >= 5
+  const dayType = campusDayType(civil)
+  const dayOff = dayType !== 'workday'
 
   if (actor.visit) {
     if (
-      weekend &&
+      dayOff &&
       venueKind(actor.visit.place) === 'class' &&
       actor.service?.rank >= 0.5
     )
@@ -44,8 +50,11 @@ export function admits(actor, civil, secondsToSeat = 0) {
         ? (hour - startOfMorningWalks) / 1.25
         : 1
 
-  if (actor.kind === 'student') return rank < evening * bellAt(civil).demand
-  if (actor.kind === 'car') return rank < evening * (weekend ? 0.15 : 0.25)
+  if (actor.kind === 'student')
+    return (
+      rank < evening * bellAt(civil).demand * (dayType === 'holiday' ? 0.64 : 1)
+    )
+  if (actor.kind === 'car') return rank < evening * (dayOff ? 0.15 : 0.25)
 
   return rank < evening
 }
@@ -54,6 +63,8 @@ export function canDepart(actor, civil, pose) {
   const hour = hourOfDay(civil)
 
   if (!admits(actor, civil, pose.secondsToSeat)) return false
+  if (pose.secondsToDestination != null && actor.service?.rank >= 0.008)
+    return hour + pose.secondsToDestination / 15 < 23
   if (actor.lineNumber && hour < simulationStartHour + actor.entryClock / 15)
     return false
   if (

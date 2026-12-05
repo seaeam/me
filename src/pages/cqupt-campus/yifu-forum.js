@@ -132,7 +132,7 @@ export function forumFurniture(seats) {
 
   const support = new Part()
 
-  support.box(-0.24, -0.57, 0, 0.48, 0.07, 0.73)
+  support.box(-0.24, -0.61, 0, 0.48, 0.07, 0.73)
   for (let row = 0; row < rows; row++) {
     const near = tierStart + pitch * row,
       far = near + pitch
@@ -150,7 +150,7 @@ export function forumFurniture(seats) {
       [-forumAisleAngle + halfAisle, forumAisleAngle - halfAisle],
       [forumAisleAngle + halfAisle, extent],
     ]) {
-      arcBand(desks, r - 0.61, r - 0.31, z + 0.73, 0.07, lo, hi, 'k')
+      arcBand(desks, r - 0.77, r - 0.53, z + 0.73, 0.07, lo, hi, 'k')
 
       const places = Math.floor(((hi - lo) * r) / 0.7)
 

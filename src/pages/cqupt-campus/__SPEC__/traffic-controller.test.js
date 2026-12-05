@@ -274,7 +274,12 @@ it.each([
     const [bus, p] = sim.at(i * 0.05)
 
     expect(bodiesMeet(bus, [5.75, 1.38], p, [0.31, 0.31])).toBe(false)
-    if (last) expect(Math.hypot(p.x - last.x, p.y - last.y)).toBeLessThan(0.08)
+    if (last) {
+      const step = Math.hypot(p.x - last.x, p.y - last.y)
+
+      expect(step).toBeLessThan(0.08)
+      if (Math.abs(p.y) < 2) expect(step).toBeGreaterThan(0.005)
+    }
     if (Math.abs(p.y) < 0.5 && Math.sign(x) * p.x > 5.75) crossed = true
 
     last = p
@@ -653,4 +658,235 @@ it.each([
 
   expect(previous.y).toBeGreaterThan(18)
   expect(previous.x).toBeCloseTo(0)
+})
+
+it.each([Math.PI, Math.PI / 2])(
+  '行人以 %s 弧度相遇，提前绕过对方，持续前进并在错开后归位',
+  (angle) => {
+    const walkers = [0, angle].map((h, i) => ({
+      id: 'walker-' + i,
+      kind: 'student',
+      pose: (t) => ({
+        x: (t - 4) * Math.cos(h),
+        y: (t - 4) * Math.sin(h),
+        h,
+        speed: 1,
+        activity: 'walking',
+      }),
+    }))
+
+    const sim = trafficController(walkers)
+    let early = false
+    let previous = sim.at(0)
+
+    for (let tick = 1; tick <= 220; tick++) {
+      const t = tick / 20
+      const poses = sim.at(t)
+      const [a, b] = poses
+      const gap = Math.hypot(a.x - b.x, a.y - b.y)
+
+      const offset = poses.map((p, i) => {
+        const nominal = walkers[i].pose(t)
+
+        const advance =
+          (p.x - previous[i].x) * Math.cos(nominal.h) +
+          (p.y - previous[i].y) * Math.sin(nominal.h)
+
+        expect(advance).toBeGreaterThan(0.003)
+        expect(p.speed).toBeGreaterThan(0)
+
+        return Math.abs(p.y * Math.cos(nominal.h) - p.x * Math.sin(nominal.h))
+      })
+
+      if (gap > 2 && t < 4 && Math.max(...offset) > 0.15) early = true
+
+      expect(bodiesMeet(a, [0.31, 0.31], b, [0.31, 0.31])).toBe(false)
+      if (t > 10) expect(Math.max(...offset)).toBeLessThan(0.02)
+
+      previous = poses
+    }
+
+    expect(early).toBe(true)
+  },
+)
+
+it('拐过盲角才遇见迎面学生时，从第一步就绕身通过', () => {
+  const walkers = [1, -1].map((direction) => ({
+    id: 'walker-' + direction,
+    kind: 'student',
+    pose: (t) => ({
+      x: direction * (t - 0.4),
+      y: 0,
+      h: direction < 0 ? Math.PI : 0,
+      speed: 1,
+    }),
+  }))
+
+  const sim = trafficController(walkers)
+  let previous = sim.at(0)
+
+  for (let tick = 1; tick <= 100; tick++) {
+    const poses = sim.at(tick / 20)
+
+    for (const [i, p] of poses.entries()) {
+      expect(
+        Math.hypot(p.x - previous[i].x, p.y - previous[i].y),
+      ).toBeGreaterThan(0.01)
+    }
+
+    expect(
+      Math.hypot(poses[0].x - poses[1].x, poses[0].y - poses[1].y),
+    ).toBeGreaterThan(0.58)
+    previous = poses
+  }
+
+  expect(previous[0].x - previous[1].x).toBeGreaterThan(6)
+})
+
+it('两人迎面贴墙行走时共用围墙外的空间，连续绕开并归位', () => {
+  const walkers = [1, -1].map((direction) => ({
+    id: 'walker-' + direction,
+    kind: 'student',
+    clearSidewalk: (_x, y) => y < 0.3 && y > -2.5,
+    pose: (t) => ({
+      x: direction * (t - 4),
+      y: 0,
+      h: direction < 0 ? Math.PI : 0,
+      speed: 1,
+    }),
+  }))
+
+  const sim = trafficController(walkers)
+  let previous = sim.at(0)
+
+  for (let tick = 1; tick <= 200; tick++) {
+    const poses = sim.at(tick / 20)
+
+    for (const [i, p] of poses.entries()) {
+      expect(
+        Math.hypot(p.x - previous[i].x, p.y - previous[i].y),
+      ).toBeGreaterThan(0.01)
+      expect(walkers[i].clearSidewalk(p.x, p.y)).toBe(true)
+    }
+
+    expect(
+      Math.hypot(poses[0].x - poses[1].x, poses[0].y - poses[1].y),
+    ).toBeGreaterThan(0.58)
+    previous = poses
+  }
+
+  expect(previous.every((p) => Math.abs(p.y) < 0.05)).toBe(true)
+  expect(previous[0].x - previous[1].x).toBeGreaterThan(10)
+})
+
+it('下车乘客出现在近身弯道时，学生立刻侧身绕过', () => {
+  const bus = {
+    id: 'bus',
+    kind: 'shuttle',
+    pose: () => ({ x: 30, y: 30, h: 0, speed: 0 }),
+  }
+
+  const people = [1, -1].map((direction, i) => ({
+    id: 'person-' + i,
+    kind: i ? 'rider' : 'student',
+    vehicleId: i ? 'bus' : undefined,
+    pose: (t) => ({
+      x: i ? 0.4 : t - 0.4,
+      y: 0,
+      h: direction < 0 ? Math.PI : 0,
+      speed: i ? 0 : 1,
+      activity: i ? 'fromShuttle' : 'walking',
+    }),
+  }))
+
+  const sim = trafficController([...people, bus])
+  let [previous] = sim.at(0)
+
+  for (let tick = 1; tick <= 100; tick++) {
+    const [p, q] = sim.at(tick / 20)
+
+    expect(Math.hypot(p.x - previous.x, p.y - previous.y)).toBeGreaterThan(0.01)
+    if (!q.hidden)
+      expect(bodiesMeet(p, [0.31, 0.31], q, [0.31, 0.31])).toBe(false)
+
+    previous = p
+  }
+
+  expect(previous.x).toBeGreaterThan(3)
+})
+
+it('迎面遇到离站乘客时，学生在行路中从围墙另一侧绕过', () => {
+  const bus = {
+    id: 'bus',
+    kind: 'shuttle',
+    pose: () => ({ x: 30, y: 30, h: 0, speed: 0 }),
+  }
+
+  const passenger = {
+    id: 'rider',
+    kind: 'rider',
+    vehicleId: 'bus',
+    pose: (t) => ({
+      x: 4 - t,
+      y: 0,
+      h: Math.PI,
+      speed: 1,
+      activity: 'fromShuttle',
+    }),
+  }
+
+  const walker = {
+    id: 'walker',
+    kind: 'student',
+    clearSidewalk: (_x, y) => y < 0.3,
+    pose: (t) => ({ x: t - 4, y: 0, h: 0, speed: 1, activity: 'walking' }),
+  }
+
+  const sim = trafficController([walker, passenger, bus])
+  let early = false
+
+  for (let i = 1; i <= 220; i++) {
+    const [p, q] = sim.at(i / 20)
+
+    expect(bodiesMeet(p, [0.31, 0.31], q, [0.31, 0.31])).toBe(false)
+    expect(p.y).toBeLessThan(0.3)
+    expect(p.speed).toBeGreaterThan(0)
+    if (q.x - p.x > 2 && p.y < -0.15) early = true
+  }
+
+  expect(early).toBe(true)
+
+  const [p] = sim.at(12)
+
+  expect(p.y).toBeCloseTo(0)
+  expect(p.x).toBeGreaterThan(7)
+})
+
+it('经过台阶入口的路人提前绕开上台阶的访客，访客保持在阶梯上', () => {
+  const people = [0, Math.PI].map((h, i) => ({
+    id: String(i),
+    kind: 'student',
+    pose: (t) => ({
+      x: (t - 4) * Math.cos(h),
+      y: 0,
+      h,
+      speed: 1,
+      ramp: i ? 0.4 : 0,
+      activity: i ? 'upSteps' : 'walking',
+    }),
+  }))
+
+  const sim = trafficController(people)
+  let clear = false
+
+  for (let i = 1; i <= 200; i++) {
+    const [walker, visitor] = sim.at(i / 20)
+
+    expect(visitor.y).toBe(0)
+    expect(walker.speed).toBeGreaterThan(0)
+    expect(visitor.speed).toBeGreaterThan(0)
+    if (visitor.x - walker.x > 2 && Math.abs(walker.y) > 0.15) clear = true
+  }
+
+  expect(clear).toBe(true)
 })

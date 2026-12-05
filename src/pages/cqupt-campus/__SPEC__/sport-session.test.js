@@ -14,9 +14,17 @@ it('离场侧身绕人时，速度和朝向随实际步伐，临近门口的最�
     pose: () => ({ x: 0, y: 0, h: 0, activity: 'running' }),
   }
 
+  let reserved
+
   const space = {
     place() {},
-    canWalk: (_, { x, y }) => x < 2.2 || x > 3.2 || Math.abs(y) > 0.33,
+    canWalk: (_, p) => {
+      if (p.x >= 2.2 && p.x <= 3.2 && Math.abs(p.y) <= 0.33) return false
+
+      reserved = p
+
+      return true
+    },
   }
 
   const sessions = sportSessions([runner])
@@ -38,6 +46,7 @@ it('离场侧身绕人时，速度和朝向随实际步伐，临近门口的最�
 
     expect(p.speed).toBeCloseTo(Math.hypot(dx, dy) / 0.1)
     if (p.speed > 0) {
+      expect(reserved.h).toBeCloseTo(p.h)
       expect(Math.cos(p.h) * p.speed * 0.1).toBeCloseTo(dx)
       expect(Math.sin(p.h) * p.speed * 0.1).toBeCloseTo(dy)
     }

@@ -1,3 +1,4 @@
+import { outdoorStudentSample } from './campus-population'
 import { libraryCourtyard } from './library-courtyard'
 import { terrainTerrace } from './terrain-terrace'
 import { bounds } from './footprint'
@@ -149,6 +150,7 @@ export function makeCampus(
   const library = buildings.find((b) => b.courtyardFront)
 
   return {
+    studentSample: outdoorStudentSample,
     buildings,
     fields,
     monuments,
