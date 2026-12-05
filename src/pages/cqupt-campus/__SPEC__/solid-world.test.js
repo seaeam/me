@@ -14,7 +14,7 @@ vi.mock('three', async (original) => ({
   },
 }))
 
-async function makeWorld(actors, buildings = []) {
+async function makeWorld(actors, buildings = [], cover = []) {
   configure({
     colors: { '--ink': '#333333' },
     locale: 'zh',
@@ -25,6 +25,7 @@ async function makeWorld(actors, buildings = []) {
 
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
     measureText: (s) => ({ width: s.length * 40 }),
+    isPointInStroke: () => false,
     fillText() {},
     clearRect() {},
   })
@@ -51,7 +52,7 @@ async function makeWorld(actors, buildings = []) {
   const world = createWorld(
     document.createElement('canvas'),
     model,
-    [],
+    cover,
     actors,
     projection,
   )
@@ -311,6 +312,31 @@ it('小汽车倒车让行时亮倒车灯并收起引导线，挂回前进挡时�
       expect(route.visible).toBe(!backing)
       expect(light.visible).toBe(backing)
     }
+  } finally {
+    world.dispose()
+  }
+})
+
+it.each([
+  [-5, false],
+  [3, true],
+])('生成林木时留出门前通道，入口中心横坐标 %i', async (x, treeRemains) => {
+  // The two marked cover cells produce a trunk near (-5, 8.5) for the campus seed.
+  const cover = [...Array(93).fill(''), ' '.repeat(49) + 'TT']
+  const { student } = visitFixture()
+
+  student.visit.approach = [
+    [x, 3],
+    [x, 9],
+  ]
+
+  const { world } = await makeWorld([student], [], cover)
+
+  try {
+    const scene = world.items[0].group.parent
+    const canopy = scene.getObjectByName('trees')
+
+    expect(Boolean(canopy?.children.some((m) => m.isMesh))).toBe(treeRemains)
   } finally {
     world.dispose()
   }

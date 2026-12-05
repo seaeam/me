@@ -63,6 +63,8 @@ import { makeBuilding, openSection, displayFloor } from './architecture'
 import { bounds, contains } from './model'
 import { grid } from './terrain'
 import { occupies } from './clearance'
+import { segmentDistance } from './footprint'
+import { halfDoor } from './visit-room'
 import { positionOccupant } from './indoor-occupants'
 import { venueKind, venueOpen } from './venues'
 
@@ -104,7 +106,13 @@ function groundDepth(model) {
   return surface
 }
 
-function forest(model, cover) {
+function forest(model, cover, visits) {
+  const approaches = []
+
+  for (const { approach } of visits)
+    for (let i = 1; i < approach.length; i++)
+      approaches.push([approach[i - 1], approach[i]])
+
   const tiles = new Map(),
     obstacles = [...model.buildings, ...model.fields]
 
@@ -140,13 +148,24 @@ function forest(model, cover) {
       )
         continue
 
+      const draw = random() < 0.21 ? pine : tree
+      const scale = 0.9 + random() * 0.9
+
+      // Allow for the square trunk and the short fillet where the path turns.
+      const trunk = Math.SQRT2 * scale * (draw === pine ? 0.15 : 0.22)
+
+      if (
+        approaches.some(
+          ([a, b]) => segmentDistance(x, y, a, b) <= halfDoor + trunk + 0.15,
+        )
+      )
+        continue
+
       const tile = Math.floor(x / 160) + ',' + Math.floor(y / 160)
 
       if (!tiles.has(tile)) tiles.set(tile, new Part())
 
-      const draw = random() < 0.21 ? pine : tree
-
-      draw(tiles.get(tile), x, y, 0.9 + random() * 0.9, model.elevation(x, y))
+      draw(tiles.get(tile), x, y, scale, model.elevation(x, y))
     }
 
   return Array.from(tiles.values(), (p) => p.build('trees'))
@@ -193,7 +212,6 @@ export function createWorld(canvas, model, cover, actors, projection) {
     prototypes = new Map()
 
   const ground = groundDepth(model)
-  const trees = forest(model, cover)
   const boundary = plateBoundary(model.boundary)
   const roadLights = vehicleLights(boundary)
 
@@ -201,6 +219,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     actors.filter((a) => a.visit).map((a) => [a.visit.place.id, a.visit]),
   )
 
+  const trees = forest(model, cover, visits.values())
   const lamps = streetLights(model, visits.values())
   const pools = lightPools(lamps.posts, model.elevation, boundary)
 
