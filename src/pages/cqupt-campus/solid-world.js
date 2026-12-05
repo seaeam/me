@@ -35,6 +35,7 @@ import {
 } from '../post/components/factory-yard/vendor/yard/models/people'
 import { facadeLights, lightPools } from './campus-lighting'
 import { courtFloodlights } from './court-floodlights'
+import { libraryGarden } from './library-garden'
 import { streetLights, footballGoals, swimmingPools } from './campus-scenery'
 import { spectatorStand } from './spectator-stand'
 import { tengfeiGate } from './tengfei-gate'
@@ -224,7 +225,11 @@ export function createWorld(canvas, model, cover, actors, projection) {
   const lamps = streetLights(model, visits.values())
   const pools = lightPools(lamps.posts, model.elevation, boundary)
 
+  const garden =
+    model.courtyard && libraryGarden(model.courtyard, model.elevation, boundary)
+
   scene.add(ground, ...trees, lamps.group, pools)
+  if (garden) scene.add(garden.group)
 
   const places = model.buildings.map((place) => {
     const o = makeBuilding(place, model.elevation, visits.get(place.id))
@@ -640,6 +645,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     }
 
     pools.userData.setDusk(dusk)
+    garden?.light.userData.setDusk(dusk)
     for (const lights of courtLights) lights.update(hour, dusk, lights.players)
 
     shade(weather.shade)

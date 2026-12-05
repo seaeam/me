@@ -1854,10 +1854,23 @@ onBeforeUnmount(() => {
                     )
                   }}</a>
                   ·
+                  <a
+                    :href="
+                      welcomeGuide +
+                      'assets/img/Landscape/youyuanfengguang/数字图书馆.png'
+                    "
+                    >{{
+                      words(
+                        '红岩迎新网入口树池照片',
+                        'Entrance garden in the Redrock welcome guide',
+                      )
+                    }}</a
+                  >
+                  ·
                   {{
                     words(
-                      '数字图书馆的斜向玻璃幕墙与新行政楼围合成广场，读者从雨棚下进馆。两翼分界、门洞宽度和铺装标高按地图轮廓与照片估算。',
-                      'The glazed front of the Digital Library and the administration wing enclose a forecourt. Readers enter beneath the canopy. The boundary between wings, doorway width and paving elevation are estimated from the mapped outline and photographs.',
+                      '数字图书馆的斜向玻璃幕墙与新行政楼围合成广场。面对入口，左手边的树池里立着球形庭院灯。读者沿铺装步道走到雨棚下进馆。两翼分界、门洞宽度、铺装标高及树木和灯位均为估算。',
+                      'The glazed front of the Digital Library and the administration wing enclose a forecourt. Globe lamps stand in the planting bed to the left of the entrance. Readers follow the paved walk to the canopy. The boundary between wings, doorway width, paving elevation, and positions of trees and lamps are estimated.',
                     )
                   }}
                 </li>

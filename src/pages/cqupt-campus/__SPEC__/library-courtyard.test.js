@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { configure } from '../../post/components/factory-yard/platform'
 import { makeCampus } from '../model'
 import { makeTraffic } from '../simulation'
+import { contains, segmentDistance } from '../footprint'
 
 const data = (name) =>
   JSON.parse(
@@ -91,6 +92,71 @@ it('从路边走过铺装广场到入口，读者脚下的路面连续且平缓'
   }
 
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.6)
+})
+
+it('数字图书馆门前的弧边树池留出两侧铺装和通往雨棚的走道', async () => {
+  const { libraryGarden } = await import('../library-garden')
+  const { group } = libraryGarden(campus.courtyard, campus.elevation)
+  const bed = group.getObjectByName('planting-bed')
+  const lawn = bed.children.find((o) => o.userData.fill === 'grass')
+  const vertices = lawn.geometry.getAttribute('position')
+  const approach = visitor.visit.approach
+
+  expect(vertices.count).toBeGreaterThan(30)
+  expect(
+    group.getObjectByName('courtyard-trees').children.length,
+  ).toBeGreaterThan(0)
+
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i),
+      y = vertices.getZ(i)
+
+    expect(contains([x, y], campus.courtyard.rings[0])).toBe(true)
+    expect(vertices.getY(i) - campus.elevation(x, y)).toBeGreaterThan(0.08)
+    for (let j = 1; j < approach.length; j++)
+      expect(
+        segmentDistance(x, y, approach[j - 1], approach[j]),
+      ).toBeGreaterThan(2)
+  }
+})
+
+it('入口树池的庭院灯中央灯球高于侧灯，天黑后照到树池外的步道', async () => {
+  const { libraryGarden } = await import('../library-garden')
+  const { group, light } = libraryGarden(campus.courtyard, campus.elevation)
+  const lamps = group.getObjectByName('garden-lamps')
+
+  expect(lamps?.children).toHaveLength(2)
+  for (const pole of lamps.children) {
+    const bulbs = pole.children.filter((o) => o.isMesh)
+    const top = bulbs.find((o) => o.position.x === 0)
+
+    expect(bulbs).toHaveLength(3)
+    for (const side of bulbs.filter((o) => o !== top)) {
+      expect(top.position.y).toBeGreaterThan(side.position.y)
+      expect(top.scale.y).toBeGreaterThan(side.scale.y)
+    }
+  }
+
+  light.userData.setDusk(0)
+  expect(light.visible).toBe(false)
+  light.userData.setDusk(1)
+  expect(light.visible).toBe(true)
+
+  const surface = light.children[0]
+  const vertices = surface.geometry.getAttribute('position')
+
+  let onPaving = false,
+    onGrass = false
+
+  for (let i = 0; i < vertices.count; i++) {
+    const height =
+      vertices.getY(i) - campus.elevation(vertices.getX(i), vertices.getZ(i))
+
+    if (height < 0.13) onPaving = true
+    if (height > 0.25) onGrass = true
+  }
+
+  expect(onPaving && onGrass).toBe(true)
 })
 
 it('广场北面的新行政楼单独可选，办公楼与数字图书馆共用一段墙，按各自时段熄灯', async () => {
