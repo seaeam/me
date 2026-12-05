@@ -1,7 +1,7 @@
 import { clipRouteSegments } from './route-boundary'
 import { contains } from './model'
 import { inReverse } from './motor-traffic'
-import { actorDetailZoom, frontOffset, parkedFront } from './actor-model'
+import { frontOffset, parkedFront } from './actor-model'
 import { serviceMarker, stepHeight } from './shuttle-stop'
 import {
   selectionLine,
@@ -103,7 +103,6 @@ export function selectedRoute(
   const line = selectionLine()
   const station = kind === 'shuttle' || kind === 'van'
   const reach = (frontOffset[kind] ?? 0) * scale
-  const detailZoom = actorDetailZoom(kind)
 
   const noTravelRoute = new Set([
     'resting',
@@ -117,8 +116,7 @@ export function selectedRoute(
     'packing',
   ])
 
-  let lastTime = -Infinity,
-    lastPaused,
+  let lastPaused,
     lastAlong,
     lastX,
     lastY,
@@ -130,7 +128,7 @@ export function selectedRoute(
 
   return {
     line,
-    update(pose, time, front, paused = false, zoom = 1) {
+    update(pose, _time, front, paused = false) {
       if (
         !pose ||
         pose.hidden ||
@@ -161,19 +159,6 @@ export function selectedRoute(
       const named = station || Boolean(pose.destination)
       const still = pose.speed === 0
 
-      const moved = Math.max(
-        Math.abs(along - lastAlong),
-        Math.hypot(x - lastX, y - lastY),
-      )
-
-      // Tiny shifts at overview scale can wait for Yard's next route refresh.
-      // A close-up tracks the interpolated feet or bumper as soon as it moves.
-      const subpixel =
-        zoom < detailZoom &&
-        !still &&
-        moved * zoom < 0.35 &&
-        time - lastTime < 0.25
-
       const remaining =
         pose.returning && !pose.road ? along : road.length - along
 
@@ -202,7 +187,9 @@ export function selectedRoute(
         lastActivity === pose.activity &&
         lastStop === target &&
         still === lastStill &&
-        (moved === 0 || subpixel)
+        along === lastAlong &&
+        x === lastX &&
+        y === lastY
       )
         return named ? stop : null
 
@@ -213,7 +200,6 @@ export function selectedRoute(
       lastStill = still
       lastStop = target
       lastActivity = pose.activity
-      lastTime = time
       returning = pose.returning
 
       const first = path.at(start)

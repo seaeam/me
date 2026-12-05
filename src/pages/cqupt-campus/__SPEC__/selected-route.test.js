@@ -355,52 +355,60 @@ it.each([
   ['rider', 0],
   ['runner', 0],
   ['player', 0],
-])('%s 匀速移动时线头跟随每一帧，站点或目的地留在原处', (kind, reach) => {
-  const trace = selectedRoute(road, slope, kind)
-  const service = kind === 'van' || kind === 'shuttle'
+])(
+  '%s 在校园全景和近景中每一帧都从当前位置起笔，站点留在原处',
+  (kind, reach) => {
+    const trace = selectedRoute(road, slope, kind)
+    const service = kind === 'van' || kind === 'shuttle'
 
-  try {
-    for (const time of [0, 1 / 60, 2 / 60, 3 / 60]) {
-      const speed = 0.25
-      const x = 5 + time * speed
+    try {
+      for (const [time, zoom] of [
+        [0, 0.65],
+        [1 / 60, 0.65],
+        [2 / 60, 32],
+        [3 / 60, 32],
+      ]) {
+        const speed = 0.25
+        const x = 5 + time * speed
 
-      const pose = {
-        ...road.at(x),
-        road,
-        distance: x,
-        roadAlong: x,
-        speed,
-        route: road,
-        nextStopAlong: 28,
-        walkingHome: kind === 'player',
+        const pose = {
+          ...road.at(x),
+          road,
+          distance: x,
+          roadAlong: x,
+          speed,
+          route: road,
+          nextStopAlong: 28,
+          walkingHome: kind === 'player',
+        }
+
+        const stop = trace.update(
+          pose,
+          time,
+          reach ? { x: x + reach, z: 0 } : null,
+          false,
+          zoom,
+        )
+
+        const first = trace.line.geometry.getAttribute('instanceStart')
+        const end = trace.line.geometry.getAttribute('instanceEnd')
+
+        expect(first.getX(0)).toBeCloseTo(x + reach, 4)
+        expect(end.getX(0) - first.getX(0)).toBeCloseTo(0.8, 4)
+        if (service) {
+          expect(stop[0]).toBeCloseTo(28 + reach / Math.hypot(1, 0.2))
+          expect(first.getX(first.count - 32)).toBeCloseTo(stop[0] + 3.2)
+        } else {
+          expect(stop).toBeNull()
+          if (['student', 'rider', 'player'].includes(kind))
+            expect(first.getX(first.count - 32)).toBeCloseTo(road.length + 1.1)
+        }
       }
-
-      const stop = trace.update(
-        pose,
-        time,
-        reach ? { x: x + reach, z: 0 } : null,
-        false,
-        32,
-      )
-
-      const first = trace.line.geometry.getAttribute('instanceStart')
-      const end = trace.line.geometry.getAttribute('instanceEnd')
-
-      expect(first.getX(0)).toBeCloseTo(x + reach, 4)
-      expect(end.getX(0) - first.getX(0)).toBeCloseTo(0.8, 4)
-      if (service) {
-        expect(stop[0]).toBeCloseTo(28 + reach / Math.hypot(1, 0.2))
-        expect(first.getX(first.count - 32)).toBeCloseTo(stop[0] + 3.2)
-      } else {
-        expect(stop).toBeNull()
-        if (['student', 'rider', 'player'].includes(kind))
-          expect(first.getX(first.count - 32)).toBeCloseTo(road.length + 1.1)
-      }
+    } finally {
+      trace.dispose()
     }
-  } finally {
-    trace.dispose()
-  }
-})
+  },
+)
 
 it('长路线分段裁剪和逐笔裁剪一致，保留跨过校界凹口的半笔', async () => {
   const { clipRouteSegments } = await import('../route-boundary')
