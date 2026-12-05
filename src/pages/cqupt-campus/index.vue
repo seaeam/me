@@ -250,8 +250,8 @@ const heightNote = computed(() => {
     return (
       stand +
       words(
-        '看台尺寸和座位数为估算。',
-        ' Stand dimensions and seat counts are estimated. ',
+        '看台排数、座位数和高度为估算。',
+        ' Row counts, seat counts and stand heights are estimated. ',
       ) +
       words(
         '田赛项目的位置取自公开地图。投掷圈、沙坑和起跳板参照田径场地规则绘制，朝向与助跑道长度为估算。',
@@ -1419,6 +1419,20 @@ onBeforeUnmount(() => {
                 <a
                   href="https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2024-v10a.pdf"
                   >{{ words('国际篮联场地规则', 'FIBA court rules') }}</a
+                >
+              </p>
+              <p v-if="active?.standRoof">
+                {{
+                  words(
+                    '西看台顶棚的四角按卫星影像定位，南北长约 145 米，东西宽约 23 米。后檐临池边道路，座席和主席台面向跑道。',
+                    'The west stand roof spans about 145 m north to south and 23 m across, based on its four corners in the imagery. The rear eave faces the road beside the pools. The seats and central platform face the track.',
+                  )
+                }}
+                <a
+                  href="https://www.arcgis.com/apps/mapviewer/index.html?layers=10df2279f9684e4a9f6a7f08febac2a9&amp;center=106.60533,29.53575&amp;level=19"
+                  >{{
+                    words('太极西看台卫星影像', 'Taiji west stand imagery')
+                  }}</a
                 >
               </p>
               <p v-if="active?.basins">

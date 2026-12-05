@@ -3,6 +3,36 @@ import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { courtAxes } from './court'
 
+function surveyedRoof(corners) {
+  const [rearNorth, frontNorth, frontSouth, rearSouth] = corners.map((p) =>
+    W(...p),
+  )
+
+  const length =
+    (rearNorth.distanceTo(rearSouth) + frontNorth.distanceTo(frontSouth)) / 2
+
+  const depth =
+    (rearNorth.distanceTo(frontNorth) + rearSouth.distanceTo(frontSouth)) / 2
+
+  const rear = W(0, 0),
+    front = W(0, 0)
+
+  return {
+    length,
+    depth,
+    point(x, y) {
+      const t = x / length
+
+      rear.lerpVectors(rearNorth, rearSouth, t)
+      front.lerpVectors(frontNorth, frontSouth, t)
+
+      const p = rear.lerp(front, y / depth)
+
+      return [p.x, p.z]
+    },
+  }
+}
+
 export function spectatorStand(field, elevation) {
   const group = new Group()
 
@@ -24,10 +54,27 @@ export function spectatorStand(field, elevation) {
     seats = new Part()
 
   function build(edge, rows, covered) {
-    const at = (x, y, z) => {
-      const xy = point(x / span, edge + ((1 - 2 * edge) * y) / width)
+    const survey =
+      covered && field.standRoof ? surveyedRoof(field.standRoof) : null
 
-      return W(...xy, elevation(...xy) + z)
+    const pitch = 0.82,
+      rise = 0.34
+
+    const front = 1.2 + rows * pitch,
+      eave = front + 0.75
+
+    const rearEave = survey ? eave - survey.depth : 0.5
+    const level = survey ? elevation(...field.center) : undefined
+
+    const groundPoint = (x, y) =>
+      survey
+        ? survey.point(x, y - rearEave)
+        : point(x / span, edge + ((1 - 2 * edge) * y) / width)
+
+    const at = (x, y, z) => {
+      const xy = groundPoint(x, y)
+
+      return W(...xy, (level ?? elevation(...xy)) + z)
     }
 
     function deck(part, x1, x2, y1, y2, h1, h2, tone = 'deck') {
@@ -37,19 +84,17 @@ export function spectatorStand(field, elevation) {
       part.seg(part === seats || part === tiers ? 'detail' : 'line', q[0], q[1])
     }
 
-    const x0 = (covered ? 0.12 : 0.13) * span,
-      x1 = span - x0
+    const x0 = survey ? 0 : (covered ? 0.12 : 0.13) * span,
+      x1 = survey?.length ?? span - x0
+
+    const middle = (x0 + x1) / 2
 
     const halfStage = (x1 - x0) * (taiji ? 1 / 14 : 0.18)
 
     const aisleInset = taiji ? 0.6 : 0
 
-    const left = span / 2 - halfStage + aisleInset,
-      right = span / 2 + halfStage - aisleInset
-
-    const pitch = 0.82,
-      rise = 0.34,
-      front = 1.2 + rows * pitch
+    const left = middle - halfStage + aisleInset,
+      right = middle + halfStage - aisleInset
 
     const replaced = taiji ? 4 : rows
 
@@ -157,11 +202,25 @@ export function spectatorStand(field, elevation) {
     const ca = taiji ? x0 : left,
       cb = taiji ? x1 : right
 
-    const eave = front + 0.75
     const tip = taiji ? high + 0.25 : high
 
-    deck(canopy, ca, cb, 0.5, eave, high, tip)
+    deck(canopy, ca, cb, rearEave, eave, high, tip)
     deck(canopy, ca, cb, eave, eave, tip - 0.22, tip, 'body')
+
+    deck(canopy, ca, cb, rearEave, eave, high - 0.22, tip - 0.22)
+    deck(canopy, ca, cb, rearEave, rearEave, high - 0.22, high, 'body')
+    for (const x of [ca, cb]) {
+      const back = at(x, rearEave, high),
+        nose = at(x, eave, tip)
+
+      canopy.poly('body', [
+        back,
+        nose,
+        at(x, eave, tip - 0.22),
+        at(x, rearEave, high - 0.22),
+      ])
+      canopy.seg('line', back, nose)
+    }
 
     if (!taiji) deck(platform, left, right, 1.2, 1.2, stageHeight, high, 'body')
 
@@ -170,7 +229,34 @@ export function spectatorStand(field, elevation) {
     for (let i = 0; i <= bays; i++) {
       const x = ca + 0.25 + ((cb - ca - 0.5) * i) / bays
 
-      deck(canopy, x - 0.14, x + 0.14, 1, 1, 0, high, 'body')
+      const corners = [
+        [x - 0.14, 0.86],
+        [x + 0.14, 0.86],
+        [x + 0.14, 1.14],
+        [x - 0.14, 1.14],
+      ]
+
+      const feet = corners.map(([u, v]) => {
+        const xy = groundPoint(u, v)
+
+        return W(...xy, elevation(...xy))
+      })
+
+      const heads = corners.map(([u, v]) =>
+        at(
+          u,
+          v,
+          high + ((tip - high) * (v - rearEave)) / (eave - rearEave) - 0.22,
+        ),
+      )
+
+      for (let j = 0; j < corners.length; j++) {
+        const k = (j + 1) % corners.length
+
+        canopy.poly('body', [feet[j], feet[k], heads[k], heads[j]])
+      }
+
+      if (survey) canopy.seg('line', at(x, rearEave, high), at(x, 1, high - 1))
       if (taiji) {
         canopy.seg('line', at(x, 1, high - 1), at(x, eave, tip - 0.22))
         canopy.seg('detail', at(x, 1, high), at(x, front / 2, high - 0.56))
@@ -178,7 +264,9 @@ export function spectatorStand(field, elevation) {
     }
   }
 
-  build(taiji ? west : 1 - west, taiji ? 10 : 5, true)
+  const coveredRows = field.standRoof ? 16 : taiji ? 10 : 5
+
+  build(taiji ? west : 1 - west, coveredRows, true)
   if (taiji) build(1 - west, 5, false)
 
   group.add(

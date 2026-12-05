@@ -79,6 +79,8 @@ export function makeCampus(
     }
     if (kind === 'sport') {
       place.frame = properties.frame.map(local)
+      if (properties.standRoof)
+        place.standRoof = properties.standRoof.map(local)
       if (properties.poolOutlines)
         place.poolOutlines = properties.poolOutlines.map(({ ring, lanes }) => ({
           ring: ring.map(local),
