@@ -7,6 +7,7 @@ import {
   shallowRef,
   watch,
 } from 'vue'
+import { outdoorStudentSample } from './campus-population'
 import { makeTraffic } from './simulation'
 import { venueKind } from './venues'
 import { undergraduateHall } from './residence-hours'
@@ -34,9 +35,9 @@ import {
 import terrain from './terrain.csv?raw'
 import canopy from './cover.txt?raw'
 
-const lang = ref(
-  new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'zh',
-)
+const query = new URLSearchParams(location.search)
+const lang = ref(query.get('lang') === 'en' ? 'en' : 'zh')
+const showSources = query.has('sources')
 
 const canvas = ref()
 const land = ref()
@@ -55,6 +56,7 @@ const routeToggle = ref()
 const state = shallowRef({
   clock: '10:00',
   weekday: 4,
+  dayType: 'workday',
   paused: false,
   night: false,
   following: false,
@@ -844,6 +846,20 @@ async function load() {
   }
 }
 
+let timePressed
+
+function pressTime(event) {
+  timePressed = event.timeStamp
+}
+
+function changeTime(event) {
+  const held = timePressed != null && event.timeStamp - timePressed >= 550
+
+  timePressed = undefined
+  if (held || event.shiftKey) figure.value?.cycleDay()
+  else figure.value?.skip()
+}
+
 onMounted(() => {
   try {
     const stored = localStorage.getItem('factory-yard-theme')
@@ -858,7 +874,6 @@ onMounted(() => {
     if (command === 'action')
       actions.value.find(([label]) => label === value)?.[1]()
     if (command === 'pause') figure.value?.togglePause()
-    if (command === 'time') figure.value?.skip()
     if (command === 'cardFollow') figure.value?.toggleFollow()
     if (command === 'palette') figure.value?.updateInk()
     if (command === 'cardClose') figure.value?.clearSelection()
@@ -878,6 +893,9 @@ onBeforeUnmount(() => {
       <div class="cap">
         <h1 class="hi">
           {{ words('重庆邮电大学', 'CQUPT') }} ·
+          <span v-if="state.dayType === 'holiday'"
+            >{{ words('节假日', 'Holiday') }} ·
+          </span>
           <span v-if="weekdays[state.weekday]">{{
             words(...weekdays[state.weekday]) + ' '
           }}</span><time>{{ state.clock }}</time
@@ -1028,7 +1046,17 @@ onBeforeUnmount(() => {
             type="button"
             :disabled="!figure"
             :aria-label="words('快进六小时', 'Skip six hours')"
-            :title="control('Skip ahead 6 hours (N)')">
+            :title="
+              words(
+                '快进六小时（N） · 长按或 Shift+N 切换日期',
+                'Skip six hours (N) · Hold or press Shift+N to switch days',
+              )
+            "
+            @pointerdown="pressTime"
+            @pointercancel="timePressed = undefined"
+            @pointerleave="$event.buttons && (timePressed = undefined)"
+            @contextmenu.prevent
+            @click.stop="changeTime">
             <svg viewBox="0 0 16 16">
               <circle cx="8" cy="8" r="5.5" />
               <path d="M8 4.8V8l2.2 1.6" />
@@ -1119,8 +1147,8 @@ onBeforeUnmount(() => {
         <span class="coarse">{{
           control('Drag to pan · pinch to zoom · tap anything')
         }}</span>
-        <div class="credits">
-          <details>
+        <div v-if="showSources" class="credits">
+          <details open>
             <summary
               :aria-label="
                 words('地图署名和模型资料', 'Map credits and sources')
@@ -1129,6 +1157,34 @@ onBeforeUnmount(() => {
             </summary>
             <div class="sources">
               <h2>{{ words('模型资料', 'Model sources') }}</h2>
+              <p>
+                {{
+                  words(
+                    '重邮 2027 年研究生报考指南列有在校学生约 3.2 万人。按每 50 名在校生取一个步行样本，整幅图共安排约 ' +
+                      outdoorStudentSample +
+                      ' 名行人分时出行。尚未查到校方公布的全校日均去重活动人数。各时段的出行量和楼内上座率为模拟值。',
+                    'CQUPT’s 2027 graduate admissions guide reports about 32,000 students. The map samples one walker per 50 enrolled students, giving approximately ' +
+                      outdoorStudentSample +
+                      ' walkers who travel at different times. Figures for unique people active on campus per day could not be verified. Trip volumes and room occupancy are simulated.',
+                  )
+                }}
+                <a
+                  href="https://m.chinakaoyan.com/info/article/id/675403.shtml"
+                  >{{ words('研究生报考指南', 'Graduate admissions guide') }}</a
+                >
+              </p>
+              <p>
+                {{
+                  words(
+                    '长按快进按钮或按 Shift+N，可比较同一时刻的 12 月 4 日（工作日）、12 月 5 日（周末）和 1 月 1 日（元旦）。2027 年的假期和调休上班日依照国务院办公厅公布的日期安排，教室在休息日开放自习。',
+                    'Hold the time button or press Shift+N to compare the same time on 4 December (workday), 5 December (weekend), or 1 January (New Year’s Day). The 2027 calendar follows the State Council’s public holidays and make-up working days. Classrooms host independent study on days off.',
+                  )
+                }}
+                <a
+                  href="https://www.forestry.gov.cn/lyj/1/szxx/20261105/695102.html"
+                  >{{ words('2027 年放假安排', '2027 holiday calendar') }}</a
+                >
+              </p>
               <p v-if="active?.fullLine">
                 <strong>{{
                   words(

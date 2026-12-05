@@ -1,5 +1,6 @@
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
-import { hourOfDay, weekday } from './teaching-day'
+import { hourOfDay, isTeachingDay } from './teaching-day'
+import { chairFront, chairPoint, chairTime, chairWalk } from './chair-motion'
 import { forumAisleAngle, forumTierHeight } from './yifu-forum'
 
 // The example talks use simulation time. A seat's departure walk is also
@@ -28,7 +29,7 @@ export function forumParticipants(seats, world, bearing, front) {
     return {
       start: [x, y],
       turns: [
-        point(r, aisle),
+        point(r - chairFront, aisle),
         point(2.75, aisle),
         ...[0.82, 1.06, 1.25].map((bend) => point(2.75, side * bend)),
         [side * 3.65, focus + 0.84],
@@ -44,7 +45,13 @@ export function forumParticipants(seats, world, bearing, front) {
   })
 
   return [speaker, ...listeners].map((person, i) => {
-    const path = new Path([person.start, ...person.turns], 0.08)
+    const seat = [...person.start, person.facing]
+    const standing = chairPoint(seat, chairFront)
+
+    const path = new Path(
+      [person.start, ...(i ? [standing] : []), ...person.turns],
+      (p) => (p === standing ? 0 : 0.08),
+    )
 
     const route = {
       length: path.length,
@@ -66,8 +73,13 @@ export function forumParticipants(seats, world, bearing, front) {
     const rise = route.heightAt(0)
     const pace = 1.28
 
+    const duration = i
+      ? chairTime + (path.length - chairFront) / pace
+      : 0.55 + path.length / pace
+
     return {
       kind: 'guest',
+      seatHeight: 0.48,
       name: i ? '听众 ' + i : '报告人',
       english: i ? 'Audience member ' + i : 'Speaker',
       play(time, civil) {
@@ -77,20 +89,24 @@ export function forumParticipants(seats, world, bearing, front) {
         const returning = hour < start
         const t = Math.max(start - hour, hour - end) * 15 - person.delay
 
-        if (weekday(civil) >= 5 || t >= path.length / pace + 0.55)
+        if (!isTeachingDay(civil) || t >= duration)
           return { ...rest, hidden: true, activity: 'offDuty', speed: 0 }
         if (t <= 0)
           return {
             ...rest,
             h: facing,
-            z: rise - (i ? 0.39 : 0),
+            z: rise,
             speed: 0,
             seated: Boolean(i),
             activity: i ? 'inAudience' : 'presenting',
             swing: i ? undefined : 0.45 + 0.17 * Math.sin(time * 1.7),
           }
 
-        const distance = Math.max(0, (t - 0.55) * pace)
+        const motion = i
+          ? chairWalk(path, person.facing, t, returning, pace)
+          : null
+
+        const distance = motion?.distance ?? Math.max(0, (t - 0.55) * pace)
         const p = route.at(distance)
         const k = Math.min(1, t / 0.55)
         const angle = p.h + (returning ? Math.PI : 0) - facing
@@ -100,9 +116,12 @@ export function forumParticipants(seats, world, bearing, front) {
           route,
           distance,
           returning,
-          h: facing + k * Math.atan2(Math.sin(angle), Math.cos(angle)),
-          z: route.heightAt(distance) - (i ? (1 - k) * 0.39 : 0),
-          speed: distance > 0 ? pace : 0,
+          h: motion
+            ? motion.h + bearing
+            : facing + k * Math.atan2(Math.sin(angle), Math.cos(angle)),
+          bend: motion?.bend ?? 0,
+          z: route.heightAt(distance),
+          speed: motion?.speed ?? (distance > 0 ? pace : 0),
           activity: returning ? 'enter' : 'leave',
           destination: returning ? (i ? '听众席' : '演讲台') : '报告厅出口',
         }

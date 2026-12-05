@@ -1,6 +1,8 @@
 import { admits, canDepart } from './attendance'
 import { followingSpeed, limitPace } from './car-following'
 import { gateAdmission } from './gate-admission'
+import { anticipateWalker } from './pedestrian-passing'
+import { trafficNeighbours } from './traffic-neighbours'
 import { walkingSpace } from './walking-space'
 import { outdoorSportsOpen, sportSessions } from './sport-session'
 import { junctionReservations } from './junction-clearance'
@@ -22,6 +24,12 @@ const bodies = {
   car: [2.2, 1.02],
   cycle: [0.96, 0.35],
   student: [0.31, 0.31],
+}
+
+function onFoot(t) {
+  return (
+    t.actor.kind === 'student' || t.actor.kind === 'rider' || t.pose.walkingHome
+  )
 }
 
 export function bodiesMeet(a, sizeA, b, sizeB) {
@@ -94,7 +102,15 @@ export function trafficController(actors) {
     start.push(t)
   }
 
-  const space = walkingSpace(travellers, road, byId, bodiesMeet)
+  const neighbours = trafficNeighbours(road)
+
+  const space = walkingSpace(
+    travellers,
+    road,
+    byId,
+    bodiesMeet,
+    neighbours.near,
+  )
 
   space.board()
 
@@ -118,12 +134,29 @@ export function trafficController(actors) {
     return null
   }
 
+  function blocksBody(t, p, other) {
+    if (!bodiesMeet(p, t.size, other.pose, other.size)) return false
+    if (t.actor.kind !== 'student' || other.actor.kind !== 'student')
+      return true
+
+    // Turning shoulders can overlap the clearance margins. Keep the physical
+    // bodies apart and allow the step that increases their separation.
+    const distance = Math.hypot(p.x - other.pose.x, p.y - other.pose.y)
+
+    return (
+      distance <= 0.58 ||
+      distance <=
+        Math.hypot(t.pose.x - other.pose.x, t.pose.y - other.pose.y) ||
+      bodiesMeet(p, [0.25, 0.22], other.pose, [0.25, 0.22])
+    )
+  }
+
   function blocked(t, next, pace) {
     const pedestrian = space.crossing(t, next)
 
     if (pedestrian) return pedestrian
 
-    for (const other of road) {
+    for (const other of neighbours.near(next)) {
       if (other === t || other.pose.hidden) continue
       if (
         t.actor.kind !== 'student' &&
@@ -133,7 +166,8 @@ export function trafficController(actors) {
       ) {
         // A walker held in the crossing stays at their observed position
         // until the obstruction clears, even when a third traveller holds them.
-        const standing = other.pose.waitingFor && !other.pose.speed
+        const standing =
+          other.pose.waitingFor && (!other.pose.speed || waitChain(other, t))
 
         const [ox, oy] = other.offset
 
@@ -157,25 +191,7 @@ export function trafficController(actors) {
             return other
         }
       }
-      if (bodiesMeet(next, t.size, other.pose, other.size)) {
-        const walkers =
-          t.actor.kind === 'student' && other.actor.kind === 'student'
-
-        const separation = (p) =>
-          Math.hypot(p.x - other.pose.x, p.y - other.pose.y)
-
-        // Two people turning shoulder-to-shoulder can overlap the clearance
-        // margins. Let the one already moving away open the gap.
-        if (
-          walkers &&
-          separation(next) > 0.58 &&
-          separation(next) > separation(t.pose) &&
-          !bodiesMeet(next, [0.25, 0.22], other.pose, [0.25, 0.22])
-        )
-          continue
-
-        return other
-      }
+      if (blocksBody(t, next, other)) return other
       // At a junction the traveller already waiting for us has ceded passage.
       // Its occupied body still wins the contact test above.
       if (
@@ -219,30 +235,6 @@ export function trafficController(actors) {
         )
           return other
       }
-      if (t.actor.kind !== 'student' || other.pose.speed === 0) continue
-      // Only one walker anticipates a simultaneous crossing. Giving both
-      // walkers the same duty to stop can leave them waiting for each other.
-      if (other.actor.kind === 'student' && t.actor.id < other.actor.id)
-        continue
-      if (
-        Math.abs(next.x - other.pose.x) > 15 ||
-        Math.abs(next.y - other.pose.y) > 15
-      )
-        continue
-
-      if (other.actor.kind === 'student') {
-        // Wait before crossing the other person's swept path. Sampling just
-        // its far end leaves diagonal walkers standing shoulder to shoulder.
-        for (let step = 1; step <= 8; step++) {
-          const ahead = other.actor.pose(other.clock + step * 0.3)
-
-          if (
-            !bodiesMeet(t.pose, t.size, ahead, other.size) &&
-            bodiesMeet(next, t.size, ahead, other.size)
-          )
-            return other
-        }
-      }
     }
 
     return null
@@ -258,7 +250,7 @@ export function trafficController(actors) {
 
     return (
       !space.blocks(t, p) &&
-      !road.some((other) => {
+      !neighbours.near(p).some((other) => {
         if (
           other === t ||
           other.pose.hidden ||
@@ -270,7 +262,7 @@ export function trafficController(actors) {
               0.5 * other.pose.speed
         )
           return false
-        if (bodiesMeet(p, t.size, other.pose, other.size)) return true
+        if (blocksBody(t, p, other)) return true
 
         return (
           other.actor.kind !== 'student' &&
@@ -287,7 +279,7 @@ export function trafficController(actors) {
     if (nominal.indoor || nominal.ramp > 0) return false
 
     const [ox, oy] = t.offset
-    const walker = blocker.actor.kind === 'student'
+    const walker = onFoot(blocker)
 
     // Step across the walking route towards the nearer free end. Stepping
     // sideways relative to a bus would send a crossing walker back and forth.
@@ -302,7 +294,7 @@ export function trafficController(actors) {
       (blocker.pose.x - nominal.x) * dx + (blocker.pose.y - nominal.y) * dy
 
     const clearance = walker
-      ? 1.5
+      ? Math.max(1.5, Math.abs(across) + 0.9)
       : Math.max(
           4,
           Math.abs(across) +
@@ -320,26 +312,30 @@ export function trafficController(actors) {
 
     const side = Math.sign(ox * dx + oy * dy)
 
-    const preferred =
-      t.passing?.blocker === blocker ? t.passing.side : side || away
+    const preferred = walker
+      ? Math.abs(
+          (t.pose.x - blocker.pose.x) * dx + (t.pose.y - blocker.pose.y) * dy,
+        ) > 0.2
+        ? away
+        : 1
+      : t.passing?.blocker === blocker
+        ? t.passing.side
+        : side || away
 
-    const sides = walker
-      ? Math.hypot(ox, oy) > 0.05
-        ? [side || 1]
-        : [1, -1]
-      : [preferred, -preferred]
+    const sides = [preferred, -preferred]
 
     for (const side of sides) {
       const sx = ox + side * dx * dt,
         sy = oy + side * dy * dt
 
-      if (Math.hypot(sx, sy) > clearance) break
+      if (Math.hypot(sx, sy) > clearance) continue
 
       const p = {
         ...nominal,
         x: nominal.x + sx,
         y: nominal.y + sy,
         speed: 1,
+        waitingFor: blocker.actor.id,
         activity: 'yielding',
       }
 
@@ -383,10 +379,14 @@ export function trafficController(actors) {
         !p.hidden &&
         (!t.actor.clearSidewalk || t.actor.clearSidewalk(p.x, p.y)) &&
         !space.blocks(t, p) &&
-        !road.some(
-          (o) =>
-            o !== t && !o.pose.hidden && bodiesMeet(p, t.size, o.pose, o.size),
-        )
+        !neighbours
+          .near(p)
+          .some(
+            (o) =>
+              o !== t &&
+              !o.pose.hidden &&
+              bodiesMeet(p, t.size, o.pose, o.size),
+          )
 
       if (free) {
         turn.backed += distance
@@ -554,12 +554,14 @@ export function trafficController(actors) {
     if (
       !p.hidden &&
       (space.blocks(t, p) ||
-        road.some(
-          (other) =>
-            other !== t &&
-            !other.pose.hidden &&
-            bodiesMeet(p, t.size, other.pose, other.size),
-        ))
+        neighbours
+          .near(p)
+          .some(
+            (other) =>
+              other !== t &&
+              !other.pose.hidden &&
+              bodiesMeet(p, t.size, other.pose, other.size),
+          ))
     )
       return
 
@@ -616,14 +618,16 @@ export function trafficController(actors) {
         Math.abs(startCivil - lastCivil) > 0.18 ||
         (time === elapsed && lastCivil !== civil)
       ) {
-        for (const t of road) {
+        for (const t of neighbours.travellers()) {
           if (!admits(t.actor, startCivil)) {
             standDown(t, true)
             continue
           }
           if (restore && t.offDuty) restoreShift(t, startCivil, time)
           else if (
-            (t.actor.cruise || (t.actor.visit && t.pose.distance < 1e-8)) &&
+            (t.actor.cruise ||
+              t.pose.secondsToDestination != null ||
+              (t.actor.visit && t.pose.distance < 1e-8)) &&
             !canDepart(t.actor, startCivil, t.pose)
           ) {
             standDown(t, true)
@@ -656,7 +660,7 @@ export function trafficController(actors) {
 
         sports.step(elapsed + dt, dt, hourOfDay(clock), space)
 
-        for (const t of road) {
+        for (const t of neighbours.travellers()) {
           if (t.actor.service) {
             if (t.offDuty) {
               if (!canDepart(t.actor, clock, t.pose)) continue
@@ -675,7 +679,9 @@ export function trafficController(actors) {
                   !t.pose.waitingFor &&
                   (!t.actor.visit || t.pose.distance === 0)) ||
                 (t.actor.kind === 'cycle' && (t.pose.distance ?? 0) < 2)) &&
-              !admits(t.actor, clock, t.pose.secondsToSeat)
+              !(t.pose.secondsToDestination != null
+                ? canDepart(t.actor, clock, t.pose)
+                : admits(t.actor, clock, t.pose.secondsToSeat))
             ) {
               standDown(t)
               continue
@@ -749,7 +755,18 @@ export function trafficController(actors) {
           )
             continue
 
-          const next = resumeLane(t, nominal, dt)
+          const detour =
+            t.actor.kind === 'student' &&
+            anticipateWalker(
+              t,
+              nominal,
+              dt,
+              neighbours.near(nominal),
+              space.people(),
+              safeStep,
+            )
+
+          const next = detour || resumeLane(t, nominal, dt)
 
           const moved =
             next.x !== t.pose.x || next.y !== t.pose.y || next.h !== t.pose.h
@@ -817,10 +834,9 @@ export function trafficController(actors) {
               if (backUp(t, dt)) continue
             }
             if (
-              t.waited >= 1.2 &&
               t.actor.kind === 'student' &&
-              blocker &&
-              (blocker.actor.kind === 'student' || blocker.pose.speed === 0) &&
+              nominal.speed > 0 &&
+              (onFoot(blocker) || blocker.pose.speed === 0) &&
               stepAside(t, blocker, dt)
             )
               continue
@@ -835,7 +851,7 @@ export function trafficController(actors) {
             continue
           }
 
-          if (t.offset[0] || t.offset[1]) {
+          if (detour || t.offset[0] || t.offset[1]) {
             t.offset = [next.x - nominal.x, next.y - nominal.y]
           }
 

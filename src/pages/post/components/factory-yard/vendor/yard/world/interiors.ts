@@ -57,11 +57,11 @@ function lounge(p, spots, f) {
   spots.pet = { at:f.at(2.35, 0.75), h:f.h + 1.2 };
 }
 // a table with chairs on its long sides, everyone facing it
-export function dining(p, spots, x, y, z, len, chairs) {
-  p.box(x - len / 2, y - 0.45, z + 0.7, len, 0.9, 0.06); p.box(x - 0.15, y - 0.15, z, 0.3, 0.3, 0.7);
+export function dining(p, spots, x, y, z, len, chairs, chairOffset = 0.85, depth = 0.9) {
+  p.box(x - len / 2, y - depth / 2, z + 0.7, len, depth, 0.06); p.box(x - 0.15, y - 0.15, z, 0.3, 0.3, 0.7);
   const per = chairs / 2;
   for (const s of [-1, 1]) for (let i = 0; i < per; i++) {
-    const cx = x + (i - (per - 1) / 2) * (len / per), cy = y + s * 0.85;
+    const cx = x + (i - (per - 1) / 2) * (len / per), cy = y + s * chairOffset;
     p.box(cx - 0.21, cy - 0.21, z, 0.42, 0.42, 0.45); p.box(cx - 0.21, cy + s * 0.18 - 0.03, z, 0.42, 0.06, 0.95);
     spots.dine.push({ at:[cx, cy], h:-s * Math.PI / 2, z:0.45 });
   }

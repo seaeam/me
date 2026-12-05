@@ -66,7 +66,10 @@ it('讲座听众坐在各排面向讲台，分批走下台阶，晚上和周末�
     const tier = height('forum-tiers', p.x, p.y)
 
     expect(chair - tier).toBeCloseTo(0.48, 2)
-    expect(person.group.position.y - b.base).toBeCloseTo(tier - 0.39, 2)
+    expect(person.group.position.y - b.base).toBeCloseTo(
+      chair - (0.86 - 0.07),
+      2,
+    )
 
     const direction = Math.atan2(presenter.y - p.y, presenter.x - p.x)
 

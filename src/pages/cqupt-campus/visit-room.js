@@ -2,6 +2,8 @@ import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { dining } from '../post/components/factory-yard/vendor/yard/world/interiors'
 
+export const diningChairOffset = 1.02
+
 export const halfDoor = 1.15
 
 export const doorHead = 2.7
@@ -39,7 +41,16 @@ export function visitTable(visit, base) {
   const model = new Part(),
     furniture = new Part()
 
-  dining(model, { dine: [] }, 0, 0.85, 0, 1.35, 2)
+  dining(
+    model,
+    { dine: [] },
+    0,
+    diningChairOffset,
+    0,
+    1.35,
+    2,
+    diningChairOffset,
+  )
   furniture.put(model, ...visit.seat, visit.chairHeading - Math.PI / 2, base)
 
   return furniture.build('visit-table')
@@ -53,7 +64,11 @@ export function byVisitTable(visit, x, y) {
   const along = dx * visit.u[0] + dy * visit.u[1]
   const across = dx * visit.n[0] + dy * visit.n[1]
 
-  return along >= -0.21 && along <= 1.91 && Math.abs(across) <= 0.675
+  return (
+    along >= -0.21 &&
+    along <= 2 * diningChairOffset + 0.21 &&
+    Math.abs(across) <= 0.675
+  )
 }
 
 export function byDoor(visit, x, y) {

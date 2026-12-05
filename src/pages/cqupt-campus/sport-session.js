@@ -174,6 +174,10 @@ export function sportSessions(actors) {
               y: at.y + Math.cos(at.h) * lateral,
             }
 
+            const dx = candidate.x - last.x,
+              dy = candidate.y - last.y
+
+            candidate.h = dx || dy ? Math.atan2(dy, dx) : last.h
             if (!space.canWalk(person.i, candidate)) continue
 
             person.side = side
@@ -195,7 +199,6 @@ export function sportSessions(actors) {
 
         const pose = {
           ...p,
-          h: speed > 0 ? Math.atan2(dy, dx) : last.h,
           speed,
           route: home ? null : path,
           distance: person.along,

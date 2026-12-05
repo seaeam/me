@@ -8,7 +8,12 @@ import {
   Uint8BufferAttribute,
 } from 'three'
 import { FILL } from '../post/components/factory-yard/vendor/yard/theme'
-import { hourOfDay, lessonRecess, lastLesson, weekday } from './teaching-day'
+import {
+  hourOfDay,
+  lessonRecess,
+  lastLesson,
+  isTeachingDay,
+} from './teaching-day'
 import {
   closingHour,
   floorUse,
@@ -52,10 +57,9 @@ export function litWindows(place, civil, day, count, floor = 1) {
     const recess = lessonRecess(civil, place, floor)
     const gap = recess ? Math.min(recess.since, recess.until) : 0
 
-    const occupied =
-      weekday(civil) >= 5
-        ? 0.25
-        : 0.25 + (scheduled - 0.25) * Math.max(0, 1 - gap / 8)
+    const occupied = !isTeachingDay(civil)
+      ? 0.25
+      : 0.25 + (scheduled - 0.25) * Math.max(0, 1 - gap / 8)
 
     return Math.ceil(readyPanes * occupied * Math.min(1, (close - hour) * 4))
   }

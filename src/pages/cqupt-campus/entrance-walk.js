@@ -1,3 +1,5 @@
+import { chairFront, chairTime, chairTransfer } from './chair-motion'
+
 // A short level landing joins the last tread to the threshold. Rise and
 // going are dimensions of the model, shared by the drawing and walking pace.
 export function entranceFlight(run, rise, minimumSteps = 0) {
@@ -9,10 +11,11 @@ export function entranceFlight(run, rise, minimumSteps = 0) {
 }
 
 export function entranceJourney(visit, cruise) {
-  if (!visit?.flight) return
+  if (!visit) return
 
   const { path, gate, run, flight } = visit
-  const pace = Math.min(1, flight.going * 1.8)
+  const pace = flight ? Math.min(1, flight.going * 1.8) : cruise
+  const front = path.length - chairFront
   const toe = gate - run
   const segments = []
 
@@ -24,8 +27,9 @@ export function entranceJourney(visit, cruise) {
     [Math.max(0, toe - 1), cruise],
     [toe, pace],
     [gate, pace],
-    [Math.min(path.length, gate + 1), cruise],
-    [path.length, cruise],
+    [Math.min(front - 0.5, gate + 1), cruise],
+    [front - 0.5, cruise],
+    [front, 0],
   ]) {
     if (end <= start) continue
 
@@ -44,10 +48,26 @@ export function entranceJourney(visit, cruise) {
     previous = speed
   }
 
-  const at = (seconds) => {
+  const walkHeading = path.at(front - 0.001).h
+  const duration = elapsed + chairTime
+
+  const at = (seconds, returning = false) => {
     const segment = segments.find((s) => seconds < s.until)
 
-    if (!segment) return { distance: path.length, speed: cruise }
+    if (!segment) {
+      const transfer = chairTransfer(
+        duration - seconds,
+        visit.chairHeading,
+        walkHeading + (returning ? Math.PI : 0),
+      )
+
+      return {
+        distance: path.length - transfer.distance,
+        speed: 0,
+        bend: transfer.bend,
+        chairHeading: transfer.h,
+      }
+    }
 
     const t = Math.max(0, seconds - segment.elapsed)
     const speed = segment.previous + t * segment.acceleration
@@ -59,13 +79,13 @@ export function entranceJourney(visit, cruise) {
   }
 
   return [
-    { duration: elapsed, at },
+    { duration, at },
     {
-      duration: elapsed,
+      duration,
       at(t) {
-        const { distance, speed } = at(elapsed - t)
+        const motion = at(duration - t, true)
 
-        return { distance: path.length - distance, speed }
+        return { ...motion, distance: path.length - motion.distance }
       },
     },
   ]

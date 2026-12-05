@@ -824,3 +824,61 @@ it.each(['shuttle', 'van', 'car', 'cycle'])(
     route.dispose()
   },
 )
+
+it('选中往返的通勤骑行者，路线指到当趟离开校园的校门', async () => {
+  const { makeTraffic } = await import('../simulation')
+
+  const outline = [
+    [0, -5],
+    [100, -5],
+    [100, 60],
+    [0, 60],
+    [0, -5],
+  ]
+
+  const roads = Array.from({ length: 6 }, (_, i) => ({
+    use: 'service',
+    points: [
+      [0, i * 10],
+      [100, i * 10],
+    ],
+  }))
+
+  const gates = [
+    { name: '崇文门', center: [0, 0] },
+    { name: '腾飞门', center: [100, 0] },
+  ]
+
+  const cycle = makeTraffic({
+    roads,
+    fields: [],
+    buildings: [],
+    boundary: outline,
+    monuments: gates,
+  }).find((actor) => actor.kind === 'cycle')
+
+  const seen = new Set()
+
+  for (let t = 0; t < 120; t++) {
+    const p = cycle.pose(t)
+
+    if (p.hidden || p.x < 40 || p.x > 60) continue
+
+    const gate = gates[Number(Math.cos(p.h) > 0)]
+
+    expect(p.destination).toBe(gate.name)
+
+    const guide = selectedRoute(p.route, () => 0, 'cycle', 1, outline)
+
+    try {
+      const stop = guide.update(p, t)
+
+      expect(Math.abs(stop[0] - gate.center[0])).toBeLessThan(0.6)
+      seen.add(p.destination)
+    } finally {
+      guide.dispose()
+    }
+  }
+
+  expect(seen.size).toBe(2)
+})

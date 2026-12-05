@@ -31,7 +31,7 @@ export function discussionRoom(piece, w, d, exits) {
 
   const spots = { dine: [] }
 
-  dining(table, spots, 0, 0, 0, 1.76, 4)
+  dining(table, spots, 0, 0, 0, 1.76, 4, 0.85, 0.66)
 
   display.box(1.05, -0.42, 0, 0.37, 0.84, 0.05)
   display.box(1.21, -0.04, 0.05, 0.07, 0.08, 0.91)

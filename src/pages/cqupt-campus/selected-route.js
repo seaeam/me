@@ -106,6 +106,7 @@ export function selectedRoute(
 
   const noTravelRoute = new Set([
     'resting',
+    'arrived',
     'closed',
     'offDuty',
     'offCampus',
@@ -246,9 +247,21 @@ export function selectedRoute(
           station && !pose.terminal ? (pose.road ? target : lane.length) : null
 
         intent = vehicleIntent(lane, nose, stopAt)
+        if (kind === 'cycle' && pose.destinationAlong != null) {
+          const end = pose.destinationAlong
+          const leg = { length: end, at: (d) => lane.at(d) }
+
+          if (nose >= end) {
+            line.visible = false
+
+            return null
+          }
+
+          intent = vehicleIntent(leg, nose, end)
+        }
         // Scheduled campus poses stop at the centre of the vehicle. A Yard
         // stop ring marks the bumper, including its pitch and heading at rest.
-        if (pose.road && intent.next)
+        if (station && pose.road && intent.next)
           intent.next = parkedFront(lane.at(stopAt), kind, reach, ground)
 
         intent = joinLane(intent, front, reach, backwards ? -1 : 1)

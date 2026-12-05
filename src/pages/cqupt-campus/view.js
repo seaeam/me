@@ -12,7 +12,7 @@ import { MOUSE, TOUCH } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { serviceMarker } from './shuttle-stop'
 import { shuttleItinerary } from './shuttle-lines'
-import { weekday } from './teaching-day'
+import { campusDayType, weekday } from './teaching-day'
 import { venueActivity } from './venues'
 import { campusDay, selectionStatus, shuttleSelection } from './simulation'
 import { paperLayer } from './plate'
@@ -166,6 +166,7 @@ export function mountCampus(
     const snapshot = {
       clock: day.clock(),
       weekday: weekday(day.civilHours()),
+      dayType: campusDayType(day.civilHours()),
       viewId,
       levels: selected?.levels,
       floorMode: selected?.section?.shown,
@@ -195,7 +196,10 @@ export function mountCampus(
       direction: Number.isFinite(p?.h) && vehicle ? compass(p.h) : null,
       speed: Number.isFinite(p?.speed) ? kmh(p.speed) : null,
       venue: p?.venue,
-      destination: p?.destination,
+      destination:
+        language() === 'en'
+          ? (p?.destinationEnglish ?? p?.destination)
+          : p?.destination,
       lap: p?.lap,
       score: p?.score,
       carrier: p?.carrier,
@@ -267,8 +271,8 @@ export function mountCampus(
     choose(o)
   }
 
-  function updateSimulation() {
-    world.update(day.elapsed, day.civilHours(), day.paused && !day.shifting)
+  function updateSimulation(restore = day.paused && !day.shifting) {
+    world.update(day.elapsed, day.civilHours(), restore)
 
     const next = transfer.update(world.items)
 
@@ -296,6 +300,13 @@ export function mountCampus(
 
   function skip() {
     day.skip()
+    resume()
+  }
+
+  function cycleDay() {
+    day.cycleDay()
+    updateSimulation(true)
+    publish()
     resume()
   }
 
@@ -921,7 +932,7 @@ export function mountCampus(
       ']': () => cycle(1),
       '[': () => cycle(-1),
       ' ': togglePause,
-      n: skip,
+      n: e.shiftKey ? cycleDay : skip,
       '+': () => zoomBy(1.4),
       '=': () => zoomBy(1.4),
       '-': () => zoomBy(1 / 1.4),
@@ -996,6 +1007,7 @@ export function mountCampus(
     zoomBy,
     togglePause,
     skip,
+    cycleDay,
     toggleFollow,
     cycle,
     updateInk,

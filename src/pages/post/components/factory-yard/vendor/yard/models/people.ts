@@ -60,7 +60,7 @@ function frustum(p, x, z0, z1, rTop, rBot, depth, tone) {
 // and the hairlines still mark every edge.
 const T = t => t === 'k' ? 'kb' : 'nb';
 // what sits on the shoulders and above: torso, neck, head, hair or hat, bag
-function upper(p, o) {
+export function addUpperBody(p, o) {
   const sh = o.slim ? 0.19 : 0.22, wa = o.slim ? 0.15 : 0.17, top = T(o.top), bottom = T(o.bottom);
   // hips, then the torso: a trapezoid in front view, swept back to front
   if (o.lower !== 'skirt') p.box(-0.11, -wa, HIP - 0.06, 0.22, 2 * wa, 0.16, bottom);
@@ -91,7 +91,7 @@ function upper(p, o) {
 // lite: one part with the legs and arms at rest and nothing to carry, for when a person is only a few pixels tall
 export function buildPerson(look, variant = 0, lite = false) {
   const o = OUTFITS[look][variant], legW = o.lower === 'skirt' ? 0.12 : 0.15, legTone = o.lower === 'skirt' ? 'nb' : T(o.bottom);
-  const p = new Part(), sh = upper(p, o);
+  const p = new Part(), sh = addUpperBody(p, o);
   if (lite) {
     for (const y of [0.1, -0.1]) p.box(-0.07, y - legW / 2, 0, 0.14, legW, HIP, legTone);
     for (const s of [1, -1]) p.box(-0.05, s * (sh + 0.005) - 0.05, SHOULDER - 0.66, 0.1, 0.1, 0.66, T(o.top));

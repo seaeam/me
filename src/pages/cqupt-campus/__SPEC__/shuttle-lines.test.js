@@ -520,3 +520,26 @@ it.each([
     }
   }
 })
+
+it('共用入口的长区段先发车，预留通过沿途人行路口的时间', () => {
+  const buses = makeTraffic(model()).filter((a) => a.lineNumber)
+
+  const shared = buses.flatMap((long) => {
+    const gate = long.path.at(0)
+
+    return buses
+      .filter((short) => {
+        const p = short.path.at(0)
+
+        return (
+          short.path.length < long.path.length * 0.65 &&
+          Math.hypot(p.x - gate.x, p.y - gate.y) < 3
+        )
+      })
+      .map((short) => [long, short])
+  })
+
+  expect(shared.length).toBeGreaterThan(0)
+  for (const [long, short] of shared)
+    expect(long.entryClock).toBeLessThan(short.entryClock)
+})

@@ -37,7 +37,10 @@ it('八教三楼的学生面向电脑就座，公告列出的三间机房都留�
   }
 
   const base = building.base + 2 * storey
-  const participants = visitors.filter((v) => v.floor === 3)
+
+  const participants = visitors.filter(
+    (v) => v.floor === 3 && contains(v.seat, teachingRoom),
+  )
 
   expect(participants.length).toBeGreaterThan(3)
 

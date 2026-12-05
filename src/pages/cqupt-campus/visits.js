@@ -6,6 +6,7 @@ import { roadSide } from './road-side'
 import { surveyFoundation } from './foundation-survey'
 import { doorFraction } from './library-courtyard'
 import { entranceFlight } from './entrance-walk'
+import { chairFront } from './chair-motion'
 
 // Place the reserved desk and the walk relative to the same threshold.
 const inset = 2.8
@@ -138,8 +139,22 @@ export function planVisit(street, places, assigned, elevation) {
 
   candidates.sort((a, b) => a.distance - b.distance)
   for (const bay of candidates) {
-    const leg = new Path([end, bay.outside, bay.seat], 0.45)
-    const gate = leg.length - inset
+    const front = bay.local(chairFront, inset)
+
+    const leg = new Path(
+      [
+        end,
+        bay.outside,
+        bay.door,
+        bay.local(0, 0.8),
+        bay.local(chairFront, 1.5),
+        front,
+        bay.seat,
+      ],
+      (p) => (p === front ? 0 : 0.35),
+    )
+
+    const gate = leg.nearest(...bay.door)
     let clear = true
 
     for (let d = 0; d < leg.length; d += 0.5) {
@@ -204,7 +219,7 @@ export function visitPose(p, visit) {
         ? 'leave'
         : 'enter'
       : p.waiting
-        ? 'resting'
+        ? 'arrived'
         : 'walking'
 
   const flight = visit.flight
@@ -222,7 +237,13 @@ export function visitPose(p, visit) {
     ramp,
     activity,
     h: seated ? visit.chairHeading : p.h,
-    destination: !p.returning && !p.waiting ? visit.place.name : null,
-    venue: indoors ? visit.place.name : null,
+    destination: p.waiting
+      ? null
+      : p.returning
+        ? visit.origin
+        : (visit.destination ?? visit.place.name),
+    destinationEnglish:
+      !p.waiting && !p.returning ? visit.destinationEnglish : undefined,
+    venue: indoors ? visit.place.name : p.waiting ? visit.origin : null,
   }
 }

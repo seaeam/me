@@ -1,0 +1,283 @@
+import { readFileSync } from 'node:fs'
+import { outdoorStudentSample } from '../campus-population'
+import { makeCampus } from '../model'
+import { expect, it } from 'vitest'
+import { makeTraffic } from '../simulation'
+import { trafficController } from '../traffic-controller'
+import { visitFixture } from './visit-fixture'
+
+const { place } = visitFixture()
+
+function hall(id, x) {
+  const ring = [
+    [x, 12],
+    [x + 22, 12],
+    [x + 22, 36],
+    [x, 36],
+    [x, 12],
+  ]
+
+  return {
+    ...place,
+    name: id,
+    id,
+    center: [x + 11, 24],
+    rings: [ring],
+    box: { minX: x, maxX: x + 22, minY: 12, maxY: 36 },
+  }
+}
+
+it('路上学生往返两个地图场所，目的地标在实际抵达的楼前', () => {
+  const halls = [hall('第二教学楼', 12), hall('老图书馆', 95)]
+
+  const actors = makeTraffic({
+    roads: [
+      {
+        use: 'footway',
+        points: [
+          [0, 0],
+          [140, 0],
+        ],
+      },
+    ],
+    fields: [],
+    buildings: halls,
+  })
+
+  const student = actors.find((a) => a.kind === 'student' && !a.visit)
+
+  expect(student).toBeDefined()
+
+  let previous = student.path.at(0)
+
+  for (let d = 0.1; d < student.path.length; d += 0.1) {
+    const p = student.path.at(d)
+    const turn = p.h - previous.h
+
+    expect(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)))).toBeLessThan(
+      0.45,
+    )
+    previous = p
+  }
+
+  const seen = new Set()
+
+  for (let t = 0; t < 240; t++) {
+    const p = student.pose(t)
+
+    if (p.hidden) continue
+
+    const name = p.waiting ? p.venue : p.destination
+    const target = halls.find((hall) => hall.name === name)
+
+    expect(target, name).toBeDefined()
+
+    const end = p.waiting
+      ? p
+      : student.path.at(p.returning ? 0 : student.path.length)
+
+    expect(end.x).toBeGreaterThanOrEqual(target.box.minX - 2)
+    expect(end.x).toBeLessThanOrEqual(target.box.maxX + 2)
+    expect(target.box.minY - end.y).toBeGreaterThanOrEqual(0.5)
+    expect(target.box.minY - end.y).toBeLessThanOrEqual(1.1)
+    if (p.waiting) expect(p.activity).toBe('arrived')
+    else expect(p.speed).toBeGreaterThan(0)
+
+    seen.add(name)
+  }
+
+  expect(seen.size).toBe(2)
+})
+
+it('进楼访客离开时沿原路走回另一座楼的门前', () => {
+  const a = hall('第二教学楼', 12)
+  const b = hall('老图书馆', 95)
+
+  const actors = makeTraffic({
+    roads: [
+      {
+        use: 'footway',
+        points: [
+          [0, 0],
+          [140, 0],
+        ],
+      },
+    ],
+    fields: [],
+    buildings: [a, b],
+  })
+
+  const visitor = actors.find((actor) => actor.visit)
+  const origin = visitor.visit.place.id === a.id ? b : a
+
+  const returning = Array.from({ length: 250 }, (_, t) => visitor.pose(t)).find(
+    (p) => p.returning && !p.waiting && !p.indoor,
+  )
+
+  expect(returning.destination).toBe(origin.name)
+
+  const arrived = Array.from({ length: 250 }, (_, t) => visitor.pose(t)).find(
+    (p) => p.waiting && !p.indoor,
+  )
+
+  expect(arrived.activity).toBe('arrived')
+  expect(arrived.venue).toBe(origin.name)
+
+  const p = visitor.path.at(0)
+
+  expect(p.x).toBeGreaterThanOrEqual(origin.box.minX - 2)
+  expect(p.x).toBeLessThanOrEqual(origin.box.maxX + 2)
+  expect(origin.box.minY - p.y).toBeCloseTo(1)
+})
+
+function campusStudents() {
+  const geo = (name) =>
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/' + name + '.geojson', 'utf8'),
+    )
+
+  const campus = makeCampus(
+    geo('campus'),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    geo('atlas'),
+  )
+
+  const students = makeTraffic(campus).filter((a) => a.kind === 'student')
+
+  return { campus, students }
+}
+
+it('实际校园的室外学生样本按校方人数基数分配到具名场所', () => {
+  const { campus, students } = campusStudents()
+
+  expect(students.length).toBe(outdoorStudentSample)
+
+  const places = new Set(
+    [...campus.buildings, ...campus.fields].map((p) => p.name),
+  )
+
+  for (const walker of students.filter((a) => !a.visit)) {
+    const first = walker.pose(0)
+
+    expect(places.has(first.destination ?? first.venue)).toBe(true)
+  }
+})
+
+it('59 栋和宁静苑 9 舍之间的两条路线在弯道汇合，两人连续绕过对方', () => {
+  const { students } = campusStudents()
+
+  const walkers = [
+    ['student-496', 15.698, 1],
+    ['student-498', 15.218, -1],
+  ].map(([id, atBend, direction]) => {
+    const walker = students.find((a) => a.id === id)
+
+    return {
+      id,
+      kind: walker.kind,
+      clearSidewalk: walker.clearSidewalk,
+      pose(t) {
+        const p = walker.path.at(atBend + direction * (t - 5) * 1.52)
+
+        return { ...p, h: p.h + (direction < 0 ? Math.PI : 0), speed: 1.52 }
+      },
+    }
+  })
+
+  const sim = trafficController(walkers)
+  let previous = sim.at(0)
+
+  for (let tick = 1; tick <= 200; tick++) {
+    const poses = sim.at(tick / 20)
+
+    for (const [i, p] of poses.entries()) {
+      const movement = Math.hypot(p.x - previous[i].x, p.y - previous[i].y)
+
+      expect(movement).toBeGreaterThan(0.01)
+      expect(walkers[i].clearSidewalk(p.x, p.y)).toBe(true)
+    }
+
+    expect(
+      Math.hypot(poses[0].x - poses[1].x, poses[0].y - poses[1].y),
+    ).toBeGreaterThan(0.58)
+    previous = poses
+  }
+
+  for (const [i, p] of previous.entries()) {
+    const target = walkers[i].pose(10)
+
+    expect(Math.hypot(p.x - target.x, p.y - target.y)).toBeLessThan(0.5)
+  }
+})
+
+it('同一条路上的多人相向往返，都能在楼前各自抵达并再次出发', () => {
+  const actors = makeTraffic({
+    roads: [
+      {
+        use: 'footway',
+        points: [
+          [0, 0],
+          [140, 0],
+        ],
+      },
+    ],
+    fields: [],
+    buildings: [hall('第二教学楼', 12), hall('老图书馆', 95)],
+    studentSample: 16,
+  }).filter((a) => a.kind === 'student' && !a.visit)
+
+  expect(actors.length).toBeGreaterThan(8)
+
+  const arrivals = new Set(
+    actors.map((a) => {
+      const p = a.path.at(a.path.length)
+
+      return [Math.round(p.x), Math.round(p.y)].join(',')
+    }),
+  )
+
+  expect(arrivals.size).toBeGreaterThan(3)
+
+  for (const a of actors) a.service.rank = 0
+
+  const sim = trafficController(actors)
+  const visits = actors.map(() => new Set())
+
+  for (let i = 0; i < 2900; i++) {
+    const poses = sim.at(i / 10, 10)
+
+    for (const [index, p] of poses.entries()) {
+      if (p.activity === 'arrived') visits[index].add(p.venue)
+    }
+  }
+
+  expect(visits.map((s) => s.size)).toEqual(actors.map(() => 2))
+})
+
+it('晚间在场所起步前核对返程长度，赶不及当晚到达的学生留在原处', () => {
+  const students = makeTraffic({
+    roads: [
+      {
+        use: 'footway',
+        points: [
+          [0, 0],
+          [225, 0],
+        ],
+      },
+    ],
+    fields: [],
+    buildings: [hall('第二教学楼', 12), hall('老图书馆', 180)],
+  })
+
+  const student = students.find((a) => a.kind === 'student' && !a.visit)
+
+  student.service.rank = 0.03
+
+  const shifted = {
+    ...student,
+    pose: (t) => student.pose(t + student.entryClock),
+  }
+
+  expect(trafficController([shifted]).at(0, 21)[0].hidden).toBe(true)
+  expect(trafficController([shifted]).at(0, 10)[0].hidden).toBeFalsy()
+})

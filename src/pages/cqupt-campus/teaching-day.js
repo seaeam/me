@@ -79,6 +79,49 @@ export function weekday(civil) {
   return (((firstWeekday + Math.floor(civil / 24)) % 7) + 7) % 7
 }
 
+// The scene starts on 4 December 2026. The next published holiday calendar
+// is the State Council's 2027 schedule (国办发明电〔2026〕10号).
+const days = new Map()
+
+function markDays(type, month, first, last = first) {
+  for (let day = first; day <= last; day++) {
+    const offset = (Date.UTC(2027, month - 1, day) - simulationDate) / 86400000
+
+    days.set(offset, type)
+  }
+}
+
+for (const [month, start, end] of [
+  [1, 1, 3],
+  [2, 5, 13],
+  [4, 3, 5],
+  [5, 1, 5],
+  [6, 9, 9],
+  [9, 15, 15],
+  [10, 1, 7],
+])
+  markDays('holiday', month, start, end)
+
+for (const [month, day] of [
+  [1, 31],
+  [2, 14],
+  [5, 8],
+  [9, 26],
+  [10, 9],
+])
+  markDays('workday', month, day)
+
+export function campusDayType(civil) {
+  return (
+    days.get(Math.floor(civil / 24)) ??
+    (weekday(civil) < 5 ? 'workday' : 'weekend')
+  )
+}
+
+export function isTeachingDay(civil) {
+  return campusDayType(civil) === 'workday'
+}
+
 export function hourOfDay(civil) {
   return civil < 0 ? ((civil % 24) + 24) % 24 : civil % 24
 }
@@ -90,7 +133,7 @@ const weekendSupper = { ...weekendMeal, action: 'supper' }
 export function bellAt(civil) {
   const m = Math.min(1439, Math.floor(hourOfDay(civil) * 60 + 1e-8))
 
-  if (weekday(civil) >= 5) {
+  if (!isTeachingDay(civil)) {
     if (m >= 690 && m < 810) return weekendMeal
     if (m >= 1050 && m < 1140) return weekendSupper
 

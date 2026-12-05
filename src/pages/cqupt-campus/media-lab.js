@@ -31,7 +31,7 @@ export function mediaLab(piece, width, depth) {
     for (const side of [-1, 1]) {
       const left = side > 0 ? 0.73 : -0.73 - bank
 
-      desks.box(left, y, 0.69, bank, 0.78, 0.07)
+      desks.box(left, y, 0.69, bank, 0.72, 0.07)
       for (const dx of [0.08, bank - 0.15])
         desks.box(left + dx, y + 0.08, 0, 0.07, 0.62, 0.69)
 
@@ -47,7 +47,7 @@ export function mediaLab(piece, width, depth) {
         chairs.box(x - 0.2, y + 1.02, 0, 0.4, 0.39, 0.39)
         chairs.box(x - 0.225, y + 1.01, 0.39, 0.45, 0.46, 0.065)
         chairs.box(x - 0.21, y + 1.42, 0.455, 0.42, 0.06, 0.41)
-        seats.push([x, y + 1.24, -Math.PI / 2, 0])
+        seats.push([x, y + 1.24, -Math.PI / 2, 0, 0.455])
       }
     }
   }

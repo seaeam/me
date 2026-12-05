@@ -3,10 +3,11 @@ import {
   compass,
   kmh,
 } from '../post/components/factory-yard/vendor/yard/kernel/road-readout'
-import { planVisit, studentWalk, visitPose } from './visits'
+import { visitPose } from './visits'
+import { campusWalks } from './outdoor-walk'
 import { entranceJourney } from './entrance-walk'
-import { clearRuns, occupies } from './clearance'
-import { campusDrives } from './road-network'
+import { clearRuns, walkingClearance } from './clearance'
+import { campusDrives, cyclingExit } from './road-network'
 import { roadCars, roadCircuit, throughService } from './motor-traffic'
 import { drivingProfile } from './driving-profile'
 import { shuttlePassengers } from './shuttle-passengers'
@@ -15,7 +16,7 @@ import { doorTravel, shuttleDwell } from './shuttle-stop'
 import { serviceStopName } from './landmarks'
 import { shuttleOpens } from './attendance'
 import { floorUse } from './venues'
-import { simulationStartHour } from './teaching-day'
+import { campusDayType, simulationStartHour } from './teaching-day'
 import { campusSun } from './campus-sun'
 import { shelterWalk } from './shelter-walk'
 import { showerWindow } from './sport-session'
@@ -51,6 +52,16 @@ export function campusDay(reducedMotion = false) {
     },
     skip() {
       target += 6
+    },
+    cycleDay() {
+      // Representative dates from the start of the scene: Friday Dec 4,
+      // Saturday Dec 5, and the Friday New Year's Day holiday.
+      const type = campusDayType(this.civilHours())
+      const offset = { workday: 1, weekend: 28, holiday: 0 }[type]
+
+      shift += 24 * (offset - Math.floor(this.civilHours() / 24))
+      target = shift
+      this.tick(0)
     },
     civilHours() {
       return simulationStartHour + this.elapsed / 15 + shift
@@ -137,7 +148,8 @@ function journey(path, time, speed, dwell, profiles) {
   return {
     ...p,
     distance: along,
-    h: p.h + (returning ? Math.PI : 0),
+    ...(motion?.bend != null && { bend: motion.bend }),
+    h: motion?.chairHeading ?? p.h + (returning ? Math.PI : 0),
     returning,
     waiting,
     atStop: local,
@@ -219,6 +231,7 @@ const activityNames = {
   loading: ['装车', 'Loading'],
   cycling: ['骑行', 'Cycling'],
   resting: ['休息', 'Resting'],
+  arrived: ['已到达', 'Arrived'],
   running: ['绕场慢跑', 'Running a lap'],
   walking: ['步行', 'Walking'],
   reading: ['阅读', 'Reading'],
@@ -313,6 +326,8 @@ export function makeTraffic({
   buildings,
   boundary,
   shuttleSections = [],
+  studentSample,
+  monuments = [],
   elevation = () => 0,
 }) {
   const items = []
@@ -345,15 +360,17 @@ export function makeTraffic({
     .map((r) => ({ use: r.use, path: route(r.points) }))
     .filter((r) => r.path.length >= 30)
 
+  const clearSidewalk = walkingClearance(buildings)
+
   const drives = lines
     .filter((r) => ['residential', 'service', 'unclassified'].includes(r.use))
     .flatMap((r) =>
-      clearRuns(r.path, buildings, 6.3).map((path) => ({ ...r, path })),
+      clearRuns(r.path, buildings, 6.3, clearSidewalk).map((path) => ({
+        ...r,
+        path,
+      })),
     )
     .sort((a, b) => b.path.length - a.path.length)
-
-  const clearSidewalk = (x, y, radius = 0.48) =>
-    !buildings.some((b) => occupies([x, y], b, radius))
 
   const network = campusDrives(roads, buildings, boundary)
 
@@ -394,10 +411,17 @@ export function makeTraffic({
 
   const nextDeparture = new Map()
 
-  // Dispatch the longer North Gate runs early enough to complete their block.
+  // Give the longest trips the first slots at shared gates so a queue at a
+  // pedestrian crossing does not delay their entire return journey.
+  const firstLeg = (run) => run.lanes[run.startsInbound ? 1 : 0].length
+
   const departures = services
     .filter((run) => run.section)
-    .sort((a, b) => Number(b.section.sharedGate) - Number(a.section.sharedGate))
+    .sort(
+      (a, b) =>
+        Number(b.section.sharedGate) - Number(a.section.sharedGate) ||
+        firstLeg(b) - firstLeg(a),
+    )
 
   for (const run of departures) {
     const { section } = run
@@ -533,12 +557,14 @@ export function makeTraffic({
 
     if (pair) {
       const cycle = throughService(...pair, 3.8, 0)
+      const exits = pair.map((lane) => cyclingExit(lane, boundary, monuments))
 
       const cyclist = add('cycle', pair[0], (t) => {
         const p = cycle(t + i * 8)
 
         return {
           ...p,
+          ...(p.hidden ? null : exits[Number(p.inbound)]),
           activity: p.hidden ? 'offCampus' : 'cycling',
         }
       })
@@ -575,82 +601,65 @@ export function makeTraffic({
         r.path,
         buildings,
         ['service', 'residential', 'unclassified'].includes(r.use) ? 4 : 3.1,
+        clearSidewalk,
       ).map((path) => ({ ...r, path })),
     )
 
-  const assigned = new Set()
+  const walks = campusWalks(
+    walkways,
+    buildings,
+    fields,
+    elevation,
+    clearSidewalk,
+    studentSample,
+    roads,
+  )
 
-  walkways.forEach(({ path, use }, i) => {
-    const count = Math.max(2, Math.ceil(path.length / 47))
+  for (const { visit, walk, phase, origin, destination, approach } of walks) {
+    const speed = 1.52,
+      dwell = visit ? 13 : 0.6
 
-    const roadside = ['service', 'residential', 'unclassified'].includes(use)
-    const width = roadside ? 3.35 : 2.65
-    const inset = roadside ? Math.min(5, path.length * 0.1) : 0
+    const profiles = entranceJourney(visit, speed)
+    const travel = profiles?.[0].duration ?? walk.length / speed
+    const legTime = travel + dwell
 
-    const sidewalks = [width, -width].map((offset) =>
-      studentWalk(path, offset, inset),
-    )
+    // Visitors start on the approach, so the first arrival is visible during a short visit to the blog.
+    const offset = visit
+      ? Math.max(0, (approach - 12) / speed + dwell)
+      : phase * 2 * legTime
 
-    for (let n = 0; n < count; n++) {
-      const sidewalk = sidewalks[n % 2]
+    const actor = add('student', walk, (t) => {
+      const p = journey(walk, t + offset, speed, dwell, profiles)
 
-      // Everyday errands use a section of the street. A class change can
-      // send the next cohort out while the previous one finishes its walk.
-      const leg = Math.min(sidewalk.length, 36 + ((i + n) % 19))
-      const start = ((sidewalk.length - leg) * (n + 0.5)) / count
+      return visit
+        ? {
+            ...visitPose(p, visit),
+            secondsToSeat: p.returning ? 0 : legTime - p.atStop,
+          }
+        : {
+            ...p,
+            activity: p.waiting ? 'arrived' : 'walking',
+            secondsToDestination: legTime - p.atStop,
+            venue: p.waiting ? (p.returning ? destination : origin) : null,
+            destination: p.waiting ? null : p.returning ? origin : destination,
+          }
+    })
 
-      let street = { length: leg, at: (d) => sidewalk.at(start + d) }
+    actor.entryClock = 2 * legTime + dwell - offset
+    actor.clearSidewalk = clearSidewalk
+    if (visit) {
+      actor.visit = visit
+      actor.returnDelay = (p) => {
+        if (p.seated) return Math.max(0, dwell - p.atStop)
+        if (p.returning || p.waiting) return 0
 
-      let visit =
-        n === 0 ? planVisit(sidewalk, buildings, assigned, elevation) : null
-
-      if (visit) street = sidewalk
-      else visit = planVisit(street, buildings, assigned, elevation)
-
-      const walk = visit?.path ?? street
-
-      const speed = 1.52,
-        dwell = 13
-
-      const profiles = entranceJourney(visit, speed)
-      const travel = profiles?.[0].duration ?? walk.length / speed
-      const legTime = travel + dwell
-
-      // Visitors start on the approach, so the first arrival is visible during a short visit to the blog.
-      const offset = visit
-        ? Math.max(0, (street.length - 12) / speed + dwell)
-        : n < 2
-          ? (i * 37 + n * 51) % (path.length * 1.15)
-          : i * 37 +
-            ((n - 1.5) * 2 * (path.length / speed + dwell)) / (count - 1)
-
-      const actor = add('student', walk, (t) => {
-        const p = journey(walk, t + offset, speed, dwell, profiles)
-
-        return visit
-          ? {
-              ...visitPose(p, visit),
-              secondsToSeat: p.returning ? 0 : legTime - p.atStop,
-            }
-          : { ...p, activity: p.waiting ? 'resting' : 'walking' }
-      })
-
-      actor.entryClock = 2 * legTime + dwell - offset
-      actor.clearSidewalk = clearSidewalk
-      if (visit) {
-        actor.visit = visit
-        actor.returnDelay = (p) => {
-          if (p.seated) return Math.max(0, dwell - p.atStop)
-          if (p.returning || p.waiting) return 0
-
-          // The return profile retraces the outward one in reverse time,
-          // including the slower stair flight and the level landing.
-          return dwell + 2 * (legTime - p.atStop)
-        }
-        assigned.add(visit.place.id)
+        // The return profile retraces the outward one in reverse time,
+        // including the slower stair flight and the level landing.
+        return dwell + 2 * (legTime - p.atStop)
       }
     }
-  })
+  }
+
   for (const f of fields.filter((f) => f.use.includes('soccer'))) {
     const base = items.length
     const stadium = stadiumLayout(f)

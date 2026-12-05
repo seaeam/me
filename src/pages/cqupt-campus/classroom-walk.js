@@ -1,5 +1,10 @@
-import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
-import { hourOfDay, lastBell, lessonRecess, weekday } from './teaching-day'
+import { chairFront, chairPath, chairTime, chairWalk } from './chair-motion'
+import {
+  hourOfDay,
+  lastBell,
+  lessonRecess,
+  isTeachingDay,
+} from './teaching-day'
 import { publicOpening, closingHour } from './venues'
 
 // The small desk-side step clears the chair back before crossing the row.
@@ -14,20 +19,20 @@ export function rowExit([x, y], chairSpacing) {
 }
 
 const pace = 1.35
-const stand = 0.55
+const stand = chairTime - chairFront / pace
 
 // Reserve the shared aisle once when the cutaway is built. Reading the same
 // schedule backwards also keeps returning classmates apart.
-function reserveAisle(schedule, path, earliest) {
+function reserveAisle(schedule, path) {
   const { slots } = schedule
   const interval = 0.1
   const count = Math.ceil((stand + path.length / pace) / interval)
 
   const steps = Array.from({ length: count }, (_, i) =>
-    path.at(Math.max(0, (i * interval - stand) * pace)),
+    path.at(chairWalk(path, 0, i * interval, false, pace).distance),
   )
 
-  let start = Math.round(earliest / interval)
+  let start = 0
 
   while (
     steps.some((p, i) =>
@@ -46,19 +51,35 @@ export function classroomSchedule(place, floor) {
   const lessons = { slots: [], duration: 0 },
     study = { slots: [], duration: 0 }
 
+  const reservations = []
+
   return {
     reserve(path, earliest, studySeat) {
-      return {
-        delay: reserveAisle(lessons, path, earliest),
-        studyDelay: studySeat ? reserveAisle(study, path, earliest) : 0,
-      }
+      const reservation = { path, earliest, studySeat }
+
+      reservations.push(reservation)
+
+      return reservation
     },
     finish() {
+      // The students nearest the exit can complete even a short recess.
+      reservations.sort(
+        (a, b) => a.path.length - b.path.length || a.earliest - b.earliest,
+      )
+      for (const slot of reservations) {
+        slot.delay = reserveAisle(lessons, slot.path)
+        slot.studyDelay = slot.studySeat ? reserveAisle(study, slot.path) : 0
+      }
+
+      reservations.length = 0
+
       const bell = lastBell(place, floor)
       const available = (closingHour(place, floor) - bell) * 15
 
       // When the two departures overlap, dismiss everyone on the same bell
       // and use the aisle reservations made for the whole class.
+      this.sharedEntry =
+        study.duration + lessons.duration > (8 - publicOpening) * 15
       this.sharedExitHour =
         available < lessons.duration + study.duration ? bell : null
       this.studyDuration = study.duration
@@ -76,8 +97,8 @@ export function classroomWalk(
   studySeat,
 ) {
   const aisle = turns.at(-1)[0]
-  const path = new Path([seat, ...turns, [aisle, depth / 2 + 0.14]], 0.08)
-  const { delay, studyDelay } = schedule.reserve(path, earliest, studySeat)
+  const path = chairPath(seat, [...turns, [aisle, depth / 2 + 0.14]])
+  const reservation = schedule.reserve(path, earliest, studySeat)
 
   const route = {
     length: path.length,
@@ -95,6 +116,7 @@ export function classroomWalk(
   const duration = stand + path.length / pace
 
   return (civil, place, storey) => {
+    const { delay, studyDelay } = reservation
     let seconds, returning
 
     if (studySeat) {
@@ -104,11 +126,15 @@ export function classroomWalk(
 
       returning = since < until
       seconds =
-        !returning && weekday(civil) < 5 && schedule.sharedExitHour != null
-          ? (hour - schedule.sharedExitHour) * 15 - delay
-          : schedule.studyDuration - Math.min(since, until) - studyDelay
+        returning && isTeachingDay(civil) && schedule.sharedEntry
+          ? (8 - hour) * 15 - delay
+          : !returning &&
+              isTeachingDay(civil) &&
+              schedule.sharedExitHour != null
+            ? (hour - schedule.sharedExitHour) * 15 - delay
+            : schedule.studyDuration - Math.min(since, until) - studyDelay
     } else {
-      if (weekday(civil) >= 5) return null
+      if (!isTeachingDay(civil)) return null
 
       const recess = lessonRecess(civil, place, storey)
 
@@ -126,31 +152,23 @@ export function classroomWalk(
       return {
         ...route.at(0),
         h: bearing + seat[2],
-        z: (seat[3] ?? 0) - 0.39,
+        z: seat[3] ?? 0,
         seated: true,
         activity: 'leave',
       }
     }
 
-    const distance = Math.min(
-      path.length,
-      Math.max(0, (seconds - stand) * pace),
-    )
-
-    const p = route.at(distance)
-    const k = Math.min(1, seconds / stand)
-    const heading = p.h + (returning ? Math.PI : 0)
-    const angle = heading - (bearing + seat[2])
+    const motion = chairWalk(path, seat[2], seconds, returning, pace)
+    const { distance } = motion
 
     return {
-      ...p,
+      ...route.at(distance),
+      ...motion,
       route,
-      distance,
       returning,
-      z: route.heightAt(distance) - (1 - k) * 0.39,
-      h: bearing + seat[2] + k * Math.atan2(Math.sin(angle), Math.cos(angle)),
+      z: route.heightAt(distance),
+      h: bearing + motion.h,
       activity: returning ? 'enter' : 'leave',
-      speed: distance > 0 && distance < path.length ? pace : 0,
       hidden: distance >= path.length,
     }
   }

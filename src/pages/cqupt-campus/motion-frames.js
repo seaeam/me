@@ -165,6 +165,8 @@ export function motionFrames(sample, paths = []) {
               p.roadAlong = a.roadAlong + (p.distance - a.distance)
           }
         }
+        if (a.bend != null && b.bend != null)
+          p.bend = a.bend + (b.bend - a.bend) * k
         if (a.altitude != null && b.altitude != null)
           p.altitude = a.altitude + (b.altitude - a.altitude) * k
         if (b.atStopNumber && b.atStopNumber === a.atStopNumber)
