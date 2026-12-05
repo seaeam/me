@@ -148,30 +148,53 @@ export function footballGoals(field, elevation) {
   return goals
 }
 
+function estimatedPools(frame) {
+  const { point, ab, bc } = courtAxes(frame)
+  const lanes = Math.max(2, Math.round((0.4 * Math.min(ab, bc)) / 2.5))
+
+  return [0.055, 0.545].map((side) => ({
+    lanes,
+    ring: [
+      point(0.055, side),
+      point(0.055, side + 0.4),
+      point(0.69, side + 0.4),
+      point(0.69, side),
+      point(0.055, side),
+    ],
+  }))
+}
+
+function laneMarkings(paint, ring, lanes, height) {
+  const [a, b, c, d] = ring.slice(0, 4).map((p) => W(...p, height))
+
+  for (let lane = 0; lane < lanes; lane++) {
+    const fraction = (lane + 0.5) / lanes
+    const near = a.clone().lerp(b, fraction)
+    const far = d.clone().lerp(c, fraction)
+    const along = far.clone().sub(near).normalize()
+    const across = W(-along.z, along.x)
+
+    near.addScaledVector(along, 2)
+    far.addScaledVector(along, -2)
+    paint.seg('detail', near, far)
+    for (const end of [near, far])
+      paint.seg(
+        'detail',
+        end.clone().addScaledVector(across, -0.5),
+        end.clone().addScaledVector(across, 0.5),
+      )
+  }
+}
+
 export function swimmingPools(field, elevation) {
-  const { point, ab, bc } = courtAxes(field.frame)
   const { foundation, base } = makeFoundation(field, elevation)
   const water = base - 0.13
   const terrace = new Part()
+  const markings = new Part()
   const holes = []
 
-  // Both basins run parallel to the tracks. The north-west corner of the
-  // mapped parcel is cut away, so the pools occupy its wider southern part.
-  const start = 0.055,
-    end = 0.69
-
-  const width = 0.4
-  const lanes = Math.max(2, Math.round((width * Math.min(ab, bc)) / 2.5))
-
-  for (const side of [0.055, 0.545]) {
-    const ring = [
-      point(start, side),
-      point(end, side),
-      point(end, side + width),
-      point(start, side + width),
-    ]
-
-    ring.push(ring[0])
+  for (const { ring, lanes } of field.poolOutlines ??
+    estimatedPools(field.frame)) {
     holes.push(ring)
     flatFace(terrace, [ring], water, 'sea')
 
@@ -188,22 +211,14 @@ export function swimmingPools(field, elevation) {
       terrace.seg('line', W(...a, base), W(...b, base))
     }
 
-    for (let lane = 1; lane < lanes; lane++) {
-      const v = side + (width * lane) / lanes
-
-      terrace.seg(
-        'detail',
-        W(...point(start, v), water + 0.035),
-        W(...point(end, v), water + 0.035),
-      )
-    }
+    if (lanes) laneMarkings(markings, ring, lanes, water + 0.015)
   }
 
   flatFace(terrace, [...field.rings, ...holes], base, 'deck')
 
   const group = terrace.build('swimming-pools')
 
-  group.add(foundation)
+  group.add(foundation, markings.build('pool-lane-markings'))
 
   return { group, base }
 }

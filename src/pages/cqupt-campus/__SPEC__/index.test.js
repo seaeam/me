@@ -647,3 +647,49 @@ it.each(['zh', 'en'])(
     }
   },
 )
+
+it.each([
+  ['zh', '游泳池', '北侧弧形小池', '泳池卫星影像'],
+  ['en', 'Swimming Pools', 'Curved pool to the north', 'Pool imagery'],
+])(
+  '%s 泳池详情区分标准池和北侧小池，可核对水面轮廓',
+  async (lang, name, small, source) => {
+    const { readFileSync } = await import('node:fs')
+
+    window.history.replaceState({}, '', '?lang=' + lang)
+    vi.stubGlobal('matchMedia', () => new EventTarget())
+    vi.stubGlobal('fetch', async (url) => ({
+      ok: true,
+      json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+    }))
+    vi.doMock('../view', () => ({
+      mountCampus(canvas, land, model, cover, { onSelect }) {
+        return {
+          dispose() {},
+          locate(id) {
+            onSelect(model.fields.find((field) => field.id === id))
+          },
+        }
+      },
+    }))
+
+    const page = mount(Campus, { attachTo: document.body })
+
+    try {
+      await settleCampus()
+      await page.get('button[aria-label="' + name + '"]').trigger('click')
+      expect(page.get('#cardRows').text()).toContain(small + '1')
+
+      const link = page
+        .get('.sources')
+        .findAll('a')
+        .find((a) => a.text() === source)
+
+      expect(link.attributes('href')).toContain('center=106.60482,29.53625')
+    } finally {
+      page.unmount()
+      vi.doUnmock('../view')
+      window.history.replaceState({}, '', '/')
+    }
+  },
+)

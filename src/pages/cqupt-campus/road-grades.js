@@ -124,11 +124,25 @@ function roadLevel(x, y, sections, base, raw, fade) {
   return base + influence * (road - base)
 }
 
+function sampleTile(x, y, side, divisions, sample) {
+  const spacing = side / divisions
+
+  const heights = Array.from({ length: divisions + 1 }, (_, j) =>
+    Array.from({ length: divisions + 1 }, (_, i) =>
+      sample(x + i * spacing, y + j * spacing, i, j),
+    ),
+  )
+
+  return { ...raster(heights, x, y, spacing), spacing }
+}
+
 export function roadGradePatches(area, sports, roads, raw, terrace) {
   const { x0, x1, y0, y1, step } = area
   // 1.25 m resolves the footway between the road and the lower track.
-  const subdivisions = 5
-  const spacing = step / subdivisions
+  const divisions = 5
+  const curbDivisions = divisions * 4
+  const spacing = step / divisions
+  const curbSpacing = step / curbDivisions
 
   const cols = (x1 - x0) / step,
     rows = (y1 - y0) / step
@@ -144,44 +158,85 @@ export function roadGradePatches(area, sports, roads, raw, terrace) {
       : [field],
   )
 
+  // The pool deck comes within a metre of the paved shoulder. Resolve this
+  // curb locally without subdividing every street around the sports grounds.
+  const curbTiles = new Set()
+
+  for (const field of sports.filter((f) => f.poolOutlines)) {
+    const { minX, maxX, minY, maxY } = field.box
+
+    for (const key of tilesWithin(
+      area,
+      minX - step,
+      minY - step,
+      maxX + step,
+      maxY + step,
+    ))
+      curbTiles.add(key)
+  }
+
   for (const [key, sections] of indexRoads(roads, area, spacing, raw)) {
     const cx = x0 + (key % cols) * step,
       cy = y0 + Math.floor(key / cols) * step
 
     let changed = false
 
-    const values = Array.from({ length: subdivisions + 1 }, (_, j) =>
-      Array.from({ length: subdivisions + 1 }, (_, i) => {
-        const x = cx + i * spacing,
-          y = cy + j * spacing
+    function sample(x, y) {
+      const base = terrace(x, y)
 
-        const base = terrace(x, y)
+      if (
+        platforms.some((field) =>
+          occupies(
+            [x, y],
+            field,
+            (field.poolOutlines ? curbSpacing : spacing) * Math.SQRT2,
+          ),
+        )
+      )
+        return base
 
+      const fade = Math.min(
+        1,
+        Math.min(x - x0, x1 - x, y - y0, y1 - y) / (step * 4),
+      )
+
+      const level = roadLevel(x, y, sections, base, raw, fade)
+
+      if (Math.abs(level - base) > 1e-8) changed = true
+
+      return level
+    }
+
+    const coarse = sampleTile(cx, cy, step, divisions, sample)
+    let patch = coarse
+
+    if (curbTiles.has(key)) {
+      // Match the neighbouring tile’s edge exactly between its sample points.
+      const west = !curbTiles.has(key - 1),
+        east = !curbTiles.has(key + 1)
+
+      const north = !curbTiles.has(key - cols),
+        south = !curbTiles.has(key + cols)
+
+      patch = sampleTile(cx, cy, step, curbDivisions, (x, y, i, j) => {
         if (
-          platforms.some((field) =>
-            occupies([x, y], field, spacing * Math.SQRT2),
-          )
+          (i === 0 && west) ||
+          (i === curbDivisions && east) ||
+          (j === 0 && north) ||
+          (j === curbDivisions && south)
         )
-          return base
+          return coarse.at(x, y)
 
-        const fade = Math.min(
-          1,
-          Math.min(x - x0, x1 - x, y - y0, y1 - y) / (step * 4),
-        )
-
-        const level = roadLevel(x, y, sections, base, raw, fade)
-
-        if (Math.abs(level - base) > 1e-8) changed = true
-
-        return level
-      }),
-    )
-
-    if (changed) patches.set(key, raster(values, cx, cy, spacing))
+        return sample(x, y)
+      })
+    }
+    if (changed) patches.set(key, patch)
   }
 
   return {
     stepFor(box) {
+      let smallest = step
+
       for (const key of tilesWithin(
         area,
         box.minX,
@@ -189,9 +244,9 @@ export function roadGradePatches(area, sports, roads, raw, terrace) {
         box.maxX,
         box.maxY,
       ))
-        if (patches.has(key)) return spacing
+        smallest = Math.min(smallest, patches.get(key)?.spacing ?? step)
 
-      return step
+      return smallest
     },
     at(x, y) {
       const i = Math.min(cols - 1, Math.floor((x - x0) / step))

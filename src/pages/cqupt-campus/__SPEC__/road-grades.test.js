@@ -11,6 +11,7 @@ const field = campus.fields.find((f) => f.courts)
 
 function surveyLanes(
   nearby = (x, y) => Math.hypot(x - field.center[0], y - field.center[1]) <= 95,
+  interval = 1,
 ) {
   const { elevation, roads } = campus
   let peak = 0
@@ -27,7 +28,7 @@ function surveyLanes(
         dy = b[1] - a[1]
 
       const length = Math.hypot(dx, dy)
-      const slices = Math.ceil(length)
+      const slices = Math.ceil(length / interval)
 
       for (let k = 1; k <= slices; k++) {
         const x = a[0] + (dx * k) / slices,
@@ -93,4 +94,18 @@ it('沿四座运动场地外围走完一圈，切过太极场地包围盒的弯�
 
   expect(distance).toBeGreaterThan(1400)
   expect(peak).toBeLessThan(0.32)
+})
+
+it('泳池东侧车轮沿池岸边缘行驶时，每隔十厘米采样都没有突然抬升', () => {
+  const { box } = campus.fields.find((f) => f.basins)
+
+  const { peak, distance, camber } = surveyLanes(
+    (x, y) =>
+      x > box.maxX && x < box.maxX + 9 && y > box.minY - 6 && y < box.maxY + 6,
+    0.1,
+  )
+
+  expect(distance).toBeGreaterThan(85)
+  expect(peak).toBeLessThan(0.2)
+  expect(camber).toBeLessThan(0.04)
 })

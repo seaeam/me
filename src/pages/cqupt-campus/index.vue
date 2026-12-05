@@ -210,6 +210,11 @@ const heightNote = computed(() => {
       '外墙的砖缝、多格窗、挑檐和白字铭牌参考了雨红莲的实景照片。屋脊高度和窗距为估算。',
       'Brickwork, divided windows, overhanging eaves and the white nameplate follow the exterior photograph. Roof pitch and window spacing are estimated.',
     )
+  if (p.poolOutlines)
+    return words(
+      '两座长池各约 50 米 × 25 米，每池按影像中可辨的十条泳道标线绘制。西池比东池略靠北，东池北端另有一处弧形小池。树冠遮挡处的岸线和池岸标高为估算，小池用途待核实。',
+      'The two long pools measure roughly 50 × 25 m in the imagery, with ten visible lane markings apiece. The west pool sits slightly farther north. A separate curved pool lies north of the east pool. Its use is unverified. Deck elevation and edges obscured by trees are estimated.',
+    )
   if (p.basins)
     return words(
       '两座室外标准游泳池的位置与排列参考校园引导图。池岸标高、尺寸与泳道数为估算。',
@@ -515,7 +520,20 @@ const card = computed(() => {
   }
 
   if (p.basins)
-    rows.push([words('室外标准泳池', 'Outdoor pools'), String(p.basins)])
+    rows.push([
+      words('室外标准泳池', 'Standard outdoor pools'),
+      String(p.basins),
+    ])
+
+  if (p.poolOutlines) {
+    const small = p.poolOutlines.filter((pool) => !pool.lanes).length
+
+    if (small)
+      rows.push([
+        words('北侧弧形小池', 'Curved pool to the north'),
+        String(small),
+      ])
+  }
 
   if (p.events) {
     for (const [type, zh, en] of [
@@ -1404,6 +1422,29 @@ onBeforeUnmount(() => {
                 >
               </p>
               <p v-if="active?.basins">
+                <template v-if="active.poolOutlines">
+                  {{
+                    words(
+                      '长池两端的转身横线长 1 米，距池端 2 米，参照世界泳联的标线规则。',
+                      'The model follows World Aquatics lane markings, with a 1 m crossbar 2 m from each end wall.',
+                    )
+                  }}
+                  <a
+                    href="https://www.arcgis.com/apps/mapviewer/index.html?layers=10df2279f9684e4a9f6a7f08febac2a9&amp;center=106.60482,29.53625&amp;level=19"
+                    >{{ words('泳池卫星影像', 'Pool imagery') }}</a
+                  >
+                  ·
+                  <a
+                    href="https://resources.fina.org/fina/document/2025/06/26/330175ce-12b8-42e1-84bf-65cb5ed063e0/Competition-Regulations_June-2025_Clean-updated-25.06.2025-.pdf#page=92"
+                    >{{
+                      words(
+                        '世界泳联泳道标线规则',
+                        'World Aquatics lane markings',
+                      )
+                    }}</a
+                  >
+                  ·
+                </template>
                 <a
                   href="https://www.siemenscup-cimc.org.cn/uploadEditor/202306_2708/file/20230621/【竞赛通知】教育部2023年第十七届CIMC“西门子杯”中国智能制造挑战赛全国初赛西部五赛区（重庆邮电大学）竞赛通知6382296749292190751733177.pdf#page=5"
                   >{{ words('赛事校园引导图', 'Tournament campus map') }}</a

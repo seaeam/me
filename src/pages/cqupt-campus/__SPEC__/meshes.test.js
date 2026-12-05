@@ -2458,7 +2458,7 @@ it('从上方分别点中两块水平水面，中间和外圈点中高于水面�
       expect(p.point.y).toBeCloseTo(water.point.y, 5)
     }
 
-  for (const v of [0.02, 0.5, 0.98]) {
+  for (const v of [-0.045, 0.5, 0.98]) {
     const p = hit(0.34, v)
 
     expect(p.object.userData.fill).toBe('deck')
