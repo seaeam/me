@@ -401,8 +401,11 @@ export function trafficController(actors) {
       const rewind = Math.min(t.clock, dt * 0.4)
       const raw = t.actor.pose(t.clock - rewind)
       const p = { ...raw, x: raw.x + t.offset[0], y: raw.y + t.offset[1] }
+      const distance = Math.hypot(p.x - t.pose.x, p.y - t.pose.y)
 
       const free =
+        distance > 0 &&
+        !p.hidden &&
         (!t.actor.clearSidewalk || t.actor.clearSidewalk(p.x, p.y)) &&
         !space.blocks(t, p) &&
         !road.some(
@@ -411,12 +414,12 @@ export function trafficController(actors) {
         )
 
       if (free) {
-        turn.backed += Math.hypot(p.x - t.pose.x, p.y - t.pose.y)
+        turn.backed += distance
         t.clock -= rewind
         t.pose = {
           ...p,
           activity: t.actor.kind === 'student' ? 'yielding' : 'givingWay',
-          speed: p.speed * 0.4,
+          speed: distance / dt,
           waitingFor: turn.vehicle.actor.id,
         }
 
@@ -432,7 +435,8 @@ export function trafficController(actors) {
     t.pose = {
       ...t.pose,
       speed: 0,
-      activity: 'yielding',
+      waiting: true,
+      activity: t.actor.kind === 'student' ? 'yielding' : 'reverseWait',
       waitingFor: turn.vehicle.actor.id,
     }
 

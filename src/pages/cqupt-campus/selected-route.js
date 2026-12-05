@@ -106,6 +106,7 @@ export function selectedRoute(
   const noTravelRoute = new Set([
     // Yard hides the forward trace during an active reversing manoeuvre.
     'givingWay',
+    'reverseWait',
     'resting',
     'closed',
     'offDuty',

@@ -177,6 +177,7 @@ const activityNames = {
   yielding: ['让行', 'Giving way'],
   queued: ['排队等候', 'Waiting in traffic'],
   givingWay: ['倒车让行', 'Reversing to give way'],
+  reverseWait: ['倒车让行中 · 停等', 'Stopped while reversing'],
   dorm: ['寝室自习', 'Studying in residence'],
   home: ['在家休息', 'At home'],
   hotel: ['休息', 'Resting'],

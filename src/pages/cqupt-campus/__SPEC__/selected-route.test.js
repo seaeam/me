@@ -641,7 +641,7 @@ it.each(['shuttle', 'van', 'car', 'cycle'])(
     const { frontOffset } = await import('../actor-model')
     const route = selectedRoute(road, () => 0, kind)
 
-    function frame(distance, activity, time) {
+    function frame(distance, activity, time, speed = 1) {
       const pose = {
         ...road.at(distance),
         distance,
@@ -649,6 +649,7 @@ it.each(['shuttle', 'van', 'car', 'cycle'])(
         roadAlong: distance,
         nextStopAlong: 30,
         activity,
+        speed,
       }
 
       return route.update(pose, time, { x: distance + frontOffset[kind], z: 0 })
@@ -662,14 +663,23 @@ it.each(['shuttle', 'van', 'car', 'cycle'])(
     expect(route.line.visible).toBe(false)
     expect(backing).toBeNull()
 
-    const stop = frame(19, 'driving', 0.1)
+    const held = frame(19.8, 'reverseWait', 0.1, 0)
+
+    expect(route.line.visible).toBe(false)
+    expect(held).toBeNull()
+
+    const stop = frame(19.8, 'yielding', 0.15, 0)
 
     expect(route.line.visible).toBe(true)
     expect(route.line.geometry.attributes.instanceStart.getX(0)).toBeCloseTo(
-      19 + frontOffset[kind],
+      19.8 + frontOffset[kind],
     )
     expect(stop).toEqual(
       ['shuttle', 'van'].includes(kind) ? [30 + frontOffset[kind], 0] : null,
+    )
+    frame(20, 'driving', 0.2)
+    expect(route.line.geometry.attributes.instanceStart.getX(0)).toBeCloseTo(
+      20 + frontOffset[kind],
     )
     route.dispose()
   },

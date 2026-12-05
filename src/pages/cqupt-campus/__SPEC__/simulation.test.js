@@ -1450,6 +1450,12 @@ it('选中提示和详情共用地点或活动状态，未提供状态的车辆�
     '停靠上下客',
   )
   expect(selectionStatus({ kind: 'student' }, 'walking', 'en')).toBe('Walking')
+  expect(selectionStatus({ kind: 'car' }, 'reverseWait', 'zh')).toBe(
+    '倒车让行中 · 停等',
+  )
+  expect(selectionStatus({ kind: 'car' }, 'reverseWait', 'en')).toBe(
+    'Stopped while reversing',
+  )
   expect(selectionStatus({ kind: 'car' }, undefined, 'zh')).toBe('')
 })
 

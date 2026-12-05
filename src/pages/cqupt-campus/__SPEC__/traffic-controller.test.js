@@ -1,6 +1,46 @@
 import { expect, it } from 'vitest'
 import { bodiesMeet, trafficController } from '../traffic-controller'
 
+it('窄道倒车让行时按实际后退距离报速，退到起点后停稳等待', () => {
+  const car = (id, start, direction) => ({
+    id,
+    kind: 'car',
+    pose(t) {
+      return {
+        x: start + direction * 1.5 * t,
+        y: 0,
+        h: direction > 0 ? 0 : Math.PI,
+        speed: 1.5,
+        activity: 'driving',
+      }
+    },
+  })
+
+  const sim = trafficController([car('a', 5.5, -1), car('z', 0, 1)])
+  let previous = sim.at(0)[1]
+  let reversed = false
+  let held = false
+
+  for (let tick = 1; tick <= 50; tick++) {
+    const [other, p] = sim.at(tick / 10)
+
+    expect(bodiesMeet(p, [2.2, 1.02], other, [2.2, 1.02])).toBe(false)
+    if (p.x < previous.x) {
+      expect(p.speed).toBeCloseTo((previous.x - p.x) * 10)
+      expect(p.activity).toBe('givingWay')
+      reversed = true
+    } else if (reversed && p.x === 0) {
+      expect(p.speed).toBe(0)
+      expect(p.activity).toBe('reverseWait')
+      held = true
+    }
+
+    previous = p
+  }
+
+  expect(reversed && held).toBe(true)
+})
+
 it.each([
   ['shuttle', [5.75, 1.38]],
   ['van', [2.65, 1.12]],
