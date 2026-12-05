@@ -48,8 +48,14 @@ function shortestPaths(start) {
   return previous
 }
 
-function outgoingLane(points, isJunction, extend) {
-  const { centre, lane } = roadAlignment(points, extend ? 10 : 0)
+function outgoingLane(points, isJunction, extend, shuttleWalls) {
+  points = points.filter((p, i) => !i || distance(p, points[i - 1]) > 1e-6)
+
+  const { vertexDistance, lane } = roadAlignment(
+    points,
+    extend ? 10 : 0,
+    shuttleWalls,
+  )
 
   const junctions = [],
     conflicts = []
@@ -69,7 +75,7 @@ function outgoingLane(points, isJunction, extend) {
     // can sweep into the opposite lane even without a side road.
     if (!junction && Math.cos(out - into) > Math.cos(Math.PI / 36)) continue
 
-    const position = centre.nearest(...point)
+    const position = vertexDistance(i)
 
     const gate = {
       key: point.join(','),
@@ -154,11 +160,12 @@ export function campusDrives(roads, buildings, boundary) {
 
   const paths = []
 
-  const lane = (points) =>
+  const lane = (points, shuttle = false) =>
     outgoingLane(
       points,
       (p) => nodes.get(p.join(','))?.links.size >= 3,
       Boolean(boundary),
+      shuttle ? buildings : undefined,
     )
 
   for (let i = 0; i < terminals.length; i++) {

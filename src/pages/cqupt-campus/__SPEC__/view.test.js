@@ -72,8 +72,10 @@ async function setupScene(
 
   land.getContext = () => ({ setTransform() {}, clearRect() {} })
 
+  const items = Array.isArray(guest) ? guest : [guest]
+
   createWorld.mockReturnValue({
-    items: [guest],
+    items,
     places: [],
     theme() {},
     resize() {},
@@ -81,9 +83,9 @@ async function setupScene(
     update() {},
     setSelected() {},
     showShuttleRoute: vi.fn(),
-    hit: vi.fn(() => guest),
+    hit: vi.fn(() => items[0]),
     prepare(day) {
-      guest.pose.hidden = day.hour() >= 22
+      for (const item of items) item.pose.hidden = day.hour() >= 22
 
       return placeActor(day.elapsed)
     },
@@ -906,3 +908,51 @@ it.each([
     }
   },
 )
+
+it('同线两个区段在同名车站分开候车，切换区段时保留整条线并定位到所选车辆的路边', async () => {
+  const vehicle = (id, y) => ({
+    place: {
+      id,
+      kind: 'shuttle',
+      lineNumber: 2,
+      boardingStops: [new Map([[34, [10, y]]]), new Map()],
+    },
+    pose: {},
+    anchor: [0, 0],
+  })
+
+  const { view, frame, onStopPositions } = await setupScene(
+    [vehicle('first', 3), vehicle('second', -6)],
+    undefined,
+    [
+      [-80, -80],
+      [80, 80],
+    ],
+  )
+
+  const stops = [
+    { id: 6, center: [0, 0] },
+    { id: 34, center: [10, 0] },
+  ]
+
+  const time = performance.now()
+
+  const pin = (list, id) => {
+    view.showStops(list, 6, 2, false, id)
+    frame(time + 100)
+
+    const { x, y } = onStopPositions.mock.lastCall[0].find((p) => p.id === 34)
+
+    return [x, y]
+  }
+
+  try {
+    const a = pin(stops, 'first')
+    const b = pin(stops, 'second')
+
+    expect(b).not.toEqual(a)
+    expect(pin(stops, 'first')).toEqual(a)
+  } finally {
+    view.dispose()
+  }
+})

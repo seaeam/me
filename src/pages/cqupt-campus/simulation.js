@@ -339,20 +339,46 @@ export function makeTraffic({
 
   const services = []
   const returning = []
+  const northGateServices = []
 
   for (const [i, section] of shuttleSections.entries()) {
     const lanes = shuttleRoads(network, section)
 
     if (lanes) {
-      services.push({ shuttle: true, section, lanes })
-      returning.push({ shuttle: true, section, lanes, startsInbound: true })
+      const run = { shuttle: true, section, lanes }
+
+      if (section.sharedGate) northGateServices.push(run)
+      else {
+        services.push(run)
+        returning.push({ ...run, startsInbound: true })
+      }
     }
     if (vans[i]) services.push(vans[i])
   }
 
   services.push(...(shuttleSections.length ? returning : localServices))
+  services.push(...northGateServices)
 
   const nextDeparture = new Map()
+
+  // Dispatch the longer North Gate runs early enough to complete their block.
+  const departures = services
+    .filter((run) => run.section)
+    .sort((a, b) => Number(b.section.sharedGate) - Number(a.section.sharedGate))
+
+  for (const run of departures) {
+    const { section } = run
+
+    const gate = (
+      run.startsInbound ? section.points.at(-1) : section.points[0]
+    ).join(',')
+
+    run.departure = Math.max(
+      (section.lineNumber - 1) * 5,
+      nextDeparture.get(gate) ?? 0,
+    )
+    nextDeparture.set(gate, run.departure + shuttleDwell + 3)
+  }
 
   services.forEach((run, i) => {
     const { path, shuttle, section, lanes, startsInbound = false } = run
@@ -360,21 +386,9 @@ export function makeTraffic({
     const dwell = shuttle ? shuttleDwell : 12
 
     // The opening view is 10:00. Its shuttles have already left their gates.
-    let shift = i * 11
-
-    if (section) {
-      const gate = (
-        startsInbound ? section.points.at(-1) : section.points[0]
-      ).join(',')
-
-      const dispatch = Math.max(
-        (section.lineNumber - 1) * 5,
-        nextDeparture.get(gate) ?? 0,
-      )
-
-      nextDeparture.set(gate, dispatch + shuttleDwell + 3)
-      shift = (simulationStartHour - shuttleOpens) * 15 - dispatch
-    }
+    const shift = section
+      ? (simulationStartHour - shuttleOpens) * 15 - run.departure
+      : i * 11
 
     const time = (t) => t + shift
 

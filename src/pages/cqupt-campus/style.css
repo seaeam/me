@@ -21,7 +21,8 @@
   width: 100%;
   min-width: 0;
 }
-.shuttle-selectors select {
+.shuttle-selectors select,
+.shuttle-section select {
   min-width: 0;
   max-width: 100%;
   padding: 4px 6px;

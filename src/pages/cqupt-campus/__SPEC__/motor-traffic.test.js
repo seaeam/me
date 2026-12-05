@@ -470,3 +470,57 @@ it('多个校门同一时刻汇入一个路口时，每放行一辆就更新剩�
   expect(arrivals.map((p) => p.hidden)).toEqual([false, false, true])
   expect(sim.at(20, 10 + 18.95 / 15)[2].hidden).toBe(false)
 })
+
+it('从同一校门进出时分别在入校和出校里程预留路口', () => {
+  const points = [
+    [0, 0],
+    [25, 0],
+    [25, 40],
+    [65, 40],
+    [65, 0],
+    [25, 0],
+    [0, 0],
+  ]
+
+  const network = campusDrives([{ use: 'service', points }], [])
+  const lane = network.lane(points)
+  const visits = lane.junctions.filter((g) => g.key === '25,0')
+
+  expect(visits).toHaveLength(2)
+  expect(visits[0].distance).toBeLessThan(35)
+  expect(visits[1].distance).toBeGreaterThan(lane.length - 35)
+  expect(lane.conflicts.map((g) => g.distance)).toEqual(
+    lane.conflicts.map((g) => g.distance).sort((a, b) => a - b),
+  )
+})
+
+it('直路上的支路口被相邻的转弯圆弧覆盖时仍排在弯心之前', () => {
+  const points = [
+    [0, 0],
+    [19.8, 0],
+    [20, 0],
+    [20, 40],
+  ]
+
+  const network = campusDrives(
+    [
+      { use: 'service', points },
+      {
+        use: 'service',
+        points: [
+          [19.8, 0],
+          [19.8, -20],
+        ],
+      },
+    ],
+    [],
+  )
+
+  for (const shuttle of [false, true]) {
+    const lane = network.lane(points, shuttle)
+    const [approach, turn] = lane.conflicts
+
+    expect(approach.key).toBe('19.8,0')
+    expect(approach.distance).toBeLessThan(turn.distance)
+  }
+})

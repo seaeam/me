@@ -40,6 +40,7 @@ const landmarks = shallowRef([])
 const shuttleLines = shallowRef([])
 const shuttleSections = shallowRef(new Map())
 const routeNumber = ref(0)
+const routeSection = ref(0)
 const routeInbound = ref(false)
 const stationId = ref('')
 const stationPins = shallowRef([])
@@ -83,14 +84,19 @@ const routeStations = computed(() => {
   return routeInbound.value ? [...stops].reverse() : stops
 })
 
-const simulatedStops = computed(() => {
-  const ids = shuttleSections.value.get(routeNumber.value)
+const sectionsOnLine = computed(
+  () => shuttleSections.value.get(routeNumber.value) ?? [],
+)
 
-  return routeStations.value
-    .filter((station) => ids?.has(station.id))
-    .map((station) => words(station.name, station.english))
-    .join(' → ')
-})
+const activeSection = computed(() => sectionsOnLine.value[routeSection.value])
+
+function sectionLabel(section) {
+  const stops = routeInbound.value
+    ? [...section.stations].reverse()
+    : section.stations
+
+  return stops.map((s) => words(s.name, s.english)).join(' → ')
+}
 
 const visibleStops = computed(() => {
   const pins = new Map(stationPins.value.map((p) => [p.id, p]))
@@ -102,9 +108,13 @@ const visibleStops = computed(() => {
   })
 })
 
-function showLine(number, inbound = false) {
+function showLine(number, inbound = false, stations) {
   routeNumber.value = Number(number)
   routeInbound.value = inbound
+  routeSection.value = Math.max(
+    0,
+    sectionsOnLine.value.findIndex((s) => s.stations === stations),
+  )
   showStop('')
 }
 
@@ -132,6 +142,7 @@ function showStop(id) {
     stationId.value || undefined,
     routeNumber.value,
     routeInbound.value,
+    activeSection.value?.id,
   )
 }
 
@@ -305,7 +316,7 @@ const actions = computed(() => {
     return [
       [
         words('查看全线站点', 'Show all stops'),
-        () => showLine(p.lineNumber, v.inbound),
+        () => showLine(p.lineNumber, v.inbound, p.stations),
       ],
     ]
   if (p.mobile)
@@ -689,11 +700,18 @@ async function load() {
 
     const actors = makeTraffic(model)
 
-    shuttleSections.value = new Map(
-      actors
-        .filter((a) => a.kind === 'shuttle' && a.stations)
-        .map((a) => [a.lineNumber, new Set(a.stations.map((s) => s.id))]),
-    )
+    const sections = new Map()
+
+    for (const bus of actors) {
+      if (!bus.stations) continue
+      if (!sections.has(bus.lineNumber)) sections.set(bus.lineNumber, [])
+
+      const line = sections.get(bus.lineNumber)
+
+      if (!line.some((item) => item.stations === bus.stations)) line.push(bus)
+    }
+
+    shuttleSections.value = sections
 
     configure({
       stage: canvas.value.parentElement,
@@ -830,11 +848,27 @@ onBeforeUnmount(() => {
             {{ words('反向', 'Reverse') }}
           </button>
         </div>
-        <small v-if="routeNumber" class="shuttle-section" aria-live="polite">{{
-          simulatedStops
-            ? words('模拟停靠 · ', 'Simulated stops · ') + simulatedStops
-            : words('本线暂无模拟班次', 'No simulated service on this line')
-        }}</small>
+        <small v-if="routeNumber" class="shuttle-section" aria-live="polite">
+          <template v-if="activeSection">
+            {{ words('模拟停靠 ·', 'Simulated stops ·') }}
+            <select
+              v-if="sectionsOnLine.length > 1"
+              v-model.number="routeSection"
+              :aria-label="words('模拟停靠区段', 'Simulated service section')"
+              @change="showStop(stationId)">
+              <option
+                v-for="(section, i) in sectionsOnLine"
+                :key="section.id"
+                :value="i">
+                {{ sectionLabel(section) }}
+              </option>
+            </select>
+            <template v-else>{{ sectionLabel(activeSection) }}</template>
+          </template>
+          <template v-else>{{
+            words('本线暂无模拟班次', 'No simulated service on this line')
+          }}</template>
+        </small>
       </div>
       <div id="stage" class="stage">
         <canvas ref="land" aria-hidden="true" class="land" />
@@ -1575,8 +1609,8 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
-                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线均为双向发车，模型在区段两端各安排一辆校车。全线图的往返虚线按公开道路推算，沿各自的行车方向靠右绘制。“模拟停靠”区段共覆盖五个站点，站标指向该方向乘客等车的路边。其余站标采用掌上重邮公布的坐标。出入校路线、班次和客流为模拟。',
-                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes dispatch in both directions. The model starts one shuttle at each end of each simulated section. On the route map, dashes follow the estimated right-hand lane in each direction. The sections listed under “Simulated stops” serve five distinct stops. Their markers point to the kerb where passengers wait in the selected direction. Other markers use the coordinates published by Handheld CQUPT. Gate approaches, departures and passenger numbers are simulated.',
+                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线都有往返班次。1 号线、2 号线分别增设经过留学生楼、国际学院的模拟区段，校车由北校门进出。全线图的往返虚线按公开道路推算，沿各自的行车方向靠右绘制。“模拟停靠”区段共覆盖七个站点。切换区段和方向，可以查看乘客等车的那一侧。其余站标采用掌上重邮公布的坐标。出入校路线、班次和客流为模拟。',
+                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes run in both directions. Additional sections of lines 1 and 2 serve the International Student Residence and International College respectively, entering and leaving through the North Gate. On the route map, dashes follow the estimated right-hand lane in each direction. The sections listed under “Simulated stops” serve seven distinct stops. Choose a section and direction to locate its boarding kerb. Other markers use the coordinates published by Handheld CQUPT. Gate approaches, departures and passenger numbers are simulated.',
                   )
                 }}
                 <a

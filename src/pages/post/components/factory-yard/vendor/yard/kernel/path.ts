@@ -11,25 +11,34 @@ export function withHeights(path, zOf) {
 // round when the path is a closed loop (start it in the middle of a straight).
 export class Path {
   declare length: number; declare closed: boolean; declare segs: any[];
+  // Chainage at each distinct input vertex, in traversal order (including return visits).
+  declare vertexDistances: number[];
   constructor(pts, r: number | ((point: number[]) => number) = 6, closed = false) {
     // a point repeated back to back would make a zero-length leg (and a corner with no direction): drop it
     pts = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-6);
     this.closed = closed;
+    this.vertexDistances = [0];
     this.segs = []; let cur = pts[0], s = 0;
     const line = (a, b) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 1e-6) return;
       this.segs.push({ t:'L', s, len, ax:a[0], ay:a[1], h:Math.atan2(b[1] - a[1], b[0] - a[0]) }); s += len; };
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], c = pts[i + 1];
-      if (!c) { line(cur, b); break; }
+      if (!c) { line(cur, b); this.vertexDistances.push(s); break; }
       const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
       const d1x = (b[0] - a[0]) / l1, d1y = (b[1] - a[1]) / l1, d2x = (c[0] - b[0]) / l2, d2y = (c[1] - b[1]) / l2;
       const turn = Math.atan2(d1x * d2y - d1y * d2x, d1x * d2x + d1y * d2y);
-      if (Math.abs(turn) < 1e-4) continue;
+      if (Math.abs(turn) < 1e-4) { this.vertexDistances.push(s + Math.hypot(b[0] - cur[0], b[1] - cur[1])); continue; }
       const tanH = Math.tan(Math.abs(turn) / 2);
       const radius = typeof r === 'function' ? r(b) : r;
       const t = Math.min(radius * tanH, Math.hypot(b[0] - cur[0], b[1] - cur[1]), l2 / 2), rr = t / tanH;
       const p1 = [b[0] - d1x * t, b[1] - d1y * t], sg = Math.sign(turn);
       line(cur, p1);
+      // A fillet can start before a collinear intersection already recorded on the incoming straight.
+      for (let j = i - 1; j > 0 && this.vertexDistances[j] > s; j--) {
+        const along = this.vertexDistances[j] - s;
+        this.vertexDistances[j] = s + rr * Math.atan2(along, rr);
+      }
+      this.vertexDistances.push(s + rr * Math.abs(turn) / 2);
       const cx = p1[0] - d1y * rr * sg, cy = p1[1] + d1x * rr * sg;
       this.segs.push({ t:'A', s, len:rr * Math.abs(turn), cx, cy, r:rr, a0:Math.atan2(p1[1] - cy, p1[0] - cx), da:turn });
       s += rr * Math.abs(turn); cur = [b[0] + d2x * t, b[1] + d2y * t];

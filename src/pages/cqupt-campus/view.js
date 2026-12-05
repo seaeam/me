@@ -74,7 +74,7 @@ export function mountCampus(
   let hover = null
   let pendingHover = null
   let stationAnchors = []
-  let displayedStations, lineBounds
+  let displayedStations, displayedBerths, lineBounds
   let stationFocus
   let stationFrame = null
   let visible = true
@@ -600,36 +600,47 @@ export function mountCampus(
     onCloseStops?.()
   }
 
-  function showStops(stations, focusId, lineNumber, inbound = false) {
+  function showStops(stations, focusId, lineNumber, inbound = false, busId) {
     if (!stations.length) return closeStops()
 
     choose(null)
     homeView = false
     following = false
     stationFrame = null
-    if (displayedStations !== stations) {
+
+    const services = vehicles.filter(
+      ({ place }) => place.lineNumber === lineNumber && place.boardingStops,
+    )
+
+    const selectedService =
+      services.find(({ place }) => place.id === busId) ?? services[0]
+
+    const berths = selectedService?.place.boardingStops[Number(inbound)]
+    const routeChanged = displayedStations !== stations
+
+    if (routeChanged || displayedBerths !== berths) {
       displayedStations = stations
+      displayedBerths = berths
 
       const paths = shuttleItinerary(stations, model.shuttleLinks ?? [])
+      const kerbs = new Map()
 
-      const shuttle = vehicles.find(
-        ({ place }) => place.lineNumber === lineNumber,
-      )
-
-      const kerbs = shuttle?.place.boardingStops?.[Number(inbound)]
+      for (const { place } of services)
+        for (const [id, point] of place.boardingStops[Number(inbound)])
+          kerbs.set(id, point)
 
       const onMap = (point) =>
         projection.project(point, model.elevation(...point))
 
       stationAnchors = stations.map(({ id, center }) => ({
         id,
-        anchor: onMap(kerbs?.get(id) ?? center),
+        anchor: onMap(berths?.get(id) ?? kerbs.get(id) ?? center),
       }))
       lineBounds = bounds([
         ...stationAnchors.map((s) => s.anchor),
         ...paths.flatMap((path) => path.map(onMap)),
       ])
-      world.showShuttleRoute(paths)
+      if (routeChanged) world.showShuttleRoute(paths)
     }
 
     stationFocus = stationAnchors.find((s) => s.id === focusId)

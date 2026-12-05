@@ -43,7 +43,11 @@ it('四条线路的两端各有发车，两个方向独立停靠并按公开站�
   const fleet = makeTraffic(campus).filter((a) => a.kind === 'shuttle')
 
   for (const number of [1, 2, 3, 4]) {
-    const pair = fleet.filter((bus) => bus.lineNumber === number)
+    const primary = campus.shuttleSections.find(
+      (s) => s.lineNumber === number && !s.sharedGate,
+    )
+
+    const pair = fleet.filter((bus) => bus.stations === primary.stations)
 
     expect(pair).toHaveLength(2)
 
@@ -221,20 +225,22 @@ it('二号线双向的跨站乘客在首站上车，中间站继续乘坐，末�
 
 it('上午十点进入校园时四条线路均已开班，初次打开也能跟随一号线', async () => {
   const { trafficController } = await import('../traffic-controller')
-  const actors = makeTraffic(model())
+  const campus = model()
+  const actors = makeTraffic(campus)
   const initial = trafficController(actors).at(0, 10)
   const morning = actors.filter((a, i) => a.lineNumber && !initial[i].hidden)
 
-  for (const number of [1, 2, 3, 4])
-    expect(
-      morning
-        .filter((b) => b.lineNumber === number)
-        .map((b) => initial[actors.indexOf(b)].inbound)
-        .sort(),
-    ).toEqual([false, true])
+  for (const section of campus.shuttleSections) {
+    const directions = morning
+      .filter((bus) => bus.stations === section.stations)
+      .map((bus) => initial[actors.indexOf(bus)].inbound)
+      .sort()
+
+    expect(directions).toEqual(section.sharedGate ? [false] : [false, true])
+  }
 })
 
-it('从清晨连续运行，四条线路的八辆校车都能离开首站、到达下一站并在夜间驶离校园', async () => {
+it('从清晨连续运行，四条线路的十辆校车都能离开首站、到达下一站并在夜间驶离校园', async () => {
   const { trafficController } = await import('../traffic-controller')
   const actors = makeTraffic(model())
   const sim = trafficController(actors)
@@ -386,6 +392,62 @@ it('各站前门的候车人站在所有行驶方向的校车车身范围外', a
         if (bodiesMeet(bus, [5.75, 1.38], waiting, [0.31, 0.31]))
           throw Error(station.name + '的候车处与行驶中的车身相交')
       }
+    }
+  }
+})
+
+it.each([
+  [1, ['三四教/逸夫楼', '留学生楼']],
+  [2, ['北校门路口', '国际学院']],
+])('%i 号线从北校门出发，次日返程按相反站序接送乘客', async (number, names) => {
+  const { trafficController } = await import('../traffic-controller')
+  const actors = makeTraffic(model())
+
+  const bus = actors.find(
+    (a) => a.lineNumber === number && a.stations.at(-1).name === names[1],
+  )
+
+  expect(bus).toBeDefined()
+
+  const riders = actors.filter((a) => a.vehicleId === bus.id)
+  const sim = trafficController([bus, ...riders])
+  const visits = [[], []]
+  const alightings = [false, false]
+  let previous
+
+  for (let tick = 0; tick <= 2 * 360 * 4; tick++) {
+    const time = tick / 4,
+      civil = 6 + time / 15
+
+    const [vehicle, ...people] = sim.at(time, civil)
+
+    if (civil % 24 < 5) expect(vehicle.hidden).toBe(true)
+    if (
+      vehicle.atStation &&
+      !vehicle.hidden &&
+      vehicle.atStation !== previous
+    ) {
+      visits[Number(vehicle.inbound)].push(vehicle.atStation.name)
+    }
+    if (people.some((p) => p.activity === 'alighting'))
+      alightings[Number(vehicle.inbound)] = true
+
+    previous = vehicle.atStation
+  }
+
+  expect(visits).toEqual([names, [...names].reverse()])
+  expect(alightings).toEqual([true, true])
+  for (const inbound of [false, true]) {
+    const order = inbound ? [...bus.stations].reverse() : bus.stations
+
+    const trips = riders
+      .map((a) => a.shuttleTrip)
+      .filter((t) => t.road.stations[0].station === order[0])
+
+    for (const [i, station] of order.entries()) {
+      expect(bus.boardingStops[Number(inbound)].has(station.id)).toBe(true)
+      expect(trips.some((t) => t.origin?.number === i + 1)).toBe(true)
+      expect(trips.some((t) => t.destination?.number === i + 1)).toBe(true)
     }
   }
 })

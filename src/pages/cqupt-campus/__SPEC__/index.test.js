@@ -311,9 +311,19 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
     expect(line.findAll('option')).toHaveLength(4)
     await line.setValue('2')
     expect(stop.findAll('option')).toHaveLength(18)
-    expect(page.get('.shuttle-section').text()).toContain(
-      '模拟停靠 · 腾飞门 → 三四教/逸夫楼 → 北校门路口',
-    )
+
+    const section = page.get('select[aria-label="模拟停靠区段"]')
+
+    expect(section.findAll('option').map((o) => o.text())).toEqual([
+      '腾飞门 → 三四教/逸夫楼 → 北校门路口',
+      '北校门路口 → 国际学院',
+    ])
+    expect(section.element.value).toBe('0')
+    await section.setValue('1')
+    expect(showStops.mock.lastCall[4]).toBe('shuttle-10')
+    await page.get('button[aria-label="切换行车方向"]').trigger('click')
+    expect(section.findAll('option')[1].text()).toBe('国际学院 → 北校门路口')
+    expect(showStops.mock.lastCall[4]).toBe('shuttle-10')
     await line.setValue('4')
     await page.get('button[aria-label="1 · 南部校区80栋"]').trigger('click')
     expect(stop.element.value).toBe('40')

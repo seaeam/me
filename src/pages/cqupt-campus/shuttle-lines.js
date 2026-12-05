@@ -67,6 +67,25 @@ const north = [
   [106.6044314, 29.5396232],
 ]
 
+// These two public stop pairs use opposite sides of the northern teaching
+// block. The remaining mapped streets take the shuttle back to North Gate.
+const northBlock = [
+  north.at(-1),
+  north.at(-2),
+  north.at(-3),
+  [106.6044422, 29.5373681],
+  [106.6060521, 29.5373929],
+  [106.6062002, 29.5373952],
+  [106.606286, 29.5373951],
+  [106.6063723, 29.537395],
+  [106.6063846, 29.5387787],
+  [106.606541, 29.5387713],
+  [106.6061291, 29.5394642],
+  [106.6057068, 29.5395829],
+  north.at(-2),
+  north.at(-1),
+]
+
 const gateRoad = [
   chongwenEnd,
   chongwenApproach,
@@ -98,16 +117,19 @@ export function publishedSections(local, lines, roads) {
   )
 
   return [
-    [gateRoad, 2, 4],
-    [north, 4, 6, 34],
-    [xinke, 2, 32],
-    [[...xinke].reverse(), 32, 2],
+    [1, gateRoad, 2, 4],
+    [2, north, 4, 6, 34],
+    [3, xinke, 2, 32],
+    [4, [...xinke].reverse(), 32, 2],
+    [1, northBlock, 6, 8],
+    [2, [...northBlock].reverse(), 34, 36],
   ]
-    .map(([points, ...ids], i) => ({
-      lineNumber: i + 1,
-      fullLine: lines[i],
+    .map(([lineNumber, points, ...ids]) => ({
+      lineNumber,
+      fullLine: lines[lineNumber - 1],
+      sharedGate: points[0] === points.at(-1),
       points: points.map(local),
-      stations: lines[i].filter((s) => ids.includes(s.id)),
+      stations: lines[lineNumber - 1].filter((s) => ids.includes(s.id)),
     }))
     .filter((section) => section.points.every((p) => vertices.has(p.join(','))))
 }
@@ -116,7 +138,7 @@ export function publishedSections(local, lines, roads) {
 // Match a straight kerb on the approach and keep the whole bus out of the crossing.
 export function shuttleRoads(network, section) {
   function side(points, stations) {
-    const lane = network.lane(points)
+    const lane = network.lane(points, true)
 
     lane.stations = []
     for (const [i, station] of stations.entries()) {

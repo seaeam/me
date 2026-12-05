@@ -298,61 +298,92 @@ it('终端短路和需要进站的长支路都保留去回两侧的线，站头�
   }
 })
 
-it('跟随二号线从逸夫楼转弯时，双向实车中心都在全线图的同一条车道上', async () => {
-  const { makeTraffic } = await import('../simulation')
-  const { shuttleRouteLayer } = await import('../shuttle-route-layer')
-  const { shuttleItinerary } = await import('../shuttle-lines')
+it.each([
+  ['三四教/逸夫楼', 2, 6],
+  ['留学生楼', 1, 8],
+  ['国际学院', 2, 36],
+])(
+  '跟随经过%s的校车，双向实车中心都在全线图的同一条车道上',
+  async (_, number, stationId) => {
+    const { makeTraffic } = await import('../simulation')
+    const { shuttleRouteLayer } = await import('../shuttle-route-layer')
+    const { shuttleItinerary } = await import('../shuttle-lines')
 
-  const campus = makeCampus(
-    data('campus'),
-    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
-    data('atlas'),
-  )
+    const campus = makeCampus(
+      data('campus'),
+      readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+      data('atlas'),
+    )
 
-  const layer = shuttleRouteLayer(campus.elevation, campus.buildings)
+    const layer = shuttleRouteLayer(campus.elevation, campus.buildings)
 
-  try {
-    const buses = makeTraffic(campus).filter((a) => a.lineNumber === 2)
-
-    expect(buses.length).toBe(2)
-    for (const bus of buses) {
-      const { road, inbound } = bus.pose(bus.entryClock + 1)
-
-      layer.show(
-        shuttleItinerary(
-          inbound ? [...bus.fullLine].reverse() : bus.fullLine,
-          campus.shuttleLinks,
-        ),
+    try {
+      const bus = makeTraffic(campus).find(
+        (a) =>
+          a.lineNumber === number && a.stations.some((s) => s.id === stationId),
       )
 
-      const { instanceStart, instanceEnd } = layer.line.geometry.attributes
+      const seen = new Set()
 
-      const dashes = Array.from({ length: instanceStart.count }, (_, i) => [
-        [instanceStart.getX(i), instanceStart.getZ(i)],
-        [instanceEnd.getX(i), instanceEnd.getZ(i)],
-      ])
+      for (
+        let t = bus.entryClock;
+        t < bus.entryClock + 420 && seen.size < 2;
+        t++
+      ) {
+        const { road, inbound } = bus.pose(t)
 
-      let maxGap = 0
-      const yifu = road.stations.find((s) => s.station.id === 6)
+        if (!road || seen.has(inbound)) continue
 
-      for (let d = yifu.along - 45; d <= yifu.along + 45; d += 0.37) {
-        const p = road.at(d)
-        let distance = Infinity
+        seen.add(inbound)
 
-        for (const [a, b] of dashes)
-          if (Math.abs(a[0] - p.x) < 5 && Math.abs(a[1] - p.y) < 5)
-            distance = Math.min(distance, segmentDistance(p.x, p.y, a, b))
+        layer.show(
+          shuttleItinerary(
+            inbound ? [...bus.fullLine].reverse() : bus.fullLine,
+            campus.shuttleLinks,
+          ),
+        )
 
-        maxGap = Math.max(maxGap, distance)
+        const { instanceStart, instanceEnd } = layer.line.geometry.attributes
+
+        const dashes = Array.from({ length: instanceStart.count }, (_, i) => [
+          [instanceStart.getX(i), instanceStart.getZ(i)],
+          [instanceEnd.getX(i), instanceEnd.getZ(i)],
+        ])
+
+        let maxGap = 0
+
+        const middle = road.stations.find(
+          (s) => s.station.id === stationId,
+        ).along
+
+        const [start, end] =
+          stationId === 6
+            ? [middle - 45, middle + 45]
+            : [road.stations[0].along, road.stations.at(-1).along]
+
+        for (let d = start; d <= end; d += 0.37) {
+          const p = road.at(d)
+          let distance = Infinity
+
+          for (const [a, b] of dashes)
+            if (Math.abs(a[0] - p.x) < 5 && Math.abs(a[1] - p.y) < 5)
+              distance = Math.min(distance, segmentDistance(p.x, p.y, a, b))
+
+          maxGap = Math.max(maxGap, distance)
+        }
+
+        // In the middle of a 0.8 m gap, a vehicle is 0.4 m from the nearest dash.
+        expect(maxGap, bus.id + (inbound ? ' 返程' : ' 去程')).toBeLessThan(
+          0.55,
+        )
       }
 
-      // In the middle of a 0.8 m gap, a vehicle is 0.4 m from the nearest dash.
-      expect(maxGap).toBeLessThan(0.55)
+      expect(seen.size).toBe(2)
+    } finally {
+      layer.line.geometry.dispose()
     }
-  } finally {
-    layer.line.geometry.dispose()
-  }
-})
+  },
+)
 
 it('站间道路在弯心重复一个坐标时，引导仍沿原来的弯道转向', async () => {
   const { shuttleRouteLayer } = await import('../shuttle-route-layer')

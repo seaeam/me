@@ -5,15 +5,22 @@ import { occupies } from './clearance'
 
 // A stop snapped onto a straight road can sit just after a junction. Keep its
 // station separately so the artificial vertex cannot shorten the turning arc.
-function corners(points) {
-  const distinct = points.filter(
-    (p, i) =>
-      !i || Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) > 1e-6,
-  )
+function cornerIndices(points) {
+  const distinct = points
+    .map((_, i) => i)
+    .filter(
+      (i) =>
+        !i ||
+        Math.hypot(
+          points[i][0] - points[i - 1][0],
+          points[i][1] - points[i - 1][1],
+        ) > 1e-6,
+    )
 
-  return distinct.filter((b, i) => {
-    const a = distinct[i - 1],
-      c = distinct[i + 1]
+  return distinct.filter((index, i) => {
+    const b = points[index],
+      a = points[distinct[i - 1]],
+      c = points[distinct[i + 1]]
 
     if (!a || !c) return true
 
@@ -34,8 +41,13 @@ export function roadAlignment(points, overrun, shuttleWalls) {
       ? BUS_LEN * 0.75
       : 5
 
-  const centre = shuttleWalls
-    ? new Path(corners(points), turningRadius)
+  const indices = shuttleWalls && cornerIndices(points)
+
+  const centre = indices
+    ? new Path(
+        indices.map((i) => points[i]),
+        turningRadius,
+      )
     : new Path(points, 5)
 
   const clearance = 1.65
@@ -69,5 +81,30 @@ export function roadAlignment(points, overrun, shuttleWalls) {
     ? trafficLane(centre, overrun, shuttleWalls && clear)
     : null
 
-  return { centre, lane }
+  function vertexDistance(index) {
+    if (!indices) return centre.vertexDistances[index]
+
+    const next = indices.findIndex((i) => i >= index)
+
+    if (indices[next] === index) return centre.vertexDistances[next]
+
+    // A collinear intersection can be inside an adjoining corner's fillet.
+    // Project onto this traversal between its two turns, including repeat visits.
+    let low = centre.vertexDistances[next - 1],
+      high = centre.vertexDistances[next]
+
+    const [x, y] = points[index]
+
+    while (high - low > 0.001) {
+      const mid = (low + high) / 2,
+        p = centre.at(mid)
+
+      if ((x - p.x) * Math.cos(p.h) + (y - p.y) * Math.sin(p.h) > 0) low = mid
+      else high = mid
+    }
+
+    return (low + high) / 2
+  }
+
+  return { centre, lane, vertexDistance }
 }
