@@ -76,10 +76,12 @@ function outgoingLane(points, isJunction, extend, shuttleWalls) {
     if (!junction && Math.cos(out - into) > Math.cos(Math.PI / 36)) continue
 
     const position = vertexDistance(i)
+    const entry = before.join(',')
 
     const gate = {
       key: point.join(','),
-      movement: points[i - 1].join(',') + '>' + points[i + 1].join(','),
+      entry,
+      movement: entry + '>' + after.join(','),
       distance: lane.distanceAt(position),
     }
 

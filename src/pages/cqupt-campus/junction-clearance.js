@@ -1,4 +1,10 @@
-import { limitPace, safeSpeed, standstillGap } from './car-following'
+import {
+  followingSpeed,
+  limitPace,
+  safeSpeed,
+  standstillGap,
+} from './car-following'
+import { inReverse } from './motor-traffic'
 
 const farEdge = 7
 
@@ -93,6 +99,25 @@ export function sweptLane(path, distance, [halfLength, halfWidth]) {
   }
 }
 
+// On a shared approach, the head of the queue still goes first when its
+// turn differs from the movement a following driver wants to reserve.
+function turningAhead(vehicle, gate, other, lane, along) {
+  return (
+    gate.entry &&
+    lane !== (vehicle.pose.road ?? vehicle.actor.path) &&
+    lane?.junctions?.length &&
+    followingSpeed(vehicle, other) != null &&
+    lane.junctions.some(
+      (turn) =>
+        turn.key === gate.key &&
+        turn.entry === gate.entry &&
+        turn.movement !== gate.movement &&
+        along <= turn.distance &&
+        along >= turn.distance - approachDistance(other.size[0]),
+    )
+  )
+}
+
 export function junctionReservations(road, bodiesMeet, waitChain) {
   const junctions = new Map()
   const laneBoxes = new WeakMap()
@@ -139,14 +164,61 @@ export function junctionReservations(road, bodiesMeet, waitChain) {
     )
   }
 
-  function exitBlocker(vehicle, { exit }) {
-    return road.find(
-      (other) =>
-        other !== vehicle &&
-        !other.pose.hidden &&
-        other.pose.speed < 0.1 &&
-        bodiesMeet(exit, exit.size, other.pose, other.size),
-    )
+  function clearanceBlocker(vehicle, { exit }, gate) {
+    return road.find((other) => {
+      const p = other.pose
+
+      if (other === vehicle || p.hidden) return false
+
+      const occupied = bodiesMeet(exit, exit.size, p, other.size)
+
+      const lane = p.road ?? other.actor.path
+      const along = p.roadAlong ?? p.distance
+
+      if (turningAhead(vehicle, gate, other, lane, along)) return true
+      if (p.speed < 0.1 || inReverse(p.activity)) return occupied
+      if (other.actor.kind === 'student' || !lane || along == null) return false
+
+      // A bus ahead can reach its stop before we reach the far kerb.
+      const stoppingHere =
+        p.nextStopAlong != null &&
+        p.timetable &&
+        followingSpeed(vehicle, other) != null &&
+        bodiesMeet(exit, exit.size, lane.at(p.nextStopAlong), other.size)
+
+      if (!occupied && !stoppingHere) return false
+
+      // A queue can still occupy the exit while inching forward. Compare
+      // its observed progress with the time our tail needs to clear the road.
+      const speed =
+        vehicle.actor.cruise ??
+        vehicle.actor.pose?.(vehicle.clock).speed ??
+        vehicle.pose.speed
+
+      if (!(speed > 0)) return occupied
+
+      const at = vehicle.pose.roadAlong ?? vehicle.pose.distance
+      const entry = gate.distance - approachDistance(vehicle.size[0])
+      const clear = gate.distance + exitDistance(vehicle.size[0])
+      const seconds = (clear - Math.max(at, entry)) / speed
+
+      if (stoppingHere) {
+        const scheduled = other.actor.pose(other.clock + seconds)
+
+        if (
+          !scheduled.hidden &&
+          scheduled.road === lane &&
+          bodiesMeet(exit, exit.size, scheduled, other.size)
+        )
+          return true
+      }
+      if (!occupied) return false
+
+      const direction = p.returning ? -1 : 1
+      const future = lane.at(along + direction * p.speed * seconds)
+
+      return bodiesMeet(exit, exit.size, future, other.size)
+    })
   }
 
   function junctionBlocker(t, next, pace) {
@@ -238,7 +310,7 @@ export function junctionReservations(road, bodiesMeet, waitChain) {
             !sharesMovement(path, gate, request) &&
             movementsOverlap(box, t.size, request.box, other.size) &&
             !waitChain?.(other, t) &&
-            !exitBlocker(other, request.box)
+            !clearanceBlocker(other, request.box, request.gate)
           ) {
             conflict = other
             break
@@ -248,7 +320,8 @@ export function junctionReservations(road, bodiesMeet, waitChain) {
       if (!gate.bend && conflict && atLine && !owners.has(t))
         waiting.set(t, { box, gate, path, area })
 
-      if (!gate.bend && !conflict && gap > 4) conflict = exitBlocker(t, box)
+      if (!gate.bend && !conflict && gap > 4)
+        conflict = clearanceBlocker(t, box, gate)
 
       if (conflict) {
         const room = area.start - (t.pose.roadAlong ?? t.pose.distance)
@@ -256,6 +329,9 @@ export function junctionReservations(road, bodiesMeet, waitChain) {
         if (!pace || !(room > 0)) return conflict
 
         limitPace(pace, safeSpeed(room - 0.2, 0), conflict, 'yielding')
+        // The nominal tick crossed the line, but braking holds this vehicle
+        // outside. Keep every crossing in the connected area available.
+        if (along >= area.start) return null
       } else if (along >= area.start)
         approaching.push({ owners, waiting, box, gate, area })
     }

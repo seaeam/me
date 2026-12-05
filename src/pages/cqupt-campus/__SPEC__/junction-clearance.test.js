@@ -187,3 +187,192 @@ it('先到的横向车出口仍被堵住时，给有出口空间的另一方向�
   Object.assign(stopped.pose, cross.at(90))
   expect(reserve(across, across.pose)).toBeNull()
 })
+
+it.each(vehicles)(
+  '%s 到达路口时出口车队仍在缓慢挪动，先留出过街空间，车队驶离后再通过',
+  (kind, halfLength) => {
+    const first = {
+      id: 'approach',
+      kind,
+      path: lane,
+      pose(t) {
+        const distance = 15 + 4 * t
+
+        return { ...lane.at(distance), distance, speed: 4, activity: 'driving' }
+      },
+    }
+
+    const queue = {
+      id: 'downstream',
+      kind: 'car',
+      path: lane,
+      pose(t) {
+        const distance = 57 + Math.min(t, 16) * 0.2 + Math.max(0, t - 16) * 4
+
+        return {
+          ...lane.at(distance),
+          distance,
+          speed: t < 16 ? 0.2 : 4,
+          activity: 'driving',
+        }
+      },
+    }
+
+    const walker = {
+      id: 'crosswalk',
+      kind: 'student',
+      pose(t) {
+        return {
+          x: -4,
+          y: t * 1.3 - 8,
+          h: Math.PI / 2,
+          speed: 1.3,
+          activity: 'walking',
+        }
+      },
+    }
+
+    const sim = trafficController([first, queue, walker])
+    let waited = false
+
+    for (let tick = 0; tick <= 700; tick++) {
+      const t = tick * 0.05
+      const [vehicle, , student] = sim.at(t)
+
+      expect(student.y).toBeCloseTo(walker.pose(t).y)
+      if (t <= 10) {
+        expect(vehicle.x + halfLength).toBeLessThanOrEqual(-15)
+        waited ||= vehicle.speed === 0
+      }
+      if (tick === 700) expect(vehicle.x - halfLength).toBeGreaterThan(7)
+    }
+
+    expect(waited).toBe(true)
+  },
+)
+
+it('出口将有校车停站时预留上下客的空间，车已通过的站点不再影响后来车辆', async () => {
+  const { throughService } = await import('../motor-traffic')
+  const road = { ...lane, stations: [{ along: 63, number: 1 }] }
+  const service = throughService(road, road, 5, 7)
+  const time = service.runs[0].timeAt(49)
+
+  const bus = {
+    actor: { kind: 'shuttle', path: road, pose: service },
+    pose: service(time),
+    clock: time,
+    size: [5.75, 1.38],
+  }
+
+  const car = approaching('car', [2.2, 1.02])
+
+  car.actor.path = road
+  car.actor.cruise = 4
+
+  const reserve = junctionReservations([car, bus], bodiesMeet)
+
+  expect(bus.pose.speed).toBeGreaterThan(4)
+  expect(bus.pose.nextStopAlong).toBe(63)
+  expect(reserve(car, car.pose)).toBe(bus)
+
+  car.actor.cruise = 1
+  expect(reserve(car, car.pose)).toBeNull()
+
+  car.actor.cruise = 4
+  bus.clock = service.runs[0].timeAt(81)
+  bus.pose = service(bus.clock)
+  expect(reserve(car, car.pose)).toBeNull()
+})
+
+it('校车为下游出口减速停在线前时，横向车辆仍能通过第一个路口', () => {
+  const bus = approaching('shuttle', [5.75, 1.38])
+  const cross = approaching('car', [2.2, 1.02])
+
+  bus.actor.path = {
+    ...lane,
+    junctions: [...lane.junctions, { key: 'downstream', distance: 74 }],
+  }
+  cross.actor.path = {
+    ...lane,
+    at: (s) => ({ x: 0, y: s - 50, h: Math.PI / 2 }),
+  }
+  Object.assign(cross.pose, cross.actor.path.at(cross.pose.distance))
+
+  const stopped = {
+    actor: { kind: 'car' },
+    pose: { ...lane.at(88), speed: 0 },
+    size: [2.2, 1.02],
+  }
+
+  const reserve = junctionReservations([bus, cross, stopped], bodiesMeet)
+  const line = bus.pose.distance
+
+  Object.assign(bus.pose, lane.at(line - 0.21), { distance: line - 0.21 })
+
+  const next = { ...bus.pose, ...lane.at(line + 0.1), distance: line + 0.1 }
+  const pace = { limit: 4 }
+
+  reserve(bus, next, pace)
+  expect(pace.blocker).toBe(stopped)
+  expect(pace.limit).toBe(0)
+  expect(reserve(cross, cross.pose)).toBeNull()
+})
+
+it('出口处有车倒车让行时等它实际腾出空间，同一辆车正常向前驶离时可通行', () => {
+  const car = approaching('car', [2.2, 1.02])
+  const lead = approaching('car', [2.2, 1.02])
+
+  Object.assign(lead.pose, lane.at(61), { distance: 61, speed: 1.5 })
+
+  const reserve = junctionReservations([car, lead], bodiesMeet)
+
+  lead.pose.activity = 'givingWay'
+  expect(reserve(car, car.pose)).toBe(lead)
+  lead.pose.activity = 'driving'
+  expect(reserve(car, car.pose)).toBeNull()
+})
+
+it('同一入口后到的直行自行车应让前方已在线内的转弯汽车先过', async () => {
+  const { campusDrives } = await import('../road-network')
+
+  const [start, middle, finish] = [
+    [0, -60],
+    [0, 0],
+    [0, 60],
+  ]
+
+  const turn = [60, 0]
+
+  const network = campusDrives(
+    [
+      { use: 'service', points: [start, middle, finish] },
+      { use: 'service', points: [middle, turn] },
+    ],
+    [],
+  )
+
+  const lane = network.lane([start, middle, finish])
+  const bend = network.lane([start, middle, turn])
+
+  const make = (kind, path, size, before) => {
+    const distance = path.junctions[0].distance - before
+
+    return {
+      actor: { kind, path },
+      pose: { ...path.at(distance), distance, speed: 2 },
+      size,
+    }
+  }
+
+  const lead = make('car', bend, [2.2, 1.02], 9)
+  const rear = make('cycle', lane, [0.96, 0.35], 15.96)
+  const reserve = junctionReservations([rear, lead], bodiesMeet)
+
+  expect(reserve(rear, rear.pose)).toBe(lead)
+  expect(reserve(lead, lead.pose)).toBeNull()
+
+  const cleared = bend.junctions[0].distance + 12
+
+  Object.assign(lead.pose, bend.at(cleared), { distance: cleared })
+  expect(reserve(rear, rear.pose)).toBeNull()
+})
