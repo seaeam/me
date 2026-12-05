@@ -4,7 +4,33 @@ export const mingliRoomSizes = Object.fromEntries(
   Array.from({ length: 9 }, (_, i) => ['明理苑' + (i + 1) + '舍', [6]]),
 )
 
+// Municipal residence approvals identify these specific halls by name or by
+// their former building number. The welcome guides illustrate their furniture.
+export const balconyHalls = {
+  兴业苑2舍: {
+    size: 6,
+    guide: 'xingyeyuan',
+    photo: 'xy4.jpg',
+    approval: '202109/t20210901_9645929',
+  },
+  兴业苑3舍: {
+    size: 6,
+    guide: 'xingyeyuan',
+    photo: 'xy4.jpg',
+    approval: '202003/t20200304_5585015',
+  },
+  宁静苑9舍: {
+    size: 4,
+    guide: 'ningjingyuan',
+    photo: 'nj5.jpg',
+    approval: '202003/t20200304_5579664',
+  },
+}
+
 export const hallRoomSizes = {
+  ...Object.fromEntries(
+    Object.entries(balconyHalls).map(([name, hall]) => [name, [hall.size]]),
+  ),
   ...mingliRoomSizes,
   明志苑1舍: [3, 4, 6],
   明志苑2舍: [6],
@@ -107,9 +133,34 @@ export function furnishDorm(piece, w, d, capacity) {
   return { seats, berths }
 }
 
-// Four upper berths run along the side walls. At the window end, the
-// lower pair gives way to two shared desks beneath the loft frames.
-export function furnishMingliDorm(piece, w, d) {
+// The glazed screen beside the bathroom separates the sleeping area from
+// the recessed wash balcony. Leave its doorway on the central aisle.
+function washBalcony(piece, w, back) {
+  const p = piece('wash-balcony')
+  const right = w / 2 - 0.14
+  const sill = back + 1.48
+
+  p.box(0.62, sill, 0, right - 0.62, 0.08, 0.85)
+  p.box(0.62, sill, 0.85, right - 0.62, 0.06, 0.43, 'g')
+  p.box(right - 1.4, back + 0.23, 0.72, 1.36, 0.54, 0.08)
+  for (const end of [right - 1.4, right - 0.11]) {
+    p.box(end, back + 0.23, 0, 0.07, 0.54, 0.72)
+    p.box(end, back + 0.23, 0.8, 0.07, 0.54, 0.12)
+  }
+
+  for (const y of [back + 0.23, back + 0.7])
+    p.box(right - 1.4, y, 0.8, 1.36, 0.07, 0.12)
+
+  for (const x of [right - 1.18, right - 0.45]) {
+    p.box(x, back + 0.25, 0.9, 0.04, 0.04, 0.18)
+    p.box(x, back + 0.25, 1.05, 0.04, 0.15, 0.03)
+  }
+
+  // The drying rail spans between the bathroom partition and the side wall.
+  p.box(-w / 2 + 1.94, back + 0.85, 1.96, w - 2.08, 0.05, 0.05)
+}
+
+export function furnishLoftDorm(piece, w, d, capacity, balcony) {
   const frames = piece('bunks')
   const desks = piece('loft-desks')
   const bath = piece('ensuite')
@@ -119,12 +170,22 @@ export function furnishMingliDorm(piece, w, d) {
   const seats = [],
     berths = []
 
-  // Wet room at the far end. Its door opens onto the clear centre aisle.
+  // Enter the wet room from the wash balcony, or directly from the bedroom
+  // in the Mingli layout.
   const wall = -w / 2 + 0.14
 
-  bath.box(wall, back + 1.48, 0, 0.7, 0.1, 1.28)
-  bath.box(wall + 1.52, back + 1.48, 0, 0.34, 0.1, 1.28)
-  bath.box(wall + 1.76, back + 0.12, 0, 0.1, 1.4, 1.28)
+  if (balcony) {
+    bath.box(wall, back + 1.48, 0, 1.86, 0.1, 1.28)
+    for (const y of [back + 0.12, back + 1.24])
+      bath.box(wall + 1.76, y, 0, 0.1, 0.24, 1.28)
+
+    washBalcony(piece, w, back)
+  } else {
+    bath.box(wall, back + 1.48, 0, 0.7, 0.1, 1.28)
+    bath.box(wall + 1.52, back + 1.48, 0, 0.34, 0.1, 1.28)
+    bath.box(wall + 1.76, back + 0.12, 0, 0.1, 1.4, 1.28)
+  }
+
   bath.box(wall + 0.14, back + 0.25, 0, 0.46, 0.64, 0.37)
   bath.box(wall + 1.18, back + 0.22, 0.78, 0.5, 0.38, 0.12)
   bath.box(wall + 0.14, back + 0.97, 1.59, 0.2, 0.12, 0.05)
@@ -133,43 +194,103 @@ export function furnishMingliDorm(piece, w, d) {
     const left = side < 0
     const x = left ? -w / 2 + 0.23 : w / 2 - 1.18
     const loft = back + 1.76
-    const bunk = loft + 2.52
+    const front = loft + 2.52
+    const mixed = capacity === 6
 
-    const row = [
-      ...bedFrame(frames, x, bunk, left, [0.35, 1.47]),
-      ...bedFrame(frames, x, loft, left, [1.47]),
-    ]
+    const frontBerths = bedFrame(
+      frames,
+      x,
+      front,
+      left,
+      mixed ? [0.35, 1.47] : [1.47],
+    )
 
-    const edge = left ? x + 0.1 : x + 0.31
-    const chair = left ? x + 1.23 : x - 0.28
+    const rearBerth = bedFrame(frames, x, loft, left, [1.47])
 
-    desks.box(edge, loft + 0.12, 0.73, 0.54, 1.8, 0.07)
-    for (const end of [loft + 0.12, loft + 1.85])
-      desks.box(edge, end, 0, 0.5, 0.07, 0.73)
+    const workstations = mixed
+      ? [[loft, [...frontBerths, ...rearBerth]]]
+      : [
+          [front, frontBerths],
+          [loft, rearBerth],
+        ]
 
-    const shelf = left ? x + 0.11 : x + 0.6
+    for (const [start, row] of workstations) {
+      const edge = left ? x + 0.1 : x + 0.31
+      const chair = left ? x + 1.23 : x - 0.28
+      const shelf = left ? x + 0.11 : x + 0.6
 
-    shelves.box(shelf, loft + 0.12, 1.17, 0.24, 1.8, 0.04)
-    for (let i = 0; i <= 3; i++)
-      shelves.box(shelf, loft + 0.12 + i * 0.59, 0.8, 0.24, 0.03, 0.6)
+      desks.box(edge, start + 0.12, 0.73, 0.54, 1.8, 0.07)
+      for (const end of [start + 0.12, start + 1.85])
+        desks.box(edge, end, 0, 0.5, 0.07, 0.73)
 
-    for (const [i, berth] of row.entries()) {
-      const y = loft + 0.4 + 0.6 * i
+      shelves.box(shelf, start + 0.12, 1.17, 0.24, 1.8, 0.04)
 
-      desks.box(chair - 0.18, y - 0.18, 0, 0.36, 0.36, 0.44)
-      seats.push([chair, y, left ? Math.PI : 0, 0])
+      const width = 1.77 / row.length
 
-      const [bx, by] = berth.beside
-      const aisle = side * 0.48
+      for (let i = 0; i <= row.length; i++)
+        shelves.box(shelf, start + 0.12 + i * width, 0.8, 0.24, 0.03, 0.6)
 
-      berth.approach = [
-        [aisle, y],
-        [aisle, by],
-        [bx, by],
-      ]
-      berths.push(berth)
+      for (const [i, berth] of row.entries()) {
+        const y = start + 0.1 + (i + 0.5) * (1.8 / row.length)
+
+        desks.box(chair - 0.18, y - 0.18, 0, 0.36, 0.36, 0.44)
+        seats.push([chair, y, left ? Math.PI : 0, 0])
+
+        const [bx, by] = berth.beside
+        const aisle = side * 0.48
+
+        berth.approach = [
+          [aisle, y],
+          [aisle, by],
+          [bx, by],
+        ]
+        berths.push(berth)
+      }
     }
   }
 
   return { seats, berths }
+}
+
+// Place recessed balconies against a facade or courtyard. The additional
+// clear strip at the opposite end is the approach from the common corridor.
+export function placeBalconyRooms(rings, w, d, fits, add) {
+  const taken = []
+
+  for (const ring of rings) {
+    for (let i = 1; i < ring.length; i++) {
+      const [ax, ay] = ring[i - 1],
+        [bx, by] = ring[i]
+
+      if (Math.abs(bx - ax) < w + 0.3) continue
+
+      const slope = (by - ay) / (bx - ax)
+
+      if (Math.abs(slope) > 0.35) continue
+
+      const inset = 0.16 + (Math.abs(slope) * w) / 2
+      const end = Math.max(ax, bx) - w / 2 - 0.16
+
+      for (let x = Math.min(ax, bx) + w / 2 + 0.16; x <= end; x += 0.4) {
+        const surface = ay + (x - ax) * slope
+
+        for (const sign of [1, -1]) {
+          const y = surface + sign * (d / 2 + inset)
+
+          if (
+            taken.some(
+              ([xx, yy]) =>
+                Math.abs(x - xx) < w + 0.24 && Math.abs(y - yy) < d + 1.27,
+            )
+          )
+            continue
+          if (!fits(x, y + sign * 0.64, w, d + 1.28)) continue
+
+          add(x, y, sign)
+          taken.push([x, y])
+          break
+        }
+      }
+    }
+  }
 }

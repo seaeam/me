@@ -10,7 +10,7 @@ import {
 import { makeTraffic } from './simulation'
 import { venueKind } from './venues'
 import { makeCampus } from './model'
-import { hallRoomSizes, mingliRoomSizes } from './residence-room'
+import { balconyHalls, hallRoomSizes, mingliRoomSizes } from './residence-room'
 import { yardText } from '../post/components/factory-yard/i18n'
 import { configure } from '../post/components/factory-yard/platform'
 import {
@@ -56,6 +56,11 @@ const state = shallowRef({
 
 const figure = shallowRef(null)
 const roomSizes = computed(() => hallRoomSizes[active.value?.name])
+const balconyHall = computed(() => balconyHalls[active.value?.name])
+
+const welcomeGuide =
+  'https://github.com/RedrockTeam/welcome-2019-PC/blob/d890ed7a05814c9fc833a66ae1f9fbdd47815b8e/src/'
+
 const loading = new AbortController()
 const zh = computed(() => lang.value === 'zh')
 const words = (cn, en) => (zh.value ? cn : en)
@@ -574,7 +579,7 @@ const card = computed(() => {
     const sizes = roomSizes.value
 
     rows.push([
-      mingliRoomSizes[p.name]
+      mingliRoomSizes[p.name] || balconyHall.value
         ? words('示例房型', 'Modelled room type')
         : words('房型', 'Room types'),
       zh.value
@@ -1524,19 +1529,25 @@ onBeforeUnmount(() => {
                   )
                 }}
                 <a
-                  href="https://github.com/RedrockTeam/welcome-2019-PC/blob/d890ed7a05814c9fc833a66ae1f9fbdd47815b8e/src/components/strategy/xsssCarousel/mingliyuan.vue"
+                  :href="
+                    welcomeGuide +
+                    'components/strategy/xsssCarousel/mingliyuan.vue'
+                  "
                   >{{ words('明理苑住宿指南', 'Mingli residence guide') }}</a
                 >
                 ·
                 <a
-                  href="https://github.com/RedrockTeam/welcome-2019-PC/blob/d890ed7a05814c9fc833a66ae1f9fbdd47815b8e/src/assets/img/Strategy/xueshengsushe/ml5.jpg"
+                  :href="
+                    welcomeGuide + 'assets/img/Strategy/xueshengsushe/ml5.jpg'
+                  "
                   >{{ words('寝室实景照片', 'Room photograph') }}</a
                 >
                 <template v-if="active.storeyPhoto">
                   ·
                   <a
                     :href="
-                      'https://github.com/RedrockTeam/welcome-2019-PC/blob/d890ed7a05814c9fc833a66ae1f9fbdd47815b8e/src/assets/img/Strategy/xueshengsushe/' +
+                      welcomeGuide +
+                      'assets/img/Strategy/xueshengsushe/' +
                       active.storeyPhoto
                     "
                     >{{ words('楼栋实景照片', 'Building photograph') }}</a
@@ -1551,6 +1562,52 @@ onBeforeUnmount(() => {
                     }}</a
                   >
                 </template>
+              </p>
+              <p v-else-if="balconyHall">
+                {{
+                  balconyHall.size === 4
+                    ? words(
+                        '原第 35 栋的批复列有四人间。剖面参考宁静苑迎新照片，四张上床下桌分列过道两边。',
+                        'The approval for former Building 35 records four-bed rooms. The cutaway follows a Ningjing welcome-guide photograph, with two loft beds and desks on each side of the aisle.',
+                      )
+                    : words(
+                        '这栋公寓的批复列有六人间。剖面参考兴业苑迎新指南，每侧一组上下铺、一组上床下桌。',
+                        'The approval for this hall records six-bed rooms. Following the Xingye welcome guide, the cutaway has a bunk and a loft bed with desks on each side of the aisle.',
+                      )
+                }}
+                {{
+                  words(
+                    '独立卫浴和洗衣阳台参考 2019 年实景。房间数量、尺寸和楼层排列为示意。',
+                    'The private bathroom and wash balcony follow the 2019 guide. Room counts, dimensions and floor layouts are illustrative.',
+                  )
+                }}
+                <a
+                  :href="
+                    'https://fzggw.cq.gov.cn/zwgk/zfxxgkml/jgxx/jgzc/' +
+                    balconyHall.approval +
+                    '.html'
+                  "
+                  >{{ words('该楼房型批复', 'Room capacity approval') }}</a
+                >
+                ·
+                <a
+                  :href="
+                    welcomeGuide +
+                    'components/strategy/xsssCarousel/' +
+                    balconyHall.guide +
+                    '.vue'
+                  "
+                  >{{ words('迎新住宿指南', 'Residence guide') }}</a
+                >
+                ·
+                <a
+                  :href="
+                    welcomeGuide +
+                    'assets/img/Strategy/xueshengsushe/' +
+                    balconyHall.photo
+                  "
+                  >{{ words('迎新实景照片', 'Guide photograph') }}</a
+                >
               </p>
               <p v-else-if="roomSizes">
                 {{

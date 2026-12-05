@@ -7,7 +7,9 @@ import { besideStair } from './stairs'
 import { byDoor, byVisitTable } from './visit-room'
 import {
   furnishDorm,
-  furnishMingliDorm,
+  balconyHalls,
+  furnishLoftDorm,
+  placeBalconyRooms,
   hallRoomSizes,
   mingliRoomSizes,
 } from './residence-room'
@@ -30,7 +32,7 @@ function desk(p, x, y, z = 0) {
   p.box(x - 0.21, y + 0.58, z, 0.42, 0.08, 0.4)
 }
 
-function room(kind, w, d, capacity = 4, loftDesks = false) {
+function room(kind, w, d, capacity = 4, loftDesks = false, balcony = false) {
   const parts = new Map(),
     seats = [],
     berths = []
@@ -71,7 +73,7 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
       th = 0.12,
       h = 1.28
 
-    p.box(x, y, 0, w, th, h)
+    p.box(x, y, 0, w, th, balcony ? 1.02 : h)
     p.box(x, y, 0, th, d, h)
     p.box(-x - th, y, 0, th, d, h)
     p.box(x, -y - th, 0, w * 0.5 - 0.62, th, h)
@@ -79,7 +81,7 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
   }
   if (kind === 'dorm') {
     const dorm = loftDesks
-      ? furnishMingliDorm(piece, w, d)
+      ? furnishLoftDorm(piece, w, d, capacity, balcony)
       : furnishDorm(piece, w, d, capacity)
 
     seats.push(...dorm.seats)
@@ -328,16 +330,17 @@ export function roomInterior(
     }
   }
 
-  function add(template, x, y) {
-    if (template.practice && !players.length)
-      players.push(
-        ...template.practice((dx, dy) => toWorld(x + dx, y + dy), place, h),
-      )
+  function add(template, x, y, sign = 1) {
+    const angle = sign === 1 ? h : h + Math.PI
+    const point = (dx, dy) => toWorld(x + sign * dx, y + sign * dy)
 
-    addParts(template.parts, x, y)
+    if (template.practice && !players.length)
+      players.push(...template.practice(point, place, angle))
+
+    addParts(template.parts, x, y, angle)
 
     for (const [i, [dx, dy, rot, z]] of template.seats.entries()) {
-      const seat = [...toWorld(x + dx, y + dy), rot + h, z]
+      const seat = [...point(dx, dy), rot + angle, z]
 
       seats.push(seat)
 
@@ -351,22 +354,25 @@ export function roomInterior(
       const aisle = Math.sign(bx) * 0.76
 
       beds.set(seat, {
-        foot: [...toWorld(x + fx, y + fy), height],
-        h: Math.PI / 2 + h,
+        foot: [...point(fx, fy), height],
+        h: Math.PI / 2 + angle,
         approach: (
           berth.approach ?? [
             [aisle, dy],
             [aisle, by],
             [bx, by],
           ]
-        ).map(([px, py]) => toWorld(x + px, y + py)),
+        ).map(([px, py]) => point(px, py)),
       })
     }
   }
 
   const sizes = kind === 'dorm' ? hallRoomSizes[place.name] : undefined
 
-  const loftDesks = kind === 'dorm' && Boolean(mingliRoomSizes[place.name])
+  const balcony = kind === 'dorm' && Boolean(balconyHalls[place.name])
+
+  const loftDesks =
+    balcony || (kind === 'dorm' && Boolean(mingliRoomSizes[place.name]))
 
   const w = loftDesks
       ? 4.8
@@ -673,12 +679,22 @@ export function roomInterior(
   if (sports) furnishSportsHall(kind, bnd, fits, add)
   else if (kind !== 'shop') {
     const templates = (sizes ?? [4]).map((size) =>
-      room(kind, w, d, size, loftDesks),
+      room(kind, w, d, size, loftDesks, balcony),
     )
 
-    furnishRows(templates, w, d, w + 0.38, d + 1.6)
-    // End walls and entrance facilities can offset a whole row on a narrow wing.
-    if (loftDesks) furnishRows(templates, w, d, 0.8, 0.8)
+    if (balcony) {
+      placeBalconyRooms(
+        place.rings.map((r) => r.map(toLocal)),
+        w,
+        d,
+        fits,
+        (x, y, sign) => add(templates[0], x, y, sign),
+      )
+    } else {
+      furnishRows(templates, w, d, w + 0.38, d + 1.6)
+      // End walls and entrance facilities can offset a whole row on a narrow wing.
+      if (loftDesks) furnishRows(templates, w, d, 0.8, 0.8)
+    }
   }
   if (kind === 'class')
     furnishRows([room(kind, 7.7, 6.35)], 7.7, 6.35, 1.65, 1.6)

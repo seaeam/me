@@ -134,3 +134,97 @@ it('明理苑一舍的真实轮廓在首层饮水、洗衣设施旁仍能布置�
   expect(ground.getObjectByName('loft-desks')).toBeDefined()
   expect(ground.getObjectByName('ensuite')).toBeDefined()
 })
+
+it.each([
+  ['兴业苑2舍', 6],
+  ['兴业苑3舍', 6],
+  ['宁静苑9舍', 4],
+])('%s 的示例寝室按建档床位数配桌，通往外墙的洗衣阳台', (name, size) => {
+  // One room on either side of a through corridor.
+  const ring = [
+    [0, 0],
+    [19, 0],
+    [19, 16.5],
+    [0, 16.5],
+    [0, 0],
+  ]
+
+  const room = roomInterior({ place: { name, rings: [ring] }, base: 0 }, 'dorm')
+
+  expect(hallRoomSizes[name]).toEqual([size])
+  expect(room.seats).toHaveLength(6 * size)
+  expect(room.beds.size).toBe(room.seats.length)
+  expect([...room.beds.values()].filter((b) => b.foot[2] > 1)).toHaveLength(24)
+  for (const [seat, bed] of room.beds) {
+    const wall = seat[1] < 8.25 ? 0 : 16.5
+
+    // The foot of each bed points towards the room door and the corridor.
+    expect(Math.sign(Math.sin(bed.h))).toBe(wall === 0 ? 1 : -1)
+    expect(Math.abs(bed.foot[1] - wall)).toBeLessThan(6.8)
+  }
+
+  for (const part of ['loft-desks', 'ensuite', 'wash-balcony'])
+    expect(room.furniture.getObjectByName(part)).toBeDefined()
+})
+
+it.each(['兴业苑2舍', '宁静苑9舍'])(
+  '%s 可从走廊沿中间过道进阳台，再转入独立卫浴',
+  async (name) => {
+    const { Raycaster, Vector3 } = await import('three')
+
+    const ring = [
+      [0, 0],
+      [19, 0],
+      [19, 16.5],
+      [0, 16.5],
+      [0, 0],
+    ]
+
+    const room = roomInterior(
+      { place: { name, rings: [ring] }, base: 0 },
+      'dorm',
+    )
+
+    const solids = []
+
+    room.furniture.updateMatrixWorld(true)
+    room.furniture.traverse((o) => {
+      if (o.isMesh && !o.isLineSegments2) solids.push(o)
+    })
+
+    // Derive each room centre from the four loft mattresses. Check both banks
+    // at waist level with shoulder clearance on either side of the centreline.
+    const beds = [...room.beds.values()]
+
+    for (let i = 0; i < beds.length; i += hallRoomSizes[name][0]) {
+      const upper = beds
+        .slice(i, i + hallRoomSizes[name][0])
+        .filter((b) => b.foot[2] > 1)
+
+      const x = upper.reduce((sum, b) => sum + b.foot[0], 0) / 4
+      const sign = Math.sign(Math.sin(upper[0].h))
+      const back = sign > 0 ? 0.16 : 16.34
+
+      for (const offset of [-0.18, 0.18]) {
+        const aisle = new Raycaster(
+          new Vector3(x + offset, 1.0, 8.25),
+          new Vector3(0, 0, -sign),
+          0,
+          Math.abs(8.25 - back) - 0.8,
+        )
+
+        const bathroom = new Raycaster(
+          new Vector3(x, 1.0, back + (0.84 + offset) * sign),
+          new Vector3(-sign, 0, 0),
+          0,
+          1.35,
+        )
+
+        for (const ray of [aisle, bathroom])
+          expect(
+            ray.intersectObjects(solids).map((hit) => hit.object.parent.name),
+          ).toEqual([])
+      }
+    }
+  },
+)

@@ -487,3 +487,61 @@ it('新行政楼单独标出一楼会议室和四楼教育信息化办公室', a
     vi.doUnmock('../view')
   }
 })
+
+it.each(['zh', 'en'])(
+  '%s 宿舍详情按选中楼栋列出对应的房型、批复和实拍',
+  async (lang) => {
+    const { readFileSync } = await import('node:fs')
+
+    window.history.replaceState({}, '', '?lang=' + lang)
+    vi.stubGlobal('matchMedia', () => new EventTarget())
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => ({
+        ok: true,
+        json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+      })),
+    )
+
+    let select
+
+    vi.doMock('../view', () => ({
+      mountCampus(canvas, land, model, cover, { onSelect }) {
+        select = (name) =>
+          onSelect(model.buildings.find((b) => b.name === name))
+
+        return { dispose() {} }
+      },
+    }))
+
+    const page = mount(Campus, { attachTo: document.body })
+
+    try {
+      await settleCampus()
+      for (const [name, size, approval, image] of [
+        ['兴业苑2舍', 6, '9645929', 'xy4.jpg'],
+        ['兴业苑3舍', 6, '5585015', 'xy4.jpg'],
+        ['宁静苑9舍', 4, '5579664', 'nj5.jpg'],
+      ]) {
+        select(name)
+        await flushPromises()
+        expect(page.get('#cardRows').text()).toContain(
+          lang === 'zh'
+            ? '示例房型' + size + ' 人间'
+            : 'Modelled room type' + size + ' beds',
+        )
+        expect(page.find('.sources a[href*="' + approval + '"]').exists()).toBe(
+          true,
+        )
+        expect(page.find('.sources a[href$="' + image + '"]').exists()).toBe(
+          true,
+        )
+        expect(page.find('.sources a[href*="12329601"]').exists()).toBe(false)
+      }
+    } finally {
+      page.unmount()
+      vi.doUnmock('../view')
+      window.history.replaceState({}, '', '/')
+    }
+  },
+)
