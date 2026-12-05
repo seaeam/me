@@ -27,6 +27,7 @@ async function setupScene(
   rim,
   card,
   shuttleLinks = [],
+  shuttleLines = [],
 ) {
   configure({ colors: {}, locale: 'zh', present() {} })
 
@@ -99,7 +100,7 @@ async function setupScene(
   const view = mountCampus(
     canvas,
     land,
-    { rim, elevation: (x) => x * 0.25, shuttleLinks },
+    { rim, elevation: (x) => x * 0.25, shuttleLinks, shuttleLines },
     null,
     {
       language: () => 'zh',
@@ -956,3 +957,94 @@ it('同线两个区段在同名车站分开候车，切换区段时保留整条�
     view.dispose()
   }
 })
+
+it.each(['car', 'shuttle', 'van', 'cycle'])(
+  '%s 详情按当前车道显示道路名称，转入无名道路后给出最近站点及直线距离',
+  async (kind) => {
+    const { campusDrives } = await import('../road-network')
+
+    const points = [
+      [0, 0],
+      [20, 0],
+      [40, 0],
+      [60, 0],
+    ]
+
+    const roads = [
+      { use: 'service', points: points.slice(0, 2) },
+      { use: 'residential', points: points.slice(1, 3), name: '友谊路' },
+      { use: 'service', points: points.slice(2) },
+      {
+        use: 'residential',
+        points: [
+          [50, -20],
+          [50, 20],
+        ],
+        name: '旁路',
+      },
+    ]
+
+    const network = campusDrives(roads, [])
+
+    const road = network.lane(
+      kind === 'car' || kind === 'van' ? points : [...points].reverse(),
+    )
+
+    const stops = [
+      [{ name: '崇文门', english: 'Chongwen Gate', center: [50, 11.45] }],
+    ]
+
+    const pose = (d) => ({
+      ...road.at(d),
+      distance: d,
+      roadAlong: d,
+      ...(kind === 'car' ? {} : { road }),
+      activity: 'driving',
+      speed: 3,
+    })
+
+    const item = {
+      place: {
+        id: kind,
+        kind,
+        name: '测试车辆',
+        mobile: true,
+        path: kind === 'car' ? road : network.lane(points),
+      },
+      anchor: [0, 0],
+      pose: pose(30),
+    }
+
+    const { view, frame, pointer, onState } = await setupScene(
+      item,
+      undefined,
+      undefined,
+      undefined,
+      [],
+      stops,
+    )
+
+    try {
+      pointer('pointerdown')
+      pointer('pointerup')
+
+      let t = performance.now()
+
+      frame((t += 100))
+      expect(onState.mock.lastCall[0].street).toBe('友谊路')
+      expect(onState.mock.lastCall[0].nearestStop).toBeFalsy()
+
+      const outbound = kind === 'car' || kind === 'van'
+
+      item.pose = pose(outbound ? 50 : 10)
+      frame((t += 100))
+      expect(onState.mock.lastCall[0].street).toBeFalsy()
+      expect(onState.mock.lastCall[0].nearestStop).toMatchObject({
+        name: '崇文门',
+        metres: outbound ? 10 : 15,
+      })
+    } finally {
+      view.dispose()
+    }
+  },
+)

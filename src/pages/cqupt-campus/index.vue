@@ -402,6 +402,19 @@ const card = computed(() => {
   const rows = []
 
   if (p.mobile) {
+    if (v.street) rows.push([words('道路', 'Street'), v.street])
+    if (v.nearestStop) {
+      const { name, metres } = v.nearestStop
+
+      const distance = metres
+        ? words(
+            '直线约 ' + metres + ' 米',
+            'about ' + metres + ' m away in a straight line',
+          )
+        : words('直线不足 5 米', 'less than 5 m away in a straight line')
+
+      rows.push([words('最近站点', 'Nearest stop'), name + ' · ' + distance])
+    }
     if (v.direction)
       rows.push([words('方向', 'Direction'), control(v.direction)])
     if (v.speed) rows.push([words('速度', 'Speed'), control(v.speed)])

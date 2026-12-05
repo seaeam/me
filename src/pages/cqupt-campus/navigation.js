@@ -1,4 +1,5 @@
 import { contains } from './model'
+import { placeName } from './landmarks'
 
 // Keep a crowded stop selectable at overview scale. Offsets are screen pixels,
 // so zooming into the street naturally puts each marker back on its map point.
@@ -118,4 +119,38 @@ export function nearestGround(rim, x, y) {
   }
 
   return nearest
+}
+
+export function vehicleLocation(pose, path, stops, lang) {
+  if (!pose || pose.hidden) return null
+
+  const lane = pose.road ?? path
+  const at = pose.roadAlong ?? pose.distance
+  const street = lane?.streets?.find(({ from, to }) => at >= from && at < to)
+
+  if (street) return { street: placeName(street, lang) }
+  if (pose.atStation) return null
+
+  // Use the published stop coordinates as a reference on unnamed roads.
+  // The distance is measured on the map, independently of the vehicle's route.
+  let nearest,
+    distance = Infinity
+
+  for (const stop of stops) {
+    const gap = Math.hypot(pose.x - stop.center[0], pose.y - stop.center[1])
+
+    if (gap < distance) {
+      nearest = stop
+      distance = gap
+    }
+  }
+
+  if (!nearest) return null
+
+  return {
+    nearestStop: {
+      name: lang === 'en' ? nearest.english : nearest.name,
+      metres: distance < 5 ? 0 : 5 * Math.round(distance / 5),
+    },
+  }
 }

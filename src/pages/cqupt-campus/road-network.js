@@ -48,7 +48,7 @@ function shortestPaths(start) {
   return previous
 }
 
-function outgoingLane(points, isJunction, extend, shuttleWalls) {
+function outgoingLane(points, isJunction, extend, shuttleWalls, namedEdges) {
   points = points.filter((p, i) => !i || distance(p, points[i - 1]) > 1e-6)
 
   const { vertexDistance, lane } = roadAlignment(
@@ -91,13 +91,27 @@ function outgoingLane(points, isJunction, extend, shuttleWalls) {
     conflicts.push(gate)
   }
 
-  return { ...lane, junctions, conflicts }
+  const streets = []
+
+  for (let i = 1; i < points.length; i++) {
+    const name = namedEdges.get(points[i - 1] + '>' + points[i])
+
+    if (name)
+      streets.push({
+        name,
+        from: lane.distanceAt(vertexDistance(i - 1)),
+        to: lane.distanceAt(vertexDistance(i)),
+      })
+  }
+
+  return { ...lane, junctions, conflicts, streets }
 }
 
 // Adjacent mapped ways share their surveyed vertices. Drop edges without
 // vehicle clearance before choosing trips; a blocked edge cannot be a shortcut.
 export function campusDrives(roads, buildings, boundary) {
   const nodes = new Map()
+  const namedEdges = new Map()
 
   const node = (p) => {
     const key = p.join(',')
@@ -109,7 +123,7 @@ export function campusDrives(roads, buildings, boundary) {
 
   let metres = 0
 
-  for (const { use, points } of roads) {
+  for (const { use, points, name } of roads) {
     if (!['residential', 'unclassified', 'service'].includes(use)) continue
 
     for (let i = 1; i < points.length; i++) {
@@ -118,6 +132,10 @@ export function campusDrives(roads, buildings, boundary) {
         length = distance(a, b)
 
       if (length < 0.1) continue
+      if (name) {
+        namedEdges.set(a + '>' + b, name)
+        namedEdges.set(b + '>' + a, name)
+      }
 
       const nearby = buildings.filter(
         ({ box }) =>
@@ -168,6 +186,7 @@ export function campusDrives(roads, buildings, boundary) {
       (p) => nodes.get(p.join(','))?.links.size >= 3,
       Boolean(boundary),
       shuttle ? buildings : undefined,
+      namedEdges,
     )
 
   for (let i = 0; i < terminals.length; i++) {

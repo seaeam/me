@@ -23,7 +23,13 @@ import {
 import { createWorld } from './solid-world'
 import { palette, present } from '../post/components/factory-yard/presentation'
 import { bounds } from './model'
-import { landmarkFrame, nearestGround, siteAt, stationPins } from './navigation'
+import {
+  landmarkFrame,
+  nearestGround,
+  siteAt,
+  stationPins,
+  vehicleLocation,
+} from './navigation'
 import { makeProjection } from './projection'
 import { makeGrounds } from './grounds'
 import { labels, landmarkKeys, placeName, serviceStopName } from './landmarks'
@@ -60,6 +66,8 @@ export function mountCampus(
   const vehicles = world.items.filter((o) =>
     ['shuttle', 'van', 'car', 'cycle'].includes(o.place.kind),
   )
+
+  const stops = new Set(model.shuttleLines?.flat() ?? [])
 
   let following = false
 
@@ -146,6 +154,7 @@ export function mountCampus(
     const p = selected?.pose
     const kind = selected?.place.kind
     const stop = serviceMarker(kind, p)
+    const vehicle = vehicles.includes(selected)
 
     const riders =
       kind === 'shuttle'
@@ -176,10 +185,9 @@ export function mountCampus(
         language(),
         p,
       ),
-      direction:
-        Number.isFinite(p?.h) && vehicles.includes(selected)
-          ? compass(p.h)
-          : null,
+      ...(vehicle &&
+        vehicleLocation(p, selected.place.path, stops, language())),
+      direction: Number.isFinite(p?.h) && vehicle ? compass(p.h) : null,
       speed: Number.isFinite(p?.speed) ? kmh(p.speed) : null,
       venue: p?.venue,
       destination: p?.destination,

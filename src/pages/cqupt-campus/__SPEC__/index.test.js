@@ -436,9 +436,18 @@ it.each([
 
       const stopName = lang === 'zh' ? '腾飞门' : 'Tengfei Gate'
 
-      selection.onState({ ...pose, riders: 2, atStop: true, stopName })
+      selection.onState({
+        ...pose,
+        riders: 2,
+        atStop: true,
+        stopName,
+        street: lang === 'zh' ? '友谊路' : 'Youyi Road',
+      })
       await flushPromises()
       expect(page.get('.readout').text()).toContain(aboard)
+      expect(page.get('#cardRows').text()).toContain(
+        lang === 'zh' ? '道路友谊路' : 'StreetYouyi Road',
+      )
       expect(page.get('#cardRows').text()).toContain(
         (lang === 'zh' ? '本站' : 'At') + stopName,
       )
@@ -462,8 +471,16 @@ it.each([
         name: '骑行者 1',
         english: 'Cyclist 1',
       })
-      selection.onState(pose)
+      selection.onState({
+        ...pose,
+        nearestStop: { name: stopName, metres: 35 },
+      })
       await flushPromises()
+      expect(page.get('#cardRows').text()).toContain(
+        lang === 'zh'
+          ? '最近站点腾飞门 · 直线约 35 米'
+          : 'Nearest stopTengfei Gate · about 35 m away in a straight line',
+      )
       expect(page.get('.readout').text()).not.toContain(empty)
       expect(page.get('#cardRows').text()).toContain(label + west)
     } finally {
