@@ -26,6 +26,56 @@ it.each([
   ['cycle', 0.9],
   ['van', 2.6],
   ['shuttle', 5.7],
+])(
+  '%s 的车头略微偏向弯道内侧时，引导线在第一笔内接回车道',
+  async (kind, reach) => {
+    const { Path } =
+      await import('../../post/components/factory-yard/vendor/yard/kernel/path')
+
+    const lane = new Path(
+      [
+        [0, 0],
+        [16, 0],
+        [16, 12],
+        [28, 12],
+      ],
+      0.22,
+    )
+
+    const trace = selectedRoute(lane, slope, kind)
+    const distance = 16 - 1.4 * reach
+    const front = { x: distance + reach / Math.hypot(1, 0.2), z: 0.06 }
+
+    try {
+      trace.update(
+        { ...lane.at(distance), distance, speed: 2, terminal: true },
+        0,
+        front,
+      )
+
+      const starts = trace.line.geometry.getAttribute('instanceStart')
+      const ends = trace.line.geometry.getAttribute('instanceEnd')
+
+      expect(starts.getX(0)).toBeCloseTo(front.x, 4)
+      expect(starts.getZ(0)).toBeCloseTo(front.z, 4)
+
+      const x = ends.getX(0),
+        y = ends.getZ(0)
+
+      const mapped = lane.at(lane.nearest(x, y))
+
+      expect(Math.hypot(mapped.x - x, mapped.y - y)).toBeLessThan(0.001)
+    } finally {
+      trace.dispose()
+    }
+  },
+)
+
+it.each([
+  ['car', 2.1],
+  ['cycle', 0.9],
+  ['van', 2.6],
+  ['shuttle', 5.7],
 ])('%s 在坡道弯前的车头仍在线上，虚线应沿车道转弯', async (kind, reach) => {
   const { Path } =
     await import('../../post/components/factory-yard/vendor/yard/kernel/path')

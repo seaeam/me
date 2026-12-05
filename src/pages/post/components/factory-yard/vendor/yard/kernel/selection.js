@@ -43,11 +43,13 @@ export function corners(width, depth) {
   return points
 }
 
+export const routeDashLength = 0.8
+
 export function routeDashes(distance, vertex) {
   const points = []
-  for (let d = 0; d < distance; d += 1.6) {
+  for (let d = 0; d < distance; d += 2 * routeDashLength) {
     vertex(d).toArray(points, points.length)
-    vertex(Math.min(d + 0.8, distance)).toArray(points, points.length)
+    vertex(Math.min(d + routeDashLength, distance)).toArray(points, points.length)
   }
   return points
 }

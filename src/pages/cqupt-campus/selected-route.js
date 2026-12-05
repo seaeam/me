@@ -5,6 +5,7 @@ import { serviceMarker, stepHeight } from './shuttle-stop'
 import {
   selectionLine,
   drawSegments,
+  routeDashLength,
   routeGeometry,
   vehicleIntent,
 } from '../post/components/factory-yard/vendor/yard/kernel/selection'
@@ -12,12 +13,12 @@ import {
 // A bumper can swing off the lane on a bend, and a walker can step aside.
 // Join the mapped route from the position actually shown on screen.
 function joinLane(intent, front, reach, vehicleDirection) {
-  const { path, s, closed } = intent
-  const end = closed ? s + path.length : path.length
+  const { path, closed } = intent
+  let start = intent.s
 
   if (!front) return intent
 
-  const nominal = path.at(s)
+  const nominal = path.at(start)
 
   if (Math.hypot(front.x - nominal.x, front.z - nominal.y) < 0.001)
     return intent
@@ -30,17 +31,22 @@ function joinLane(intent, front, reach, vehicleDirection) {
       ((front.x - nominal.x) * Math.cos(nominal.h) +
         (front.z - nominal.y) * Math.sin(nominal.h))
 
-    const along = closed ? s + shift : Math.max(0, Math.min(end, s + shift))
-    const at = path.at(along)
+    if (Math.abs(shift) <= reach) {
+      start += shift
+      if (!closed) start = Math.max(0, Math.min(path.length, start))
 
-    if (
-      Math.abs(shift) <= reach &&
-      Math.hypot(at.x - front.x, at.y - front.z) < 0.001
-    )
-      return { ...intent, s: along }
+      const at = path.at(start)
+      const lateral = Math.hypot(at.x - front.x, at.y - front.z)
+
+      if (lateral < 0.001) return { ...intent, s: start }
+
+      // Keep the first Yard dash legible as the nose swings back onto the lane.
+      reach = Math.min(reach, Math.max(routeDashLength, 2 * lateral))
+    }
   }
 
-  const join = Math.min(s + reach, end)
+  const end = closed ? start + path.length : path.length
+  const join = Math.min(start + reach, end)
   const target = path.at(join)
 
   const dx = target.x - front.x,
@@ -55,7 +61,9 @@ function joinLane(intent, front, reach, vehicleDirection) {
     // Ground height on an entrance stair also depends on progress along the
     // original walk. The short approach has its own arc length.
     distanceAt: (d) =>
-      d >= approach ? join + d - approach : s + (join - s) * (d / approach),
+      d >= approach
+        ? join + d - approach
+        : start + (join - start) * (d / approach),
     path: {
       length: approach + end - join,
       at(d) {
