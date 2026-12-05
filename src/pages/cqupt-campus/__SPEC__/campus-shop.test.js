@@ -33,6 +33,73 @@ const model = makeCampus(
 const traffic = makeTraffic(model)
 const { makeBuilding, openSection } = await import('../architecture')
 
+it('大学城食堂一层一号商铺分设点餐和取餐台，员工和顾客之间隔着柜台', () => {
+  const place = model.buildings.find((p) => p.name === '大学城食堂')
+  const visit = traffic.find((a) => a.visit?.place === place).visit
+  const b = makeBuilding(place, model.elevation, visit)
+
+  openSection(b, true)
+  b.group.updateMatrixWorld(true)
+
+  const { floors, foodCounter, shop, visitors } = b.section
+
+  expect(foodCounter?.level).toBe(1)
+  expect(shop.level).toBe(2.5)
+
+  const [back, right, , front] = foodCounter.corners
+
+  const at = (u, v) =>
+    back.map((n, i) => n + u * (right[i] - n) + v * (front[i] - n))
+
+  const worker = visitors.find(
+    (p) => p.counter && p.floor === 1 && contains(p.seat, foodCounter.corners),
+  )
+
+  expect(worker).toBeDefined()
+
+  const fittings = []
+
+  floors[0].getObjectByName('inside').traverse((o) => {
+    if (o.userData.fill) fittings.push(o)
+  })
+
+  function above(u, v) {
+    const [x, z] = at(u, v)
+
+    const ray = new Raycaster(
+      new Vector3(x, b.base + 1.5, z),
+      new Vector3(0, -1, 0),
+      0,
+      1.42,
+    )
+
+    return ray.intersectObjects(fittings, false)
+  }
+
+  expect(above(0.24, 0.5).at(0)?.point.y).toBeGreaterThan(b.base + 1.07)
+  expect(above(0.76, 0.5).at(0)?.point.y).toBeCloseTo(b.base + 0.94, 2)
+  for (const u of [0.25, 0.5, 0.75]) {
+    expect(above(u, 0.31)).toHaveLength(0)
+    expect(above(u, 0.82)).toHaveLength(0)
+  }
+
+  expect(
+    floors.map((f) => Boolean(f.getObjectByName('order-terminal'))),
+  ).toEqual([true, false, false])
+
+  function visibleAt(u, v, height) {
+    const [x, z] = at(u, v)
+    const eye = new Vector3(1, 1, 1).normalize()
+    const from = new Vector3(x, b.base + height, z).addScaledVector(eye, 40)
+    const ray = new Raycaster(from, eye.negate())
+
+    return ray.intersectObjects(fittings, false)[0]?.object.parent.name
+  }
+
+  expect(visibleAt(0.24, 0.5, 1.34)).toBe('order-terminal')
+  expect(visibleAt(0.55, 0.1, 0.88)).toBe('serving-counter')
+})
+
 it.each([
   ['明理苑8舍', 1],
   ['莘莘美食城', 1],

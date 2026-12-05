@@ -399,6 +399,14 @@ const actions = computed(() => {
     ...(v.hasShop
       ? [[words('查看超市', 'View shop'), () => figure.value.inspect('shop')]]
       : []),
+    ...(v.hasFoodCounter
+      ? [
+          [
+            words('查看一号商铺', 'View Unit 1'),
+            () => figure.value.inspect('foodCounter'),
+          ],
+        ]
+      : []),
     ...(v.services?.includes('student-kiosk')
       ? [
           [
@@ -605,12 +613,27 @@ const card = computed(() => {
       words('餐饮', 'Dining'),
       words('千喜鹤美食城', 'Qianxihe Food Court'),
     ])
+  if (p.groundDiningUnit === 'burger-counter')
+    rows.push([
+      words('一楼一号商铺', '1F, Unit 1'),
+      words('汉堡王', 'Burger King'),
+    ])
+  if (p.name === '中心食堂')
+    rows.push([
+      words('17 号档口', 'Stall 17'),
+      words('瑞幸咖啡', 'Luckin Coffee'),
+    ])
 
-  if (p.name === '莘莘美食城')
+  if (p.name === '莘莘美食城') {
     rows.push([
       words('所在楼宇', 'Building'),
       words('兴业苑食堂（三楼餐饮）', 'Xingye Dining Hall (food court on 3F)'),
     ])
+    rows.push([
+      words('兴业苑餐饮', 'Dining in Xingye'),
+      words('快乐食间', 'Kuaile Shijian Dining Hall'),
+    ])
+  }
 
   const shop = campusShops[p.name]
 
@@ -1323,6 +1346,51 @@ onBeforeUnmount(() => {
                       '2026 新生入学指南 · 校园生活服务',
                       'Campus services in the 2026 student guide',
                     )
+                  }}</a
+                >
+              </p>
+              <p v-if="active?.groundDiningUnit === 'burger-counter'">
+                {{
+                  words(
+                    '2026 年 9 月公示的餐饮许可将汉堡王列在大学城食堂一楼一号商铺。点餐和取餐柜台、备餐台及通道的位置和尺寸为示意。',
+                    'A food service licence published in September 2026 lists Burger King in Unit 1 on the ground floor. The positions and dimensions of the order counter, pickup counter, prep bench and aisles are illustrative.',
+                  )
+                }}
+                <a
+                  href="https://scjgj.cq.gov.cn/zz/naq/zwgk/fdzdgknr_146781/xzxk_146787/xzspjg/202609/t20260903_16024320.html"
+                  >{{
+                    words('一号商铺餐饮许可', 'Unit 1 food service licence')
+                  }}</a
+                >
+              </p>
+              <p v-if="active?.name === '莘莘美食城'">
+                {{
+                  words(
+                    '餐饮许可将快乐食间列在兴业苑，所在楼层待核实。',
+                    'The food service licence places Kuaile Shijian in Xingye. Its floor has yet to be confirmed.',
+                  )
+                }}
+                <a
+                  href="https://scjgj.cq.gov.cn/zz/naq/zwgk/fdzdgknr_146781/xzxk_146787/xzspjg/202508/t20250807_14884677.html"
+                  >{{
+                    words(
+                      '快乐食间餐饮许可',
+                      'Kuaile Shijian food service licence',
+                    )
+                  }}</a
+                >
+              </p>
+              <p v-if="active?.name === '中心食堂'">
+                {{
+                  words(
+                    '瑞幸咖啡的餐饮许可地址为中心食堂 17 号档口，所在楼层待核实。',
+                    'The food service licence lists Luckin Coffee at stall 17 in Central Dining Hall. Its floor has yet to be confirmed.',
+                  )
+                }}
+                <a
+                  href="https://scjgj.cq.gov.cn/zz/naq/zwgk/fdzdgknr_146781/xzxk_146787/xzspjg/202509/t20250928_15049743.html"
+                  >{{
+                    words('17 号档口餐饮许可', 'Stall 17 food service licence')
                   }}</a
                 >
               </p>

@@ -381,9 +381,8 @@ function floorPlan(b, entranceLevel = true, sharedStair) {
   const groundFacility =
     market?.level === 1
       ? 'shop'
-      : teachingLevel === 1
-        ? place.teachingFacility
-        : undefined
+      : (place.groundDiningUnit ??
+        (teachingLevel === 1 ? place.teachingFacility : undefined))
 
   const services = entranceLevel
     ? [...commonFacilities(kind, place), ...floorServices]
@@ -740,6 +739,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
     lightTables: tableLightClock(floors, place),
     lightBedrooms: bedroomLightClock(b, floors, storey),
     kioskBay: ground.kioskBay,
+    foodCounter: ground.foodCounter,
     shop: ground.shopCorners
       ? { level: 1, corners: ground.shopCorners }
       : mezzanine && { level: mezzanine.level, corners: mezzanine.corners },

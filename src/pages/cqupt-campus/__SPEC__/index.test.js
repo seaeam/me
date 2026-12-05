@@ -175,6 +175,15 @@ it.each([
     'kiosk',
   ],
   ['zh', '大学城食堂', '查看超市', '晶星超市（二、三楼之间）', 'shop'],
+  ['zh', '中心食堂', '查看内部', '17 号档口瑞幸咖啡', 'interior'],
+  ['zh', '大学城食堂', '查看一号商铺', '一楼一号商铺汉堡王', 'foodCounter'],
+  [
+    'en',
+    'University Town Dining Hall',
+    'View Unit 1',
+    '1F, Unit 1Burger King',
+    'foodCounter',
+  ],
   ['zh', '莘莘美食城', '查看超市', '新世纪超市（一楼）', 'shop'],
   [
     'en',
@@ -225,6 +234,7 @@ it.each([
                 ? ['8321', '8331', '8332']
                 : [],
               hasShop: target === 'shop',
+              hasFoodCounter: target === 'foodCounter',
               hasDrawingStudio: target === 'studio',
               services: target === 'kiosk' ? ['water', 'student-kiosk'] : [],
             })
@@ -247,7 +257,9 @@ it.each([
         lang === 'zh' ? '共 4 层' : '4 floors',
       )
       await page.get('button[data-action="' + action + '"]').trigger('click')
-      expect(inspect).toHaveBeenCalledWith(target)
+      expect(inspect).toHaveBeenCalledWith(
+        ...(target === 'interior' ? [] : [target]),
+      )
       if (landmark === '莘莘美食城' || landmark === 'Shenshen Food Court') {
         expect(page.get('#cardRows').text()).toContain(
           lang === 'zh' ? '兴业苑食堂' : 'Xingye Dining Hall',
@@ -256,6 +268,9 @@ it.each([
           lang === 'zh' ? '三楼' : 'third floor',
         )
         expect(page.find('a[href*="14968259.html"]').exists()).toBe(true)
+        expect(page.get('#cardRows').text()).toContain(
+          lang === 'zh' ? '快乐食间' : 'Kuaile Shijian',
+        )
       }
 
       expect(
@@ -268,6 +283,8 @@ it.each([
               kiosk: 'a[href*="7411104.html"]',
               classroom: 'a[href*="cqzgd.gov.cn"]',
               shop: 'a[href*="rgxn5p6N"]',
+              foodCounter: 'a[href*="16024320.html"]',
+              interior: 'a[href*="15049743.html"]',
             }[target],
           )
           .exists(),

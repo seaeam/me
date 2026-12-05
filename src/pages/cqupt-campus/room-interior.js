@@ -188,6 +188,27 @@ function room(kind, w, d, capacity = 4, dormLayout) {
 
       return before + ((after - before) * (v + 0.08 - edge)) / 0.16
     }
+  } else if (kind === 'burger-counter') {
+    // Ordering and collection share a counter. Behind it, the server can
+    // move between the till and the preparation bench without crossing a queue.
+    const counter = piece('serving-counter')
+
+    counter.box(x + 0.28, -0.36, 0, w - 0.56, 0.72, 0.94)
+    counter.box(x + 0.18, y + 0.13, 0, w - 0.36, 0.68, 0.88)
+
+    const terminal = piece('order-terminal')
+
+    terminal.box(-w * 0.26 - 0.14, -0.12, 0.94, 0.28, 0.24, 0.14)
+    terminal.box(-w * 0.26 - 0.24, -0.05, 1.08, 0.48, 0.1, 0.31, 'g')
+
+    const menus = piece('menu-boards')
+
+    for (const dx of [-1.18, 0, 1.18]) {
+      menus.box(dx - 0.035, y + 0.18, 0.88, 0.07, 0.07, 0.96)
+      menus.box(dx - 0.55, y + 0.23, 1.51, 1.1, 0.06, 0.61, 'g')
+    }
+
+    tableLight = { kind: 'counter', y: 0, length: w - 0.6 }
   } else if (kind === 'counter') {
     const p = piece('serving-counter')
 
@@ -328,6 +349,13 @@ export function roomInterior(
   const toWorld = (x, y) => [
     origin[0] + x * c - y * s,
     origin[1] + x * s + y * c,
+  ]
+
+  const cornersOf = (x, y, width, depth) => [
+    toWorld(x - width / 2, y - depth / 2),
+    toWorld(x + width / 2, y - depth / 2),
+    toWorld(x + width / 2, y + depth / 2),
+    toWorld(x - width / 2, y + depth / 2),
   ]
 
   const toLocal = (p) => [
@@ -604,11 +632,14 @@ export function roomInterior(
   if (hall) reserved.push(hall.reserved)
 
   let teachingRoom = hall?.corners
+  let foodCounter
   let serviceY
 
   if (kind === 'lunch') {
+    const width = 5.2
     const depth = 3.2
-    const counter = room('counter', 5.2, depth)
+    const unitDepth = 5.4
+    const counter = room('counter', width, depth)
 
     for (
       let y = bnd.minY + 0.4 + depth / 2;
@@ -616,10 +647,25 @@ export function roomInterior(
       y += 1.2
     )
       for (let x = bnd.minX + 3; x < bnd.maxX - 2.8; x += 5.6)
-        if (fits(x, y, 5.2, depth)) {
-          add(counter, x, y)
+        if (fits(x, y, width, depth)) {
+          const centre = y + (unitDepth - depth) / 2
+
+          const outlet =
+            facility === 'burger-counter' &&
+            !foodCounter &&
+            fits(x, centre, width, unitDepth, 0.8)
+
+          if (outlet) {
+            add(room(facility, width, unitDepth), x, centre)
+            foodCounter = {
+              level: 1,
+              corners: cornersOf(x, centre, width, unitDepth),
+            }
+            reserved.push({ x, y: centre, w: width, d: unitDepth })
+          } else add(counter, x, y)
+
           counters.push([
-            ...toWorld(x, y - depth / 2 + 0.68),
+            ...toWorld(x, outlet ? centre - 1.03 : y - depth / 2 + 0.68),
             h + Math.PI / 2,
             0,
           ])
@@ -647,12 +693,7 @@ export function roomInterior(
           if (!fits(x, y, width + 1, depth + 1.4, 1)) continue
 
           add(room(type, width, depth), x, y)
-          meetingRooms[number] = [
-            toWorld(x - width / 2, y - depth / 2),
-            toWorld(x + width / 2, y - depth / 2),
-            toWorld(x + width / 2, y + depth / 2),
-            toWorld(x - width / 2, y + depth / 2),
-          ]
+          meetingRooms[number] = cornersOf(x, y, width, depth)
           reserved.push({ x, y, w: width + 1, d: depth + 1.4 })
           break
         }
@@ -686,6 +727,7 @@ export function roomInterior(
 
         if (
           facility &&
+          kind !== 'lunch' &&
           facility !== 'shop' &&
           facility !== 'yifu-meetings' &&
           !lecture &&
@@ -694,12 +736,7 @@ export function roomInterior(
         ) {
           layout = room(facility, w, d)
           if (kind === 'class') {
-            const corners = [
-              toWorld(x - w / 2, y - d / 2),
-              toWorld(x + w / 2, y - d / 2),
-              toWorld(x + w / 2, y + d / 2),
-              toWorld(x - w / 2, y + d / 2),
-            ]
+            const corners = cornersOf(x, y, w, d)
 
             teachingRoom ??= corners
             if (labNumbers) computerLabs[labNumbers[taken.length]] = corners
@@ -805,6 +842,7 @@ export function roomInterior(
     counters,
     services: placed,
     kioskBay,
+    foodCounter,
     shopCorners,
     teachingRoom,
     meetingRooms,
