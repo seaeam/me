@@ -143,6 +143,14 @@ it('校园复用小城详情面板的状态、动作区和关闭后的焦点', a
 
 it.each([
   ['zh', '第八教学楼', '查看 8321 机房', '传媒机房', '8321'],
+  ['zh', '第八教学楼', '查看 8231 美术教室', '8231 美术教室', 'studio'],
+  [
+    'en',
+    'Teaching Building 8',
+    'View art studio 8231',
+    'Art studio 8231',
+    'studio',
+  ],
   [
     'en',
     'Teaching Building 8',
@@ -217,6 +225,7 @@ it.each([
                 ? ['8321', '8331', '8332']
                 : [],
               hasShop: target === 'shop',
+              hasDrawingStudio: target === 'studio',
               services: target === 'kiosk' ? ['water', 'student-kiosk'] : [],
             })
           },
@@ -255,6 +264,7 @@ it.each([
             {
               8321: 'a[href*="668027"]',
               8332: 'a[href*="668027"]',
+              studio: 'a[href*="72030.html"]',
               kiosk: 'a[href*="7411104.html"]',
               classroom: 'a[href*="cqzgd.gov.cn"]',
               shop: 'a[href*="rgxn5p6N"]',

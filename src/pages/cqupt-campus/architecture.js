@@ -526,6 +526,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
           : Math.max(2, Math.ceil(9 / b.levels))
 
   let teachingRoom = ground.teachingRoom
+  let drawingStudio
   let staffNumber = 0
   const meetingRooms = {}
   const computerLabs = {}
@@ -553,6 +554,8 @@ function furnish(b, entranceLevel = true, sharedStair) {
     const { furniture, seats, beds, performers, classrooms } = room
 
     if (floor + 1 === teachingLevel) teachingRoom = room.teachingRoom
+    if (facility === 'drawing-studio' && room.teachingRoom)
+      drawingStudio = { level: floor + 1, corners: room.teachingRoom }
 
     for (const [number, corners] of Object.entries(room.meetingRooms))
       meetingRooms[number] = { level: floor + 1, corners }
@@ -704,6 +707,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
     cut,
     floors,
     teachingRoom,
+    drawingStudio,
     meetingRooms,
     computerLabs,
     lightTables: tableLightClock(floors, place),

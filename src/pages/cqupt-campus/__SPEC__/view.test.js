@@ -668,6 +668,7 @@ it('乘客步行离场且未登车时关闭详情和跟随', async () => {
 it.each([
   ['classroom', 1, 2],
   ['classroom', 3, 10],
+  ['studio', 2, 6],
   ['shop', 2, 7.2],
 ])(
   '选看 %s 时切换楼层并把相机对准设施高度',
@@ -705,6 +706,10 @@ it.each([
     guest.place.teachingLevel = target === 'classroom' ? floor : 1
     guest.section.floors.push({ position: { y: 8 } }, { position: { y: 12 } })
     guest.section.shop = { level: 2.5, corners: guest.section.teachingRoom }
+    guest.section.drawingStudio = {
+      level: 2,
+      corners: guest.section.teachingRoom,
+    }
 
     const { view, frame, pointer, onState } = await setupScene(guest)
 

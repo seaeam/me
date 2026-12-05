@@ -21,6 +21,7 @@ import { discussionRoom, teachingEquipment } from './smart-classroom'
 import { shopFittings } from './campus-shops'
 import { conferenceRoom } from './meeting-room'
 import { mediaLab } from './media-lab'
+import { drawingStudio, studioPitch } from './drawing-studio'
 import { addTableLights } from './table-lighting'
 import { placeLectureHall } from './lecture-hall'
 import { classroomWalk, rowExit } from './classroom-walk'
@@ -59,6 +60,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     'smart-classroom',
     'group-classroom',
     'media-lab',
+    'drawing-studio',
   ].includes(kind)
 
   if (
@@ -111,6 +113,8 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     seats.push([0, 1.12, -Math.PI / 2, 0])
   } else if (kind === 'media-lab') {
     seats.push(...mediaLab(piece, w, d))
+  } else if (kind === 'drawing-studio') {
+    seats.push(...drawingStudio(piece, w, d))
   } else if (kind === 'group-classroom') {
     seats.push(...discussionRoom(piece, w, d, exits))
   } else if (classroom) {
@@ -278,7 +282,12 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     tableLight,
     exits,
     treadHeight,
-    chairSpacing: kind === 'media-lab' ? 1.08 : 0.86,
+    chairSpacing:
+      kind === 'media-lab'
+        ? 1.08
+        : kind === 'drawing-studio'
+          ? studioPitch
+          : 0.86,
   }
 }
 

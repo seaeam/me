@@ -368,6 +368,14 @@ const actions = computed(() => {
         ]
       : []),
     [words('查看内部', 'Look inside'), () => figure.value.inspect()],
+    ...(v.hasDrawingStudio
+      ? [
+          [
+            words('查看 8231 美术教室', 'View art studio 8231'),
+            () => figure.value.inspect('studio'),
+          ],
+        ]
+      : []),
     ...(v.computerLabs ?? []).map((number) => [
       words('查看 ' + number + ' 机房', 'View computer lab ' + number),
       () => figure.value.inspect(number),
@@ -580,9 +588,11 @@ const card = computed(() => {
     const name =
       facility === 'yifu-meetings'
         ? words('205、211 会议室', 'Meeting rooms 205 and 211')
-        : facility === 'meeting-room'
-          ? words(administration ? '会议室' : '学院会议室', 'Meeting room')
-          : words('学院阅览室', 'Reading room')
+        : facility === 'drawing-studio'
+          ? words('8231 美术教室', 'Art studio 8231')
+          : facility === 'meeting-room'
+            ? words(administration ? '会议室' : '学院会议室', 'Meeting room')
+            : words('学院阅览室', 'Reading room')
 
     rows.push([floorLabel(Number(floor)), name])
   }
@@ -1488,6 +1498,20 @@ onBeforeUnmount(() => {
                 ·
                 <a href="https://cq.weather.com.cn/zt/tqzt/1962901.shtml">{{
                   words('体育学院与场馆位置', 'School and hall location')
+                }}</a>
+              </p>
+              <p v-if="active?.floorFacilities?.[2] === 'drawing-studio'">
+                {{
+                  words(
+                    '2025 年学校专升本考查通知将动画专业的素描考场设在八教 8231，要求考生自带四开画板或画夹。模型按房号将教室放在二楼。房间在楼层内的位置、画架和画凳的数量、静物台的摆放均为示意。',
+                    'The university’s 2025 transfer admissions notice assigned the animation drawing exam to room 8231 and asked candidates to bring a board or portfolio for quarter-sheet paper. The model infers the second floor from the room number. The room’s position on that floor, the number of easels and stools, and the placement of the still-life table are illustrative.',
+                  )
+                }}
+                <a href="https://www.hlsok.com/cq/news/72030.html">{{
+                  words(
+                    '2025 年素描考场通知（转载）',
+                    '2025 drawing exam notice (reprint)',
+                  )
                 }}</a>
               </p>
               <p v-if="active?.teachingFacility === 'media-lab'">
