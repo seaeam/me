@@ -8,12 +8,12 @@ import { makeTraffic } from '../simulation'
 
 configure({ colors: {}, locale: 'zh', present() {} })
 
-it('老图书馆入口层可单独取景报告厅，保留同层阅览桌和上层书架', async () => {
+async function openBuilding(name) {
   const { makeBuilding, openSection } = await import('../architecture')
 
-  const data = (name) =>
+  const data = (file) =>
     JSON.parse(
-      readFileSync('public/media/cqupt-campus/' + name + '.geojson', 'utf8'),
+      readFileSync('public/media/cqupt-campus/' + file + '.geojson', 'utf8'),
     )
 
   const campus = makeCampus(
@@ -22,17 +22,19 @@ it('老图书馆入口层可单独取景报告厅，保留同层阅览桌和上�
     data('atlas'),
   )
 
-  const old = campus.buildings.find((b) => b.name === '老图书馆')
+  const place = campus.buildings.find((p) => p.name === name)
+  const visit = makeTraffic(campus).find((a) => a.visit?.place === place)?.visit
+  const building = makeBuilding(place, campus.elevation, visit)
 
-  const visit = makeTraffic(campus).find(
-    (actor) => actor.visit?.place === old,
-  ).visit
+  openSection(building, true)
+  building.group.updateMatrixWorld(true)
 
-  const b = makeBuilding(old, campus.elevation, visit)
+  return building
+}
 
-  openSection(b, true)
-  b.group.updateMatrixWorld(true)
-
+it('老图书馆入口层可单独取景报告厅，保留同层阅览桌和上层书架', async () => {
+  const b = await openBuilding('老图书馆')
+  const { place: old, visit } = b
   const { floors, teachingRoom: hall } = b.section
 
   expect(hall).toHaveLength(4)
@@ -113,24 +115,8 @@ it('老图书馆入口层可单独取景报告厅，保留同层阅览桌和上�
 })
 
 it('逸夫楼剖面中的中央讲台、三块报告屏和逐排升高的弧形席位都落在楼体内', async () => {
-  const { makeBuilding, openSection } = await import('../architecture')
-
-  const data = (name) =>
-    JSON.parse(readFileSync('public/media/cqupt-campus/' + name + '.geojson'))
-
-  const campus = makeCampus(
-    data('campus'),
-    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
-    data('atlas'),
-  )
-
-  const place = campus.buildings.find((p) => p.name === '通信学院和逸夫楼')
-  const visit = makeTraffic(campus).find((a) => a.visit?.place === place)?.visit
-  const b = makeBuilding(place, campus.elevation, visit)
-
-  openSection(b, true)
-  b.group.updateMatrixWorld(true)
-
+  const b = await openBuilding('通信学院和逸夫楼')
+  const { place } = b
   const { floors, teachingRoom } = b.section
 
   expect(teachingRoom).toHaveLength(4)
@@ -212,4 +198,54 @@ it('逸夫楼剖面中的中央讲台、三块报告屏和逐排升高的弧形�
 
   expect(floors[0].getObjectByName('lecture-seats')).toBeDefined()
   expect(floors[0].getObjectByName('workbenches')).toBeDefined()
+})
+
+it('逸夫楼二层可分别取景两间会议室，205 的会桌、旁听席和投影幕在同一个房间', async () => {
+  const b = await openBuilding('通信学院和逸夫楼')
+  const { place } = b
+  const { floors, meetingRooms } = b.section
+
+  expect(Object.keys(meetingRooms ?? {})).toEqual(['205', '211'])
+
+  const floor = floors[1]
+
+  for (const [number, parts] of [
+    [
+      '205',
+      [
+        'conference-desks',
+        'conference-screen',
+        'conference-chairs',
+        'conference-microphones',
+      ],
+    ],
+    ['211', ['meeting-table']],
+  ]) {
+    const site = meetingRooms[number]
+
+    expect(site.level).toBe(2)
+    expect(site.corners.every((q) => contains(q, place.rings[0]))).toBe(true)
+    expect(
+      site.corners.some((q) =>
+        contains(q, meetingRooms[number === '205' ? '211' : '205'].corners),
+      ),
+    ).toBe(false)
+    for (const name of parts) {
+      expect(floors[0].getObjectByName(name)).toBeUndefined()
+      expect(floors[2].getObjectByName(name)).toBeUndefined()
+
+      const mesh = floor
+        .getObjectByName(name)
+        .children.find((o) => o.userData.fill)
+
+      const points = mesh.geometry.attributes.position
+
+      for (let i = 0; i < points.count; i += 3)
+        expect(contains([points.getX(i), points.getZ(i)], site.corners)).toBe(
+          true,
+        )
+    }
+  }
+
+  expect(floor.getObjectByName('workbenches')).toBeDefined()
 })

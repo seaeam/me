@@ -161,6 +161,7 @@ export function mountCampus(
       floorMode: selected?.section?.shown,
       hasShop: Boolean(selected?.section?.shop),
       hasTeachingRoom: Boolean(selected?.section?.teachingRoom),
+      meetingRooms: Object.keys(selected?.section?.meetingRooms ?? {}),
       visitorFloor: selected?.floor,
       venueAction: venue?.action,
       period: venue?.period,
@@ -687,12 +688,15 @@ export function mountCampus(
     if (target) {
       let level = 1
 
-      if (target === 'shop') {
-        if (!section.shop) return
+      const room =
+        target === 'shop' ? section.shop : section.meetingRooms?.[target]
 
-        outline = section.shop.corners
-        level = section.shop.level
+      if (room) {
+        outline = room.corners
+        level = room.level
       } else {
+        if (target !== 'kiosk' && target !== 'classroom') return
+
         outline = target === 'kiosk' ? section.kioskBay : section.teachingRoom
         if (!outline) return
         if (target === 'classroom') level = place.teachingLevel ?? 1

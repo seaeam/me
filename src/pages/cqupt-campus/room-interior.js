@@ -15,6 +15,7 @@ import { bayByLobby, serviceBay } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
 import { discussionRoom, teachingEquipment } from './smart-classroom'
 import { shopFittings } from './campus-shops'
+import { conferenceRoom } from './meeting-room'
 import { mediaLab } from './media-lab'
 import { placeLectureHall } from './lecture-hall'
 import { classroomWalk, rowExit } from './classroom-walk'
@@ -62,6 +63,7 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
       'lab',
       'office',
       'meeting-room',
+      'conference-room',
       'reading-room',
     ].includes(kind)
   ) {
@@ -180,6 +182,8 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
       p.box(dx, y + 1.4, 0.94, 0.57, 0.51, 0.075, 'k')
 
     p.box(x + 0.34, y + 2.18, 0.98, w - 0.68, 0.07, 0.44, 'g')
+  } else if (kind === 'conference-room') {
+    seats.push(...conferenceRoom(piece, w))
   } else if (kind === 'lunch' || kind === 'meeting-room') {
     const meeting = kind === 'meeting-room'
     const patrons = { dine: [] }
@@ -559,6 +563,39 @@ export function roomInterior(
         }
   }
 
+  const meetingRooms = {}
+
+  if (facility === 'yifu-meetings') {
+    for (const [number, type, width, depth] of [
+      [205, 'conference-room', 12, 8.5],
+      [211, 'meeting-room', 7.6, 5.8],
+    ]) {
+      for (
+        let y = bnd.minY + depth / 2 + 1;
+        y < bnd.maxY - depth / 2 && !meetingRooms[number];
+        y += 1
+      ) {
+        for (
+          let x = bnd.minX + width / 2 + 1;
+          x < bnd.maxX - width / 2;
+          x += 1
+        ) {
+          if (!fits(x, y, width + 1, depth + 1.4, 1)) continue
+
+          add(room(type, width, depth), x, y)
+          meetingRooms[number] = [
+            toWorld(x - width / 2, y - depth / 2),
+            toWorld(x + width / 2, y - depth / 2),
+            toWorld(x + width / 2, y + depth / 2),
+            toWorld(x - width / 2, y + depth / 2),
+          ]
+          reserved.push({ x, y, w: width + 1, d: depth + 1.4 })
+          break
+        }
+      }
+    }
+  }
+
   function furnishRows(rooms, w, d, dx, dy) {
     for (
       let y =
@@ -586,6 +623,7 @@ export function roomInterior(
         if (
           facility &&
           facility !== 'shop' &&
+          facility !== 'yifu-meetings' &&
           !lecture &&
           taken.length < (facility === 'media-lab' ? 2 : 1) &&
           (facility !== 'group-classroom' || w >= 12.4)
@@ -670,6 +708,7 @@ export function roomInterior(
     kioskBay,
     shopCorners,
     teachingRoom,
+    meetingRooms,
     classrooms,
   }
 }

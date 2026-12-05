@@ -514,6 +514,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
   let teachingRoom = ground.teachingRoom
   let staffNumber = 0
+  const meetingRooms = {}
 
   for (let floor = 0; floor < b.levels; floor++) {
     const layer = new Group()
@@ -532,6 +533,9 @@ function furnish(b, entranceLevel = true, sharedStair) {
     const { furniture, seats, beds, performers, classrooms } = room
 
     if (floor + 1 === teachingLevel) teachingRoom = room.teachingRoom
+
+    for (const [number, corners] of Object.entries(room.meetingRooms))
+      meetingRooms[number] = { level: floor + 1, corners }
 
     // Classmates use the featured classroom on its own floor.
     const classroom = classrooms.length
@@ -677,6 +681,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
     cut,
     floors,
     teachingRoom,
+    meetingRooms,
     kioskBay: ground.kioskBay,
     shop: ground.shopCorners
       ? { level: 1, corners: ground.shopCorners }

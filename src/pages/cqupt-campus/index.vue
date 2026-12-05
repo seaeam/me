@@ -342,6 +342,10 @@ const actions = computed(() => {
           ],
         ]
       : []),
+    ...(v.meetingRooms ?? []).map((number) => [
+      words('查看 ' + number + ' 会议室', 'View meeting room ' + number),
+      () => figure.value.inspect(number),
+    ]),
     ...(v.hasShop
       ? [[words('查看超市', 'View shop'), () => figure.value.inspect('shop')]]
       : []),
@@ -505,9 +509,11 @@ const card = computed(() => {
 
   for (const [floor, facility] of Object.entries(p.floorFacilities ?? {})) {
     const name =
-      facility === 'meeting-room'
-        ? words(administration ? '会议室' : '学院会议室', 'Meeting room')
-        : words('学院阅览室', 'Reading room')
+      facility === 'yifu-meetings'
+        ? words('205、211 会议室', 'Meeting rooms 205 and 211')
+        : facility === 'meeting-room'
+          ? words(administration ? '会议室' : '学院会议室', 'Meeting room')
+          : words('学院阅览室', 'Reading room')
 
     rows.push([floorLabel(Number(floor)), name])
   }
@@ -1388,6 +1394,21 @@ onBeforeUnmount(() => {
                     )
                   }}</a
                 >
+              </p>
+              <p v-if="active?.floorFacilities?.[2] === 'yifu-meetings'">
+                {{
+                  words(
+                    '公开活动报道记载了逸夫楼的 205 和 211 会议室。205 的面对面长桌、桌面话筒、后排旁听席和投影幕参考 2018 年座谈会照片。模型按房号将两间画在二层，具体位置、尺寸、现有陈设及 211 的桌椅摆放为示意。',
+                    'University reports identify meeting rooms 205 and 211. Room 205’s facing desks, microphones, observer rows and projection screen follow a 2018 photograph. The model infers the second floor from the room numbers. Room positions, dimensions, current furnishings and the table layout in room 211 are illustrative.',
+                  )
+                }}
+                <a href="https://news.xiyou.edu.cn/info/1002/14269.htm">{{
+                  words('205 会议室照片', 'Room 205 photograph')
+                }}</a>
+                ·
+                <a href="https://scie.cqupt.edu.cn/">{{
+                  words('通信学院活动报道', 'Communications school reports')
+                }}</a>
               </p>
               <p v-if="active?.teachingFacility === 'lecture-hall'">
                 {{
