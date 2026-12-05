@@ -521,10 +521,17 @@ export function roomInterior(
   const classrooms = []
   const counters = []
 
-  const hall =
-    facility === 'lecture-hall'
-      ? placeLectureHall(bnd, fits, toWorld, visit?.door ?? origin, h, base)
-      : null
+  const forum = facility === 'yifu-forum'
+  // Put the illustrated forum in the rounded west wing of the mapped outline.
+  const west = forum && outer.reduce((a, b) => (a[0] < b[0] ? a : b))
+  const arc = west && bounds(outer.filter(([x]) => x < west[0] + 8))
+  const wing = arc && [west[0] + 12, (arc.minY + arc.maxY) / 2]
+  const hallDoor = wing ? [wing[0] + 8, wing[1]] : (visit?.door ?? origin)
+  const lecture = forum || facility === 'lecture-hall'
+
+  const hall = lecture
+    ? placeLectureHall(bnd, fits, toWorld, hallDoor, h, base, wing)
+    : null
 
   if (hall) reserved.push(hall.reserved)
 
@@ -579,7 +586,7 @@ export function roomInterior(
         if (
           facility &&
           facility !== 'shop' &&
-          facility !== 'lecture-hall' &&
+          !lecture &&
           taken.length < (facility === 'media-lab' ? 2 : 1) &&
           (facility !== 'group-classroom' || w >= 12.4)
         ) {

@@ -111,3 +111,105 @@ it('老图书馆入口层可单独取景报告厅，保留同层阅览桌和上�
       .every((g) => !contains(g.seat, hall)),
   ).toBe(true)
 })
+
+it('逸夫楼剖面中的中央讲台、三块报告屏和逐排升高的弧形席位都落在楼体内', async () => {
+  const { makeBuilding, openSection } = await import('../architecture')
+
+  const data = (name) =>
+    JSON.parse(readFileSync('public/media/cqupt-campus/' + name + '.geojson'))
+
+  const campus = makeCampus(
+    data('campus'),
+    readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
+    data('atlas'),
+  )
+
+  const place = campus.buildings.find((p) => p.name === '通信学院和逸夫楼')
+  const visit = makeTraffic(campus).find((a) => a.visit?.place === place)?.visit
+  const b = makeBuilding(place, campus.elevation, visit)
+
+  openSection(b, true)
+  b.group.updateMatrixWorld(true)
+
+  const { floors, teachingRoom } = b.section
+
+  expect(teachingRoom).toHaveLength(4)
+  expect(teachingRoom.every((p) => contains(p, place.rings[0]))).toBe(true)
+  expect(
+    floors.slice(1).every((floor) => !floor.getObjectByName('forum-tiers')),
+  ).toBe(true)
+
+  const west = Math.min(...place.rings[0].map(([x]) => x))
+  const middle = (teachingRoom[0][0] + teachingRoom[2][0]) / 2
+
+  expect(middle - west).toBeLessThan(15)
+
+  const [a, right, , back] = teachingRoom
+  const width = Math.hypot(right[0] - a[0], right[1] - a[1])
+  const depth = Math.hypot(back[0] - a[0], back[1] - a[1])
+
+  const point = (x, y) =>
+    a.map(
+      (v, i) =>
+        v +
+        (x / width + 0.5) * (right[i] - a[i]) +
+        (y / depth + 0.5) * (back[i] - a[i]),
+    )
+
+  const height = (name, x, y) => {
+    const [wx, wy] = point(x, y)
+
+    const ray = new Raycaster(
+      new Vector3(wx, b.base + 6, wy),
+      new Vector3(0, -1, 0),
+    )
+
+    const meshes =
+      floors[0]
+        .getObjectByName(name)
+        ?.children.filter((o) => o.userData.fill) ?? []
+
+    return (ray.intersectObjects(meshes)[0]?.point.y ?? b.base) - b.base
+  }
+
+  for (const x of [-5, 0, 5])
+    expect(height('forum-screens', x, -depth / 2 + 0.22)).toBeGreaterThan(2)
+
+  expect(height('lecture-lectern', 0, -depth / 2 + 1.45)).toBeGreaterThan(1.1)
+
+  const focus = -depth / 2 + 2
+
+  for (const angle of [-0.8, 0, 0.8]) {
+    const levels = [3.8, 4.95, 6.1, 7.25, 8.4].map((r) =>
+      height('forum-tiers', r * Math.sin(angle), focus + r * Math.cos(angle)),
+    )
+
+    for (const [i, level] of levels.entries())
+      expect(level).toBeCloseTo((i + 1) * 0.15, 2)
+  }
+
+  // The photographed front tables curve with their bank. Small gaps between
+  // adjacent seats must not break the shared writing surface.
+  const r = 6.1
+
+  for (let angle = -0.27; angle <= 0.27; angle += 0.006) {
+    expect(
+      height(
+        'lecture-tables',
+        (r - 0.46) * Math.sin(angle),
+        focus + (r - 0.46) * Math.cos(angle),
+      ),
+    ).toBeCloseTo(1.25, 2)
+  }
+
+  for (const angle of [-0.52, 0.52]) {
+    const x = r * Math.sin(angle),
+      y = focus + r * Math.cos(angle)
+
+    expect(height('lecture-seats', x, y)).toBe(0)
+    expect(height('lecture-tables', x, y)).toBe(0)
+  }
+
+  expect(floors[0].getObjectByName('lecture-seats')).toBeDefined()
+  expect(floors[0].getObjectByName('workbenches')).toBeDefined()
+})

@@ -89,6 +89,7 @@ export const landmarkKeys = {
   第四教学楼: 'H',
   第五教学楼: 'W',
   新行政楼: 'A',
+  通信学院和逸夫楼: 'I',
 }
 
 export const labels = Object.keys(landmarkKeys)
@@ -159,6 +160,7 @@ const shortNames = {
   莘莘美食城: ['莘莘', 'Food court'],
   学术报告厅: ['报告厅', 'Auditorium'],
   老图书馆: ['老图书馆', 'Old Library'],
+  通信学院和逸夫楼: ['逸夫楼', 'Yifu'],
   大学城食堂: ['大学城食堂', 'University Town'],
   中心食堂: ['中心食堂', 'Central dining'],
   经济管理学院: ['经管楼', 'Economics'],

@@ -1,12 +1,10 @@
 import { Group } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
-
-const width = 12.8
-const depth = 16
+import { forumDepth, forumFurniture, forumWidth } from './yifu-forum'
 
 // The event photograph shows the screen centred behind a shallow stage and
 // the lectern to its left. Dimensions, seat count and aisles are modelled.
-function furniture() {
+function furniture(width, depth) {
   const hall = new Group()
 
   const wall = new Part(),
@@ -73,9 +71,16 @@ export function placeLectureHall(
   entrance,
   heading,
   base,
+  wing,
 ) {
+  const width = wing ? forumWidth : 12.8
+  const depth = wing ? forumDepth : 16
+
   let best,
     nearest = Infinity
+
+  const increment = wing ? 0.5 : 1.5
+  const margin = wing ? 0.4 : 1.5
 
   for (const [dx, dy] of [
     [0, 1],
@@ -89,21 +94,25 @@ export function placeLectureHall(
     for (
       let y = bounds.minY + d / 2 + 1;
       y <= bounds.maxY - d / 2 - 1;
-      y += 1.5
+      y += increment
     )
       for (
         let x = bounds.minX + w / 2 + 1;
         x <= bounds.maxX - w / 2 - 1;
-        x += 1.5
+        x += increment
       ) {
         const door = toWorld(x + (dx * depth) / 2, y + (dy * depth) / 2)
 
-        const distance = Math.hypot(
-          door[0] - entrance[0],
-          door[1] - entrance[1],
-        )
+        let distance = Math.hypot(door[0] - entrance[0], door[1] - entrance[1])
 
-        if (distance >= nearest || !fits(x, y, w + 1.5, d + 1.5, 1.5)) continue
+        if (wing) {
+          const center = toWorld(x, y)
+
+          distance += 3 * Math.hypot(center[0] - wing[0], center[1] - wing[1])
+        }
+
+        if (distance >= nearest || !fits(x, y, w + margin, d + margin, 1.5))
+          continue
 
         best = { x, y, w, d, dx, dy }
         nearest = distance
@@ -127,7 +136,7 @@ export function placeLectureHall(
   )
 
   const [wx, wy] = toWorld(x, y)
-  const group = furniture()
+  const group = wing ? forumFurniture() : furniture(width, depth)
 
   group.position.set(wx, base, wy)
   group.rotation.y = -(heading + Math.atan2(-dx, dy))
