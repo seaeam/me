@@ -38,11 +38,27 @@ it('四条线路共用二十处公开站位，二号线按原有十七站排序'
   ).toBeLessThan(20)
 })
 
-it('四条模拟校车运行到公开线路经过的路段，双向停靠都跟随公布的相邻站序', () => {
+it('四条线路的两端各有发车，两个方向独立停靠并按公开站序运行', () => {
   const campus = model()
   const fleet = makeTraffic(campus).filter((a) => a.kind === 'shuttle')
 
-  expect(fleet.map((a) => a.lineNumber)).toEqual([1, 2, 3, 4])
+  for (const number of [1, 2, 3, 4]) {
+    const pair = fleet.filter((bus) => bus.lineNumber === number)
+
+    expect(pair).toHaveLength(2)
+
+    const starts = pair.map((bus) => bus.pose(bus.entryClock))
+
+    expect(starts.map((p) => p.inbound).sort()).toEqual([false, true])
+    expect(starts.map((p) => p.nextStation.id)).toEqual([
+      pair[0].stations[0].id,
+      pair[1].stations.at(-1).id,
+    ])
+    expect(
+      Math.hypot(starts[0].x - starts[1].x, starts[0].y - starts[1].y),
+    ).toBeGreaterThan(40)
+  }
+
   for (const bus of fleet) {
     const order = campus.shuttleLines[bus.lineNumber - 1]
     const served = [[], []]
@@ -183,16 +199,22 @@ it('上午十点进入校园时四条线路均已开班，初次打开也能跟�
   const initial = trafficController(actors).at(0, 10)
   const morning = actors.filter((a, i) => a.lineNumber && !initial[i].hidden)
 
-  expect(morning.map((b) => b.lineNumber)).toEqual([1, 2, 3, 4])
+  for (const number of [1, 2, 3, 4])
+    expect(
+      morning
+        .filter((b) => b.lineNumber === number)
+        .map((b) => initial[actors.indexOf(b)].inbound)
+        .sort(),
+    ).toEqual([false, true])
 })
 
-it('从清晨连续运行，四条校车都能离开首站、到达下一站并在夜间驶离校园', async () => {
+it('从清晨连续运行，四条线路的八辆校车都能离开首站、到达下一站并在夜间驶离校园', async () => {
   const { trafficController } = await import('../traffic-controller')
   const actors = makeTraffic(model())
   const sim = trafficController(actors)
 
   const buses = actors.flatMap((actor, i) =>
-    actor.lineNumber ? [[i, actor.lineNumber]] : [],
+    actor.lineNumber ? [[i, actor.id]] : [],
   )
 
   const arrivals = new Set()
@@ -205,13 +227,13 @@ it('从清晨连续运行，四条校车都能离开首站、到达下一站并�
   ) {
     const poses = sim.at(minute / 4, (6 + minute / 60) % 24)
 
-    for (const [i, line] of buses)
-      if (!poses[i].hidden && poses[i].atStopNumber === 2) arrivals.add(line)
+    for (const [i, id] of buses)
+      if (!poses[i].hidden && poses[i].atStopNumber === 2) arrivals.add(id)
   }
 
-  expect([...arrivals].sort()).toEqual([1, 2, 3, 4])
+  expect(arrivals).toEqual(new Set(buses.map(([, id]) => id)))
 
-  // After all four second stops, continue the same simulation to 03:00.
+  // After every bus reaches its second stop, continue the same simulation to 03:00.
   // Its fixed steps still process traffic and the last trips during the night.
   const overnight = sim.at(duration / 4, 27)
 
@@ -286,3 +308,28 @@ it('暂停从凌晨拨到同日上午即可选中四类道路车辆，校车乘�
     morning.map((p) => [p.x, p.y, p.hidden]),
   )
 }, 60000)
+
+it('清晨从同一端出发的校车按各自的发班时刻进场', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const actors = makeTraffic(model()).filter((a) => a.lineNumber)
+  const sim = trafficController(actors)
+  const departed = new Map()
+
+  sim.at(0, 7.45)
+  for (let i = 1; i <= 200; i++) {
+    const t = i * 0.15,
+      hour = 7.45 + t / 15,
+      poses = sim.at(t, hour)
+
+    for (const [j, bus] of actors.entries()) {
+      if (poses[j].hidden || departed.has(bus)) continue
+
+      expect(hour, bus.id).toBeGreaterThanOrEqual(
+        10 + bus.entryClock / 15 - 1e-8,
+      )
+      departed.set(bus, t)
+    }
+  }
+
+  expect(departed.size).toBe(actors.length)
+})

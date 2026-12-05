@@ -3,6 +3,13 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import Campus from '../index.vue'
 
+// The real map and traffic model are built before the lazy view is mounted.
+async function settleCampus() {
+  await flushPromises()
+  await vi.dynamicImportSettled()
+  await flushPromises()
+}
+
 it('资料加载失败时可重试，成功的空资料单独反馈', async () => {
   vi.stubGlobal('matchMedia', () => new EventTarget())
 
@@ -219,9 +226,8 @@ it.each([
     try {
       const selector = 'button[aria-label="' + landmark + '"]'
 
-      await vi.waitFor(() =>
-        expect(page.get(selector).element.disabled).toBe(false),
-      )
+      await settleCampus()
+      expect(page.get(selector).element.disabled).toBe(false)
       await page.get(selector).trigger('click')
       expect(page.get('.hi').text()).toContain(lang === 'zh' ? '周六' : 'Sat')
       expect(page.get('#cardRows').text()).toContain(label)
@@ -295,7 +301,8 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
   try {
     const toggle = page.get('button[aria-label="校车站点"]')
 
-    await vi.waitFor(() => expect(toggle.element.disabled).toBe(false))
+    await settleCampus()
+    expect(toggle.element.disabled).toBe(false)
     await toggle.trigger('click')
 
     const line = page.get('select[aria-label="校车线路"]')
@@ -366,9 +373,20 @@ it.each([
     const page = mount(Campus, { attachTo: document.body })
 
     try {
-      await vi.waitFor(() => expect(selection).toBeDefined())
+      await settleCampus()
+      expect(selection).toBeDefined()
+
+      const stops = [
+        { name: '崇文门', english: 'Chongwen Gate' },
+        { name: '腾飞门', english: 'Tengfei Gate' },
+        { name: '物业管理中心', english: 'Property Services Centre' },
+      ]
+
       selection.onSelect({
         kind: 'shuttle',
+        fullLine: stops,
+        lineNumber: 1,
+        stations: stops.slice(0, 2),
         mobile: true,
         name: '校车 1',
         english: 'Shuttle 1',
@@ -390,9 +408,20 @@ it.each([
       expect(page.get('#cardRows').text()).toContain(
         (lang === 'zh' ? '本站' : 'At') + stopName,
       )
-      selection.onState({ ...pose, riders: 0 })
+      expect(page.get('#cardRows').text()).toContain(
+        lang === 'zh' ? '往物业管理中心' : 'towards Property Services Centre',
+      )
+      selection.onState({ ...pose, riders: 0, inbound: true })
       await flushPromises()
       expect(page.get('.readout').text()).toContain(empty)
+      expect(page.get('#cardRows').text()).toContain(
+        lang === 'zh' ? '往崇文门' : 'towards Chongwen Gate',
+      )
+      expect(page.get('.sources').text()).toContain(
+        lang === 'zh'
+          ? '物业管理中心 → 腾飞门 → 崇文门'
+          : 'Property Services Centre → Tengfei Gate → Chongwen Gate',
+      )
       selection.onSelect({
         kind: 'cycle',
         mobile: true,
@@ -435,9 +464,8 @@ it('新行政楼单独标出一楼会议室和四楼教育信息化办公室', a
   try {
     const selector = 'button[aria-label="新行政楼"]'
 
-    await vi.waitFor(() =>
-      expect(page.get(selector).element.disabled).toBe(false),
-    )
+    await settleCampus()
+    expect(page.get(selector).element.disabled).toBe(false)
     await page.get(selector).trigger('click')
 
     const rows = page.get('#cardRows').text()

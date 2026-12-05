@@ -2,6 +2,8 @@ import { expect, it } from 'vitest'
 import { roadCars, throughService } from '../motor-traffic'
 import { Path } from '../../post/components/factory-yard/vendor/yard/kernel/path'
 import { admits } from '../attendance'
+import { campusDrives } from '../road-network'
+import { bodiesMeet, trafficController } from '../traffic-controller'
 
 it.each([0.01, 0.99])(
   '校车按公布时段开收班，不受晚间客流系数 %s 影响',
@@ -79,7 +81,6 @@ it.each([
   ['全程含两次停站和加减速，避免发出赶不及收班的车', 0, 53, true],
   ['车尾段已经过完两站，仍可在收班前到达', 38, 3, false],
 ])('%s', async (_, offset, available, hidden) => {
-  const { trafficController } = await import('../traffic-controller')
   const lane = { length: 100, at: (x) => ({ x, y: 0, h: 0 }) }
   const trip = throughService(lane, lane, 4, 5)
 
@@ -101,7 +102,6 @@ it.each([
 it.each(['shuttle', 'van'])(
   '%s 晚班驶出的一端就是次日返程发车的一端',
   async (kind) => {
-    const { trafficController } = await import('../traffic-controller')
     const outbound = { length: 200, at: (x) => ({ x, y: 1.45, h: 0 }) }
 
     const inbound = {
@@ -208,3 +208,123 @@ it.each([
     expect(p.speed).toBeCloseTo(cruise)
   },
 )
+
+function meetingOnBend(kind, sideRoad = false) {
+  const points = [
+    [-55, 0],
+    [0, 0],
+    [55, 16],
+  ]
+
+  const roads = [{ use: 'service', points }]
+
+  if (sideRoad)
+    roads.push({
+      use: 'service',
+      points: [
+        [0, 0],
+        [0, 40],
+      ],
+    })
+
+  const network = campusDrives(roads, [])
+
+  const vehicles = [points, [...points].reverse()].map((vertices, i) => {
+    const path = network.lane(vertices)
+
+    return {
+      kind,
+      id: kind + i,
+      path,
+      pose(t) {
+        const distance = t * 4 + (i ? 0 : 3)
+
+        return {
+          ...path.at(distance),
+          distance,
+          speed: 4,
+          hidden: distance > path.length,
+          activity: 'driving',
+        }
+      },
+    }
+  })
+
+  return trafficController(vehicles)
+}
+
+it('两辆对向校车进窄弯之前留出会车空间，双方连续通过且车身始终分开', () => {
+  const simulation = meetingOnBend('shuttle')
+  let yielded = false
+
+  for (let i = 0; i < 400; i++) {
+    const [a, b] = simulation.at(i * 0.15)
+
+    if (a.hidden && b.hidden) {
+      expect(yielded).toBe(true)
+
+      return
+    }
+    if (a.hidden || b.hidden) continue
+
+    expect(bodiesMeet(a, [5.75, 1.38], b, [5.75, 1.38])).toBe(false)
+    if (a.activity === 'yielding' || b.activity === 'yielding') yielded = true
+  }
+
+  throw Error('对向校车未能全部通过窄弯')
+})
+
+it.each([
+  ['普通弯道', false],
+  ['带支路的弯道', true],
+])(
+  '%s上两辆小汽车的车身有会车余量时，双方各自沿右侧车道通过',
+  (_, sideRoad) => {
+    const simulation = meetingOnBend('car', sideRoad)
+
+    for (let i = 0; i <= 200; i++) {
+      for (const p of simulation.at(i * 0.15))
+        if (!p.hidden) expect(p.speed).toBeCloseTo(4)
+    }
+  },
+)
+
+it('校外候场的小汽车分批驶入同一校门，另一处校门可以同时放行', () => {
+  const trips = [
+    [0, 1],
+    [0, 2.5],
+    [40, 2.5],
+  ]
+
+  const cars = trips.map(([y, departure], i) => {
+    const path = { length: 80, at: (x) => ({ x, y, h: 0 }) }
+
+    return {
+      kind: 'car',
+      id: 'car' + i,
+      path,
+      cruise: 6,
+      service: { rank: 0.1 },
+      pose(t) {
+        const hidden = t < departure
+        const distance = hidden ? path.length : (t - departure) * 6
+
+        return { ...path.at(distance), hidden, distance, speed: hidden ? 0 : 6 }
+      },
+    }
+  })
+
+  const simulation = trafficController(cars)
+  const admitted = new Map()
+
+  for (let tick = 0; tick <= 120; tick++) {
+    const time = tick * 0.05
+
+    for (const [i, p] of simulation.at(time).entries()) {
+      if (!p.hidden && !admitted.has(i)) admitted.set(i, time)
+    }
+  }
+
+  expect(admitted.get(1) - admitted.get(0)).toBeGreaterThanOrEqual(2.5 - 1e-8)
+  expect(admitted.get(2)).toBeCloseTo(2.5, 1)
+})

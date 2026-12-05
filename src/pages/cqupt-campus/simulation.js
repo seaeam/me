@@ -332,33 +332,53 @@ export function makeTraffic({
 
   const vans = localServices.filter((s) => !s.shuttle)
 
-  const services = shuttleSections.length
-    ? shuttleSections.flatMap((section, i) => [
-        { shuttle: true, section },
-        ...(vans[i] ? [vans[i]] : []),
-      ])
-    : localServices
+  const services = []
+  const returning = []
 
-  services.forEach(({ path, shuttle, section }, i) => {
+  for (const [i, section] of shuttleSections.entries()) {
+    const lanes = shuttleRoads(network, section)
+
+    if (lanes) {
+      services.push({ shuttle: true, section, lanes })
+      returning.push({ shuttle: true, section, lanes, startsInbound: true })
+    }
+    if (vans[i]) services.push(vans[i])
+  }
+
+  services.push(...(shuttleSections.length ? returning : localServices))
+
+  const nextDeparture = new Map()
+
+  services.forEach((run, i) => {
+    const { path, shuttle, section, lanes, startsInbound = false } = run
     const speed = shuttle ? 5.5 : 4
     const dwell = shuttle ? shuttleDwell : 12
 
     // The opening view is 10:00. Its shuttles have already left their gates.
-    const shift = section
-      ? (simulationStartHour - shuttleOpens) * 15 - (section.lineNumber - 1) * 5
-      : i * 11
+    let shift = i * 11
+
+    if (section) {
+      const gate = (
+        startsInbound ? section.points.at(-1) : section.points[0]
+      ).join(',')
+
+      const dispatch = Math.max(
+        (section.lineNumber - 1) * 5,
+        nextDeparture.get(gate) ?? 0,
+      )
+
+      nextDeparture.set(gate, dispatch + shuttleDwell + 3)
+      shift = (simulationStartHour - shuttleOpens) * 15 - dispatch
+    }
 
     const time = (t) => t + shift
 
-    const pair = section
-      ? shuttleRoads(network, section)
-      : boundary && pairs.length
-        ? pairs[(i * 2) % pairs.length]
-        : null
+    const pair =
+      lanes ?? (boundary && pairs.length ? pairs[(i * 2) % pairs.length] : null)
 
-    if (section && !pair) return
-
-    const service = pair ? throughService(...pair, speed, dwell) : null
+    const service = pair
+      ? throughService(...pair, speed, dwell, startsInbound)
+      : null
 
     const profiles = service
       ? null
@@ -370,7 +390,9 @@ export function makeTraffic({
           ),
         ]
 
-    const bus = add(shuttle ? 'shuttle' : 'van', pair?.[0] ?? path, (t) => {
+    const startLane = pair ? pair[startsInbound ? 1 : 0] : path
+
+    const bus = add(shuttle ? 'shuttle' : 'van', startLane, (t) => {
       const p = service
         ? service(time(t))
         : journey(path, time(t), speed, dwell, profiles)

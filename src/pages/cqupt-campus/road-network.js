@@ -53,23 +53,40 @@ function outgoingLane(points, isJunction, extend) {
   const centre = new Path(points, 5)
   const overrun = extend ? 10 : 0
   const lane = roadSide(centre, 1.45, -overrun, centre.length + overrun)
-  const junctions = []
+
+  const junctions = [],
+    conflicts = []
 
   for (let i = 1; i < points.length - 1; i++) {
     const point = points[i]
 
-    if (!isJunction(point)) continue
+    const junction = isJunction(point)
+
+    const before = points[i - 1],
+      after = points[i + 1]
+
+    const into = Math.atan2(point[1] - before[1], point[0] - before[0])
+    const out = Math.atan2(after[1] - point[1], after[0] - point[0])
+
+    // Check road bends as well as intersections: a long turning vehicle
+    // can sweep into the opposite lane even without a side road.
+    if (!junction && Math.cos(out - into) > Math.cos(Math.PI / 36)) continue
 
     const position = centre.nearest(...point)
 
-    junctions.push({
+    const gate = {
       key: point.join(','),
       movement: points[i - 1].join(',') + '>' + points[i + 1].join(','),
       distance: lane.distanceAt(position),
-    })
+    }
+
+    if (junction) junctions.push(gate)
+    else gate.bend = true
+
+    conflicts.push(gate)
   }
 
-  return { ...lane, junctions }
+  return { ...lane, junctions, conflicts }
 }
 
 // Adjacent mapped ways share their surveyed vertices. Drop edges without

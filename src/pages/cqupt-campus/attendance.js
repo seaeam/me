@@ -1,5 +1,5 @@
 import { acceptsVisits, venueKind } from './venues'
-import { bellAt, hourOfDay, weekday } from './teaching-day'
+import { bellAt, hourOfDay, weekday, simulationStartHour } from './teaching-day'
 
 // All four published campus shuttle lines share these operating hours.
 export const shuttleOpens = 7.5
@@ -51,6 +51,8 @@ export function canDepart(actor, civil, pose) {
   const hour = hourOfDay(civil)
 
   if (!admits(actor, civil)) return false
+  if (actor.lineNumber && hour < simulationStartHour + actor.entryClock / 15)
+    return false
   if (
     !actor.service ||
     !actor.cruise ||

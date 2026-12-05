@@ -1,8 +1,8 @@
 import { admits, canDepart } from './attendance'
-import { followingSpeed, safeSpeed, limitPace } from './car-following'
+import { followingSpeed, limitPace } from './car-following'
 import { walkingSpace } from './walking-space'
 import { outdoorSportsOpen, sportSessions } from './sport-session'
-import { approachDistance, sweptLane } from './junction-clearance'
+import { junctionReservations } from './junction-clearance'
 import { acceptsVisits, venueKind } from './venues'
 import {
   bellAt,
@@ -130,8 +130,23 @@ export function trafficController(actors) {
         !other.pose.indoor &&
         Math.hypot(next.x - other.pose.x, next.y - other.pose.y) < 22
       ) {
+        // A walker at our flank may already be waiting for the tail to
+        // clear. Protect their actual position while they wait.
+        const standing =
+          other.pose.waitingFor === t.actor.id && !other.pose.speed
+
+        const [ox, oy] = other.offset
+
         for (const lead of [0.45, 0.9, 1.35, 1.8, 2.25, 2.7, 3.15]) {
-          const person = other.actor.pose(other.clock + lead)
+          const walk = standing
+            ? other.pose
+            : other.actor.pose(other.clock + lead)
+
+          const person =
+            standing || !(ox || oy)
+              ? walk
+              : { ...walk, x: walk.x + ox, y: walk.y + oy }
+
           const vehicle = t.actor.pose(t.clock + lead)
 
           if (
@@ -234,112 +249,10 @@ export function trafficController(actors) {
     return null
   }
 
-  const junctions = new Map()
+  const junctionBlocker = junctionReservations(road, bodiesMeet)
   const gateMeter = new Map()
-  const laneBoxes = new WeakMap()
 
-  function crossingBox(gate, path, size) {
-    if (!laneBoxes.has(path)) laneBoxes.set(path, new Map())
-
-    const lane = laneBoxes.get(path)
-
-    if (!lane.has(gate)) lane.set(gate, new Map())
-
-    const sizes = lane.get(gate)
-
-    if (!sizes.has(size)) sizes.set(size, sweptLane(path, gate.distance, size))
-
-    return sizes.get(size)
-  }
-
-  function junctionBlocker(t, next, pace) {
-    const path = next.road ?? t.actor.path
-    const gates = path?.junctions
-
-    if (!gates?.length) return null
-
-    const approaching = []
-    const entry = approachDistance(t.size[0])
-    const look = pace ? next.speed + next.speed ** 2 / 5 + 1 : 0
-
-    for (const gate of gates) {
-      const gap = gate.distance - (next.roadAlong ?? next.distance)
-
-      if (gap > entry + look || gap < -6) continue
-
-      if (!junctions.has(gate.key)) junctions.set(gate.key, new Map())
-
-      const owners = junctions.get(gate.key)
-      const box = crossingBox(gate, path, t.size)
-
-      let conflict
-
-      for (const [other, held] of owners) {
-        if (other === t) continue
-
-        const p = other.pose
-        const toCentre = held.gate.distance - (p.roadAlong ?? p.distance)
-
-        // A bus yielding inside the reserved approach still occupies it.
-        // An opposing turn must leave room for its nose to move off again.
-        if (
-          p.hidden ||
-          (p.road ?? other.actor.path) !== held.path ||
-          toCentre < -7 ||
-          toCentre > approachDistance(other.size[0]) + 1
-        ) {
-          owners.delete(other)
-          continue
-        }
-        // A convoy using the same directed road edges is already separated by
-        // its bumper gaps. Crossing and merging movements still need the box.
-        if (
-          (path === held.path && gate === held.gate) ||
-          (gate.movement && gate.movement === held.gate.movement)
-        )
-          continue
-        if (bodiesMeet(box, box.size, held.box, held.box.size)) {
-          conflict = other
-          break
-        }
-      }
-
-      if (!conflict && gap > 4) {
-        const exit = path.at(gate.distance + 8)
-
-        conflict = road.find(
-          (o) =>
-            o !== t &&
-            !o.pose.hidden &&
-            o.pose.speed < 0.1 &&
-            bodiesMeet(exit, [4.8, 1.25], o.pose, o.size),
-        )
-      }
-
-      if (conflict) {
-        const room =
-          gate.distance - entry - (t.pose.roadAlong ?? t.pose.distance)
-
-        if (!pace || !(room > 0)) return conflict
-
-        limitPace(pace, safeSpeed(room - 0.2, 0), conflict, 'yielding')
-      } else if (gap <= entry) approaching.push({ owners, box, gate })
-    }
-
-    // Acquire adjacent junctions together, once their exits are clear.
-    for (const { owners, box, gate } of approaching)
-      owners.set(t, { box, gate, path })
-
-    return null
-  }
-
-  function admission(t, clock) {
-    if (!canDepart(t.actor, clock, t.pose)) return false
-    if (t.actor.kind !== 'car') return true
-
-    const p = t.actor.path.at(0),
-      key = Math.round(p.x / 6) + ',' + Math.round(p.y / 6)
-
+  function gateHasRoom(t, key) {
     if (elapsed < (gateMeter.get(key) ?? 0)) return false
 
     const gates = t.actor.path.junctions ?? []
@@ -430,19 +343,22 @@ export function trafficController(actors) {
         (t.pose.x - blocker.pose.x) * dx + (t.pose.y - blocker.pose.y) * dy,
       ) || 1
 
+    const side = Math.sign(ox * dx + oy * dy)
+
+    const preferred =
+      t.passing?.blocker === blocker ? t.passing.side : side || away
+
     const sides = walker
       ? Math.hypot(ox, oy) > 0.05
-        ? [Math.sign(ox * dx + oy * dy) || 1]
+        ? [side || 1]
         : [1, -1]
-      : Math.hypot(ox, oy) > 0.05
-        ? [Math.sign(ox * dx + oy * dy) || away]
-        : [away, -away]
+      : [preferred, -preferred]
 
     for (const side of sides) {
       const sx = ox + side * dx * dt,
         sy = oy + side * dy * dt
 
-      if (Math.hypot(sx, sy) > clearance) continue
+      if (Math.hypot(sx, sy) > clearance) break
 
       const p = {
         ...nominal,
@@ -453,6 +369,8 @@ export function trafficController(actors) {
       }
 
       if (!safeStep(t, p)) continue
+
+      if (!walker) t.passing = { blocker, side }
 
       t.offset = [sx, sy]
       t.pose = p
@@ -525,7 +443,11 @@ export function trafficController(actors) {
     const [ox, oy] = t.offset,
       distance = Math.hypot(ox, oy)
 
-    if (!distance) return next
+    if (!distance) {
+      t.passing = null
+
+      return next
+    }
 
     const factor = Math.max(0, 1 - (dt * 0.75) / distance)
 
@@ -755,19 +677,12 @@ export function trafficController(actors) {
         for (const t of road) {
           if (t.actor.service) {
             if (t.offDuty) {
-              if (!admission(t, clock)) continue
+              if (!canDepart(t.actor, clock, t.pose)) continue
 
-              const origin = t.actor.pose(t.clock + dt)
+              if (t.actor.kind !== 'car') {
+                const origin = t.actor.pose(t.clock + dt)
 
-              if (!origin.hidden && blocked(t, origin)) continue
-
-              if (t.actor.kind === 'car') {
-                const p = t.actor.path.at(0)
-
-                gateMeter.set(
-                  Math.round(p.x / 6) + ',' + Math.round(p.y / 6),
-                  elapsed + 2.5,
-                )
+                if (!origin.hidden && blocked(t, origin)) continue
               }
 
               t.offDuty = false
@@ -785,7 +700,7 @@ export function trafficController(actors) {
             } else if (
               t.actor.cruise &&
               t.pose.hidden &&
-              !admission(t, clock)
+              !canDepart(t.actor, clock, t.pose)
             ) {
               standDown(t, true)
               continue
@@ -818,6 +733,32 @@ export function trafficController(actors) {
           const nominal = t.actor.pose(t.clock + dt)
 
           if (
+            t.actor.service &&
+            t.actor.kind === 'car' &&
+            t.pose.hidden &&
+            !nominal.hidden
+          ) {
+            // Count each physical entry, including a return after a layover
+            // outside the map. A vehicle waiting outside holds no gate slot.
+            const p = t.actor.path.at(0)
+            const key = Math.round(p.x / 6) + ',' + Math.round(p.y / 6)
+
+            if (
+              !gateHasRoom(t, key) ||
+              blocked(t, nominal) ||
+              junctionBlocker(t, nominal)
+            )
+              continue
+
+            gateMeter.set(key, elapsed + dt + 2.5)
+            t.braking = false
+            t.waited = 0
+            t.clock += dt
+            t.pose = nominal
+            continue
+          }
+
+          if (
             t.pose.atStopNumber &&
             (!nominal.atStopNumber ||
               nominal.atStop > shuttleDwell - doorTravel) &&
@@ -835,10 +776,11 @@ export function trafficController(actors) {
               ? { limit: next.speed, blocker: null }
               : null
 
+          const crossing =
+            !next.hidden && moved && junctionBlocker(t, next, pace)
+
           const obstacle =
-            !next.hidden &&
-            moved &&
-            (blocked(t, next, pace) || junctionBlocker(t, next, pace))
+            !next.hidden && moved && (blocked(t, next, pace) || crossing)
 
           if (advanceVehicle(t, next, obstacle, pace, dt)) continue
 

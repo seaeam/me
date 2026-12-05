@@ -71,6 +71,12 @@ const weekdays = [
 
 const control = (english) => yardText(english, lang.value)
 
+const selectedStops = computed(() => {
+  const line = active.value?.fullLine ?? []
+
+  return state.value.inbound ? [...line].reverse() : line
+})
+
 const routeStations = computed(() => {
   const stops = shuttleLines.value[routeNumber.value - 1] ?? []
 
@@ -361,9 +367,14 @@ const card = computed(() => {
       ])
 
     if (p.lineNumber) {
+      const end = selectedStops.value.at(-1)
+      const line = words(p.lineNumber + ' 号线', 'Line ' + p.lineNumber)
+
       rows.push([
         words('线路', 'Route'),
-        words(p.lineNumber + ' 号线', 'Line ' + p.lineNumber),
+        end
+          ? line + words(' · 往' + end.name, ' · towards ' + end.english)
+          : line,
       ])
 
       const stations = v.inbound ? [...p.stations].reverse() : p.stations
@@ -976,9 +987,7 @@ onBeforeUnmount(() => {
                   )
                 }}</strong>
                 {{
-                  active.fullLine
-                    .map((s) => words(s.name, s.english))
-                    .join(' → ')
+                  selectedStops.map((s) => words(s.name, s.english)).join(' → ')
                 }}
               </p>
               <p v-if="active && !active.mobile">{{ heightNote }}</p>
@@ -1489,8 +1498,8 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
-                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。全线图的虚线沿公开地图上的机动车道推算。各线车辆在标为“模拟停靠”的区段运行，靠直道一侧上下客。出入校路线、班次和客流为模拟。',
-                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. Dashed lines on the route map trace an estimated path along mapped roads. Each shuttle serves the section listed under “Simulated stops” and pulls over on straight stretches. Gate approaches, departures and passenger numbers are simulated.',
+                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线均为双向发车，模型在区段两端各安排一辆校车。全线图的虚线沿公开地图上的机动车道推算。各线车辆在标为“模拟停靠”的区段运行，靠直道一侧上下客。出入校路线、班次和客流为模拟。',
+                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes dispatch in both directions. The model starts one shuttle at each end of each simulated section. Dashed lines on the route map trace an estimated path along mapped roads. Each shuttle serves the section listed under “Simulated stops” and pulls over on straight stretches. Gate approaches, departures and passenger numbers are simulated.',
                   )
                 }}
                 <a

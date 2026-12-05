@@ -141,7 +141,13 @@ function serviceStops(road) {
 
 // A service crosses the campus, stopping at the kerb. The opposite trip
 // starts after an off-map layover, on the other side of the same roads.
-export function throughService(outbound, inbound, speed, dwell) {
+export function throughService(
+  outbound,
+  inbound,
+  speed,
+  dwell,
+  startsInbound = false,
+) {
   const legs = []
   const runs = []
   let period = 0
@@ -151,7 +157,9 @@ export function throughService(outbound, inbound, speed, dwell) {
     period += duration
   }
 
-  for (const [direction, road] of [outbound, inbound].entries()) {
+  const directions = startsInbound ? [inbound, outbound] : [outbound, inbound]
+
+  for (const [direction, road] of directions.entries()) {
     const stops = dwell
       ? serviceStops(road)
       : [{ along: 0 }, { along: road.length }]
@@ -197,7 +205,7 @@ export function throughService(outbound, inbound, speed, dwell) {
           secondsToExit: run.end - began - t - (waiting ? leg.duration : 0),
           dwellToExit: dwellAhead - (waiting ? t : 0),
           waiting,
-          inbound: !!direction,
+          inbound: startsInbound !== Boolean(direction),
           atStopNumber: waiting ? stops[i].number : null,
           atStation: waiting ? stops[i].station : null,
           nextStation: next?.station,
