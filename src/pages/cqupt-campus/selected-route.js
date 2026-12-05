@@ -103,7 +103,9 @@ export function selectedRoute(
   const station = kind === 'shuttle' || kind === 'van'
   const reach = (frontOffset[kind] ?? 0) * scale
 
-  const idle = new Set([
+  const noTravelRoute = new Set([
+    // Yard hides the forward trace during an active reversing manoeuvre.
+    'givingWay',
     'resting',
     'closed',
     'offDuty',
@@ -134,7 +136,7 @@ export function selectedRoute(
         pose.hidden ||
         pose.seated ||
         (kind === 'rider' && !pose.route) ||
-        (idle.has(pose.activity) &&
+        (noTravelRoute.has(pose.activity) &&
           !(
             station &&
             pose.road &&

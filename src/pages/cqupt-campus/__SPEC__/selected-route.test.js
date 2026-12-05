@@ -266,14 +266,14 @@ it.each(['student', 'rider', 'player', 'shuttle', 'van', 'car', 'cycle'])(
   },
 )
 
-it('小汽车倒车让行时，剩余行程仍从当前车头指向原出口', () => {
+it('小汽车停车等候时，剩余行程仍从当前车头指向原出口', () => {
   const route = selectedRoute(road, () => 0, 'car')
 
   for (const [time, distance, activity] of [
     [0, 12, 'driving'],
-    [0.1, 11.8, 'givingWay'],
-    [0.4, 11.3, 'yielding'],
-    [0.7, 11.5, 'driving'],
+    [0.1, 12, 'yielding'],
+    [0.4, 12, 'yielding'],
+    [0.7, 12.3, 'driving'],
   ]) {
     expect(route.update({ distance, activity }, time)).toBeNull()
     expect(route.line.visible).toBe(true)
@@ -634,3 +634,43 @@ it('学生在入口侧身让行后，目的地圆环仍落在实际楼层的高�
     guide.dispose()
   }
 })
+
+it.each(['shuttle', 'van', 'car', 'cycle'])(
+  '%s 倒车避让时收起前进路线，重新向前时从当前车头恢复',
+  async (kind) => {
+    const { frontOffset } = await import('../actor-model')
+    const route = selectedRoute(road, () => 0, kind)
+
+    function frame(distance, activity, time) {
+      const pose = {
+        ...road.at(distance),
+        distance,
+        road,
+        roadAlong: distance,
+        nextStopAlong: 30,
+        activity,
+      }
+
+      return route.update(pose, time, { x: distance + frontOffset[kind], z: 0 })
+    }
+
+    frame(20, 'driving', 0)
+    expect(route.line.visible).toBe(true)
+
+    const backing = frame(19.8, 'givingWay', 0.05)
+
+    expect(route.line.visible).toBe(false)
+    expect(backing).toBeNull()
+
+    const stop = frame(19, 'driving', 0.1)
+
+    expect(route.line.visible).toBe(true)
+    expect(route.line.geometry.attributes.instanceStart.getX(0)).toBeCloseTo(
+      19 + frontOffset[kind],
+    )
+    expect(stop).toEqual(
+      ['shuttle', 'van'].includes(kind) ? [30 + frontOffset[kind], 0] : null,
+    )
+    route.dispose()
+  },
+)
