@@ -112,12 +112,7 @@ export function positionOccupant(person, b, time, civil) {
   const state = venueActivity(b.place, time, civil, person.floor)
   const weekend = weekday(civil) >= 5
 
-  const walk = person.classWalk?.(
-    civil,
-    b.place,
-    person.floor,
-    person.studySeat,
-  )
+  const walk = person.classWalk?.(civil, b.place, person.floor)
 
   const studying =
     person.classWalk &&

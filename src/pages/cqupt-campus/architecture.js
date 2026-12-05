@@ -5,6 +5,7 @@ import {
   plane,
 } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { bedsideRoute } from './indoor-occupants'
+import { classroomSchedule } from './classroom-walk'
 import { campusShops } from './landmarks'
 import { mezzanineShop } from './campus-shops'
 import { commonFacilities } from './common-facilities'
@@ -546,8 +547,7 @@ function furnish(b, entranceLevel = true) {
 
     const occupied = classroom?.seats ?? seats
 
-    const classAisle = { slots: [] },
-      studyAisle = { slots: [] }
+    const schedule = classroom && classroomSchedule(place, floor + 1)
 
     const people = Math.min(occupied.length, capacity)
 
@@ -601,8 +601,9 @@ function furnish(b, entranceLevel = true) {
         studySeat,
         classWalk: classroom?.walk(
           index,
-          studySeat ? studyAisle : classAisle,
+          schedule,
           ((i + floor) % people) * 0.2,
+          studySeat,
         ),
         animate,
         layer,
@@ -610,7 +611,7 @@ function furnish(b, entranceLevel = true) {
       })
     }
 
-    classAisle.slots.length = studyAisle.slots.length = 0
+    schedule?.finish()
 
     for (const [i, player] of players.entries()) {
       const group = buildCampusActor(player.kind, i)

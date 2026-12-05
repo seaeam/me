@@ -94,8 +94,8 @@ describe.each([
     expect(student.group.position.z).toBeCloseTo(student.seat[1])
   })
 
-  it('午间往返和周末自习进出时，共用过道的学生保持间距', () => {
-    for (const start of [11 + 55 / 60, 13, 24 + 7, 24 + 20.5]) {
+  it('上下课与自习进出共用过道时，学生始终保持间距', () => {
+    for (const start of [7, 11 + 55 / 60, 13, 20.5, 21.5, 24 + 7, 24 + 20.5]) {
       for (let minute = 0; minute < 60; minute += 0.25) {
         const poses = sample(start + minute / 60).filter((p) => !p.hidden)
 
@@ -291,9 +291,7 @@ it('九教末节晚课的学生可以走完离场路线，停止开放时仍在�
 
   openSection(building, true)
 
-  const students = building.section.visitors.filter(
-    (p) => p.floor === 1 && !p.studySeat,
-  )
+  const students = building.section.visitors.filter((p) => p.floor === 1)
 
   expect(students.length).toBeGreaterThan(0)
   for (const student of students) {

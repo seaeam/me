@@ -592,7 +592,7 @@ export function roomInterior(
         if (kind === 'class')
           classrooms.push({
             seats: seats.slice(start),
-            walk(index, schedule, earliest) {
+            walk(index, schedule, earliest, studySeat) {
               const seat = layout.seats[index]
 
               const turns =
@@ -609,6 +609,7 @@ export function roomInterior(
                 },
                 schedule,
                 earliest,
+                studySeat,
               )
             },
           })
