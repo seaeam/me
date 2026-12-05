@@ -116,6 +116,9 @@ summary:focus-visible {
 .note button {
   pointer-events: auto;
 }
+.card .foot {
+  flex-wrap: wrap;
+}
 .card p {
   margin: 0;
   line-height: 1.6;

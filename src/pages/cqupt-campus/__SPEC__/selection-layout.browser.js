@@ -1,4 +1,4 @@
-// Run in the campus frame with a person or vehicle selected.
+// Run in the campus frame with a building, person, or vehicle selected.
 export function checkSelectionControls() {
   const card = document.querySelector('#card:not([hidden])')
 
@@ -6,6 +6,17 @@ export function checkSelectionControls() {
 
   const bounds = card.getBoundingClientRect()
   const stage = card.parentElement.getBoundingClientRect()
+
+  for (const action of card.querySelectorAll('.foot button:not([hidden])')) {
+    const text = document.createRange()
+
+    text.selectNodeContents(action)
+
+    const lines = new Set(Array.from(text.getClientRects(), (r) => r.top))
+
+    if (lines.size > 2)
+      throw new Error(action.textContent + '的按钮文字被挤成多行')
+  }
 
   const tag = document
     .querySelector('#tagSel:not([hidden])')
