@@ -598,7 +598,10 @@ export function makeTraffic({
         const p = journey(walk, t + offset, speed, dwell, profiles)
 
         return visit
-          ? visitPose(p, visit)
+          ? {
+              ...visitPose(p, visit),
+              secondsToSeat: p.returning ? 0 : legTime - p.atStop,
+            }
           : { ...p, activity: p.waiting ? 'resting' : 'walking' }
       })
 

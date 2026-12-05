@@ -82,10 +82,13 @@ export function venueOpen(civil, place, floor) {
 }
 
 // Allow a quarter-hour for the last occupants to leave after admission ends.
-export function acceptsVisits(civil, place, floor) {
+export function acceptsVisits(civil, place, floor, travelHours = 0) {
   const hour = hourOfDay(civil)
 
-  return hour >= publicOpening && hour < closingHour(place, floor, civil) - 0.25
+  return (
+    hour >= publicOpening &&
+    hour + travelHours < closingHour(place, floor, civil) - 0.25
+  )
 }
 
 // Each public venue runs a fictional programme shared by its visitors.

@@ -624,7 +624,10 @@ export function trafficController(actors) {
             continue
           }
           if (restore && t.offDuty) restoreShift(t, startCivil, time)
-          else if (t.actor.cruise && !canDepart(t.actor, startCivil, t.pose)) {
+          else if (
+            (t.actor.cruise || (t.actor.visit && t.pose.distance < 1e-8)) &&
+            !canDepart(t.actor, startCivil, t.pose)
+          ) {
             standDown(t, true)
             continue
           }
@@ -668,13 +671,13 @@ export function trafficController(actors) {
 
               t.offDuty = false
             } else if (
-              !admits(t.actor, clock) &&
               (t.pose.hidden ||
                 (t.pose.waiting &&
                   !t.pose.road &&
                   !t.pose.waitingFor &&
                   (!t.actor.visit || t.pose.distance === 0)) ||
-                (t.actor.kind === 'cycle' && (t.pose.distance ?? 0) < 2))
+                (t.actor.kind === 'cycle' && (t.pose.distance ?? 0) < 2)) &&
+              !admits(t.actor, clock, t.pose.secondsToSeat)
             ) {
               standDown(t)
               continue

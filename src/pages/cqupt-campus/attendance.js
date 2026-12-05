@@ -11,7 +11,7 @@ export const startOfMorningWalks = 5.75
 
 // These cohorts belong to the fictional six-minute teaching day. A clock
 // change can seek the timetable; ordinary motion finishes at a trip endpoint.
-export function admits(actor, civil) {
+export function admits(actor, civil, secondsToSeat = 0) {
   const hour = hourOfDay(civil)
   const weekend = weekday(civil) >= 5
 
@@ -23,7 +23,7 @@ export function admits(actor, civil) {
     )
       return false
 
-    return acceptsVisits(civil, actor.visit.place)
+    return acceptsVisits(civil, actor.visit.place, 1, secondsToSeat / 15)
   }
   if (!actor.service) return true
 
@@ -53,7 +53,7 @@ export function admits(actor, civil) {
 export function canDepart(actor, civil, pose) {
   const hour = hourOfDay(civil)
 
-  if (!admits(actor, civil)) return false
+  if (!admits(actor, civil, pose.secondsToSeat)) return false
   if (actor.lineNumber && hour < simulationStartHour + actor.entryClock / 15)
     return false
   if (
