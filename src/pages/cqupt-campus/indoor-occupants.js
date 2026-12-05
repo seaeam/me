@@ -110,22 +110,39 @@ function atSeat(seat, state) {
 export function positionOccupant(person, b, time, civil) {
   const hour = hourOfDay(civil)
   const state = venueActivity(b.place, time, civil, person.floor)
+  const weekend = weekday(civil) >= 5
+
+  const walk = person.classWalk?.(
+    civil,
+    b.place,
+    person.floor,
+    person.studySeat,
+  )
+
+  const studying =
+    person.classWalk &&
+    state.action !== 'class' &&
+    state.action !== 'shortBreak'
 
   const p =
+    walk ??
     person.play?.(time) ??
     person.routine?.(hour) ??
     atSeat(
       person.seat,
-      person.bed || state.action === 'training'
-        ? { action: venueKind(b.place) }
-        : state,
+      studying
+        ? { action: 'selfStudy' }
+        : person.bed || state.action === 'training'
+          ? { action: venueKind(b.place) }
+          : state,
     )
 
   const speed = p.speed ?? 0
 
   const hidden =
-    !state.open ||
-    (person.studySeat === false && weekday(civil) >= 5) ||
+    (!state.open && walk?.activity !== 'leave') ||
+    p.hidden ||
+    (person.studySeat === false && weekend) ||
     (person.play && state.action === 'closing') ||
     (state.action === 'sleeping' && !person.bed)
 
@@ -139,6 +156,11 @@ export function positionOccupant(person, b, time, civil) {
   if (p.swing != null) group.getObjectByName('armR').rotation.z = p.swing
 
   return {
+    route: p.route ?? null,
+    distance: p.distance,
+    returning: p.returning,
+    x: p.x,
+    y: p.y,
     activity: p.activity,
     speed,
     hidden,

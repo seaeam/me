@@ -1160,8 +1160,8 @@ onBeforeUnmount(() => {
               <p v-if="active && venueKind(active) === 'class'">
                 {{
                   words(
-                    '节次时间取自掌上重邮课表。模拟从周五上午开始，工作日按课铃换课，周六、周日安排自习，晚间开放的教室相应减少。楼层排课和人数为示意。',
-                    'Bell times follow the CyxbsMobile timetable. The simulation starts on Friday morning. Students change classes on weekdays and use classrooms for independent study on weekends, with fewer rooms lit in the evening. Room schedules and attendance are illustrative.',
+                    '节次时间取自掌上重邮课表，模拟从周五上午开始。连堂之间的十分钟短休，学生留在座位上。午休时，大部分学生沿过道离开，下午课前陆续回座。周末以自习为主，晚间开放的教室较少。楼层排课和人数为示意。',
+                    'Bell times follow the CyxbsMobile timetable. The simulation starts on Friday morning. Students stay seated through the ten-minute breaks between paired lessons. Most leave for lunch and walk back to their seats before afternoon classes. Weekends are for independent study, and fewer classrooms open in the evening. Floor schedules and attendance are illustrative.',
                   )
                 }}
                 <a

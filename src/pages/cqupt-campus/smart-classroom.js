@@ -25,7 +25,7 @@ export function teachingEquipment(piece, w, y) {
 
 // Seven stations around the perimeter, each with its screen at the end
 // of the table. The open centre leads directly to the rear doorway.
-export function discussionRoom(piece, w, d) {
+export function discussionRoom(piece, w, d, exits) {
   const table = new Part(),
     display = new Part()
 
@@ -43,16 +43,31 @@ export function discussionRoom(piece, w, d) {
   function station(x, y, h) {
     piece('discussion-tables').put(table, x, y, h)
     piece('group-displays').put(display, x, y, h)
+
+    const point = (dx, dy) => [
+      x + dx * Math.cos(h) - dy * Math.sin(h),
+      y + dx * Math.sin(h) + dy * Math.cos(h),
+    ]
+
     for (const {
       at: [dx, dy],
       h: heading,
-    } of spots.dine)
-      seats.push([
-        x + dx * Math.cos(h) - dy * Math.sin(h),
-        y + dx * Math.sin(h) + dy * Math.cos(h),
-        h + heading,
-        0,
+    } of spots.dine) {
+      const seat = [...point(dx, dy), h + heading, 0]
+      const back = Math.sign(dy) * 1.23
+      const inner = point(-1.68, back)
+      // Pass the front group's screen and table before joining the main aisle.
+      const cross = Math.max(inner[1], -d / 2 + 3.36)
+
+      exits.set(seat, [
+        point(0, dy),
+        point(0, back),
+        inner,
+        [inner[0], cross],
+        [Math.sign(inner[0]) * 0.26, cross],
       ])
+      seats.push(seat)
+    }
   }
 
   for (const side of [-1, 1])

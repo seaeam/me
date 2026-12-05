@@ -501,7 +501,12 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     route = selectedRoute(
       next,
-      selected.destination?.routeHeight ?? model.elevation,
+      next.heightAt && selected.layer
+        ? (x, y, along) =>
+            selected.building.base +
+            selected.layer.position.y +
+            next.heightAt(along)
+        : (selected.destination?.routeHeight ?? model.elevation),
       selected.place.kind,
       selected.group.scale.x,
       model.boundary,

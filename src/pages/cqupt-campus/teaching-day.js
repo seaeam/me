@@ -107,3 +107,24 @@ export function teachingActivity(bell, place, floor) {
     ? bell.action
     : 'selfStudy'
 }
+
+// Time on either side of a recess, in simulation seconds. Treat consecutive
+// lessons separated by a ten-minute break as one block in the same room.
+export function lessonRecess(civil, place, floor) {
+  const minute = hourOfDay(civil) * 60
+  const last = lastLesson(place, floor)
+  const next = bellAt(civil).period
+  const upcoming = next && next.number <= last ? next : null
+  const previous = periods[upcoming ? upcoming.number - 2 : last - 1]
+
+  if (
+    upcoming &&
+    (minute >= upcoming.start || upcoming.start - previous?.end === 10)
+  )
+    return null
+
+  const since = previous ? Math.max(0, minute - previous.end) : Infinity
+  const until = upcoming ? upcoming.start - minute : Infinity
+
+  return { since: since / 4, until: until / 4 }
+}

@@ -7,7 +7,7 @@ import {
   MeshBasicMaterial,
 } from 'three'
 import { FILL } from '../post/components/factory-yard/vendor/yard/theme'
-import { hourOfDay, lastBell, lastLesson, weekday } from './teaching-day'
+import { hourOfDay, lessonRecess, lastLesson, weekday } from './teaching-day'
 import {
   closingHour,
   floorUse,
@@ -38,12 +38,15 @@ export function litWindows(place, civil, day, count, floor = 1) {
 
   if (!readyPanes || hour >= close) return 0
 
-  if (kind === 'class' && weekday(civil) >= 5)
-    return Math.ceil(readyPanes * 0.25 * Math.min(1, (close - hour) * 4))
+  if (kind === 'class') {
+    const scheduled = hour < 19 ? 0.8 : 0.68
+    const recess = lessonRecess(civil, place, floor)
+    const gap = recess ? Math.min(recess.since, recess.until) : 0
 
-  if (kind === 'class' && hour >= 19) {
-    const end = lastBell(place, floor)
-    const occupied = hour < end || end >= close - 0.25 ? 0.68 : 0.32
+    const occupied =
+      weekday(civil) >= 5
+        ? 0.25
+        : 0.25 + (scheduled - 0.25) * Math.max(0, 1 - gap / 8)
 
     return Math.ceil(readyPanes * occupied * Math.min(1, (close - hour) * 4))
   }

@@ -17,6 +17,7 @@ import { discussionRoom, teachingEquipment } from './smart-classroom'
 import { shopFittings } from './campus-shops'
 import { mediaLab } from './media-lab'
 import { placeLectureHall } from './lecture-hall'
+import { classroomWalk, rowExit } from './classroom-walk'
 
 function desk(p, x, y, z = 0) {
   p.box(x - 0.7, y - 0.38, z + 0.72, 1.4, 0.76, 0.08)
@@ -32,6 +33,9 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
   const parts = new Map(),
     seats = [],
     berths = []
+
+  const exits = kind === 'group-classroom' ? new Map() : undefined
+  let treadHeight
 
   function piece(name) {
     if (!parts.has(name)) parts.set(name, new Part())
@@ -96,7 +100,7 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
   } else if (kind === 'media-lab') {
     seats.push(...mediaLab(piece, w, d))
   } else if (kind === 'group-classroom') {
-    seats.push(...discussionRoom(piece, w, d))
+    seats.push(...discussionRoom(piece, w, d, exits))
   } else if (classroom) {
     const p = piece('tiered-seating')
 
@@ -106,14 +110,21 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
     if (kind === 'smart-classroom') teachingEquipment(piece, w, y)
     else p.box(x + 0.9, y + 0.24, 0.85, w - 1.8, 0.08, 1.14, 'g')
 
-    const rows = Math.floor((d - 2.35) / 1.28),
+    const pitch = 1.55
+    const going = 0.3
+    const first = y + 1.55 - 0.26
+
+    // After the last row, leave room for the descending treads and threshold.
+    const rows = Math.floor(
+        (d / 2 - first + going * 2 - 0.1) / (pitch + going),
+      ),
       perBank = Math.floor((w / 2 - 1.55) / 0.86)
 
     for (let row = 0; row < rows; row++) {
       const height = row * 0.15,
-        yy = y + 1.55 + row * 1.28
+        yy = y + 1.55 + row * pitch
 
-      if (height) p.box(x + 0.22, yy - 0.26, 0, w - 0.44, 1.28, height)
+      if (height) p.box(x + 0.22, yy - 0.26, 0, w - 0.44, pitch, height)
 
       for (const side of [-1, 1]) {
         const bank = perBank * 0.86,
@@ -131,6 +142,35 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
           seats.push([xx, yy + 0.77, -Math.PI / 2, height])
         }
       }
+    }
+
+    // The last tier steps back down to the corridor through the rear door.
+    const rear = first + rows * pitch
+
+    for (let i = 0; i < rows - 2; i++)
+      p.box(-0.75, rear + i * going, 0, 1.5, going, (rows - 2 - i) * 0.15)
+
+    const level = (v) =>
+      0.15 *
+      Math.max(
+        0,
+        v < rear
+          ? Math.floor((v - first) / pitch)
+          : rows - 2 - Math.floor((v - rear) / going),
+      )
+
+    treadHeight = (v) => {
+      const before = level(v - 0.08),
+        after = level(v + 0.08)
+
+      if (before === after) return before
+
+      const edge =
+        v + 0.08 < rear
+          ? first + Math.floor((v + 0.08 - first) / pitch) * pitch
+          : rear + Math.floor((v + 0.08 - rear) / going) * going
+
+      return before + ((after - before) * (v + 0.08 - edge)) / 0.16
     }
   } else if (kind === 'counter') {
     const p = piece('serving-counter')
@@ -210,7 +250,14 @@ function room(kind, w, d, capacity = 4, loftDesks = false) {
     if (kind === 'clinic') p.box(x + 0.4, y + 0.28, 0, w - 0.8, 0.68, 0.94)
   }
 
-  return { parts, seats, berths }
+  return {
+    parts,
+    seats,
+    berths,
+    exits,
+    treadHeight,
+    chairSpacing: kind === 'media-lab' ? 1.08 : 0.86,
+  }
 }
 
 // A room module is rotated to the building's longest facade. Its perimeter,
@@ -542,7 +589,29 @@ export function roomInterior(
         const start = seats.length
 
         add(layout, x, y)
-        if (kind === 'class') classrooms.push(seats.slice(start))
+        if (kind === 'class')
+          classrooms.push({
+            seats: seats.slice(start),
+            walk(index, schedule, earliest) {
+              const seat = layout.seats[index]
+
+              const turns =
+                layout.exits?.get(seat) ?? rowExit(seat, layout.chairSpacing)
+
+              return classroomWalk(
+                seat,
+                turns,
+                {
+                  depth: d,
+                  world: (u, v) => toWorld(x + u, y + v),
+                  bearing: h,
+                  floorHeight: layout.treadHeight,
+                },
+                schedule,
+                earliest,
+              )
+            },
+          })
 
         taken.push({ x, y, w, d })
       }

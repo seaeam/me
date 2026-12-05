@@ -49,7 +49,7 @@ const closing = {
 export const residentialKind = (kind) =>
   ['dorm', 'home', 'hotel'].includes(kind)
 
-const publicOpening = 7
+export const publicOpening = 7
 
 const openingActions = {
   lunch: 'mealPrep',

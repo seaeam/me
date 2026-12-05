@@ -540,9 +540,14 @@ function furnish(b, entranceLevel = true) {
     if (floor + 1 === teachingLevel) teachingRoom = room.teachingRoom
 
     // Classmates use the featured classroom on its own floor.
-    const occupied = classrooms.length
+    const classroom = classrooms.length
       ? classrooms[room.teachingRoom ? 0 : floor % classrooms.length]
-      : seats
+      : null
+
+    const occupied = classroom?.seats ?? seats
+
+    const classAisle = { slots: [] },
+      studyAisle = { slots: [] }
 
     const people = Math.min(occupied.length, capacity)
 
@@ -562,11 +567,11 @@ function furnish(b, entranceLevel = true) {
     if (flight && floor < b.levels - 1) layer.add(flight.clone())
 
     for (let i = 0; i < people; i++) {
-      const seat =
-        occupied[
-          (Math.floor((i * occupied.length) / people) + floor * 7) %
-            occupied.length
-        ]
+      const index =
+        (Math.floor((i * occupied.length) / people) + floor * 7) %
+        occupied.length
+
+      const seat = occupied[index]
 
       const guest = buildCampusActor('student', floor + i)
       const animate = limbPose(guest)
@@ -577,6 +582,7 @@ function furnish(b, entranceLevel = true) {
       layer.add(guest)
 
       const bed = beds.get(seat)
+      const studySeat = kind === 'class' ? (i + floor) % 4 === 0 : undefined
 
       const routine =
         bed &&
@@ -592,12 +598,19 @@ function furnish(b, entranceLevel = true) {
         seat,
         bed,
         routine,
-        studySeat: kind === 'class' ? (i + floor) % 4 === 0 : undefined,
+        studySeat,
+        classWalk: classroom?.walk(
+          index,
+          studySeat ? studyAisle : classAisle,
+          ((i + floor) % people) * 0.2,
+        ),
         animate,
         layer,
         floor: floor + 1,
       })
     }
+
+    classAisle.slots.length = studyAisle.slots.length = 0
 
     for (const [i, player] of players.entries()) {
       const group = buildCampusActor(player.kind, i)
