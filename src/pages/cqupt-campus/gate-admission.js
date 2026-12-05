@@ -16,6 +16,10 @@ export function gateAdmission(road, intersects, carSize) {
       const path = o.pose.road ?? o.actor.path
       const along = o.pose.roadAlong ?? o.pose.distance
       const speed = o.pose.speed
+      const timetable = o.pose.timetable
+
+      const elapsed =
+        timetable && timetable.end - timetable.start - o.pose.secondsToExit
 
       const queued =
         o.pose.waitingFor || (o.braking && speed < o.actor.cruise / 2)
@@ -28,8 +32,13 @@ export function gateAdmission(road, intersects, carSize) {
         const exit = gap + exitDistance(o.size[0])
 
         if (exit < 0) continue
-        if ((queued && entry > length) || (!queued && !(speed > 0))) break
         if (
+          (queued && entry > length) ||
+          (!timetable && !queued && !(speed > 0))
+        )
+          break
+        if (
+          !timetable &&
           o.pose.nextStopAlong != null &&
           gate.distance > o.pose.nextStopAlong
         )
@@ -37,13 +46,18 @@ export function gateAdmission(road, intersects, carSize) {
 
         if (!approaches.has(gate.key)) approaches.set(gate.key, [])
 
+        // Scheduled vehicles can occupy a crossing after a kerb stop or a
+        // tight bend. Their driving profile includes the dwell and restart.
+        const arrival = (ahead) =>
+          timetable ? timetable.timeAt(along + ahead) - elapsed : ahead / speed
+
         approaches.get(gate.key).push({
           path,
           gate,
           size: o.size,
           length,
-          from: queued ? 0 : Math.max(0, entry / speed),
-          until: queued ? Infinity : exit / speed,
+          from: queued ? 0 : Math.max(0, arrival(entry)),
+          until: queued ? Infinity : arrival(exit),
         })
         if (queued && gap > 0) break
       }

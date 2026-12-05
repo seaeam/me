@@ -257,11 +257,14 @@ export function movePassenger(t, bus, dt, clear, canBoard) {
     const scheduled = t.actor.pose(bus.clock)
 
     t.passengerReady = true
+
     // The gate has not admitted this trip yet. Its passengers still belong to
     // the first departure even when playback begins before opening time.
-    t.tripCycle = bus.offDuty ? undefined : scheduled.cycle
+    const outside = bus.offDuty || (scheduled.carrier && bus.pose.hidden)
 
-    return bus.offDuty ? gone() : scheduled
+    t.tripCycle = outside ? undefined : scheduled.cycle
+
+    return outside ? gone() : scheduled
   }
 
   const p = t.pose
@@ -271,11 +274,17 @@ export function movePassenger(t, bus, dt, clear, canBoard) {
 
     if (bus.offDuty || scheduled.cycle === t.tripCycle) return p
     if (scheduled.activity === 'offDuty') return p
+    // A gate can clear the timetable before its crossing clears the chassis.
+    if (
+      !trip.approach &&
+      (!scheduled.carrier || bus.pose.hidden || bus.pose.road !== trip.road)
+    )
+      return p
 
     t.tripCycle = scheduled.cycle
     if (trip.approach) return stride(trip.approach, 0, 'toShuttle')
 
-    return scheduled.carrier && bus.pose.road === trip.road ? riding() : p
+    return riding()
   }
   if (p.carrier) {
     if (bus.pose.hidden || bus.pose.road !== trip.road) return gone()

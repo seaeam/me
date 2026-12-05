@@ -1,4 +1,5 @@
 import { acceptsVisits, venueKind } from './venues'
+import { stopDelay } from './driving-profile'
 import { bellAt, hourOfDay, weekday, simulationStartHour } from './teaching-day'
 
 // All four published campus shuttle lines share these operating hours.
@@ -76,7 +77,13 @@ export function canDepart(actor, civil, pose) {
   const underway =
     distance > 0 && (actor.kind === 'shuttle' || actor.kind === 'van')
 
-  const trip = (underway ? 1 : 1.6) * driving + dwell
+  const junctions = actor.lineNumber && (pose.road ?? actor.path)?.junctions
+
+  const allowance = junctions
+    ? junctions.length * stopDelay(actor.cruise)
+    : 0.6 * driving
+
+  const trip = driving + dwell + (underway ? 0 : allowance)
 
   return hour + trip / 15 < lastArrival
 }

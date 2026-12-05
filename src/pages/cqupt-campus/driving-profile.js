@@ -4,6 +4,11 @@ const lateralAcceleration = 1.8
 const acceleration = 1.6
 const braking = 2.5
 
+// Time lost relative to cruising the same distance when yielding to a stop
+// and accelerating back to road speed.
+export const stopDelay = (speed) =>
+  speed / (2 * braking) + speed / (2 * acceleration)
+
 export function drivingProfile(path, cruise, leavingStop, approachingStop) {
   const count = Math.max(2, Math.ceil(path.length / 0.4))
   const ds = path.length / count
@@ -56,6 +61,24 @@ export function drivingProfile(path, cruise, leavingStop, approachingStop) {
 
   return {
     duration: times[count],
+    timeAt(distance) {
+      if (distance <= 0) return 0
+      if (distance >= path.length) return times[count]
+
+      const i = Math.min(count - 1, Math.floor(distance / ds))
+      const travelled = distance - i * ds
+
+      if (!travelled) return times[i]
+
+      const squared =
+        speeds[i] ** 2 +
+        ((speeds[i + 1] ** 2 - speeds[i] ** 2) * travelled) / ds
+
+      return (
+        times[i] +
+        (2 * travelled) / (speeds[i] + Math.sqrt(Math.max(0, squared)))
+      )
+    },
     at(t) {
       if (t <= 0) return { distance: 0, speed: speeds[0] }
       if (t >= times[count])

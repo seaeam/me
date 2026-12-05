@@ -554,3 +554,41 @@ it('校车预判雨后返场的人会沿原路反向过街', () => {
     runner.actor,
   )
 })
+
+it('校车得到发车许可但还在校门外等路口时，乘客随实际进场的车抵达', () => {
+  const { bus, riders } = service()
+
+  const rider = riders.find(
+    (a) => !a.shuttleTrip.origin && a.shuttleTrip.road === bus.path,
+  )
+
+  const start = bus.pose(bus.entryClock)
+
+  const vehicle = {
+    actor: bus,
+    clock: bus.entryClock,
+    pose: { ...start, hidden: true },
+    offDuty: true,
+    size: [5.75, 1.38],
+  }
+
+  const traveller = { actor: rider, pose: rider.pose(bus.entryClock) }
+
+  const space = walkingSpace(
+    [vehicle, traveller],
+    [vehicle],
+    new Map([[bus.id, vehicle]]),
+    bodiesMeet,
+  )
+
+  space.board(0)
+  vehicle.offDuty = false
+  for (let tick = 0; tick < 4; tick++) {
+    space.board(0.05)
+    expect(space.pose(traveller).carrier).toBeFalsy()
+  }
+
+  vehicle.pose = start
+  space.board(0.05)
+  expect(space.pose(traveller).carrier).toBe(bus.id)
+})

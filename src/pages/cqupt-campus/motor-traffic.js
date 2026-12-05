@@ -168,8 +168,17 @@ export function throughService(
       ? serviceStops(road)
       : [{ along: 0 }, { along: road.length }]
 
+    const stretches = []
+
     const run = {
       road,
+      timeAt(distance) {
+        const stretch = stretches.find((s) => distance <= s.end)
+
+        return stretch
+          ? stretch.start + stretch.profile.timeAt(distance - stretch.from)
+          : run.end - run.start
+      },
       start: period,
       dwell: (stops.length - 2) * dwell,
       stops: stops.filter((stop) => stop.number),
@@ -194,6 +203,14 @@ export function throughService(
       )
 
       const began = period
+
+      stretches.push({
+        from: start,
+        end,
+        start: began - run.start,
+        profile: leg,
+      })
+
       const dwellAhead = (stops.length - 1 - i) * dwell
 
       function at(d, velocity, t, waiting = false) {
@@ -206,6 +223,7 @@ export function throughService(
           road,
           roadAlong: start + d,
           speed: velocity,
+          timetable: run,
           secondsToExit: run.end - began - t - (waiting ? leg.duration : 0),
           dwellToExit: dwellAhead - (waiting ? t : 0),
           waiting,
