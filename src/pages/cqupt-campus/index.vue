@@ -1059,7 +1059,16 @@ onBeforeUnmount(() => {
                   selectedStops.map((s) => words(s.name, s.english)).join(' → ')
                 }}
               </p>
-              <p v-if="active && !active.mobile">{{ heightNote }}</p>
+              <p v-if="active && !active.mobile">
+                {{ heightNote }}
+                <a
+                  v-if="active.levelsReference"
+                  :href="active.levelsReference"
+                  >{{
+                    words('市教委公寓记录', 'Municipal residence records')
+                  }}</a
+                >
+              </p>
               <p v-if="active?.ambiguousName">
                 {{
                   words(

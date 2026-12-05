@@ -537,6 +537,18 @@ it.each(['zh', 'en'])(
           true,
         )
         expect(page.find('.sources a[href*="12329601"]').exists()).toBe(false)
+
+        const storeys = page.find('.sources a[href$=".pdf#page=21"]')
+
+        expect(storeys.exists()).toBe(name === '兴业苑3舍')
+        if (storeys.exists()) {
+          expect(storeys.text()).toBe(
+            lang === 'zh' ? '市教委公寓记录' : 'Municipal residence records',
+          )
+          expect(page.get('.sources').text()).toContain(
+            lang === 'zh' ? '至少 5 层' : 'at least 5 storeys',
+          )
+        }
       }
     } finally {
       page.unmount()

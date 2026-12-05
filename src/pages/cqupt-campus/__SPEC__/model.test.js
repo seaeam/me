@@ -501,3 +501,26 @@ it('崇文门位于同名站附近，与腾飞门分别定位并显示各自的�
     Math.hypot(...gate.center.map((n, i) => n - stop.center[i])),
   ).toBeLessThan(35)
 })
+
+it.each([
+  ['兴业苑1舍', 6, 21],
+  ['兴业苑3舍', 5, 21],
+  ['宁静苑2舍', 6, 21],
+  ['宁静苑3舍', 6, 15],
+  ['宁静苑5舍', 4, 6],
+  ['明理苑5舍', 4, 21],
+  ['明理苑7舍', 6, 21],
+])('%s 的剖面覆盖市教委公示中可核实的最高楼层', (name, minimum, page) => {
+  const campus = loadCampus(
+    JSON.parse(readFileSync('public/media/cqupt-campus/atlas.geojson', 'utf8')),
+  )
+
+  const hall = campus.buildings.find((p) => p.name === name)
+
+  expect(hall.levels).toBe(minimum)
+  expect(hall.height / hall.levels).toBeCloseTo(3.3)
+  expect(hall.levelsSource).toBe('published-minimum')
+  expect(hall.levelsReference).toMatch(
+    'P020220117414927074758.pdf#page=' + page,
+  )
+})
