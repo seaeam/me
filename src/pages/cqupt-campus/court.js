@@ -67,12 +67,20 @@ export function halfCourtGame(field, add) {
   const made = (n) => n % 3 !== 2
   const score = (round) => 2 * (round - Math.floor(round / 3))
 
+  // Keep a lane to the basket for the rebounder. The two wings stay wide
+  // enough to turn towards the exit at any point in a possession.
+  const spots = [
+    [0.28, 0.36],
+    [0.4, 0.55],
+    [0.4, 0.79],
+  ]
+
   function position(n, t) {
     const angle = (t / cycle) * Math.PI * 2 + n * 2
 
     const normal = point(
-      (n === 0 ? 0.28 : 0.36) + 0.09 * Math.sin(angle),
-      (n === 0 ? 0.38 : 0.28 + n * 0.19) + 0.08 * Math.cos(angle),
+      spots[n][0] + 0.09 * Math.sin(angle),
+      spots[n][1] + 0.08 * Math.cos(angle),
     )
 
     if (n !== 0 || (t >= 3 && t < 7)) return normal

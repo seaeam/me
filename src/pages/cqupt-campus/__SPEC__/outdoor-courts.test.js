@@ -42,6 +42,33 @@ it('灯光篮球场保留九处公开点位，在各自的平整台面布置28�
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.02)
 })
 
+it('篮球队员在每一拍都给同伴留出转身退场的空间', () => {
+  const traffic = makeTraffic(campus)
+
+  const fields = new Set(
+    traffic.filter((a) => a.kind === 'player').map((a) => a.sport),
+  )
+
+  for (const sport of fields) {
+    const players = traffic.filter(
+      (a) => a.kind === 'player' && a.sport === sport,
+    )
+
+    let clearance = Infinity
+
+    for (let tick = 0; tick < 720; tick++) {
+      const poses = players.map((a) => a.pose(tick / 60))
+
+      for (const [i, p] of poses.entries())
+        for (const q of poses.slice(i + 1))
+          clearance = Math.min(clearance, Math.hypot(q.x - p.x, q.y - p.y))
+    }
+
+    // The walkers' 0.62 m shoulder envelopes must also clear while turning.
+    expect(clearance, sport.field.name).toBeGreaterThan(0.62 * Math.SQRT2)
+  }
+})
+
 it('十八副篮圈、球网和场线按相同坐标绘制，投中时球心穿过场上的篮圈', async () => {
   const { outdoorBasketball } = await import('../sports-hall')
   const group = outdoorBasketball(field, campus.elevation)
