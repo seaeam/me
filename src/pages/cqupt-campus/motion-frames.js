@@ -41,9 +41,34 @@ function leavingStop(a, b, fraction, step) {
   }
 }
 
+function shortAngle(angle) {
+  return Math.atan2(Math.sin(angle), Math.cos(angle))
+}
+
+// Keep the controller's sideways movement while following the bend between
+// the two physics samples. The body and its guide then turn at the same point.
+function followBend(p, path, a, b, k) {
+  const from = path.at(a.distance)
+  const to = path.at(b.distance)
+  const at = path.at(p.distance)
+
+  p.x = at.x + (1 - k) * (a.x - from.x) + k * (b.x - to.x)
+  p.y = at.y + (1 - k) * (a.y - from.y) + k * (b.y - to.y)
+
+  if (
+    Number.isFinite(at.h) &&
+    Number.isFinite(from.h) &&
+    Number.isFinite(to.h)
+  ) {
+    const facing = a.h - from.h
+
+    p.h = at.h + facing + k * shortAngle(b.h - to.h - facing)
+  }
+}
+
 // Physics owns whole ticks. The display follows one tick behind so a slow
 // simulation and a fast screen share the same positions, gait and heading.
-export function motionFrames(sample) {
+export function motionFrames(sample, paths = []) {
   const step = 0.05
 
   let index = -1,
@@ -110,7 +135,7 @@ export function motionFrames(sample) {
           ...a,
           x: a.x + (b.x - a.x) * k,
           y: a.y + (b.y - a.y) * k,
-          h: a.h + Math.atan2(Math.sin(angle), Math.cos(angle)) * k,
+          h: a.h + shortAngle(angle) * k,
         }
 
         if (a.speed != null && b.speed != null) {
@@ -119,7 +144,8 @@ export function motionFrames(sample) {
         }
 
         if (a.distance != null && b.distance != null) {
-          const lap = b.route?.closed ? b.route.length : 0
+          const path = 'route' in a ? a.route : paths[j]
+          const lap = path?.closed ? path.length : 0
           let travel = b.distance - a.distance
 
           // On the tick crossing the start line the counter wraps while
@@ -132,6 +158,8 @@ export function motionFrames(sample) {
             const laps = lap ? Math.floor(at / lap) : 0
 
             p.distance = at - laps * lap
+            if (path?.at && travel && angle && a.returning === b.returning)
+              followBend(p, path, a, b, k)
             if (lap && a.lap != null) p.lap = a.lap + laps
             if (a.roadAlong != null)
               p.roadAlong = a.roadAlong + (p.distance - a.distance)

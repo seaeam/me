@@ -319,7 +319,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
     places.filter((o) => o.visit).map((o) => [o.place.id, o]),
   )
 
-  const trafficClock = motionFrames(trafficController(actors).at)
+  const trafficClock = motionFrames(
+    trafficController(actors).at,
+    actors.map((actor) => actor.path),
+  )
 
   const items = actors.map((place) => {
     const { kind, id } = place
