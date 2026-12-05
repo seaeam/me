@@ -17,11 +17,18 @@ export function drawSegments(line, positions) {
   const geometry = line.geometry
   const buffer = geometry.attributes.instanceStart?.data
 
-  if (buffer?.array.length === positions.length) {
+  if (buffer && positions.length <= buffer.array.length) {
     buffer.array.set(positions)
-    buffer.needsUpdate = true
-    geometry.computeBoundingBox()
-    geometry.computeBoundingSphere()
+    buffer.clearUpdateRanges()
+    if (positions.length) {
+      buffer.addUpdateRange(0, positions.length)
+      buffer.needsUpdate = true
+    }
+    // The allocation lasts for the trip. Only the live prefix is drawn and
+    // measured, so a consumed dash or a previous stop cannot leave a trace.
+    geometry.instanceCount = positions.length / buffer.stride
+    geometry.boundingBox.setFromArray(buffer.array.subarray(0, positions.length))
+    geometry.boundingBox.getBoundingSphere(geometry.boundingSphere)
 
     return
   }

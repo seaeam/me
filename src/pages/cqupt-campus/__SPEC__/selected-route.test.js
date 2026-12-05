@@ -22,6 +22,43 @@ const road = { length: 40, at: (x) => ({ x, y: 0, h: 0 }) }
 const slope = (x) => x * 0.2
 
 it.each([
+  ['student', 0],
+  ['cycle', 0.9],
+  ['car', 2.1],
+  ['van', 2.6],
+  ['shuttle', 5.7],
+])('%s 的剩余虚线变短再变长时复用显存，只画本帧的路线和终点', (kind, reach) => {
+  const guide = selectedRoute(road, () => 0, kind)
+  const service = kind === 'shuttle' || kind === 'van'
+  let original
+
+  try {
+    for (const distance of [2, 18, 12]) {
+      guide.update({ ...road.at(distance), distance, road, nextStopAlong: 30 })
+
+      const g = guide.line.geometry
+      const first = g.getAttribute('instanceStart')
+      const nose = distance + reach
+      const ring = service || kind === 'student'
+      const dashes = Math.ceil((road.length - nose) / 1.6)
+
+      original ??= first.data
+      expect(first.data === original).toBe(true)
+      expect(g.instanceCount).toBe(dashes + (ring ? 32 : 0))
+      expect(first.getX(0)).toBeCloseTo(nose)
+      expect(g.boundingBox.min.x).toBeCloseTo(nose)
+      if (ring) {
+        const center = service ? 30 + reach : road.length
+
+        expect(first.getX(dashes)).toBeCloseTo(center + (service ? 3.2 : 1.1))
+      }
+    }
+  } finally {
+    guide.dispose()
+  }
+})
+
+it.each([
   ['car', 2.1],
   ['cycle', 0.9],
   ['van', 2.6],
@@ -211,7 +248,7 @@ it.each(['student', 'car', 'cycle', 'shuttle', 'van'])(
     const start = route.line.geometry.getAttribute('instanceStart')
     const end = route.line.geometry.getAttribute('instanceEnd')
 
-    for (let i = 0; i < start.count; i++) {
+    for (let i = 0; i < route.line.geometry.instanceCount; i++) {
       const a = start.getX(i),
         b = end.getX(i)
 
@@ -258,7 +295,7 @@ it.each(['student', 'rider', 'player', 'shuttle', 'van', 'car', 'cycle'])(
     for (const name of ['instanceStart', 'instanceEnd']) {
       const points = trace.line.geometry.getAttribute(name)
 
-      for (let i = 0; i < points.count; i++)
+      for (let i = 0; i < trace.line.geometry.instanceCount; i++)
         expect(points.getZ(i)).toBeCloseTo(0, 5)
     }
 
@@ -281,7 +318,9 @@ it('小汽车停车等候时，剩余行程仍从当前车头指向原出口', (
     const start = route.line.geometry.getAttribute('instanceStart')
 
     expect(start.getX(0)).toBeCloseTo(distance + 2.1)
-    expect(start.getX(start.count - 1)).toBeGreaterThan(38)
+    expect(start.getX(route.line.geometry.instanceCount - 1)).toBeGreaterThan(
+      38,
+    )
   }
 
   route.dispose()
@@ -303,10 +342,12 @@ it('乘客走向车门时只画剩余步行虚线和小圆环，上车即收起'
 
   const points = route.line.geometry.getAttribute('instanceStart')
 
+  const ring = route.line.geometry.instanceCount - 32
+
   expect(points.getX(0)).toBeCloseTo(32)
-  expect(points.getX(points.count - 32)).toBeCloseTo(41.1)
+  expect(points.getX(ring)).toBeCloseTo(41.1)
   expect(points.getY(0)).toBeCloseTo(slope(32) + 0.24)
-  expect(points.getY(points.count - 32)).toBeCloseTo(slope(41.1) + 0.55 + 0.24)
+  expect(points.getY(ring)).toBeCloseTo(slope(41.1) + 0.55 + 0.24)
   route.update({ ...pose, hidden: true, carrier: 'shuttle-1' }, 0.02)
   expect(route.line.visible).toBe(false)
   route.dispose()
@@ -395,13 +436,16 @@ it.each([
 
         expect(first.getX(0)).toBeCloseTo(x + reach, 4)
         expect(end.getX(0) - first.getX(0)).toBeCloseTo(0.8, 4)
+
+        const ring = trace.line.geometry.instanceCount - 32
+
         if (service) {
           expect(stop[0]).toBeCloseTo(28 + reach / Math.hypot(1, 0.2))
-          expect(first.getX(first.count - 32)).toBeCloseTo(stop[0] + 3.2)
+          expect(first.getX(ring)).toBeCloseTo(stop[0] + 3.2)
         } else {
           expect(stop).toBeNull()
           if (['student', 'rider', 'player'].includes(kind))
-            expect(first.getX(first.count - 32)).toBeCloseTo(road.length + 1.1)
+            expect(first.getX(ring)).toBeCloseTo(road.length + 1.1)
         }
       }
     } finally {
@@ -678,7 +722,9 @@ it.each(['student', 'rider', 'runner', 'player'])(
         const first = guide.line.geometry.getAttribute('instanceStart')
         const last = guide.line.geometry.getAttribute('instanceEnd')
 
-        for (let i = 0; i < first.count - 32; i++) {
+        const dashes = guide.line.geometry.instanceCount - 32
+
+        for (let i = 0; i < dashes; i++) {
           for (const [points, offset] of [
             [first, 0],
             [last, 0.8],
@@ -695,7 +741,7 @@ it.each(['student', 'rider', 'runner', 'player'])(
           }
         }
 
-        expect(first.count - 32).toBe(Math.ceil(remaining / 1.6))
+        expect(dashes).toBe(Math.ceil(remaining / 1.6))
       }
     } finally {
       guide.dispose()
@@ -720,7 +766,7 @@ it('学生在入口侧身让行后，目的地圆环仍落在实际楼层的高�
 
       expect(first.getZ(0)).toBeCloseTo(0.7)
       expect(first.getY(0)).toBeCloseTo(start + 0.24)
-      expect(first.getY(first.count - 32)).toBeCloseTo(
+      expect(first.getY(guide.line.geometry.instanceCount - 32)).toBeCloseTo(
         (returning ? 0 : walk.length) + 0.24,
       )
     }

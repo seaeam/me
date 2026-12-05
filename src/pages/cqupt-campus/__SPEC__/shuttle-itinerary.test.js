@@ -152,7 +152,7 @@ it('全线图经过连续站点时延续 Yard 的虚线间距，只在道路断�
     const { instanceStart, instanceEnd } = layer.line.geometry.attributes
 
     const distances = (points) =>
-      Array.from({ length: points.count }, (_, i) =>
+      Array.from({ length: layer.line.geometry.instanceCount }, (_, i) =>
         Number(points.getX(i).toFixed(2)),
       )
 
@@ -283,7 +283,7 @@ it('终端短路和需要进站的长支路都保留去回两侧的线，站头�
       let outbound = false,
         returning = false
 
-      for (let i = 0; i < start.count; i++) {
+      for (let i = 0; i < layer.line.geometry.instanceCount; i++) {
         expect(start.getZ(i)).toBeCloseTo(end.getZ(i), 4)
         if (start.getX(i) > distance - 2) {
           outbound ||= start.getZ(i) > 1.4
@@ -396,7 +396,7 @@ it('站间道路在弯心重复一个坐标时，引导仍沿原来的弯道转�
 
     const start = layer.line.geometry.getAttribute('instanceStart')
 
-    return Array.from({ length: start.count }, (_, i) => [
+    return Array.from({ length: layer.line.geometry.instanceCount }, (_, i) => [
       start.getX(i),
       start.getZ(i),
     ])

@@ -518,7 +518,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   function syncRoute() {
     const p = selected?.pose
-    const next = p && 'route' in p ? p.route : selected?.place.path
+    const leg = p && 'route' in p ? p.route : selected?.place.path
+    // Service legs change at each stop, but the guide follows the same road
+    // from the bumper to the exit. An explicit empty leg ends the trace.
+    const next = leg && p?.road && selected.halfAxle ? p.road : leg
 
     const floorHeight =
       next?.heightAt && selected?.layer

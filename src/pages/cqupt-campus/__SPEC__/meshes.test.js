@@ -425,12 +425,15 @@ it('校车选中后仅标出前方的虚线和终点环，折返时指回另一�
 
     expect(a.getX(0)).toBeCloseTo(nose)
     expect(b.getX(0)).toBeCloseTo(nose + (returning ? -0.8 : 0.8))
-    for (let i = 0; i < a.count - 32; i++) {
+
+    const count = line.geometry.instanceCount
+
+    for (let i = 0; i < count - 32; i++) {
       expect((b.getX(i) - a.getX(i)) * (returning ? -1 : 1)).toBeGreaterThan(0)
       expect(a.getY(i)).toBeCloseTo(a.getX(i) * 0.1 + 0.24)
     }
 
-    for (let i = a.count - 32; i < a.count; i++) {
+    for (let i = count - 32; i < count; i++) {
       expect(Math.hypot(a.getX(i) - end, a.getZ(i))).toBeCloseTo(3.2)
       expect(a.getY(i)).toBeCloseTo(a.getX(i) * 0.1 + 0.24)
     }
@@ -495,7 +498,7 @@ it('有横坡的示意坡道上，行人脚下和跟随路线所在的高度都�
   const line = route.line.geometry.attributes.instanceStart
   let count = 0
 
-  for (let i = 0; i < line.count - 32; i++) {
+  for (let i = 0; i < route.line.geometry.instanceCount - 32; i++) {
     const distance = i * 1.6
 
     if (distance > actor.visit.gate - 3.5 && distance < actor.visit.gate) {
@@ -630,9 +633,11 @@ it.each(['ascending', 'descending'])(
 
       const end = p.route.at(p.returning ? 0 : p.route.length)
 
-      expect(verts.getX(verts.count - 32)).toBeCloseTo(end.x + 1.1)
-      expect(verts.getZ(verts.count - 32)).toBeCloseTo(end.y)
-      expect(verts.getY(verts.count - 32)).toBeCloseTo(
+      const ring = trace.line.geometry.instanceCount - 32
+
+      expect(verts.getX(ring)).toBeCloseTo(end.x + 1.1)
+      expect(verts.getZ(ring)).toBeCloseTo(end.y)
+      expect(verts.getY(ring)).toBeCloseTo(
         (p.floor - Number(p.returning)) * bay.storey + 0.24,
       )
     } finally {
@@ -677,7 +682,9 @@ it('步行终点显示行人大小的圆环，入座后收起线路', async () =
 
   expect(positions.getX(0)).toBeCloseTo(0.45)
   expect(positions.getZ(0)).toBeCloseTo(1)
-  expect(positions.getX(positions.count - 32)).toBeCloseTo(1.1)
+  expect(positions.getX(route.line.geometry.instanceCount - 32)).toBeCloseTo(
+    1.1,
+  )
   route.update({ distance: 9, seated: true })
   expect(route.line.visible).toBe(false)
 })
@@ -1840,7 +1847,9 @@ it('学生往返都用步行终点圈，圈心随当前行程换端', async () =
 
     const ring = route.line.geometry.getAttribute('instanceStart')
 
-    expect(ring.getX(ring.count - 32)).toBeCloseTo(end + 1.1)
+    expect(ring.getX(route.line.geometry.instanceCount - 32)).toBeCloseTo(
+      end + 1.1,
+    )
   }
 
   route.dispose()
@@ -2010,7 +2019,7 @@ it.each(['shuttle', 'van'])(
     const pos = route.line.geometry.attributes.instanceStart
 
     expect(pos.getX(0)).toBeCloseTo(23 + (kind === 'shuttle' ? 5.7 : 2.6))
-    expect(pos.getX(pos.count - 33)).toBeGreaterThan(98)
+    expect(pos.getX(route.line.geometry.instanceCount - 33)).toBeGreaterThan(98)
   },
 )
 
@@ -2072,7 +2081,9 @@ it.each(['shuttle', 'van', 'car', 'cycle'])(
     expect(
       Math.hypot(ends.getX(0) - front.x, ends.getZ(0) - front.z),
     ).toBeCloseTo(0.8)
-    expect(starts.getX(starts.count - (service ? 33 : 1))).toBeCloseTo(15)
+    expect(
+      starts.getX(route.line.geometry.instanceCount - (service ? 33 : 1)),
+    ).toBeCloseTo(15)
     expect(stop).toEqual(
       service ? [target.x, target.y + frontOffset[kind]] : null,
     )
@@ -2139,7 +2150,7 @@ it.each(['shuttle', 'van'])(
       expect(marker[1]).toBeCloseTo(front.z, 5)
 
       const rings = route.line.geometry.attributes.instanceStart
-      const first = rings.count - 32
+      const first = route.line.geometry.instanceCount - 32
 
       const ringCentre = (axis) =>
         Array.from({ length: 32 }, (_, i) => rings[axis](first + i)).reduce(

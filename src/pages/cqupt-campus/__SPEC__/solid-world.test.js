@@ -379,6 +379,72 @@ it('两辆配送车各自装卸时四角同步闪灯，暂停保持相位，驶�
   }
 })
 
+it.each(['shuttle', 'van'])(
+  '%s 离站接上下一段行程时保留整条道路的引导线',
+  async (kind) => {
+    const { throughService } = await import('../motor-traffic')
+    const road = { length: 150, at: (x) => ({ x, y: 0, h: 0 }) }
+    const trip = throughService(road, road, 5, 7)
+    const [first, second] = trip.runs[0].stops
+    const offset = first.arrival + 7 - 0.2
+
+    const boundary = [
+      [-10, -10],
+      [170, -10],
+      [170, 10],
+      [-10, 10],
+      [-10, -10],
+    ]
+
+    const { world, projection } = await makeWorld(
+      [{ id: kind, kind, path: road, pose: (t) => trip(t + offset) }],
+      [],
+      [],
+      { boundary },
+    )
+
+    const { frontOffset } = await import('../actor-model')
+    const clock = campusDay()
+    const [vehicle] = world.items
+    let original
+
+    try {
+      world.setSelected(vehicle)
+      for (const t of [0, 0.35]) {
+        world.update(t, 10 + t / 15)
+        clock.elapsed = t
+
+        const stop = world.prepare(clock)
+        const along = kind === 'shuttle' && t === 0 ? first.along : second.along
+
+        const expected = projection.project(
+          [along + frontOffset[kind], 0],
+          0.24,
+        )
+
+        expect(stop[0]).toBeCloseTo(expected[0])
+        expect(stop[1]).toBeCloseTo(expected[1])
+
+        const trace = vehicle.group.parent.children
+          .flatMap((o) => o.children)
+          .find(
+            (o) =>
+              o.visible &&
+              o.isLineSegments2 &&
+              !o.frustumCulled &&
+              o.geometry.instanceCount > 32,
+          )
+
+        expect(trace).toBeDefined()
+        original ??= trace.geometry
+        expect(trace.geometry === original).toBe(true)
+      }
+    } finally {
+      world.dispose()
+    }
+  },
+)
+
 it('小汽车倒车让行时亮倒车灯并收起引导线，挂回前进挡时同步恢复', async () => {
   const road = { length: 8, at: (x) => ({ x, y: 0, h: 0 }) }
 
