@@ -588,7 +588,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
           seat,
           bed,
           b.residence?.atDesk(seat, floor + 1) ??
-            roomHours(place.id, floor * people + i),
+            roomHours(place, floor * people + i),
         )
 
       visitors.push({

@@ -5,6 +5,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  Uint8BufferAttribute,
 } from 'three'
 import { FILL } from '../post/components/factory-yard/vendor/yard/theme'
 import { hourOfDay, lessonRecess, lastLesson, weekday } from './teaching-day'
@@ -15,7 +16,13 @@ import {
   residentialKind,
   venueKind,
 } from './venues'
-import { roomHours, roomLit, windowSeed } from './residence-hours'
+import {
+  dormEveningDelay,
+  roomHours,
+  roomBrightness,
+  nightWindows,
+  windowSeed,
+} from './residence-hours'
 
 export function litWindows(place, civil, day, count, floor = 1) {
   const hour = hourOfDay(civil)
@@ -24,11 +31,13 @@ export function litWindows(place, civil, day, count, floor = 1) {
     home = residentialKind(kind)
 
   if (home) {
-    const night = windowSeed(place.id, day)
+    const lamps = nightWindows(count, windowSeed(place.id, day))
+    const delay = dormEveningDelay(place, civil)
     let lit = 0
 
     for (let i = 0; i < count; i++)
-      if (roomLit(roomHours(place.id, i), hour, i, count, night)) lit++
+      if (roomBrightness(roomHours(place, i), hour, delay, lamps.includes(i)))
+        lit++
 
     return lit
   }
@@ -57,22 +66,41 @@ export function litWindows(place, civil, day, count, floor = 1) {
 function residenceLights({ mesh, panes }) {
   const g = mesh.geometry
   const count = panes.length
-  const states = new Int8Array(count).fill(-1)
+  const tones = new Uint8BufferAttribute(new Uint8Array(count * 6 * 3), 3, true)
+  const light = FILL.window.clone()
+
+  light.color = FILL.window.color
+  light.vertexColors = true
+  g.setAttribute('color', tones)
 
   g.setIndex(Array.from({ length: count * 6 }, (_, i) => i))
   g.addGroup(0, 0, 0)
   g.addGroup(0, count * 6, 1)
-  mesh.material = [FILL.window, FILL.glass]
+  mesh.material = [light, FILL.glass]
 
-  return (hour, night) => {
-    let changed = false
+  // Each six-vertex pane has a single intensity in linear colour space.
+  // Keep the actual material ranges in sync on the first tick, even at night.
+  let lastNight, lamps
+
+  return (hour, night, delay) => {
+    let changed = lastNight === undefined
+
+    if (lastNight !== night) {
+      lamps = nightWindows(count, night)
+      lastNight = night
+    }
 
     for (const [i, pane] of panes.entries()) {
-      const on = Number(roomLit(pane, hour, i, count, night))
+      const tone = Math.round(
+        255 * roomBrightness(pane, hour, delay, lamps.includes(i)),
+      )
 
-      if (on !== states[i]) changed = true
+      const start = i * 18
 
-      states[i] = on
+      if (tone === tones.array[start]) continue
+
+      changed = true
+      tones.array.fill(tone, start, start + 18)
     }
 
     if (!changed) return
@@ -80,8 +108,9 @@ function residenceLights({ mesh, panes }) {
     let lit = 0,
       dark = count
 
-    for (const [i, on] of states.entries()) {
-      const start = (on ? lit++ : --dark) * 6
+    tones.needsUpdate = true
+    for (let i = 0; i < count; i++) {
+      const start = (tones.array[i * 18] ? lit++ : --dark) * 6
 
       for (let k = 0; k < 6; k++) g.index.setX(start + k, i * 6 + k)
     }
@@ -161,7 +190,11 @@ export function facadeLights(building) {
   return (civil, day) => {
     const night = windowSeed(building.place.id, day)
 
-    residence?.(hourOfDay(civil), night)
+    residence?.(
+      hourOfDay(civil),
+      night,
+      dormEveningDelay(building.place, civil),
+    )
     for (const { g, count, floor, first, group } of batches) {
       const n = litWindows(building.place, civil, day, count, floor)
       const start = night % count

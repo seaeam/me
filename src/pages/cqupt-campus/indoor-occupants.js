@@ -1,6 +1,7 @@
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import { hourOfDay, weekday } from './teaching-day'
 import { venueActivity, venueKind } from './venues'
+import { dormEveningDelay } from './residence-hours'
 
 function turn(from, to, progress) {
   const delta = to - from
@@ -27,9 +28,13 @@ export function bedsideRoute(seat, bed, { bedtime, rise }) {
   const climb = mattress / 0.7,
     settle = 1.4
 
-  return (hour) => {
-    const morning = hour < 12
-    const t = 15 * (morning ? rise - hour : hour - bedtime)
+  return (hour, delay = 0) => {
+    // Carry the evening walk across midnight. Only reverse the animation
+    // once the next wake-up is closer than the previous bedtime.
+    const sinceBed = (hour < 12 ? 24 + hour : hour) - bedtime - delay
+    const untilRise = (hour < 12 ? rise : 24 + rise) - hour
+    const morning = untilRise < sinceBed
+    const t = 15 * Math.min(sinceBed, untilRise)
 
     if (t < 0 || (morning && t === 0)) return null
 
@@ -147,7 +152,7 @@ export function positionOccupant(person, b, time, civil) {
     counter ??
     walk ??
     person.play?.(time, civil) ??
-    person.routine?.(hour) ??
+    person.routine?.(hour, dormEveningDelay(b.place, civil)) ??
     atSeat(
       person.seat,
       studying

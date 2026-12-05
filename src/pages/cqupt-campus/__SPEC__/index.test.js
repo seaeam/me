@@ -538,6 +538,11 @@ it.each(['zh', 'en'])(
         )
         expect(page.find('.sources a[href*="12329601"]').exists()).toBe(false)
 
+        expect(page.get('.sources').text()).toContain('23:30')
+        expect(page.get('.sources a[href*="colleges.chat"]').text()).toBe(
+          lang === 'zh' ? '学生住宿记录' : 'Student accounts',
+        )
+
         const storeys = page.find('.sources a[href$=".pdf#page=21"]')
 
         expect(storeys.exists()).toBe(name === '兴业苑3舍')
@@ -550,6 +555,12 @@ it.each(['zh', 'en'])(
           )
         }
       }
+
+      select('明志苑1舍')
+      await flushPromises()
+      expect(page.find('.sources a[href*="colleges.chat"]').exists()).toBe(
+        false,
+      )
     } finally {
       page.unmount()
       vi.doUnmock('../view')

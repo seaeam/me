@@ -1,3 +1,17 @@
+import { weekday } from './teaching-day'
+
+export const undergraduateHall = (place) =>
+  /^(兴业|宁静|明理|知行)苑\d+舍$/.test(place.name)
+
+export function dormEveningDelay(place, civil) {
+  if (!undergraduateHall(place)) return 0
+
+  // After midnight, keep the weekday of the evening that has just ended.
+  const evening = weekday(civil - 12)
+
+  return evening === 4 || evening === 5 ? 0.5 : 0
+}
+
 export function windowSeed(id, index) {
   let h = (index + 1) * 2654435761
 
@@ -6,21 +20,36 @@ export function windowSeed(id, index) {
   return (h ^ (h >>> 16)) >>> 0
 }
 
-export function roomHours(id, index) {
-  const phase = windowSeed(id, index) / 2 ** 32
+export function roomHours(place, index) {
+  const phase = windowSeed(place.id, index) / 2 ** 32
+  const spread = undergraduateHall(place) ? 1.1 : 0.8
 
   // The facade and the room change on the same five-minute clock tick.
   return {
     rise: Math.round((6.45 + phase * 0.6) * 12) / 12,
-    bedtime: Math.round((22.4 + phase * 0.8) * 12) / 12,
+    bedtime: Math.round((22.4 + phase * spread) * 12) / 12,
   }
 }
 
-export function roomLit(hours, hour, pane, count, night) {
-  if (hour >= hours.rise && hour < hours.bedtime) return true
+export function nightWindows(count, night) {
+  const lit = Math.min(count, night % 4)
+  const panes = []
 
-  // A few windows can keep a bedside light after the desk lamps go out.
-  return (pane + count - (night % count)) % count < night % 4
+  // Draw one window per interval, then rotate the intervals each night.
+  for (let i = 0; i < lit; i++) {
+    const start = Math.floor((i * count) / lit)
+    const span = Math.floor(((i + 1) * count) / lit) - start
+
+    panes.push((start + (windowSeed(night, i) % span) + night) % count)
+  }
+
+  return panes
+}
+
+export function roomBrightness(hours, hour, delay, smallLamp) {
+  if (hour >= hours.rise && hour < hours.bedtime + delay) return 1
+
+  return smallLamp ? 0.12 : 0
 }
 
 export function residenceWindows(shell, place, base, storey) {
@@ -38,7 +67,7 @@ export function residenceWindows(shell, place, base, storey) {
       x: (pos.getX(a) + pos.getX(c)) / 2,
       y: (pos.getZ(a) + pos.getZ(c)) / 2,
       floor: 1 + Math.floor((pos.getY(a) - base) / storey),
-      ...roomHours(place.id, i),
+      ...roomHours(place, i),
     }
   })
 

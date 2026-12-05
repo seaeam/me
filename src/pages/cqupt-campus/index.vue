@@ -9,6 +9,7 @@ import {
 } from 'vue'
 import { makeTraffic } from './simulation'
 import { venueKind } from './venues'
+import { undergraduateHall } from './residence-hours'
 import { makeCampus } from './model'
 import { balconyHalls, hallRoomSizes, mingliRoomSizes } from './residence-room'
 import { yardText } from '../post/components/factory-yard/i18n'
@@ -1530,6 +1531,18 @@ onBeforeUnmount(() => {
                 >
               </p>
 
+              <p v-if="active && undergraduateHall(active)">
+                {{
+                  words(
+                    '模型参考住校生的记录安排熄灯。周日至周四，各寝室最晚在 23:30 关主灯，周五、周六延至零点。夜里偶尔还能看见几扇窗透着微光。各楼实际作息可能不同。',
+                    'In the model, the last room lights go out by 23:30 on Sunday through Thursday and by midnight on Friday and Saturday. A few windows may still glow faintly overnight. These times follow student accounts and can vary by hall.',
+                  )
+                }}
+                <a
+                  href="https://colleges.chat/universities/chong-qing-you-dian-da-xue/"
+                  >{{ words('学生住宿记录', 'Student accounts') }}</a
+                >
+              </p>
               <p v-if="mingliRoomSizes[active?.name]">
                 {{
                   words(

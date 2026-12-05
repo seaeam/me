@@ -1,3 +1,4 @@
+import { dormEveningDelay } from './residence-hours'
 import {
   bellAt,
   hourOfDay,
@@ -99,7 +100,10 @@ export function venueActivity(place, seconds, civil, floor) {
   if (residentialKind(kind))
     return {
       open: true,
-      action: hour >= 23.5 || hour < 6.5 ? 'sleeping' : kind,
+      action:
+        hour >= 23.5 + dormEveningDelay(place, civil) || hour < 6.5
+          ? 'sleeping'
+          : kind,
       phase,
       completed,
     }
