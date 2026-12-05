@@ -107,3 +107,83 @@ it.each(vehicles)(
     }
   },
 )
+
+it('横向车辆已在停车线等候，后到的同向车不能跟着前车一直占用路口', () => {
+  const first = approaching('car', [2.2, 1.02])
+  const second = approaching('car', [2.2, 1.02])
+  const across = approaching('shuttle', [5.75, 1.38])
+
+  across.actor.path = {
+    ...lane,
+    at: (d) => ({ x: 0, y: d - 50, h: Math.PI / 2 }),
+  }
+  Object.assign(across.pose, across.actor.path.at(across.pose.distance))
+
+  const reserve = junctionReservations([first, second, across], bodiesMeet)
+
+  expect(reserve(first, first.pose)).toBeNull()
+  Object.assign(first.pose, lane.at(48), { distance: 48 })
+  expect(reserve(across, across.pose)).toBe(first)
+  Object.assign(first.pose, lane.at(70), { distance: 70 })
+  expect(reserve(second, second.pose)).toBe(across)
+  expect(reserve(across, across.pose)).toBeNull()
+  Object.assign(across.pose, across.actor.path.at(75), { distance: 75 })
+  expect(reserve(second, second.pose)).toBeNull()
+})
+
+it('相邻路口需一并取得通行空间，但车尾离开第一个路口后横向车可以通过', () => {
+  const bus = approaching('shuttle', [5.75, 1.38])
+
+  bus.actor.path = {
+    ...lane,
+    junctions: [lane.junctions[0], { key: 'second', distance: 74 }],
+  }
+
+  const crossing = approaching('car', [2.2, 1.02])
+
+  crossing.actor.path = {
+    ...lane,
+    at: (d) => ({ x: 0, y: d - 50, h: Math.PI / 2 }),
+  }
+  Object.assign(crossing.pose, crossing.actor.path.at(crossing.pose.distance))
+
+  const reserve = junctionReservations([bus, crossing], bodiesMeet)
+
+  expect(reserve(bus, bus.pose)).toBeNull()
+  Object.assign(bus.pose, lane.at(62), { distance: 62 })
+  expect(reserve(crossing, crossing.pose)).toBe(bus)
+  Object.assign(bus.pose, lane.at(64), { distance: 64 })
+  expect(reserve(bus, bus.pose)).toBeNull()
+  expect(reserve(crossing, crossing.pose)).toBeNull()
+})
+
+it('先到的横向车出口仍被堵住时，给有出口空间的另一方向放行', () => {
+  const first = approaching('car', [2.2, 1.02])
+  const next = approaching('car', [2.2, 1.02])
+  const across = approaching('shuttle', [5.75, 1.38])
+  const cross = { ...lane, at: (d) => ({ x: 0, y: d - 50, h: Math.PI / 2 }) }
+
+  across.actor.path = cross
+  Object.assign(across.pose, cross.at(across.pose.distance))
+
+  const stopped = {
+    actor: { kind: 'car' },
+    size: [2.2, 1.02],
+    pose: { ...cross.at(65), speed: 0 },
+  }
+
+  const reserve = junctionReservations(
+    [first, next, across, stopped],
+    bodiesMeet,
+  )
+
+  expect(reserve(first, first.pose)).toBeNull()
+  Object.assign(first.pose, lane.at(48), { distance: 48 })
+  expect(reserve(across, across.pose)).toBe(first)
+  Object.assign(first.pose, lane.at(75), { distance: 75 })
+  expect(reserve(next, next.pose)).toBeNull()
+  Object.assign(next.pose, lane.at(75), { distance: 75 })
+  expect(reserve(across, across.pose)).toBe(stopped)
+  Object.assign(stopped.pose, cross.at(90))
+  expect(reserve(across, across.pose)).toBeNull()
+})

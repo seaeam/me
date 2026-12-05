@@ -1,5 +1,6 @@
 import { admits, canDepart } from './attendance'
 import { followingSpeed, limitPace } from './car-following'
+import { gateAdmission } from './gate-admission'
 import { walkingSpace } from './walking-space'
 import { outdoorSportsOpen, sportSessions } from './sport-session'
 import { junctionReservations } from './junction-clearance'
@@ -249,34 +250,10 @@ export function trafficController(actors) {
     return null
   }
 
-  const junctionBlocker = junctionReservations(road, bodiesMeet)
+  const junctionBlocker = junctionReservations(road, bodiesMeet, waitChain)
   const gateMeter = new Map()
 
-  function gateHasRoom(t, key) {
-    if (elapsed < (gateMeter.get(key) ?? 0)) return false
-
-    const gates = t.actor.path.junctions ?? []
-
-    for (const g of gates) {
-      // Meter a new car outside the map when several waiting vehicles
-      // already need the same downstream crossing.
-      const at = t.actor.path.at(g.distance)
-      let queue = 0
-
-      for (const o of road)
-        if (
-          o !== t &&
-          o.actor.kind !== 'student' &&
-          o.pose.waitingFor &&
-          !o.pose.hidden &&
-          Math.hypot(at.x - o.pose.x, at.y - o.pose.y) < 18 &&
-          ++queue >= 2
-        )
-          return false
-    }
-
-    return true
-  }
+  const canEnter = gateAdmission(road, junctionBlocker.intersects, bodies.car)
 
   function safeStep(t, p) {
     if (t.actor.clearSidewalk && !t.actor.clearSidewalk(p.x, p.y)) return false
@@ -748,7 +725,8 @@ export function trafficController(actors) {
             const key = Math.round(p.x / 6) + ',' + Math.round(p.y / 6)
 
             if (
-              !gateHasRoom(t, key) ||
+              elapsed < (gateMeter.get(key) ?? 0) ||
+              !canEnter(t, elapsed) ||
               blocked(t, nominal) ||
               junctionBlocker(t, nominal)
             )

@@ -328,3 +328,145 @@ it('校外候场的小汽车分批驶入同一校门，另一处校门可以同�
   expect(admitted.get(1) - admitted.get(0)).toBeGreaterThanOrEqual(2.5 - 1e-8)
   expect(admitted.get(2)).toBeCloseTo(2.5, 1)
 })
+
+it('长车在停车线排队时暂缓向同一路口放行新车，未经过该路口的车照常入校', () => {
+  const lane = (key, y) => ({
+    length: 100,
+    junctions: [{ key, distance: 60 }],
+    at: (distance) => ({ x: distance, y, h: 0 }),
+  })
+
+  const entering = (id, path) => ({
+    id,
+    kind: 'car',
+    path,
+    service: { rank: 0.1 },
+    cruise: 5,
+    pose(t) {
+      const distance = Math.max(0, (t - 1) * 5)
+
+      return { ...path.at(distance), distance, speed: 5, hidden: t < 1 }
+    },
+  })
+
+  const street = lane('main', 0)
+
+  const busLane = {
+    ...street,
+    at: (d) => ({ x: 60, y: d - 60, h: Math.PI / 2 }),
+  }
+
+  const bus = {
+    id: 'bus',
+    kind: 'shuttle',
+    path: busLane,
+    pose(t) {
+      const distance = 60 - 20.75 + Math.max(0, t - 5) * 4
+
+      return {
+        ...busLane.at(distance),
+        distance,
+        speed: t < 5 ? 0 : 4,
+        waitingFor: t < 5 ? 'crossing-walker' : null,
+      }
+    },
+  }
+
+  const sim = trafficController([
+    bus,
+    entering('main-entrance', street),
+    entering('other-entrance', lane('other', 40)),
+  ])
+
+  const [, queued, other] = sim.at(2, 10)
+
+  expect(queued.hidden).toBe(true)
+  expect(other.hidden).toBe(false)
+
+  const after = sim.at(6, 10 + 4 / 15)
+
+  expect(after[1].hidden).toBe(false)
+})
+
+it.each([
+  ['两辆来车同时占用交叉口，门外车辆延后发车', [33, 20], true, false],
+  ['两辆来车依次清空交叉口，门外车辆照常发车', [37, 9], false, false],
+  ['来车尚在上一处路口时，提前识别下游的汇入车流', [33, 20], true, true],
+])('%s', (_, starts, defer, upstream) => {
+  const road = {
+    length: 150,
+    junctions: [{ key: 'crossing', distance: 44 }],
+    at: (x) => ({ x, y: 0, h: 0 }),
+  }
+
+  const junctions = [{ key: 'crossing', distance: 64 }]
+
+  if (upstream) junctions.unshift({ key: 'upstream', distance: 42 })
+
+  const cross = {
+    ...road,
+    junctions,
+    at: (d) => ({ x: 44, y: d - 64, h: Math.PI / 2 }),
+  }
+
+  const entering = {
+    kind: 'car',
+    id: 'entering',
+    path: road,
+    cruise: 5,
+    service: { rank: 0.1 },
+    pose(t) {
+      const distance = Math.max(0, (t - 1) * 5)
+
+      return { ...road.at(distance), distance, speed: 5, hidden: t < 1 }
+    },
+  }
+
+  const traffic = starts.map((start, i) => ({
+    id: 'cross' + i,
+    kind: 'car',
+    path: cross,
+    cruise: 5,
+    pose(t) {
+      const distance = start + t * 5
+
+      return { ...cross.at(distance), distance, speed: 5 }
+    },
+  }))
+
+  const sim = trafficController([...traffic, entering])
+  const arrival = sim.at(1.2, 10)
+
+  expect(arrival.slice(0, 2).every((p) => p.speed === 5)).toBe(true)
+  expect(arrival[2].hidden).toBe(defer)
+  expect(sim.at(12, 10 + 10.8 / 15)[2].hidden).toBe(false)
+})
+
+it('多个校门同一时刻汇入一个路口时，每放行一辆就更新剩余空间', () => {
+  const cars = [0, Math.PI / 2, Math.PI].map((h, i) => {
+    const path = {
+      length: 120,
+      junctions: [{ key: 'shared', distance: 45 }],
+      at: (d) => ({ x: (d - 45) * Math.cos(h), y: (d - 45) * Math.sin(h), h }),
+    }
+
+    return {
+      id: 'gate-' + i,
+      kind: 'car',
+      path,
+      cruise: 5,
+      service: { rank: 0.1 },
+      pose(t) {
+        const distance = Math.max(0, (t - 1) * 5)
+
+        return { ...path.at(distance), distance, speed: 5, hidden: t < 1 }
+      },
+    }
+  })
+
+  const sim = trafficController(cars)
+  const arrivals = sim.at(1.05, 10)
+
+  expect(arrivals.map((p) => p.hidden)).toEqual([false, false, true])
+  expect(sim.at(20, 10 + 18.95 / 15)[2].hidden).toBe(false)
+})
