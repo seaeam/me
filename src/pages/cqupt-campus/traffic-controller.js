@@ -328,7 +328,11 @@ export function trafficController(actors) {
       const sx = ox + side * dx * dt,
         sy = oy + side * dy * dt
 
-      if (Math.hypot(sx, sy) > clearance) continue
+      // An earlier detour may run along the new heading after a bend. Only
+      // the offset across this walk needs to clear the current obstruction.
+      const lateral = sx * dx + sy * dy
+
+      if (side * lateral > clearance) continue
 
       const p = {
         ...nominal,

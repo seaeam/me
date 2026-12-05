@@ -35,10 +35,11 @@ export function makeCampus(
 ) {
   const buildings = []
   const fields = []
+  const plazas = []
   const monuments = []
   const roads = []
   const shuttleLinks = []
-  let boundary, courtyard
+  let boundary
 
   for (const { id, properties, geometry } of [
     ...osm.features,
@@ -59,7 +60,7 @@ export function makeCampus(
       continue
     }
     if (kind === 'road') {
-      roads.push({ ...properties, points: geometry.coordinates.map(local) })
+      roads.push({ ...properties, id, points: geometry.coordinates.map(local) })
       continue
     }
 
@@ -75,7 +76,13 @@ export function makeCampus(
     const place = { ...properties, id, rings, center, box }
 
     if (kind === 'plaza') {
-      courtyard = place
+      if (properties.grove) {
+        place.grove = properties.grove.map(local)
+        place.lawns = properties.lawns.map((ring) => ring.map(local))
+        place.terraceCenter = local(properties.terraceCenter)
+      }
+
+      plazas.push(place)
       continue
     }
     if (kind === 'sport') {
@@ -147,6 +154,29 @@ export function makeCampus(
     if (field.tennisCenters)
       relief = terrainTerrace(relief, field, relief.elevation(...field.center))
 
+  for (const { terraceCenter } of plazas) {
+    if (!terraceCenter) continue
+
+    // Level only the platform and its landing. The lawns and the adjoining
+    // streets keep their surveyed hillside grades.
+    const [x, y] = terraceCenter
+
+    const deck = [
+      [-10, -5],
+      [7, -5],
+      [7, 5],
+      [-10, 5],
+      [-10, -5],
+    ].map(([dx, dy]) => [x + dx, y + dy])
+
+    relief = terrainTerrace(
+      relief,
+      { rings: [deck], box: bounds(deck) },
+      relief.elevation(x, y),
+    )
+  }
+
+  const courtyard = plazas.find((p) => p.id === 'digital-library-courtyard')
   const library = buildings.find((b) => b.courtyardFront)
 
   return {
@@ -154,6 +184,7 @@ export function makeCampus(
     buildings,
     fields,
     monuments,
+    plazas,
     roads,
     boundary,
     ...(library && courtyard

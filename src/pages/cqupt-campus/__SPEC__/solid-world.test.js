@@ -644,3 +644,65 @@ it('会车绕行时身体朝向每一步的实际位移，步幅随绕行距离�
     world.dispose()
   }
 })
+
+it('广场空地和矮台都能点选，走上广场的学生保留自己的选框', async () => {
+  const corners = [
+    [-9, -9],
+    [9, -9],
+    [9, 9],
+    [-9, 9],
+    [-9, -9],
+  ]
+
+  const square = {
+    kind: 'plaza',
+    name: '春华秋实广场',
+    id: 'square',
+    center: [0, 0],
+    terraceCenter: [-6, -6],
+    grove: [],
+    lawns: [],
+    rings: [corners],
+    box: { minX: -9, maxX: 9, minY: -9, maxY: 9 },
+  }
+
+  const actor = {
+    kind: 'student',
+    id: 'student',
+    pose: () => ({ x: 3, y: 1, h: 0, speed: 0 }),
+  }
+
+  const {
+    world,
+    projection: { camera },
+  } = await makeWorld([actor], [], [], {
+    plazas: [square],
+    terrainCells: () => [corners.slice(0, 4).map(([x, y]) => [x, y, 0])],
+  })
+
+  try {
+    Object.assign(camera, {
+      left: -20,
+      right: 20,
+      top: 20,
+      bottom: -20,
+      zoom: 2,
+    })
+    camera.position.set(0, 30, 0)
+    camera.up.set(0, 0, -1)
+    camera.lookAt(0, 0, 0)
+    camera.updateProjectionMatrix()
+    world.update(0, 10)
+    world.items[0].group.parent.updateMatrixWorld(true)
+    world.render(campusDay())
+    for (const [x, z] of [
+      [0, 5],
+      [-4, -6],
+    ])
+      expect(world.hit(50 + 5 * x, 50 + 5 * z, 100, 100)?.place).toBe(square)
+
+    expect(world.hit(65, 55, 100, 100)?.place.id).toBe('student')
+  } finally {
+    world.dispose()
+  }
+})

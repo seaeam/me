@@ -5,6 +5,7 @@ import {
 } from '../post/components/factory-yard/vendor/yard/kernel/road-readout'
 import { visitPose } from './visits'
 import { campusWalks } from './outdoor-walk'
+import { squareObstacles } from './spring-square-layout'
 import { entranceJourney } from './entrance-walk'
 import { clearRuns, walkingClearance } from './clearance'
 import { campusDrives, cyclingExit } from './road-network'
@@ -315,6 +316,7 @@ export function selectionStatus(place, activity, lang, pose, floor) {
   }
   if (activityNames[activity]) return activityNames[activity][i]
   if (place?.kind === 'sport') return ['运动场地', 'Sports ground'][i]
+  if (place?.kind === 'plaza') return ['校园广场', 'Campus square'][i]
   if (place?.kind === 'monument') return ['校门', 'Campus gate'][i]
 
   return ''
@@ -326,6 +328,7 @@ export function makeTraffic({
   buildings,
   boundary,
   shuttleSections = [],
+  plazas = [],
   studentSample,
   monuments = [],
   elevation = () => 0,
@@ -360,7 +363,10 @@ export function makeTraffic({
     .map((r) => ({ use: r.use, path: route(r.points) }))
     .filter((r) => r.path.length >= 30)
 
-  const clearSidewalk = walkingClearance(buildings)
+  const clearSidewalk = walkingClearance([
+    ...buildings,
+    ...plazas.flatMap(squareObstacles),
+  ])
 
   const drives = lines
     .filter((r) => ['residential', 'service', 'unclassified'].includes(r.use))

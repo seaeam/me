@@ -34,6 +34,7 @@ import { lookOf } from '../post/components/factory-yard/vendor/yard/models/peopl
 import { facadeLights, lightPools } from './campus-lighting'
 import { courtFloodlights } from './court-floodlights'
 import { libraryGarden } from './library-garden'
+import { squareFurniture } from './spring-square'
 import { streetLights, footballGoals, swimmingPools } from './campus-scenery'
 import { spectatorStand } from './spectator-stand'
 import { tengfeiGate } from './tengfei-gate'
@@ -117,9 +118,7 @@ function forest(model, cover, visits) {
       approaches.push([approach[i - 1], approach[i]])
 
   const tiles = new Map(),
-    obstacles = [...model.buildings, ...model.fields]
-
-  if (model.courtyard) obstacles.push(model.courtyard)
+    obstacles = [...model.buildings, ...model.fields, ...(model.plazas ?? [])]
 
   const roads = new Path2D()
 
@@ -232,13 +231,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
   }
 
   const courtLights = []
-  const fields = []
+  const outdoor = []
+  const squares = (model.plazas ?? []).filter((p) => p.terraceCenter)
 
-  for (const place of model.fields) {
+  for (const place of [...model.fields, ...squares]) {
     if (place.basins) {
       const { group, base } = swimmingPools(place, model.elevation)
 
-      fields.push({
+      outdoor.push({
         group,
         place,
         base,
@@ -250,7 +250,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
       continue
     }
 
-    const group = new Group()
+    const group = place.terraceCenter
+      ? squareFurniture(place, model.elevation)
+      : new Group()
 
     if (place.tennisCenters) group.add(outdoorTennis(place, model.elevation))
     if (place.courts) group.add(outdoorBasketball(place, model.elevation))
@@ -260,7 +262,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       group.add(lights.group)
       courtLights.push({ place, update: lights.update })
     }
-    if (place.use.includes('soccer'))
+    if (place.use?.includes('soccer'))
       group.add(
         spectatorStand(place, model.elevation),
         footballGoals(place, model.elevation),
@@ -272,7 +274,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     for (const [x, z] of place.rings[0])
       worldBounds.expandByPoint(corner.set(x, model.elevation(x, z), z))
 
-    fields.push({
+    outdoor.push({
       place,
       group,
       worldBounds,
@@ -281,14 +283,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
     })
   }
 
-  places.push(...fields)
+  places.push(...outdoor)
   // The field marking follows the terrain. A polygon spanning its corners can
   // float metres above a lower court and intercept a click on a visible player.
   pickables.set(ground, {
     resolve({ x, z }) {
       const point = [x, z]
 
-      return fields.find(({ place }) => occupies(point, place)) ?? null
+      return outdoor.find(({ place }) => occupies(point, place)) ?? null
     },
   })
 

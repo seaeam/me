@@ -192,6 +192,11 @@ const heightNote = computed(() => {
       `地图标注 ${p.levels} 层、总高 ${p.mappedHeight} 米，折算后每层仅 ${p.mappedHeight / p.levels} 米。剖面保留地图层数，参考历史设计资料按每层 ${p.storeyEstimate} 米绘制，总高估算为 ${p.height} 米。实际楼高待核实。`,
       `The map lists ${p.levels} storeys in ${p.mappedHeight} m, just ${p.mappedHeight / p.levels} m per storey. The cutaway keeps the mapped floor count and uses ${p.storeyEstimate} m per storey from historical design guidance. The resulting ${p.height} m height is an estimate.`,
     )
+  if (p.id === 'chunhua-qiushi-square')
+    return words(
+      '二教和老图书馆之间是春华秋实广场。铺地、草坪和步行通道参照公开卫星影像，银杏与矮台参照 2018 年迎新照片。树位、铺地边界和踏步尺寸为估算。',
+      'Chunhua Qiushi Square lies between Teaching Building 2 and the Old Library. Public satellite imagery shows the paving, lawns and walk. A 2018 welcome photograph shows ginkgo trees and a low stepped platform. Tree positions, paving edges and step dimensions are estimated.',
+    )
   if (p.id === 'chongwen-gate')
     return words(
       '崇文门是老校门。横廊、双高柱和临街校名参照 2020 年照片绘制。位置依据拍摄方向及崇文门站估算，柱距和檐高为示意。',
@@ -537,6 +542,15 @@ const card = computed(() => {
     ])
   }
 
+  if (p.id === 'chunhua-qiushi-square')
+    rows.push([
+      words('位置', 'Location'),
+      words(
+        '第二教学楼与老图书馆之间',
+        'Between Teaching Building 2 and the Old Library',
+      ),
+    ])
+
   if (p.basins)
     rows.push([
       words('室外标准泳池', 'Standard outdoor pools'),
@@ -676,7 +690,7 @@ const card = computed(() => {
       ? mobileKind(p.kind)
       : p.kind === 'sport'
         ? words('运动场地', 'Sports ground')
-        : p.kind === 'monument'
+        : p.kind === 'monument' || p.kind === 'plaza'
           ? words('校园地标', 'Campus landmark')
           : words('校园建筑', 'Campus building'),
     title: placeName(p, lang.value),
@@ -766,7 +780,12 @@ async function load() {
 
     shuttleLines.value = model.shuttleLines
 
-    const places = [...model.buildings, ...model.fields, ...model.monuments]
+    const places = [
+      ...model.buildings,
+      ...model.fields,
+      ...model.monuments,
+      ...model.plazas.filter((p) => p.name),
+    ]
 
     if (!places.length) {
       status.value = 'empty'
@@ -1198,6 +1217,28 @@ onBeforeUnmount(() => {
               </p>
               <p v-if="active && !active.mobile">
                 {{ heightNote }}
+                <template v-if="active.id === 'chunhua-qiushi-square'">
+                  <a
+                    href="https://github.com/RedrockTeam/welcome2018/blob/5abad33ad65173b4cd002b48cb656d75b3ef59fc/pc/img/3.629af94b.png"
+                    >{{
+                      words('红岩网校广场实景', 'Redrock welcome photograph')
+                    }}</a
+                  >
+                  ·
+                  <a href="https://www.sohu.com/a/253741345_742223">{{
+                    words(
+                      '重邮青年的广场导览',
+                      'Campus youth guide to the square',
+                    )
+                  }}</a>
+                  ·
+                  <a
+                    href="https://www.arcgis.com/apps/mapviewer/index.html?layers=10df2279f9684e4a9f6a7f08febac2a9&amp;center=106.60272,29.53451&amp;level=19"
+                    >{{
+                      words('广场卫星影像', 'Overhead imagery of the square')
+                    }}</a
+                  >
+                </template>
                 <template v-if="active.storeyPhoto">
                   <a
                     :href="

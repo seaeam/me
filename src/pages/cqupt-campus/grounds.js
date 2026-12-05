@@ -233,8 +233,12 @@ export function makeGrounds(model, cover, { project }) {
         : 5,
   }))
 
-  const courtyard =
-    model.courtyard && path([subdivide(model.courtyard.rings[0]).map(ground)])
+  const plazas = (model.plazas ?? []).map((place) => ({
+    paving: path([subdivide(place.rings[0]).map(ground)]),
+    lawns: (place.lawns ?? []).map((ring) =>
+      path([subdivide(ring).map(ground)]),
+    ),
+  }))
 
   const elevated = (p, h) => project(p, elevation(...p) + h)
 
@@ -261,10 +265,15 @@ export function makeGrounds(model, cover, { project }) {
       }
 
       trace(ctx, contour, ink.detail, 0.65 / zoom)
-      if (courtyard) {
+      for (const { paving, lawns } of plazas) {
         ctx.fillStyle = ink.sand
-        ctx.fill(courtyard)
-        trace(ctx, courtyard, ink.detail, 0.65 / zoom)
+        ctx.fill(paving)
+        trace(ctx, paving, ink.detail, 0.65 / zoom)
+        ctx.fillStyle = ink.grass
+        for (const lawn of lawns) {
+          ctx.fill(lawn)
+          trace(ctx, lawn, ink.detail, 0.65 / zoom)
+        }
       }
 
       ctx.lineJoin = 'round'

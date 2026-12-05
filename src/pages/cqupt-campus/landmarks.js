@@ -17,6 +17,7 @@ const names = {
   数字图书馆: 'Digital Library',
   新行政楼: 'New Administration Building',
   老图书馆: 'Old Library',
+  春华秋实广场: 'Chunhua Qiushi Square',
   太极运动场: 'Taiji Sports Ground',
   风华运动场: 'Fenghua Stadium',
   游泳池: 'Swimming Pools',
@@ -102,6 +103,7 @@ export const landmarkKeys = {
   第五教学楼: 'W',
   新行政楼: 'A',
   通信学院和逸夫楼: 'I',
+  春华秋实广场: 'Q',
 }
 
 export const labels = Object.keys(landmarkKeys)
@@ -173,6 +175,7 @@ const shortNames = {
   莘莘美食城: ['莘莘', 'Food court'],
   学术报告厅: ['报告厅', 'Auditorium'],
   老图书馆: ['老图书馆', 'Old Library'],
+  春华秋实广场: ['春华秋实', 'Chunhua Qiushi'],
   通信学院和逸夫楼: ['逸夫楼', 'Yifu'],
   大学城食堂: ['大学城食堂', 'University Town'],
   中心食堂: ['中心食堂', 'Central dining'],
