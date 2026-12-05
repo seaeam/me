@@ -2,6 +2,7 @@ import {
   selectionText,
   nextTagVisible,
 } from '../post/components/factory-yard/vendor/yard/kernel/selection'
+import { cameraBlend } from '../post/components/factory-yard/vendor/yard/kernel/math'
 import {
   compass,
   kmh,
@@ -328,7 +329,7 @@ export function mountCampus(
     }
     if (hover?.pose?.hidden || hover?.offPlate) pointerLeave()
 
-    const k = reduced.matches ? 1 : 1 - Math.exp(-dt * 6)
+    const k = cameraBlend(dt, reduced.matches)
 
     if (goal?.room) goal = roomView(goal.room)
     if (goal || (following && selected)) {
@@ -344,16 +345,19 @@ export function mountCampus(
       const gx = following ? x + followShift / gz : x
       const gy = following ? y + followLift / gz : y
 
-      const done =
-        Math.abs(camera.zoom - gz) < 0.002 && Math.hypot(gx - tx, gy - ty) < 0.1
+      const atZoom = Math.abs(camera.zoom - gz) < 0.002
+      const centered = Math.hypot(gx - tx, gy - ty) * gz < 0.1
+      // A moving target can cross even a tiny arrival threshold every frame.
+      // Let it keep Yard's continuous pan response as it slows or sets off.
+      const pan = !following && centered ? 1 : k
 
       setCamera(
-        done ? gx : tx + (gx - tx) * k,
-        done ? gy : ty + (gy - ty) * k,
-        done ? gz : camera.zoom + (gz - camera.zoom) * k,
+        tx + (gx - tx) * pan,
+        ty + (gy - ty) * pan,
+        atZoom ? gz : camera.zoom + (gz - camera.zoom) * k,
       )
-      if (done || reduced.matches) goal = null
-      if (goal || (following && !done && !reduced.matches)) invalidate()
+      if ((atZoom && (following || centered)) || reduced.matches) goal = null
+      if (goal || (following && !centered && !reduced.matches)) invalidate()
     }
 
     controls.update(dt)
@@ -860,8 +864,8 @@ export function mountCampus(
 
   function pointerMove(e) {
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) >= 6) {
-      moved()
       following = false
+      moved()
       publish()
     }
     if (e.pointerType === 'touch' || e.buttons) return
@@ -889,8 +893,8 @@ export function mountCampus(
     if (e.key.startsWith('Arrow')) {
       if (e.shiftKey) return
 
-      moved()
       following = false
+      moved()
 
       const step = controls.keyPanSpeed
 
@@ -940,7 +944,7 @@ export function mountCampus(
   }
 
   const moved = () => {
-    manual = true
+    manual = !following
     homeView = false
     goal = null
   }

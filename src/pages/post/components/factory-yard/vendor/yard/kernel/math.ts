@@ -7,3 +7,4 @@ export const pick = a => a[Math.floor(rng() * a.length)];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const ease = t => t * t * (3 - 2 * t);
+export const cameraBlend = (seconds, reducedMotion) => reducedMotion ? 1 : 1 - Math.exp(-6 * seconds);

@@ -40,7 +40,10 @@ async function setupScene(
     return 1
   })
   vi.stubGlobal('cancelAnimationFrame', () => {})
-  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+
+  const motionPreference = { matches: true }
+
+  vi.stubGlobal('matchMedia', () => motionPreference)
   class Observer {
     observe() {}
     disconnect() {}
@@ -126,6 +129,7 @@ async function setupScene(
 
   return {
     view,
+    motionPreference,
     frame: (time) => draw(time),
     notifyResize: (element) =>
       resizeCallbacks.get(element)?.([{ target: element }]),
@@ -294,6 +298,49 @@ it('全线站点按真实地形投影，定位任一站并缩放后仍对准地�
   }
 })
 
+it.each(['shuttle', 'van', 'car', 'cycle', 'student'])(
+  '跟随刚起步的 %s 时，短帧和长帧都按 Yard 的时间响应平移',
+  async (kind) => {
+    const item = {
+      place: { id: kind, kind, name: '移动对象', mobile: true },
+      anchor: [10, 10],
+      pose: { speed: 0 },
+    }
+
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { view, frame, pointer, motionPreference } = await setupScene(item)
+
+    try {
+      pointer('pointerdown')
+      pointer('pointerup')
+      view.toggleFollow()
+      view.zoomBy(2)
+      frame(1000)
+      motionPreference.matches = false
+
+      const projection = createWorld.mock.lastCall.at(-1)
+      const { camera, right } = projection
+      let time = 1000
+      let center = camera.position.dot(right)
+
+      for (const [ms, distance] of [
+        [16, 0.05],
+        [33, 0.16],
+        [8, 0.02],
+        [20, 0],
+      ]) {
+        item.anchor[0] += distance
+        center += (item.anchor[0] - center) * (1 - Math.exp((-6 * ms) / 1000))
+        frame((time += ms))
+        expect(camera.position.dot(right)).toBeCloseTo(center, 6)
+      }
+    } finally {
+      view.dispose()
+      now.mockRestore()
+    }
+  },
+)
+
 it.each(['car', 'shuttle', 'van', 'cycle', 'student', 'ball'])(
   '跟随移动中的 %s 时，标签与同一帧的物体保持居中',
   async (kind) => {
@@ -385,10 +432,10 @@ it.each([
   }
 })
 
-it('窄横屏的右侧校车卡片越过中线时，在左侧余下地图中跟车', async () => {
+it('窄横屏在校界旁滚轮缩放后，校车仍在右侧卡片外居中', async () => {
   const bus = {
     place: { id: 'shuttle-1', kind: 'shuttle', mobile: true },
-    anchor: [10, 10],
+    anchor: [19, 10],
     pose: { speed: 4 },
   }
 
@@ -400,7 +447,13 @@ it('窄横屏的右侧校车卡片越过中线时，在左侧余下地图中跟�
   const { view, frame, pointer, notifyResize } = await setupScene(
     bus,
     undefined,
-    undefined,
+    [
+      [0, 0],
+      [20, 0],
+      [20, 20],
+      [0, 20],
+      [0, 0],
+    ],
     card,
   )
 
@@ -419,6 +472,18 @@ it('窄横屏的右侧校车卡片越过中线时，在左侧余下地图中跟�
 
     expect(Math.abs(tag.y - 389 / 2)).toBeLessThanOrEqual(0.5)
     expect(Math.abs(tag.x - (278 - 37 - 8) / 2)).toBeLessThanOrEqual(0.5)
+
+    canvas.dispatchEvent(
+      new WheelEvent('wheel', { deltaY: -80, clientX: 200, clientY: 240 }),
+    )
+    frame(performance.now() + 200)
+
+    const [, afterZoom] = present.mock.calls.findLast(
+      ([key]) => key === 'tagSel',
+    )
+
+    expect(afterZoom.x).toBe(tag.x)
+    expect(afterZoom.y).toBe(tag.y)
   } finally {
     view.dispose()
   }

@@ -6,7 +6,7 @@ import { platform, DEBUG, REDUCED, canvas, hooks, scene, sky, stage } from './sh
 import { W } from './kernel/iso';
 import { LINE, applyTheme, shade } from './theme';
 import { pose, setSignLocale, setTextFar, v3 } from './kernel/part';
-import { clamp } from './kernel/math';
+import { cameraBlend, clamp } from './kernel/math';
 import { RACK, SHELF, WORLD, zAt } from './layout';
 import { PROTO, STEP, clock, conveyor, hourAt, night, shift, sim } from './sim/core';
 import { SPOTS } from './sim/cars';
@@ -240,7 +240,7 @@ function tick(now) {
   // rain and fog dim the town a little (windows half-light), and are drawn round the view
   shade(Math.max(night(), 0.32 * weather.rain() + 0.15 * weather.fog())); markNight(night());
   rain.update(dt, controls.target, stage.clientWidth / camera.zoom, weather.rain()); fog.update(dt, sim.t, weather.fog()); phaseText();
-  const k = REDUCED ? 1 : 1 - Math.exp(-dt * 6);
+  const k = cameraBlend(dt, REDUCED);
   // (followed where it is seen: its middle, slid down the view ray to the ground, so a rocket high up stays in view)
   if (follow && selected) { const b = bounds(selected), c = b.getCenter(v3(0, 0, 0)); moveTarget(controls.target.clone().lerp(c.addScaledVector(ISO, -c.y / ISO.y), k)); }
   if (goal) {
