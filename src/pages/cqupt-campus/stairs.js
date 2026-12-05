@@ -161,12 +161,7 @@ export function stairWalk(bay, levels) {
     rise = storey / (2 * steps),
     speed = 0.88
 
-  return (time) => {
-    const phase = (time * speed) % (2 * total)
-    const descending = phase > total
-    const d = descending ? 2 * total - phase : phase
-    const level = Math.min(levels - 2, Math.floor(d / length))
-    const s = d - level * length
+  function pointAt(s) {
     let dx, dy, h, height
 
     if (s < leg) {
@@ -195,14 +190,41 @@ export function stairWalk(bay, levels) {
       height = storey
     }
 
-    const arrived = s > leg + cross && dx <= 0
+    return { x: x + dx, y: y + dy, h, z: height }
+  }
+
+  // The upper landing moves with the upper slab in an exploded view.
+  // End the flight there, then show only the walk across that landing.
+  const landingAt = 2 * leg + cross - margin
+
+  const segment = (start, end, base) => ({
+    length: end - start,
+    at: (d) => pointAt(start + d),
+    heightAt: (d) => pointAt(start + d).z - base,
+  })
+
+  const flight = segment(0, landingAt, 0)
+  const landing = segment(landingAt, length, storey)
+
+  return (time) => {
+    const phase = (time * speed) % (2 * total)
+    const descending = phase > total
+    const d = descending ? 2 * total - phase : phase
+    const level = Math.min(levels - 2, Math.floor(d / length))
+    const s = d - level * length
+    const arrived = s >= landingAt
+    const route = arrived ? landing : flight
+    const distance = arrived ? s - landingAt : s
+    const p = route.at(distance)
 
     return {
-      x: x + dx,
-      y: y + dy,
-      z: level * storey + height,
-      h: h + (descending ? Math.PI : 0),
+      ...p,
+      z: level * storey + p.z,
+      h: p.h + (descending ? Math.PI : 0),
       floor: level + (arrived ? 2 : 1),
+      route,
+      distance,
+      returning: descending,
       speed,
       activity: descending ? 'descending' : 'ascending',
     }

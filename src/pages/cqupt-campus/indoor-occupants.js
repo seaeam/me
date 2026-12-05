@@ -12,6 +12,9 @@ function turn(from, to, progress) {
 // clock in reverse at dawn also works when the reader skips ahead or pauses.
 export function bedsideRoute(seat, bed, { bedtime, rise }) {
   const path = new Path([seat, ...bed.approach], 0.14)
+
+  path.heightAt = () => 0
+
   const [fx, fy, mattress] = bed.foot
   const [bx, by] = bed.approach.at(-1)
   const startHeading = path.at(0).h
@@ -45,10 +48,14 @@ export function bedsideRoute(seat, bed, { bedtime, rise }) {
     const along = t - stand
 
     if (along < walk) {
-      const p = path.at(along * 1.12)
+      const distance = along * 1.12
+      const p = path.at(distance)
 
       return {
         ...p,
+        route: path,
+        distance,
+        returning: morning,
         z: 0,
         h: p.h + reverse,
         activity,

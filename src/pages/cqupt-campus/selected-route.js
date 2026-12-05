@@ -212,7 +212,11 @@ export function selectedRoute(
       const first = path.at(start)
 
       const terminus = path.at(end),
-        person = kind === 'student' || kind === 'rider' || pose.walkingHome
+        person =
+          kind === 'student' ||
+          kind === 'rider' ||
+          kind === 'guest' ||
+          pose.walkingHome
 
       const next =
         (station && !pose.terminal) || person ? [terminus.x, terminus.y] : null

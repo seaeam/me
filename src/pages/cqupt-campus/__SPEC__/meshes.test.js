@@ -599,6 +599,48 @@ it('同一位楼梯访客经过各层平台再返回，鞋底高度与阶面一�
   expect(actions).toEqual(new Set(['ascending', 'descending']))
 })
 
+it.each(['ascending', 'descending'])(
+  '楼梯访客 %s 时从鞋底沿真实踏步画到本段平台',
+  async (activity) => {
+    const { stairWalk } = await import('../stairs')
+    const { selectedRoute } = await import('../selected-route')
+    const bay = { x: 10, y: 12, run: 2.9, steps: 10, width: 2.8, storey: 3.6 }
+    const walk = stairWalk(bay, 3)
+    const levelLength = 2 * (bay.run + 1.1 + bay.width / 2)
+    const s = levelLength + 1.95
+    const p = walk((activity === 'ascending' ? s : 4 * levelLength - s) / 0.88)
+
+    expect(p.activity).toBe(activity)
+    expect(p.route).toBeDefined()
+
+    const ground = (_, __, distance) =>
+      (p.floor - 1) * bay.storey + p.route.heightAt(distance)
+
+    const trace = selectedRoute(p.route, ground, 'guest')
+
+    try {
+      trace.update(p, 0)
+      expect(trace.line.visible).toBe(true)
+
+      const verts = trace.line.geometry.attributes.instanceStart
+
+      expect(verts.getX(0)).toBeCloseTo(p.x)
+      expect(verts.getY(0)).toBeCloseTo(p.z + 0.24)
+      expect(verts.getZ(0)).toBeCloseTo(p.y)
+
+      const end = p.route.at(p.returning ? 0 : p.route.length)
+
+      expect(verts.getX(verts.count - 32)).toBeCloseTo(end.x + 1.1)
+      expect(verts.getZ(verts.count - 32)).toBeCloseTo(end.y)
+      expect(verts.getY(verts.count - 32)).toBeCloseTo(
+        (p.floor - Number(p.returning)) * bay.storey + 0.24,
+      )
+    } finally {
+      trace.dispose()
+    }
+  },
+)
+
 it('普通行人从走路到坐下再起身，渲染器每次只看到一种腿', async () => {
   const { buildCampusActor, limbPose } = await import('../actor-model')
   const person = buildCampusActor('student', 0).clone()
@@ -1462,6 +1504,8 @@ it('寝室里的同一个学生从书桌走到床位，夜间躺下，清晨沿�
     pillow = pos()
 
   expect(day.activity).toBe('dorm')
+  expect(day.route).toBeNull()
+  expect(night.route).toBeNull()
   expect(night).toMatchObject({ activity: 'sleeping', hidden: false, speed: 0 })
   expect(resident.group.rotation.z).toBeCloseTo(Math.PI / 2)
   expect(pillow.y).toBeCloseTo(b.base + resident.bed.foot[2] + 0.12)
@@ -1481,7 +1525,28 @@ it('寝室里的同一个学生从书桌走到床位，夜间躺下，清晨沿�
     for (let h = from + 1 / 600; h <= to; h += 1 / 600) {
       const p = once(h)
 
-      if (p.activity === action) moving = true
+      if (p.activity === action && p.speed > 0) {
+        if (!moving) {
+          expect(p.route).toBeTruthy()
+          expect(p.returning).toBe(action === 'waking')
+
+          const at = p.route.at(p.distance)
+
+          expect([at.x, at.y]).toEqual([p.x, p.y])
+
+          const end = p.route.at(p.returning ? 0 : p.route.length)
+
+          const target = p.returning
+            ? resident.seat
+            : resident.bed.approach.at(-1)
+
+          expect(end.x).toBeCloseTo(target[0])
+          expect(end.y).toBeCloseTo(target[1])
+          expect(p.route.heightAt(p.distance)).toBe(0)
+        }
+
+        moving = true
+      }
 
       expect(pos().distanceTo(previous)).toBeLessThan(0.07)
       expect(rotation.angleTo(resident.group.quaternion)).toBeLessThan(0.32)

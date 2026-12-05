@@ -481,16 +481,27 @@ export function createWorld(canvas, model, cover, actors, projection) {
     }
   }
 
-  let currentPath, routeOwner
+  let currentPath, routeOwner, routeFloorHeight
   const bumper = new Vector3()
 
   function syncRoute() {
     const p = selected?.pose
     const next = p && 'route' in p ? p.route : selected?.place.path
 
-    // A person can change journeys without changing identity or losing follow.
-    if (next === currentPath && routeOwner === selected) return
+    const floorHeight =
+      next?.heightAt && selected?.layer
+        ? selected.building.base + selected.layer.position.y
+        : undefined
 
+    // A followed person can repeat the same flight on a different floor.
+    if (
+      next === currentPath &&
+      routeOwner === selected &&
+      floorHeight === routeFloorHeight
+    )
+      return
+
+    routeFloorHeight = floorHeight
     routeOwner = selected
     currentPath = next
     if (route) {
@@ -503,11 +514,8 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     route = selectedRoute(
       next,
-      next.heightAt && selected.layer
-        ? (x, y, along) =>
-            selected.building.base +
-            selected.layer.position.y +
-            next.heightAt(along)
+      floorHeight !== undefined
+        ? (x, y, along) => floorHeight + next.heightAt(along)
         : (selected.destination?.routeHeight ?? model.elevation),
       selected.place.kind,
       selected.group.scale.x,
@@ -712,9 +720,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
       group.visible = open && movingFloor.visible
       stairGuest.floor = p.floor
       stairGuest.footHeight = foot
-      stairGuest.pose.activity = open ? p.activity : 'closed'
-      stairGuest.pose.speed = open ? p.speed : 0
-      stairGuest.pose.hidden = !open
+      stairGuest.layer = movingFloor
+      stairGuest.pose = {
+        ...p,
+        venue: openBuilding.place.name,
+        activity: open ? p.activity : 'closed',
+        speed: open ? p.speed : 0,
+        hidden: !open,
+      }
       stairGuest.animate(day.elapsed * p.speed * 4.5, open, false, false)
       stairGuest.anchor = project([p.x, p.y], foot + 1.74)
     }
