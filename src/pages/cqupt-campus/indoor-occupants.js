@@ -146,7 +146,7 @@ export function positionOccupant(person, b, time, civil) {
   const p =
     counter ??
     walk ??
-    person.play?.(time) ??
+    person.play?.(time, civil) ??
     person.routine?.(hour) ??
     atSeat(
       person.seat,
@@ -180,6 +180,7 @@ export function positionOccupant(person, b, time, civil) {
   return {
     route: p.route ?? null,
     distance: p.distance,
+    destination: p.destination,
     returning: p.returning,
     x: p.x,
     y: p.y,

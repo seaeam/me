@@ -1,5 +1,8 @@
 const names = {
   宿舍: 'Residence hall',
+  报告厅出口: 'Hall exit',
+  听众席: 'Audience seats',
+  演讲台: 'Lectern',
   崇文门: 'Chongwen Gate',
   腾飞门: 'Tengfei Gate',
   数字图书馆: 'Digital Library',

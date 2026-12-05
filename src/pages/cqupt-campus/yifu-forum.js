@@ -6,9 +6,28 @@ export const forumWidth = 17.4
 
 export const forumDepth = 12.2
 
+export const forumAisleAngle = 0.52
+
+const tierStart = 3.17
+const pitch = 1.15
+const rise = 0.15
+const rows = 5
+const extent = 1.19
+
+export function forumTierHeight(x, y) {
+  if (Math.abs(Math.atan2(x, y)) > extent) return 0
+
+  // Blend the body height across each 15 cm riser as a walker changes tread.
+  const d = Math.hypot(x, y) - tierStart + 0.09
+  const row = Math.floor(d / pitch)
+  const blend = Math.min(1, (d - row * pitch) / 0.18)
+
+  return rise * Math.max(0, Math.min(rows, row + blend))
+}
+
 // In the university's October 2026 photograph, both side banks turn toward
 // the presenter. The row pitch, tier heights and room dimensions are estimates.
-export function forumFurniture() {
+export function forumFurniture(seats) {
   const hall = new Group()
 
   const walls = new Part(),
@@ -100,6 +119,7 @@ export function forumFurniture() {
   }
 
   stage.extrude(platform, [0, 0, 0.24], 'n', { seams: false })
+  stage.box(3.3, front + 0.45, 0, 0.34, 0.78, 0.12)
   lectern.box(-0.42, front + 1.12, 0.24, 0.84, 0.62, 0.09)
   lectern.box(-0.29, front + 1.17, 0.33, 0.58, 0.46, 0.9, 'k')
   lectern.box(-0.5, front + 1.07, 1.23, 1, 0.67, 0.09)
@@ -113,14 +133,12 @@ export function forumFurniture() {
   const support = new Part()
 
   support.box(-0.24, -0.57, 0, 0.48, 0.07, 0.73)
-  for (let row = 0; row < 5; row++) {
-    const r = 3.8 + 1.15 * row,
-      z = 0.15 * (row + 1)
+  for (let row = 0; row < rows; row++) {
+    const near = tierStart + pitch * row,
+      far = near + pitch
 
-    const near = r - 0.63,
-      far = near + 1.15
-
-    const extent = 1.19
+    const r = near + 0.63,
+      z = rise * (row + 1)
 
     arcBand(tiers, near, far, 0, z, -extent, extent, 'n')
 
@@ -128,9 +146,9 @@ export function forumFurniture() {
     const halfAisle = 0.54 / r
 
     for (const [lo, hi] of [
-      [-extent, -0.52 - halfAisle],
-      [-0.52 + halfAisle, 0.52 - halfAisle],
-      [0.52 + halfAisle, extent],
+      [-extent, -forumAisleAngle - halfAisle],
+      [-forumAisleAngle + halfAisle, forumAisleAngle - halfAisle],
+      [forumAisleAngle + halfAisle, extent],
     ]) {
       arcBand(desks, r - 0.61, r - 0.31, z + 0.73, 0.07, lo, hi, 'k')
 
@@ -139,6 +157,9 @@ export function forumFurniture() {
       for (let i = 0; i < places; i++) {
         const a = lo + ((i + 0.5) * (hi - lo)) / places
         const [x, y] = point(r, a, z)
+
+        if (lo < 0 && hi > 0 && (i === 0 || i === places - 1))
+          seats.push({ x, y, a, r, row })
 
         chairs.put(chair, x, y, -a, z)
         if (i % 2 === 0 || i === places - 1) desks.put(support, x, y, -a, z)

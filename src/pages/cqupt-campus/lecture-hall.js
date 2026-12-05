@@ -1,4 +1,5 @@
 import { Group } from 'three'
+import { forumParticipants } from './forum-session'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { forumDepth, forumFurniture, forumWidth } from './yifu-forum'
 
@@ -123,23 +124,29 @@ export function placeLectureHall(
 
   const { x, y, w, d, dx, dy } = best
 
+  const world = (u, v) => toWorld(x + u * dy + v * dx, y - u * dx + v * dy)
+  const bearing = heading + Math.atan2(-dx, dy)
+
   const corners = [
     [-1, -1],
     [1, -1],
     [1, 1],
     [-1, 1],
-  ].map(([a, b]) =>
-    toWorld(
-      x + (a * width * dy + b * depth * dx) / 2,
-      y + (-a * width * dx + b * depth * dy) / 2,
-    ),
-  )
+  ].map(([a, b]) => world((a * width) / 2, (b * depth) / 2))
 
   const [wx, wy] = toWorld(x, y)
-  const group = wing ? forumFurniture() : furniture(width, depth)
+  const seats = []
+  const group = wing ? forumFurniture(seats) : furniture(width, depth)
 
   group.position.set(wx, base, wy)
-  group.rotation.y = -(heading + Math.atan2(-dx, dy))
+  group.rotation.y = -bearing
 
-  return { group, corners, reserved: { x, y, w: w + 1.5, d: d + 1.5 } }
+  return {
+    group,
+    corners,
+    participants: wing
+      ? forumParticipants(seats, world, bearing, -depth / 2)
+      : [],
+    reserved: { x, y, w: w + 1.5, d: d + 1.5 },
+  }
 }

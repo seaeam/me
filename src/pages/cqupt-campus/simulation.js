@@ -186,6 +186,8 @@ const activityNames = {
   clinic: ['候诊', 'In the waiting room'],
   gym: ['场边休息', 'Resting on the sidelines'],
   training: ['训练中', 'Training'],
+  presenting: ['作报告', 'Giving a talk'],
+  inAudience: ['听报告', 'Listening to the talk'],
   rally: ['对打练习', 'Rally practice'],
   foyer: ['公共空间活动', 'In the common room'],
   enter: ['入场', 'Arriving'],

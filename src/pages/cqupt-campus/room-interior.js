@@ -664,7 +664,7 @@ export function roomInterior(
     furniture,
     seats,
     beds,
-    players,
+    performers: hall ? [...players, ...hall.participants] : players,
     counters,
     services: placed,
     kioskBay,

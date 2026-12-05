@@ -17,6 +17,7 @@ import { stairBay, stairFlight, stairWalk } from './stairs'
 import { flatFace, makeFoundation } from './foundation'
 import { towerCrown, towerFront, towerWindows } from './tower-front'
 import { libraryEdge, libraryFront } from './library-front'
+import { simulationStartHour } from './teaching-day'
 import { residentialKind, venueKind } from './venues'
 import { residenceWindows, roomHours } from './residence-hours'
 import { buildCampusActor, limbPose } from './actor-model'
@@ -528,7 +529,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
         ? typical
         : ground
 
-    const { furniture, seats, beds, players, classrooms } = room
+    const { furniture, seats, beds, performers, classrooms } = room
 
     if (floor + 1 === teachingLevel) teachingRoom = room.teachingRoom
 
@@ -625,11 +626,11 @@ function furnish(b, entranceLevel = true, sharedStair) {
       })
     }
 
-    for (const [i, player] of players.entries()) {
-      const group = buildCampusActor(player.kind, i)
+    for (const [i, performer] of performers.entries()) {
+      const group = buildCampusActor(performer.kind, i)
 
-      if (player.tableTennis) {
-        if (player.kind === 'ball') group.scale.setScalar(1 / 6)
+      if (performer.tableTennis) {
+        if (performer.kind === 'ball') group.scale.setScalar(1 / 6)
         else {
           const paddle = new Part()
 
@@ -639,12 +640,12 @@ function furnish(b, entranceLevel = true, sharedStair) {
         }
       }
 
-      const start = player.play(0)
+      const start = performer.play(0, simulationStartHour)
 
-      group.position.set(start.x, z + (start.altitude ?? 0), start.y)
+      group.position.set(start.x, z + (start.altitude ?? start.z ?? 0), start.y)
       layer.add(group)
       visitors.push({
-        ...player,
+        ...performer,
         group,
         seat: [start.x, start.y],
         animate: limbPose(group),
