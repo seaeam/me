@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { outdoorStudentSample } from '../campus-population'
 import { makeCampus } from '../model'
+import { segmentDistance } from '../footprint'
 import { expect, it } from 'vitest'
 import { makeTraffic } from '../simulation'
 import { trafficController } from '../traffic-controller'
@@ -280,4 +281,43 @@ it('晚间在场所起步前核对返程长度，赶不及当晚到达的学生�
 
   expect(trafficController([shifted]).at(0, 21)[0].hidden).toBe(true)
   expect(trafficController([shifted]).at(0, 10)[0].hidden).toBeFalsy()
+})
+
+it('校车经过的双向车道内没有抄近道去楼前的斜向步行线', () => {
+  const { campus, students } = campusStudents()
+
+  const driving = campus.roads.filter((r) =>
+    ['residential', 'service', 'unclassified', 'secondary'].includes(r.use),
+  )
+
+  const approaches = students
+    .filter((a) => !a.visit)
+    .flatMap((a) => a.path.approaches)
+
+  expect(approaches.length).toBeGreaterThan(100)
+  for (const [a, b] of approaches) {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]))
+
+    for (let i = 0; i <= n; i++) {
+      const x = a[0] + ((b[0] - a[0]) * i) / n
+      const y = a[1] + ((b[1] - a[1]) * i) / n
+
+      for (const road of driving) {
+        const radius = road.use === 'secondary' ? 4.5 : 2.5
+
+        for (let j = 1; j < road.points.length; j++) {
+          const dist = segmentDistance(x, y, road.points[j - 1], road.points[j])
+
+          if (dist < radius - 1e-6)
+            throw Error(
+              '楼前步行线伸入车道 ' +
+                road.id +
+                '，距中心线 ' +
+                dist.toFixed(2) +
+                ' 米',
+            )
+        }
+      }
+    }
+  }
 })

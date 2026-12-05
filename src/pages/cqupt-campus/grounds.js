@@ -1,6 +1,7 @@
 import { markStadium } from './athletics'
 import { courtAxes } from './court'
 import { grid } from './terrain'
+import { roadWidth } from './footprint'
 import { path, subdivide } from './projection'
 
 function trace(ctx, shape, color, width) {
@@ -226,11 +227,7 @@ export function makeGrounds(model, cover, { project }) {
 
   const roads = model.roads.map((r) => ({
     shape: path([subdivide(r.points).map(ground)], false),
-    width: ['footway', 'path', 'steps'].includes(r.use)
-      ? 2.1
-      : r.use === 'secondary'
-        ? 9
-        : 5,
+    width: roadWidth(r.use),
   }))
 
   const plazas = (model.plazas ?? []).map((place) => ({

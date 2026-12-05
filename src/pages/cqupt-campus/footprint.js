@@ -35,3 +35,9 @@ export function segmentDistance(x, y, a, b) {
 
   return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)
 }
+
+export function roadWidth(use) {
+  if (['footway', 'path', 'steps'].includes(use)) return 2.1
+
+  return use === 'secondary' ? 9 : 5
+}

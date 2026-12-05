@@ -219,23 +219,6 @@ function visitTrip(sidewalk, stops, from, to, street, visit) {
   return { visit, walk: visit.path, approach: approach.length }
 }
 
-function roadCrossings(roads) {
-  const edges = roads
-    .filter((road) =>
-      ['residential', 'unclassified', 'service'].includes(road.use),
-    )
-    .flatMap(({ points }) => points.slice(1).map((b, i) => [points[i], b]))
-
-  const side = (a, b, p) =>
-    (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
-
-  return (a, b) =>
-    edges.some(
-      ([c, d]) =>
-        side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0,
-    )
-}
-
 export function campusWalks(
   walkways,
   buildings,
@@ -243,9 +226,8 @@ export function campusWalks(
   elevation,
   clear,
   sample,
-  roads,
+  crossesRoad,
 ) {
-  const crossesRoad = roadCrossings(roads)
   const places = [...buildings, ...fields]
   const assigned = new Set()
   const trips = []
@@ -318,7 +300,7 @@ export function campusWalks(
 
         const origins = stops.some((s) => s.approach && s.place !== visit.place)
           ? stops
-          : walkingStops(sidewalk, places, clear, 0, () => false)
+          : walkingStops(sidewalk, places, clear, 0, crossesRoad)
 
         trips.push(visitTrip(sidewalk, origins, from, to, street, visit))
         continue

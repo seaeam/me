@@ -5,6 +5,7 @@ import {
 } from '../post/components/factory-yard/vendor/yard/kernel/road-readout'
 import { visitPose } from './visits'
 import { campusWalks } from './outdoor-walk'
+import { pedestrianCrossings } from './pedestrian-crossings'
 import { squareObstacles } from './spring-square-layout'
 import { entranceJourney } from './entrance-walk'
 import { clearRuns, walkingClearance } from './clearance'
@@ -358,9 +359,11 @@ export function makeTraffic({
     return actor
   }
 
+  const crossings = pedestrianCrossings(roads)
+
   const lines = roads
     .filter((r) => r.points.length >= 2)
-    .map((r) => ({ use: r.use, path: route(r.points) }))
+    .map((r) => ({ use: r.use, path: route(crossings.footpathPoints(r)) }))
     .filter((r) => r.path.length >= 30)
 
   const clearSidewalk = walkingClearance([
@@ -618,7 +621,7 @@ export function makeTraffic({
     elevation,
     clearSidewalk,
     studentSample,
-    roads,
+    crossings.blocksApproach,
   )
 
   for (const { visit, walk, phase, origin, destination, approach } of walks) {
