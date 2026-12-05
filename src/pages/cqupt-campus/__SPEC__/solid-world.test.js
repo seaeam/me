@@ -114,6 +114,54 @@ it('校园总览可见骑行中的自行车，近景和远景的前后车灯都�
   }
 })
 
+it.each([
+  ['shuttle', 3],
+  ['van', 1.5],
+  ['car', 1],
+  ['cycle', 0.35],
+  ['student', 0],
+  ['runner', 0],
+  ['ball', 0.05],
+])('%s 的中心出了画面，露出的部分仍可点选', async (kind, overhang) => {
+  const pose = () => ({ x: 0, y: 0, h: 0, speed: 0, activity: 'waiting' })
+  const { world, projection } = await makeWorld([{ kind, id: kind, pose }])
+  const { camera } = projection
+  const clock = campusDay()
+  const [actor] = world.items
+
+  try {
+    camera.left = camera.bottom = -4
+    camera.right = camera.top = 4
+    camera.zoom = 2
+    camera.updateProjectionMatrix()
+    world.update(0, 10)
+    actor.group.parent.updateMatrixWorld(true)
+
+    // Vehicles enter nose first. For people, the head enters before the feet.
+    const x = overhang ? 2 + overhang : 0
+    const y = overhang ? actor.group.position.y + 0.5 : 3
+
+    camera.position.set(x, y, 30)
+    camera.lookAt(x, y, 0)
+    world.render(clock)
+    expect(actor.group.visible).toBe(true)
+
+    let hit
+
+    for (let px = 1; px < 80 && !hit; px += 2)
+      for (let py = 1; py < 80 && !hit; py += 2)
+        hit = world.hit(px, py, 80, 80) === actor
+
+    expect(hit).toBe(true)
+
+    camera.position.x += 25
+    world.render(clock)
+    expect(actor.group.visible).toBe(false)
+  } finally {
+    world.dispose()
+  }
+})
+
 it('离开带亮窗的校园时释放渲染器，保留与小城共用的窗户材质', async () => {
   const { place } = visitFixture({ name: '中心食堂' })
   const { world } = await makeWorld([], [place])

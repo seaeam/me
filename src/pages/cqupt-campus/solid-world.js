@@ -1,4 +1,5 @@
 import {
+  Box3,
   BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
@@ -10,6 +11,7 @@ import {
   Raycaster,
   Scene,
   ShapeUtils,
+  Sphere,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -309,6 +311,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
       group.traverse((node) => {
         if (node.material) node.material = boundary.material(node.material)
       })
+
+      // Bound the full model about its pivot so pitch, heading and scale
+      // cannot cull a visible nose, wheel or head at the viewport edge.
+      const sphere = new Box3()
+        .setFromObject(group)
+        .getBoundingSphere(new Sphere())
+
+      group.userData.viewRadius = sphere.radius + sphere.center.length()
       prototypes.set(key, group)
     }
 
@@ -357,6 +367,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       person,
       clipMaterial: boundary.material,
       halfLength: (frontOffset[kind] ?? 0.5) * group.scale.x,
+      viewRadius: full.userData.viewRadius * group.scale.x,
       halfWidth:
         (kind === 'shuttle' ? 1.35 : vehicle ? 1.05 : 0.48) * group.scale.x,
       halfAxle: (halfAxleByKind[kind] ?? 0) * group.scale.x,
@@ -390,7 +401,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   const frustum = new Frustum(),
     matrix = new Matrix4(),
-    centre = new Vector3()
+    actorBounds = new Sphere()
 
   const ray = new Raycaster(),
     ndc = new Vector2()
@@ -665,7 +676,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
       if (!o.pose) continue
 
       const p = o.pose
-      const near = frustum.containsPoint(centre.copy(o.group.position))
+
+      actorBounds.set(o.group.position, o.viewRadius)
+
+      const near = frustum.intersectsSphere(actorBounds)
       const onFoot = o.person && o.place.kind !== 'cycle'
 
       const full =
