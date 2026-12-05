@@ -1,10 +1,18 @@
 import { expect, it } from 'vitest'
 import { litWindows } from '../campus-lighting'
 import { selectionStatus } from '../simulation'
-import { acceptsVisits, venueActivity } from '../venues'
+import { acceptsVisits, venueActivity, venueKind } from '../venues'
 
 const hall = { kind: 'building', name: '中心食堂', id: 'dining' }
 const library = { kind: 'building', name: '数字图书馆', id: 'library' }
+
+it.each([
+  ['guest', '食堂工作人员 1'],
+  ['van', '图书馆配送车'],
+  ['student', '教学楼里的学生'],
+])('%s 的名称包含地点时，详情仍按可移动对象展示', (kind, name) => {
+  expect(venueKind({ kind, name, mobile: true })).toBeNull()
+})
 
 it('食堂备餐早于图书馆开馆准备，亮窗逐批增加，到七点才接待学生', () => {
   for (const day of [0, 1]) {

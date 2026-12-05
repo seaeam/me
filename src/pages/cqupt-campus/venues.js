@@ -8,6 +8,7 @@ import {
 } from './teaching-day'
 
 export function venueKind(place) {
+  if (place.mobile) return null
   if (/图书馆/.test(place.name) || place.use === 'library') return 'reading'
   if (place.use === 'canteen' || /餐厅|食堂|美食城/.test(place.name))
     return 'lunch'
