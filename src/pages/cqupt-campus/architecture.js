@@ -12,6 +12,7 @@ import { commonFacilities } from './common-facilities'
 import { roomInterior } from './room-interior'
 import { bounds, contains } from './footprint'
 import { exteriorDoor, visitTable, wallSpans } from './visit-room'
+import { residenceEntrance } from './residence-entrance'
 import { entranceApproach } from './entrance-approach'
 import { stairBay, stairFlight, stairWalk } from './stairs'
 import { flatFace, makeFoundation } from './foundation'
@@ -127,7 +128,11 @@ export function makeBuilding(place, elevation, visit) {
   const { rings, height } = place
   const outer = rings[0]
 
-  const { base, foundation } = makeFoundation(place, elevation)
+  const { base, foundation } = makeFoundation(
+    place,
+    elevation,
+    visit?.minimumBase,
+  )
 
   const top = base + height
   const historic = place.name?.includes('雨红莲')
@@ -268,6 +273,9 @@ export function makeBuilding(place, elevation, visit) {
   }
 
   const shell = shellPart.build('shell')
+
+  if (visit && place.entrancePhoto)
+    shell.add(residenceEntrance(place, visit, base, elevation))
 
   if (front !== undefined) {
     let a = outer[front - 1],

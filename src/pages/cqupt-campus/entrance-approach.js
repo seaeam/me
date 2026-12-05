@@ -6,7 +6,7 @@ import { entranceFlight } from './entrance-walk'
 export function entranceApproach(visit, base, elevation) {
   const toe = elevation(...visit.outside)
   const rise = base - toe
-  const flight = entranceFlight(visit.run, rise)
+  const flight = entranceFlight(visit.run, rise, visit.place?.entranceSteps)
 
   if (!flight) {
     const sloping = ramp(visit, base, elevation)

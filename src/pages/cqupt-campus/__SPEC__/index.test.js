@@ -556,6 +556,22 @@ it.each(['zh', 'en'])(
         }
       }
 
+      for (const [name, number, photo] of [
+        ['宁静苑2舍', 9, 'nj1.jpg'],
+        ['宁静苑3舍', 10, 'nj4.jpg'],
+      ]) {
+        select(name)
+        await flushPromises()
+
+        const link = page.get('.sources a[href$="/' + photo + '"]')
+
+        expect(link.text()).toBe(
+          lang === 'zh'
+            ? '原 ' + number + ' 栋入口照片'
+            : 'Former Hall ' + number + ' entrance photograph',
+        )
+      }
+
       select('明志苑1舍')
       await flushPromises()
       expect(page.find('.sources a[href*="colleges.chat"]').exists()).toBe(

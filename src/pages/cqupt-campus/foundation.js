@@ -15,8 +15,9 @@ export function flatFace(part, rings, z, fill) {
     part.tri(fill, points[a], points[b], points[c])
 }
 
-export function makeFoundation(place, elevation) {
-  const { base, profiles } = surveyFoundation(place, elevation)
+export function makeFoundation(place, elevation, minimumBase = -Infinity) {
+  const { base: siteLevel, profiles } = surveyFoundation(place, elevation)
+  const base = Math.max(siteLevel, minimumBase)
   const p = new Part()
 
   for (const points of profiles) {

@@ -1,9 +1,9 @@
 // A short level landing joins the last tread to the threshold. Rise and
 // going are dimensions of the model, shared by the drawing and walking pace.
-export function entranceFlight(run, rise) {
-  if (Math.abs(rise) <= run * 0.1) return null
+export function entranceFlight(run, rise, minimumSteps = 0) {
+  if (!minimumSteps && Math.abs(rise) <= run * 0.1) return null
 
-  const count = Math.ceil(Math.abs(rise) / 0.18)
+  const count = Math.max(minimumSteps, Math.ceil(Math.abs(rise) / 0.18))
 
   return { count, riser: rise / count, going: (run - 0.6) / count }
 }

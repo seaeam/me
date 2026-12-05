@@ -9,7 +9,19 @@ import { entranceFlight } from './entrance-walk'
 
 // Place the reserved desk and the walk relative to the same threshold.
 const inset = 2.8
-const run = 4
+const approachRun = 4
+
+// A short photographed stair can need an extra tread on the steeper side
+// of the hill. Keep the toe on the existing straight approach to the door.
+function porchRun(bay, elevation, base, steps) {
+  for (let count = steps; 0.6 + count * 0.3 <= approachRun; count++) {
+    const run = 0.6 + count * 0.3
+
+    if (base - elevation(...bay.local(0, -run)) <= count * 0.18) return run
+  }
+
+  return approachRun
+}
 
 export function studentWalk(path, offset, inset = 0) {
   return roadSide(path, offset, inset, path.length - inset)
@@ -85,7 +97,7 @@ export function planVisit(street, places, assigned, elevation) {
         door[1] + side * u[1] + forward * n[1],
       ]
 
-      const outside = local(0, -run),
+      const outside = local(0, -approachRun),
         seat = local(0, inset)
 
       const distance = Math.hypot(end[0] - outside[0], end[1] - outside[1])
@@ -147,7 +159,12 @@ export function planVisit(street, places, assigned, elevation) {
 
     if (!clear) continue
 
+    const steps = bay.place.entranceSteps
     const { base } = surveyFoundation(bay.place, elevation)
+    const run = steps ? porchRun(bay, elevation, base, steps) : approachRun
+    const outside = steps ? bay.local(0, -run) : bay.outside
+    const toe = elevation(...outside)
+    const minimumBase = steps ? toe + steps * 0.15 : -Infinity
 
     const path = {
       length: street.length + leg.length,
@@ -158,9 +175,11 @@ export function planVisit(street, places, assigned, elevation) {
 
     return {
       ...bay,
+      outside,
+      minimumBase,
       approach: [end, bay.outside, bay.door],
       path,
-      flight: entranceFlight(run, base - elevation(...bay.outside)),
+      flight: entranceFlight(run, Math.max(base, minimumBase) - toe, steps),
       gate: street.length + gate,
       run,
       chairHeading: Math.atan2(bay.u[1], bay.u[0]),
@@ -172,7 +191,8 @@ export function planVisit(street, places, assigned, elevation) {
 
 export function visitPose(p, visit) {
   const indoors = p.distance >= visit.gate
-  const ramp = Math.max(0, Math.min(1, (p.distance - visit.gate + run) / run))
+  const along = p.distance - visit.gate + visit.run
+  const ramp = Math.max(0, Math.min(1, along / visit.run))
   const seated = indoors && p.waiting
 
   let activity = seated
@@ -188,7 +208,6 @@ export function visitPose(p, visit) {
         : 'walking'
 
   const flight = visit.flight
-  const along = p.distance - visit.gate + visit.run
 
   if (flight && along > 0 && along < flight.count * flight.going) {
     const climbing = p.returning ? flight.riser < 0 : flight.riser > 0

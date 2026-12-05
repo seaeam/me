@@ -1531,6 +1531,40 @@ onBeforeUnmount(() => {
                 >
               </p>
 
+              <p v-if="active?.entrancePhoto">
+                {{
+                  active.formerNumber === 9
+                    ? words(
+                        '迎新照片中，原 9 栋门牌下方是入口，两侧各有一扇格窗。',
+                        'The welcome-guide photograph shows the entrance beneath the former Hall 9 sign, with a gridded window on each side.',
+                      )
+                    : words(
+                        '原 10 栋的门牌在雨棚正面，右侧格窗向外突出。',
+                        'At former Hall 10 the sign sits on the canopy, with a projecting window bay on the right.',
+                      )
+                }}
+                {{
+                  words(
+                    '模型按照片绘出门前的短台阶，门位和尺寸为估算。',
+                    'The short entrance steps follow the photograph. The doorway position and dimensions are estimated.',
+                  )
+                }}
+                <a
+                  :href="
+                    welcomeGuide +
+                    'assets/img/Strategy/xueshengsushe/' +
+                    active.entrancePhoto
+                  ">
+                  {{
+                    words(
+                      '原 ' + active.formerNumber + ' 栋入口照片',
+                      'Former Hall ' +
+                        active.formerNumber +
+                        ' entrance photograph',
+                    )
+                  }}
+                </a>
+              </p>
               <p v-if="active && undergraduateHall(active)">
                 {{
                   words(
