@@ -72,7 +72,27 @@ it('画在地面的分道线夹住跑者的真实路线，直道和弯道两边�
       },
     }
 
-    makeGrounds(map, [], { project: (p) => p }).draw(ctx, 10, { line: 'chalk' })
+    const grounds = makeGrounds(map, [], { project: (p) => p })
+
+    const screenWidths = (zoom) => {
+      const widths = []
+
+      grounds.draw(
+        {
+          ...ctx,
+          stroke() {
+            if (this.strokeStyle === 'chalk') widths.push(this.lineWidth * zoom)
+          },
+        },
+        zoom,
+        { line: 'chalk' },
+      )
+
+      return widths
+    }
+
+    expect(screenWidths(0.25)).toEqual(screenWidths(4))
+    grounds.draw(ctx, 10, { line: 'chalk' })
 
     const runners = makeTraffic({ ...map, buildings: [] }).filter(
       (a) => a.kind === 'runner',

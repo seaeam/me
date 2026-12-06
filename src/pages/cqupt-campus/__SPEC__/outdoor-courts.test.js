@@ -177,3 +177,43 @@ it('暂停从下午快进到22点，灯光篮球场的球员和篮球已离场',
 
   expect(sim.at(0, 22, true).every((p) => p.hidden)).toBe(true)
 })
+
+it('灯光篮球场三个分开的球场各自有队员和一只球，分组独立练习', () => {
+  const teams = new Map()
+
+  for (const actor of makeTraffic({ ...campus, fields: [field] })) {
+    if (actor.sport?.field !== field) continue
+
+    const team = teams.get(actor.sport) ?? []
+
+    team.push(actor)
+    teams.set(actor.sport, team)
+  }
+
+  expect(teams.size).toBe(3)
+
+  const courts = new Set()
+  const phases = new Set()
+
+  for (const team of teams.values()) {
+    const ball = team.find((a) => a.kind === 'ball')
+
+    expect(team.filter((a) => a.kind === 'player')).toHaveLength(3)
+
+    const pose = ball.pose(0)
+
+    phases.add(pose.activity)
+
+    const nearest = field.courts.reduce((a, b) =>
+      Math.hypot(a.center[0] - pose.x, a.center[1] - pose.y) <
+      Math.hypot(b.center[0] - pose.x, b.center[1] - pose.y)
+        ? a
+        : b,
+    )
+
+    courts.add(nearest)
+  }
+
+  expect(courts.size).toBe(3)
+  expect(phases.size).toBeGreaterThan(1)
+})

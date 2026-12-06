@@ -7,7 +7,7 @@ const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 // Choose illustrative meeting points outside the residence. A visibility
 // graph around building corners keeps the walk off walls and out of the pool.
-export function shelterWalk(field, buildings, pools) {
+export function shelterWalk(field, buildings, pools, entrances = new Map()) {
   const centre = field.center ?? field.frame[0]
 
   const dorms = buildings
@@ -76,6 +76,13 @@ export function shelterWalk(field, buildings, pools) {
     const f = 0.12 + 0.76 * ((seed * 0.61803398875) % 1)
 
     for (const dorm of dorms) {
+      const entrance = entrances.get(dorm.id)
+
+      if (entrance) {
+        destinations.set(entrance.outside, { dorm, entrance })
+        continue
+      }
+
       const wall = dorm.rings[0]
 
       for (let i = 1; i < wall.length; i++) {
@@ -98,7 +105,7 @@ export function shelterWalk(field, buildings, pools) {
         const offset = contains([x + 0.1 * nx, y + 0.1 * ny], wall) ? -1.4 : 1.4
         const end = [x + offset * nx, y + offset * ny]
 
-        if (clear(end, end)) destinations.set(end, dorm.name)
+        if (clear(end, end)) destinations.set(end, { dorm })
       }
     }
 
@@ -159,9 +166,15 @@ export function shelterWalk(field, buildings, pools) {
 
     for (let i = tail; i >= 0; i = parents[i]) points.unshift(corners[i])
 
+    const { dorm, entrance } = destinations.get(goal)
+
+    if (entrance) points.push(entrance.door, entrance.local(0, 1))
+
     const path = new Path([start, ...points], 0.15)
 
-    path.destination = destinations.get(goal)
+    path.destination = dorm.name
+    path.entrance = entrance
+    path.forecourt = !entrance
 
     return path
   }

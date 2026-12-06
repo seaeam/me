@@ -26,7 +26,15 @@ function section(path, from, to) {
   }
 }
 
-function platform(run, pavement, stop, front, boundary, monuments) {
+function platform(
+  run,
+  pavement,
+  stop,
+  front,
+  boundary,
+  monuments,
+  second = false,
+) {
   const p = run.road.at(stop.along)
   const ahead = front ? doorAlong.front : doorAlong.rear
 
@@ -34,12 +42,21 @@ function platform(run, pavement, stop, front, boundary, monuments) {
     s = Math.sin(p.h)
 
   const door = [p.x + ahead * c - 1.2 * s, p.y + ahead * s + 1.2 * c]
-  const along = pavement.distanceAt(stop.along + ahead)
-  const kerb = xy(pavement.at(along))
-  const route = new Path(front ? [kerb, door] : [door, kerb])
+  const atDoor = pavement.distanceAt(stop.along + ahead)
+  const kerb = xy(pavement.at(atDoor))
 
   // The same pavement can meet one gate at both ends of a bus circuit.
-  const gate = along < pavement.length - along ? 0 : pavement.length
+  const gate = atDoor < pavement.length - atDoor ? 0 : pavement.length
+  const along = second ? atDoor + Math.sign(gate - atDoor) * 1.35 : atDoor
+
+  const route = new Path(
+    second
+      ? [xy(pavement.at(along)), kerb, door]
+      : front
+        ? [kerb, door]
+        : [door, kerb],
+    0.15,
+  )
 
   const gateWalk = section(pavement, along, gate)
 
@@ -63,6 +80,7 @@ function platform(run, pavement, stop, front, boundary, monuments) {
     footway,
     gateWalk,
     route,
+    second,
     arrival: stop.arrival,
     number: stop.number,
   }
@@ -87,7 +105,7 @@ function walkStep(p, dt, clear, besideVehicle) {
   const side = p.lateral ?? 0,
     sideways = dt * 0.85
 
-  const passing = activity === 'fromShuttle' || activity === 'toShuttle'
+  const passing = activity !== 'alighting'
 
   const offsets = passing
     ? [
@@ -103,7 +121,13 @@ function walkStep(p, dt, clear, besideVehicle) {
 
     for (const lateral of offsets) {
       if (d === p.distance && Math.abs(lateral) <= Math.abs(side)) continue
-      if (Math.abs(lateral) > Math.min(d, route.length - d)) continue
+
+      const margin =
+        activity === 'boardingShuttle'
+          ? route.length - d
+          : Math.min(d, route.length - d)
+
+      if (Math.abs(lateral) > margin) continue
 
       const x = step.x - lateral * Math.sin(step.h)
       const y = step.y + lateral * Math.cos(step.h)
@@ -160,8 +184,8 @@ function passenger(run, origin, destination, period, bus, shift) {
   let aboard = run.start
 
   if (origin) {
-    const board = origin.arrival + 3
-    const queue = origin.arrival - 3
+    const board = origin.arrival + (origin.second ? 4.6 : 3)
+    const queue = origin.arrival - (origin.second ? 2 : 3)
 
     const waiting = {
       ...origin.route.at(0),
@@ -241,16 +265,12 @@ export function shuttlePassengers(
 
     const pavement = roadSide(run.road, 3.1, 0, run.road.length, walkable)
 
-    // One traveller boards and one alights at each stop. On longer sections,
-    // the other passenger stays on board through the intermediate stop.
+    // Riders at successive stops have overlapping trips on the same coach.
     const span = run.stops.length > 2 ? 2 : 1
 
-    for (let i = -span; i < run.stops.length; i++) {
-      const on = run.stops[i],
-        off = run.stops[i + span]
-
+    function add(on, off, second = false) {
       const origin =
-        on && platform(run, pavement, on, true, boundary, monuments)
+        on && platform(run, pavement, on, true, boundary, monuments, second)
 
       const destination =
         off && platform(run, pavement, off, false, boundary, monuments)
@@ -258,6 +278,17 @@ export function shuttlePassengers(
       people.push(
         passenger(run, origin, destination, service.period, bus, shift),
       )
+    }
+
+    for (let i = -span; i < run.stops.length; i++)
+      add(run.stops[i], run.stops[i + span])
+
+    if (bus.lineNumber) {
+      // Published routes extend beyond the displayed section. One passenger
+      // continues through both gates; another comes in to the last stop.
+      add(undefined, undefined)
+      add(undefined, run.stops.at(-1))
+      add(run.stops[0], undefined, true)
     }
   }
 

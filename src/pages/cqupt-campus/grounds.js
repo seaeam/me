@@ -2,6 +2,7 @@ import { markStadium } from './athletics'
 import { courtAxes } from './court'
 import { grid } from './terrain'
 import { roadWidth } from './footprint'
+import { roadMarkings } from './road-markings'
 import { path, subdivide } from './projection'
 
 function trace(ctx, shape, color, width) {
@@ -140,7 +141,7 @@ function makeField(field, ground, elevated) {
     ctx.save()
     ctx.clip(outline)
     for (const { shape, color, stroke } of commands) {
-      if (stroke) trace(ctx, shape, ink[color], Math.min(1.25, 0.65 / zoom))
+      if (stroke) trace(ctx, shape, ink[color], 0.65 / zoom)
       else {
         ctx.fillStyle = ink[color]
         ctx.fill(shape)
@@ -156,10 +157,11 @@ function makeField(field, ground, elevated) {
 export function makeGrounds(model, cover, { project }) {
   const { samples, elevation, boundary } = model
   const ground = (p) => project(p, elevation(...p))
-  const rim = subdivide(boundary).map(ground)
+  const edge = subdivide(boundary)
+  const rim = edge.map(ground)
   const outline = path([rim])
   const baseHeight = Math.min(...samples.flat()) - 10
-  const edge = subdivide(boundary)
+  const baseRim = edge.map((p) => project(p, baseHeight))
 
   const slopeWall = path(
     edge
@@ -172,7 +174,7 @@ export function makeGrounds(model, cover, { project }) {
       ]),
   )
 
-  const bottom = path([edge.map((p) => project(p, baseHeight))])
+  const bottom = path([baseRim])
   const patches = new Map()
   const contour = new Path2D()
 
@@ -225,10 +227,14 @@ export function makeGrounds(model, cover, { project }) {
     paintTriangle([a, c, d], color)
   }
 
-  const roads = model.roads.map((r) => ({
-    shape: path([subdivide(r.points).map(ground)], false),
-    width: roadWidth(r.use),
-  }))
+  const roads = model.roads.map((r) => {
+    const width = roadWidth(r.use)
+    const points = subdivide(r.points, width < 3 ? 12 : 2)
+
+    return { shape: path([points.map(ground)], false), width }
+  })
+
+  const markings = roadMarkings(model.roads, ground)
 
   const plazas = (model.plazas ?? []).map((place) => ({
     paving: path([subdivide(place.rings[0]).map(ground)]),
@@ -245,6 +251,7 @@ export function makeGrounds(model, cover, { project }) {
 
   return {
     rim,
+    baseRim,
     outline,
     ground,
     draw(ctx, zoom, ink) {
@@ -280,6 +287,15 @@ export function makeGrounds(model, cover, { project }) {
 
       for (const road of roads)
         trace(ctx, road.shape, road.width < 3 ? ink.sand : ink.road, road.width)
+
+      if (markings.stripes) {
+        ctx.fillStyle = ink.ink
+        ctx.fill(markings.stripes)
+      }
+      if (markings.lines) {
+        ctx.lineCap = 'butt'
+        trace(ctx, markings.lines, ink.line, Math.min(0.22, 0.85 / zoom))
+      }
 
       for (const drawField of fields) drawField(ctx, zoom, ink)
 

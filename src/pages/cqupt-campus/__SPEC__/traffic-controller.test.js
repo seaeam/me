@@ -46,65 +46,70 @@ it.each([
   ['van', [2.65, 1.12]],
   ['car', [2.2, 1.02]],
   ['cycle', [0.96, 0.35]],
-])('%s 预见学生横穿时逐步制动，行人先通过，再从静止逐步提速', (kind, size) => {
-  const cruise = 4
+])(
+  '%s 预见较快学生横穿时逐步制动，行人先通过，再从静止逐步提速',
+  (kind, size) => {
+    const cruise = 1.5
 
-  const vehicle = {
-    id: 'vehicle',
-    kind,
-    pose(t) {
-      return {
-        x: -size[0] - 11 + t * cruise,
-        y: 0,
-        h: 0,
-        speed: cruise,
-        activity: 'driving',
-      }
-    },
-  }
-
-  const student = {
-    id: 'walker',
-    kind: 'student',
-    pose(t) {
-      return {
-        x: 0,
-        y: -3.8 + t,
-        h: Math.PI / 2,
-        speed: 1,
-        activity: 'walking',
-      }
-    },
-  }
-
-  const sim = trafficController([vehicle, student])
-  let [last] = sim.at(0)
-
-  let stopped = false,
-    restarted = false
-
-  const dt = 0.05
-
-  for (let frame = 1; frame <= 320; frame++) {
-    const [p, person] = sim.at(frame * dt)
-
-    expect(Math.abs(p.speed - last.speed)).toBeLessThanOrEqual(3.5 * dt + 1e-6)
-    expect(p.x - last.x).toBeCloseTo(((p.speed + last.speed) * dt) / 2, 3)
-    expect(bodiesMeet(p, size, person, [0.31, 0.31])).toBe(false)
-    expect(person.y).toBeCloseTo(-3.8 + frame * dt)
-    if (p.speed === 0 && p.activity === 'yielding') {
-      expect(p.x + size[0]).toBeLessThan(0)
-      stopped = true
+    const vehicle = {
+      id: 'vehicle',
+      kind,
+      pose(t) {
+        return {
+          x: -size[0] - 6 + t * cruise,
+          y: 0,
+          h: 0,
+          speed: cruise,
+          activity: 'driving',
+        }
+      },
     }
-    if (stopped && p.speed === cruise) restarted = true
 
-    last = p
-  }
+    const student = {
+      id: 'walker',
+      kind: 'student',
+      pose(t) {
+        return {
+          x: 0,
+          y: -8 + 2 * t,
+          h: Math.PI / 2,
+          speed: 2,
+          activity: 'walking',
+        }
+      },
+    }
 
-  expect(stopped).toBe(true)
-  expect(restarted).toBe(true)
-  expect(last.x).toBeGreaterThan(5)
-})
+    const sim = trafficController([vehicle, student])
+    let [last] = sim.at(0)
+
+    let stopped = false,
+      restarted = false
+
+    const dt = 0.05
+
+    for (let frame = 1; frame <= 320; frame++) {
+      const [p, person] = sim.at(frame * dt)
+
+      expect(Math.abs(p.speed - last.speed)).toBeLessThanOrEqual(
+        3.5 * dt + 1e-6,
+      )
+      expect(p.x - last.x).toBeCloseTo(((p.speed + last.speed) * dt) / 2, 3)
+      expect(bodiesMeet(p, size, person, [0.31, 0.31])).toBe(false)
+      expect(person.y).toBeCloseTo(-8 + 2 * frame * dt)
+      if (p.speed === 0 && p.activity === 'yielding') {
+        expect(p.x + size[0]).toBeLessThan(0)
+        stopped = true
+      }
+      if (stopped && p.speed === cruise) restarted = true
+
+      last = p
+    }
+
+    expect(stopped).toBe(true)
+    expect(restarted).toBe(true)
+    expect(last.x).toBeGreaterThan(5)
+  },
+)
 
 it.each([
   ['shuttle', [5.75, 1.38]],
@@ -190,58 +195,64 @@ it('为行人减速时仍留足前方静止校车的整段车身', () => {
   }
 })
 
-it('前方转弯会扫过人行路线时提前停车，让学生连续走过车头', () => {
-  const cruise = 4.5
+it.each([
+  [-12, 5],
+  [-7.5, 1.52],
+])(
+  '转弯车辆为先行或已经进入弯道的学生留足车头空间（起点 %s，步速 %s）',
+  (start, walk) => {
+    const cruise = 4.5
 
-  const car = {
-    id: 'car',
-    kind: 'car',
-    pose(t) {
-      const along = t * cruise
-      const angle = Math.min(Math.PI / 2, Math.max(0, (along - 2) / 4))
+    const car = {
+      id: 'car',
+      kind: 'car',
+      pose(t) {
+        const along = t * cruise
+        const angle = Math.min(Math.PI / 2, Math.max(0, (along - 2) / 4))
 
-      return {
-        x: 4 * (1 - Math.cos(angle)) + Math.max(0, along - 2 - 2 * Math.PI),
-        y: -Math.min(2, along) - 4 * Math.sin(angle),
-        h: angle - Math.PI / 2,
-        speed: cruise,
-        activity: 'driving',
-      }
-    },
-  }
+        return {
+          x: 4 * (1 - Math.cos(angle)) + Math.max(0, along - 2 - 2 * Math.PI),
+          y: -Math.min(2, along) - 4 * Math.sin(angle),
+          h: angle - Math.PI / 2,
+          speed: cruise,
+          activity: 'driving',
+        }
+      },
+    }
 
-  const walker = {
-    id: 'walker',
-    kind: 'student',
-    pose: (t) => ({
-      x: 2,
-      y: -8.3 + 1.52 * t,
-      h: Math.PI / 2,
-      speed: 1.52,
-      activity: 'walking',
-    }),
-  }
+    const walker = {
+      id: 'walker',
+      kind: 'student',
+      pose: (t) => ({
+        x: 2,
+        y: start + walk * t,
+        h: Math.PI / 2,
+        speed: walk,
+        activity: 'walking',
+      }),
+    }
 
-  const sim = trafficController([car, walker])
-  let stopped = false
-  let vehicle
+    const sim = trafficController([car, walker])
+    let stopped = false
+    let vehicle
 
-  for (let tick = 0; tick <= 200; tick++) {
-    const t = tick * 0.05
-    const [p, student] = sim.at(t)
+    for (let tick = 0; tick <= 200; tick++) {
+      const t = tick * 0.05
+      const [p, student] = sim.at(t)
 
-    expect(student.y).toBeCloseTo(walker.pose(t).y, 3)
-    expect(student.x).toBeCloseTo(2, 3)
-    expect(bodiesMeet(p, [2.2, 1.02], student, [0.31, 0.31])).toBe(false)
-    expect(p.activity).not.toBe('givingWay')
-    if (p.speed === 0) stopped = true
+      expect(student.y).toBeCloseTo(walker.pose(t).y, 3)
+      expect(student.x).toBeCloseTo(2, 3)
+      expect(bodiesMeet(p, [2.2, 1.02], student, [0.31, 0.31])).toBe(false)
+      expect(p.activity).not.toBe('givingWay')
+      if (p.speed === 0) stopped = true
 
-    vehicle = p
-  }
+      vehicle = p
+    }
 
-  expect(stopped).toBe(true)
-  expect(vehicle.x).toBeGreaterThan(5)
-})
+    expect(stopped).toBe(true)
+    expect(vehicle.x).toBeGreaterThan(5)
+  },
+)
 
 it.each([
   ['车头', 5.3],
@@ -890,3 +901,61 @@ it('经过台阶入口的路人提前绕开上台阶的访客，访客保持在�
 
   expect(clear).toBe(true)
 })
+
+it.each([
+  [4, 1, 'walker'],
+  [1, 2, 'car'],
+  [2, 2, 'car'],
+])(
+  '车速 %s 和步速 %s 同时抵达时 %s 提前等候，双方随后通过',
+  (drive, walk, slower) => {
+    const car = {
+      id: 'car',
+      kind: 'car',
+      pose: (t) => ({
+        x: drive * (t - 4),
+        y: 0,
+        h: 0,
+        speed: drive,
+        activity: 'driving',
+      }),
+    }
+
+    const walker = {
+      id: 'walker',
+      kind: 'student',
+      pose: (t) => ({
+        x: 0,
+        y: walk * (t - 4),
+        h: Math.PI / 2,
+        speed: walk,
+        activity: 'walking',
+      }),
+    }
+
+    const sim = trafficController([car, walker])
+    let waited = false
+    let end
+
+    for (let tick = 1; tick <= 240; tick++) {
+      const t = tick / 20
+      const [vehicle, student] = sim.at(t)
+
+      expect(bodiesMeet(vehicle, [2.2, 1.02], student, [0.31, 0.31])).toBe(
+        false,
+      )
+      if (slower === 'walker') {
+        expect(vehicle.x).toBeCloseTo(car.pose(t).x, 3)
+        if (student.speed === 0 && student.y < -1.33) waited = true
+      } else {
+        expect(student.y).toBeCloseTo(walker.pose(t).y, 3)
+        if (vehicle.speed === 0 && vehicle.x < -2.51) waited = true
+      }
+
+      end = [vehicle.x, student.y]
+    }
+
+    expect(waited).toBe(true)
+    expect(Math.min(...end)).toBeGreaterThan(2)
+  },
+)

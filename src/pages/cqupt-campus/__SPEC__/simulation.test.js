@@ -908,19 +908,19 @@ it('只用已通行的人行道路段测量边线，端点也能正常起步', a
   expect(walk.at(0)).toMatchObject({ x: 0, y: 3.35 })
 })
 
-it('机动车在预见横穿时先停，行人不用在车道中央给车让路', async () => {
+it('行人已经走进车道时，较快的机动车留出车身距离等其通过', async () => {
   const { trafficController } = await import('../traffic-controller')
 
   const actors = [
     {
       id: 'van',
       kind: 'van',
-      pose: (t) => ({ x: -12 + 4 * t, y: 0, h: 0, speed: 4 }),
+      pose: (t) => ({ x: -8 + 4 * t, y: 0, h: 0, speed: 4 }),
     },
     {
       id: 'walker',
       kind: 'student',
-      pose: (t) => ({ x: 0, y: -4 + t, h: Math.PI / 2, speed: 1 }),
+      pose: (t) => ({ x: 0, y: -1 + t, h: Math.PI / 2, speed: 1 }),
     },
   ]
 
@@ -939,7 +939,7 @@ it('机动车在预见横穿时先停，行人不用在车道中央给车让路'
   expect(firstStop).not.toBeNull()
   expect(firstStop).toBeLessThan(-4)
   expect(walkerWaits).toBe(0)
-  expect(sim.at(10)[1].y).toBeCloseTo(6)
+  expect(sim.at(10)[1].y).toBeCloseTo(9)
 })
 
 it('凌晨室外人车稀少，上下课换场比课中有更多学生步行', async () => {
@@ -1199,12 +1199,15 @@ it.each([
       (p, i) => i > leaving && !p.indoor && !p.hidden,
     )
 
-    const off = poses.findIndex((p, i) => i > seated && p.hidden)
+    const arrived = poses.findIndex(
+      (p, i) => i > outside && p.activity === 'arrived' && !p.hidden,
+    )
 
     expect(outside).toBeGreaterThan(leaving)
-    expect(off).toBeGreaterThan(outside)
-    expect(poses[off].distance).toBeCloseTo(0)
-    for (let i = seated + 1; i < off; i++)
+    expect(arrived).toBeGreaterThan(outside)
+    expect(poses[arrived].distance).toBeCloseTo(0)
+    expect(poses.slice(arrived).every((p) => !p.hidden && !p.speed)).toBe(true)
+    for (let i = seated + 1; i <= arrived; i++)
       expect(
         Math.hypot(poses[i].x - poses[i - 1].x, poses[i].y - poses[i - 1].y),
       ).toBeLessThan(0.21)

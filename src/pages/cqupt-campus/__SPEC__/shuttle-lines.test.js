@@ -543,3 +543,49 @@ it('共用入口的长区段先发车，预留通过沿途人行路口的时间'
   for (const [long, short] of shared)
     expect(long.entryClock).toBeLessThan(short.entryClock)
 })
+
+it('一号线首站有独立排队的学生先后上车，发车时与跨站乘客同乘', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const actors = makeTraffic(model())
+  const bus = actors.find((actor) => actor.lineNumber === 1)
+  const riders = actors.filter((a) => a.vehicleId === bus.id)
+  const road = bus.path
+
+  const first = riders.find(
+    (a) => a.shuttleTrip.road === road && a.shuttleTrip.origin?.number === 1,
+  )
+
+  const start = first.shuttleTrip.origin.arrival + bus.entryClock - 2
+
+  const travellers = [bus, ...riders].map((a) => ({
+    ...a,
+    pose: (t) => a.pose(start + t),
+  }))
+
+  const sim = trafficController(travellers)
+  const waiting = new Set()
+  const boarded = new Set()
+  let afterStop = 0
+
+  for (let tick = 0; tick < 650; tick++) {
+    const [vehicle, ...people] = sim.at(tick / 20, 10)
+
+    for (const [i, p] of people.entries()) {
+      if (
+        p.activity === 'waiting' &&
+        riders[i].shuttleTrip.origin?.number === 1 &&
+        riders[i].shuttleTrip.road === road
+      )
+        waiting.add(i)
+      if (waiting.has(i) && p.carrier === bus.id) boarded.add(i)
+    }
+
+    if (boarded.size && vehicle.speed > 0 && !vehicle.atStopNumber) {
+      afterStop = people.filter((p) => p.carrier === bus.id).length
+      break
+    }
+  }
+
+  expect(boarded.size).toBeGreaterThanOrEqual(2)
+  expect(afterStop).toBeGreaterThan(boarded.size)
+})

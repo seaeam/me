@@ -35,9 +35,10 @@ export function sportSessions(actors) {
 
     if (actor.kind === 'ball') group.ball = { actor, i }
     else {
-      const slot = (fieldCounts.get(actor.sport) ?? 0) + 1
+      const field = actor.sport.field ?? actor.sport
+      const slot = (fieldCounts.get(field) ?? 0) + 1
 
-      fieldCounts.set(actor.sport, slot)
+      fieldCounts.set(field, slot)
       group.people.push({ actor, i, slot, path: null, along: 0 })
     }
   }
@@ -52,10 +53,18 @@ export function sportSessions(actors) {
       if (seekHome && !group.away) group.playTime = 0
       if (!group.away) group.playTime += dt
 
-      const ball = group.ball?.actor.pose(group.playTime)
+      let ball = group.ball?.actor.pose(group.playTime)
+
+      // Seeking a closed court also completes an airborne pass or shot.
+      if (seekHome && !play && ball && !ball.carrier)
+        for (let i = 0; i < 30 && !ball.carrier; i++) {
+          group.playTime += 0.1
+          ball = group.ball.actor.pose(group.playTime)
+        }
 
       if (!group.away && !play && (!ball || ball.carrier)) {
         group.away = true
+        group.soughtHome = false
         group.returning = false
         group.departure = time
         group.returnSeconds = 0
@@ -90,6 +99,7 @@ export function sportSessions(actors) {
       )
 
       if (seekHome) {
+        group.soughtHome = true
         for (const person of group.people)
           person.along = person.path?.length ?? 0
       }
@@ -110,8 +120,9 @@ export function sportSessions(actors) {
         if (!path) {
           const resting = {
             ...original,
-            activity: 'sheltering',
-            hidden: true,
+            activity: group.soughtHome ? 'sheltering' : 'resting',
+            hidden: group.soughtHome,
+            walkingHome: !group.soughtHome,
             speed: 0,
             route: null,
           }
@@ -177,8 +188,36 @@ export function sportSessions(actors) {
             const dx = candidate.x - last.x,
               dy = candidate.y - last.y
 
+            if (path.entrance) {
+              const { door, u, n, run, gate } = path.entrance
+
+              const x = candidate.x - door[0],
+                y = candidate.y - door[1]
+
+              const forward = x * n[0] + y * n[1]
+
+              if (
+                Math.abs(x * u[0] + y * u[1]) < 0.7 &&
+                forward >= -run &&
+                forward <= 1.05
+              ) {
+                candidate.entrance = path.entrance.place.id
+                candidate.entranceDistance = gate + forward
+              }
+            }
+
             candidate.h = dx || dy ? Math.atan2(dy, dx) : last.h
-            if (!space.canWalk(person.i, candidate)) continue
+            if (
+              !space.canWalk(person.i, {
+                ...candidate,
+                walkingHome: true,
+                route: path,
+                distance,
+                returning: group.returning,
+                speed: walkSpeed,
+              })
+            )
+              continue
 
             person.side = side
             person.along = distance
@@ -220,7 +259,8 @@ export function sportSessions(actors) {
             : group.returning
               ? original.venue
               : path.destination,
-          hidden: home,
+          hidden: home && (group.soughtHome || !path.forecourt),
+          forecourt: home && path.forecourt,
           walkingHome: true,
         }
 

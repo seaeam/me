@@ -168,6 +168,7 @@ export function positionOccupant(person, b, time, civil) {
   const counter = person.counter && atCounter(person, state, hour, time)
 
   const p =
+    person.instructor?.(time, civil, b.place, person.floor, state.action) ??
     counter ??
     walk ??
     person.play?.(time, civil) ??
@@ -185,7 +186,7 @@ export function positionOccupant(person, b, time, civil) {
 
   const hidden =
     (!state.open &&
-      walk?.activity !== 'leave' &&
+      p.activity !== 'leave' &&
       counter?.activity !== 'mealPrep') ||
     p.hidden ||
     !indoorAttendance(person.roomKind, person.seatRank, dayType, hour) ||

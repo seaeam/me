@@ -9,7 +9,7 @@ import {
 } from 'vue'
 import { outdoorStudentSample } from './campus-population'
 import { makeTraffic } from './simulation'
-import { venueKind } from './venues'
+import { exteriorOnly, venueKind } from './venues'
 import { undergraduateHall } from './residence-hours'
 import { makeCampus } from './model'
 import {
@@ -493,6 +493,8 @@ const card = computed(() => {
       ])
     if (v.riders != null)
       rows.push([words('车上乘客', 'Passengers on board'), String(v.riders)])
+  } else if (exteriorOnly(p)) {
+    rows.push([words('内部', 'Interior'), words('暂未建模', 'Not modelled')])
   } else if (v.levels > 1)
     rows.push([
       words('楼层', 'Floors'),
@@ -702,14 +704,47 @@ const card = computed(() => {
 })
 
 const readout = computed(() => {
+  if (status.value !== 'ready')
+    return {
+      loading: words('加载中', 'loading'),
+      empty: words('暂无地物', 'no mapped features'),
+      failed: words('加载失败', 'load failed'),
+      graphics: words('图形不可用', 'graphics unavailable'),
+    }[status.value]
+
   const p = active.value
+  const v = state.value
+  const parts = []
 
-  if (!p) return words('未选中物件', 'nothing selected')
+  if (v.paused) parts.push(words('已暂停', 'paused'))
+  if (routeNumber.value) {
+    parts.push(words(routeNumber.value + ' 号线', 'line ' + routeNumber.value))
 
-  const parts = [placeName(p, lang.value), card.value.status]
+    const stop = routeStations.value.find((s) => s.id === stationId.value)
+    const end = routeStations.value.at(-1)
 
-  if (p.kind === 'shuttle' && state.value.riders != null)
-    parts.push(control(state.value.riders + ' on board'))
+    if (stop) parts.push(words(stop.name, stop.english))
+    if (end) parts.push(words('往' + end.name, 'towards ' + end.english))
+  } else if (p) {
+    parts.push(placeName(p, lang.value))
+    if (v.following) parts.push(words('跟随中', 'following'))
+    if (v.floorMode > 0) parts.push(floorLabel(v.floorMode))
+
+    parts.push(card.value.status)
+    if (p.kind === 'shuttle' && v.riders != null)
+      parts.push(control(v.riders + ' on board'))
+  } else {
+    const site = featured.value.find((place) => place.id === v.viewId)
+
+    parts.push(
+      site
+        ? placeName(site, lang.value)
+        : v.homeView
+          ? words('全校总览', 'campus overview')
+          : words('自由视野', 'free view'),
+    )
+  }
+  if (v.zoomRatio) parts.push(v.zoomRatio + '×')
 
   return parts.filter(Boolean).join(' · ')
 })
@@ -871,6 +906,10 @@ function pressTime(event) {
   timePressed = event.timeStamp
 }
 
+function cancelTimePress() {
+  timePressed = undefined
+}
+
 function changeTime(event) {
   const held = timePressed != null && event.timeStamp - timePressed >= 550
 
@@ -898,6 +937,7 @@ onMounted(() => {
     if (command === 'cardClose') figure.value?.clearSelection()
   }, loading.signal)
   window.addEventListener('message', receiveLocale)
+  window.addEventListener('blur', cancelTimePress, { signal: loading.signal })
   void load()
 })
 onBeforeUnmount(() => {
@@ -908,18 +948,24 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <main>
-    <figure>
-      <div class="cap">
-        <h1 class="hi">
-          {{ words('重庆邮电大学', 'CQUPT') }} ·
-          <span v-if="state.dayType === 'holiday'"
-            >{{ words('节假日', 'Holiday') }} ·
-          </span>
-          <span v-if="weekdays[state.weekday]">{{
-            words(...weekdays[state.weekday]) + ' '
-          }}</span><time>{{ state.clock }}</time
-          ><span v-if="state.night"> · {{ words('夜间', 'night') }}</span
-          ><span v-if="state.weather"> · {{ control(state.weather) }}</span>
+    <figure aria-labelledby="campus-title">
+      <div class="cap campus-caption">
+        <span class="hi plate-clock">
+          {{ words('图 2', 'Fig 2') }}
+          <template v-if="status === 'ready'">
+            ·
+            <span v-if="state.dayType === 'holiday'"
+              >{{ words('节假日', 'Holiday') }} ·
+            </span>
+            <span v-if="weekdays[state.weekday]">{{
+              words(...weekdays[state.weekday]) + ' '
+            }}</span><time>{{ state.clock }}</time
+            ><span v-if="state.night"> · {{ words('夜间', 'night') }}</span
+            ><span v-if="state.weather"> · {{ control(state.weather) }}</span>
+          </template>
+        </span>
+        <h1 id="campus-title" class="hi">
+          {{ words('重庆邮电大学', 'CQUPT') }}
         </h1>
         <nav class="sites" :aria-label="words('校园地标', 'Campus landmarks')">
           <button
@@ -937,6 +983,7 @@ onBeforeUnmount(() => {
             :disabled="!figure"
             type="button"
             :title="placeName(p, lang) + ' (' + landmarkKeys[p.name] + ')'"
+            :aria-keyshortcuts="landmarkKeys[p.name]"
             :aria-label="placeName(p, lang)"
             :aria-current="state.viewId === p.id"
             @click="figure.locate(p.id, false)">
@@ -1000,10 +1047,11 @@ onBeforeUnmount(() => {
           ref="canvas"
           tabindex="0"
           role="img"
+          aria-describedby="campus-readout"
           :aria-label="
             words(
-              '重邮校园轴测地图。方向键平移，加减号缩放，0 键总览，空格暂停，N 快进，方括号切换车辆，F 跟随，Esc 关闭详情，数字键定位地标。',
-              'Isometric campus map. Arrow keys pan, plus and minus zoom, and 0 resets. Space pauses, N skips six hours, brackets cycle vehicles, F follows, Escape closes details and numeric keys select landmarks.',
+              '重邮校园轴测地图。方向键平移，回车查看画面中心的物件，加减号缩放，0 键总览，空格暂停，N 快进，方括号切换车辆，F 跟随，Esc 关闭详情，数字键定位地标。',
+              'Isometric campus map. Arrow keys pan, Enter inspects the centre, plus and minus zoom, and 0 resets. Space pauses, N skips six hours, brackets cycle vehicles, F follows, Escape closes details and numeric keys select landmarks.',
             )
           " />
         <nav class="tools" :aria-label="words('地图视野', 'Map view')">
@@ -1072,8 +1120,8 @@ onBeforeUnmount(() => {
               )
             "
             @pointerdown="pressTime"
-            @pointercancel="timePressed = undefined"
-            @pointerleave="$event.buttons && (timePressed = undefined)"
+            @pointercancel="cancelTimePress"
+            @pointerleave="$event.buttons && cancelTimePress()"
             @contextmenu.prevent
             @click.stop="changeTime">
             <svg viewBox="0 0 16 16">
@@ -1165,6 +1213,12 @@ onBeforeUnmount(() => {
         }}</span>
         <span class="coarse">{{
           control('Drag to pan · pinch to zoom · tap anything')
+        }}</span>
+        <span class="keyboard-hint">{{
+          words(
+            '方向键平移 · 加减号缩放 · 回车查看中心物件',
+            'Arrows to pan · +/− to zoom · Enter to inspect centre',
+          )
         }}</span>
         <div v-if="showSources" class="credits">
           <details open>
@@ -1369,6 +1423,23 @@ onBeforeUnmount(() => {
                 <a href="https://xxb.cqupt.edu.cn/">{{
                   words('四楼办公地点', 'Fourth-floor office')
                 }}</a>
+              </p>
+              <p
+                v-if="
+                  active?.floorFacilitiesSource === '2022-graduate-registration'
+                ">
+                {{
+                  words(
+                    '2022 级研究生报到通知记载了这栋楼的首层会议室。模型中的桌椅和会议室在楼层内的位置为示意。',
+                    'The 2022 graduate registration notice lists a ground-floor meeting room in this building. Its furniture and position on the floor are illustrative.',
+                  )
+                }}
+                <a
+                  href="https://www.chinakaoyan.com/info/article/id/468091.shtml"
+                  >{{
+                    words('研究生报到通知', 'Graduate registration notice')
+                  }}</a
+                >
               </p>
               <p v-if="active?.name === '经济管理学院'">
                 {{
@@ -1611,6 +1682,12 @@ onBeforeUnmount(() => {
                 >
               </p>
               <p v-if="active?.basins">
+                {{
+                  words(
+                    '模拟开放时段为 07:00 至 21:00。两个长池各有学生分道往返，阵雨或闭场前会先游到池端休息。',
+                    'In the simulation the pools open from 07:00 to 21:00. Students swim laps in separate lanes and stop at the end wall before showers or closing time.',
+                  )
+                }}
                 <template v-if="active.poolOutlines">
                   {{
                     words(
@@ -2235,9 +2312,12 @@ onBeforeUnmount(() => {
             </div>
           </details>
         </div>
-        <span class="hi readout"
-          >{{ state.paused ? words('已暂停 · ', 'paused · ') : ''
-          }}{{ readout }}</span
+        <output
+          id="campus-readout"
+          class="hi readout"
+          aria-live="off"
+          :title="readout"
+          >{{ readout }}</output
         >
       </footer>
     </figure>

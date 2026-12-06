@@ -24,7 +24,7 @@ import { mediaLab } from './media-lab'
 import { drawingStudio, studioPitch } from './drawing-studio'
 import { addTableLights } from './table-lighting'
 import { placeLectureHall } from './lecture-hall'
-import { classroomWalk, rowExit } from './classroom-walk'
+import { classroomWalk, instructorWalk, rowExit } from './classroom-walk'
 
 function desk(p, x, y, z = 0) {
   p.box(x - 0.7, y - 0.44, z + 0.72, 1.4, 0.7, 0.08)
@@ -74,6 +74,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
       'meeting-room',
       'conference-room',
       'reading-room',
+      'clinic',
     ].includes(kind)
   ) {
     const p = piece('partitions'),
@@ -99,14 +100,37 @@ function room(kind, w, d, capacity = 4, dormLayout) {
   } else if (kind === 'home' || kind === 'hotel') {
     const beds = piece('beds')
 
-    for (const offset of [x + 0.26, -x - 1.23]) {
-      beds.box(offset, y + 0.3, 0, 0.98, 2.1, 0.38)
-      beds.box(offset + 0.03, y + 0.35, 0.38, 0.92, 1.99, 0.12, 'g')
-      beds.box(offset + 0.13, y + 0.41, 0.5, 0.73, 0.32, 0.07)
+    const hotel = kind === 'hotel'
+    const width = hotel ? 0.98 : 1.4
+
+    for (const offset of hotel ? [x + 0.26, -x - 1.23] : [x + 0.26]) {
+      beds.box(offset, y + 0.3, 0, width, 2.1, 0.38)
+      beds.box(offset + 0.03, y + 0.35, 0.38, width - 0.06, 1.99, 0.12, 'g')
+      beds.box(offset + 0.13, y + 0.41, 0.5, width - 0.25, 0.32, 0.07)
       berths.push({
-        foot: [offset + 0.49, y + 2.19, 0.5],
-        beside: [offset + (offset < 0 ? 1.3 : -0.35), y + 1.97],
+        foot: [offset + width / 2, y + 2.19, 0.5],
+        beside: [offset + (offset < 0 ? width + 0.32 : -0.35), y + 1.97],
       })
+    }
+
+    if (hotel) {
+      const rack = piece('luggage-rack')
+      const side = -x - 0.84
+
+      for (const offset of [0, 0.52])
+        rack.box(side + offset, 0.75, 0, 0.06, 0.96, 0.48)
+
+      for (let along = 0.78; along < 1.67; along += 0.2)
+        rack.box(side, along, 0.48, 0.58, 0.1, 0.045)
+    } else {
+      const lounge = piece('living-room')
+      const side = -x - 1.05
+
+      lounge.box(side, y + 0.68, 0.15, 0.76, 1.55, 0.28, 'g')
+      lounge.box(side + 0.6, y + 0.68, 0, 0.16, 1.55, 0.82)
+      for (const dy of [0.68, 2.1]) lounge.box(side, y + dy, 0, 0.76, 0.13, 0.6)
+
+      lounge.box(side - 0.95, y + 1.01, 0, 0.33, 0.66, 0.39)
     }
 
     desk(piece('study-desks'), 0, 0.32)
@@ -269,13 +293,18 @@ function room(kind, w, d, capacity = 4, dormLayout) {
       tableLight = { kind: 'reading', y: middle, length }
 
       dining(desks, readers, 0, middle, 0, length, 4, diningChairOffset)
-      for (const s of readers.dine) seats.push([...s.at, s.h, 0])
+      for (const {
+        at: [xx, yy],
+        h,
+      } of readers.dine) {
+        seats.push([xx, yy, h, 0])
 
-      const book = -length / 4
+        const bookY = middle + Math.sign(yy - middle) * 0.28
 
-      desks.box(book - 0.2, middle - 0.34, 0.76, 0.4, 0.27, 0.025, 'k')
-      for (const dx of [-0.185, 0.008])
-        desks.box(book + dx, middle - 0.33, 0.785, 0.177, 0.25, 0.015)
+        desks.box(xx - 0.2, bookY - 0.135, 0.76, 0.4, 0.27, 0.025, 'k')
+        for (const dx of [-0.185, 0.008])
+          desks.box(xx + dx, bookY - 0.125, 0.785, 0.177, 0.25, 0.015)
+      }
     } else {
       desk(desks, 0, 0.25)
       seats.push([0, 1.05, -Math.PI / 2, 0, 0.47])
@@ -290,18 +319,29 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     }
 
     p.box(x + 0.3, y + 0.3, 0, w - 0.6, 0.6, 0.9)
+  } else if (kind === 'clinic') {
+    const couch = piece('exam-couches')
+    const side = x + 0.32
+
+    couch.box(side, y + 0.36, 0.63, 0.72, 1.9, 0.1, 'g')
+    couch.box(side + 0.06, y + 0.42, 0.73, 0.6, 0.32, 0.06)
+    for (const dy of [0.46, 2.04])
+      couch.box(side + 0.09, y + dy, 0, 0.54, 0.09, 0.63)
+
+    desk(piece('consultation-desks'), 0.94, -0.5)
+    seats.push([0.94, 0.3, -Math.PI / 2, 0, 0.47])
+  } else if (kind === 'clinic-reception') {
+    const counter = piece('reception')
+
+    counter.box(x + 0.4, y + 1.13, 0, w - 1.7, 0.62, 0.94)
+    counter.box(x + 1, y + 1.25, 0.94, 0.4, 0.2, 0.12, 'g')
+    bench(piece('waiting-bench'), 0, 0.95, 'n', 0)
+    seats.push([0, 0.95, -Math.PI / 2, 0, 0.48, 1.2])
   } else {
-    const p = piece(
-      kind === 'clinic'
-        ? 'reception'
-        : kind === 'gym'
-          ? 'sports-benches'
-          : 'benches',
-    )
+    const p = piece(kind === 'gym' ? 'sports-benches' : 'benches')
 
     bench(p, 0, 0.4, 's', 0)
     seats.push([0, 0.4, Math.PI / 2, 0, 0.48, 1.2])
-    if (kind === 'clinic') p.box(x + 0.4, y + 0.28, 0, w - 0.8, 0.68, 0.94)
   }
 
   return {
@@ -311,6 +351,15 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     tableLight,
     exits,
     treadHeight,
+    instructor: classroom
+      ? kind === 'group-classroom'
+        ? [0, y + 3.45, 0, y + 3.45]
+        : kind === 'media-lab'
+          ? [x + 1.12, y + 0.58, 0, y + 0.58]
+          : kind === 'drawing-studio'
+            ? [-1.24, y + 1.02, 0, y + 1.52]
+            : [-1.24, y + 0.72, 0.18, y + 1.25]
+      : null,
     chairSpacing:
       kind === 'media-lab'
         ? 1.08
@@ -760,6 +809,15 @@ export function roomInterior(
         if (kind === 'class')
           classrooms.push({
             seats: seats.slice(start),
+            instructor() {
+              return instructorWalk(
+                layout.instructor,
+                d,
+                (u, v) => toWorld(x + u, y + v),
+                h,
+                layout.treadHeight,
+              )
+            },
             walk(index, schedule, earliest, studySeat) {
               const seat = layout.seats[index]
 

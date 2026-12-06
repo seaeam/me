@@ -123,3 +123,19 @@ it.each([
     expect(selectionStatus(guest, 'leave', 'en')).toBe('Leaving')
   },
 )
+
+it('只有位置说明的建筑没有开放时段、内部活动或预约', () => {
+  const outline = {
+    kind: 'building',
+    name: '',
+    use: 'university',
+    description: ['九教北侧建筑 · 7', 'Building north of Hall 9 · 7'],
+  }
+
+  expect(venueKind(outline)).toBeNull()
+  expect(acceptsVisits(10, outline, 1)).toBe(false)
+  expect(venueActivity(outline, 12, 10, 1)).toMatchObject({
+    open: false,
+    action: null,
+  })
+})

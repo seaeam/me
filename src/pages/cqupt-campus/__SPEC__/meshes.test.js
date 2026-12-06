@@ -784,9 +784,11 @@ it('点开建筑时剖面一起高亮，室内访客的线条仍可单独选中'
   const room = build('room'),
     guest = build('guest')
 
-  room.add(guest)
+  const furniture = build('inside')
 
-  const owner = { group: room },
+  room.add(guest, furniture)
+
+  const owner = { group: room, shell: room },
     person = { group: guest }
 
   const owners = new Map([
@@ -799,6 +801,7 @@ it('点开建筑时剖面一起高亮，室内访客的线条仍可单独选中'
   const edge = (group) => group.children.find((m) => m.userData.line === 'line')
 
   expect(edge(room).material).toBe(LINE.live)
+  expect(edge(furniture).material).toBe(LINE.line)
   expect(edge(guest).material).toBe(LINE.line)
   setOutline(owner, owners, false)
   setOutline(person, owners, true)

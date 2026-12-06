@@ -12,14 +12,19 @@ export function seatingGroups(room, floor) {
 
   if (!classrooms.length) return [{ seats }]
 
-  const count = Math.min(4, classrooms.length)
-  const start = room.teachingRoom ? 0 : floor % classrooms.length
+  const total = classrooms.length
+  const count = Math.min(total, Math.max(4, Math.ceil(total / 2)))
+  const featured = room.teachingRoom ? 0 : floor % total
 
+  // Keep the room the visitor can zoom into in use. Rotate the other cohorts
+  // through the remaining rooms so successive floors have different classes.
   return Array.from({ length: count }, (_, i) => {
-    const index =
-      (start + Math.floor((i * classrooms.length) / count)) % classrooms.length
+    if (!i) return classrooms[featured]
 
-    return classrooms[index]
+    const slot = Math.floor(((i - 1) * (total - 1)) / (count - 1))
+    const offset = 1 + ((slot + floor) % (total - 1))
+
+    return classrooms[(featured + offset) % total]
   })
 }
 

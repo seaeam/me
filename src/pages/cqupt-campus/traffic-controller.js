@@ -1,5 +1,6 @@
 import { admits, canDepart } from './attendance'
 import { followingSpeed, limitPace } from './car-following'
+import { yieldsAtCrossing } from './crossing-priority'
 import { gateAdmission } from './gate-admission'
 import { anticipateWalker } from './pedestrian-passing'
 import { trafficNeighbours } from './traffic-neighbours'
@@ -159,38 +160,10 @@ export function trafficController(actors) {
     for (const other of neighbours.near(next)) {
       if (other === t || other.pose.hidden) continue
       if (
-        t.actor.kind !== 'student' &&
-        other.actor.kind === 'student' &&
-        !other.pose.indoor &&
-        Math.hypot(next.x - other.pose.x, next.y - other.pose.y) < 22
-      ) {
-        // A walker held in the crossing stays at their observed position
-        // until the obstruction clears, even when a third traveller holds them.
-        const standing =
-          other.pose.waitingFor && (!other.pose.speed || waitChain(other, t))
-
-        const [ox, oy] = other.offset
-
-        for (const lead of [0.45, 0.9, 1.35, 1.8, 2.25, 2.7, 3.15]) {
-          const walk = standing
-            ? other.pose
-            : other.actor.pose(other.clock + lead)
-
-          const person =
-            standing || !(ox || oy)
-              ? walk
-              : { ...walk, x: walk.x + ox, y: walk.y + oy }
-
-          const vehicle = t.actor.pose(t.clock + lead)
-
-          if (
-            !person.hidden &&
-            !vehicle.hidden &&
-            bodiesMeet(vehicle, t.size, person, other.size)
-          )
-            return other
-        }
-      }
+        (t.actor.kind === 'student') !== (other.actor.kind === 'student') &&
+        yieldsAtCrossing(t, other, bodiesMeet)
+      )
+        return other
       if (blocksBody(t, next, other)) return other
       // At a junction the traveller already waiting for us has ceded passage.
       // Its occupied body still wins the contact test above.
@@ -246,7 +219,12 @@ export function trafficController(actors) {
   const canEnter = gateAdmission(road, junctionBlocker.intersects, bodies.car)
 
   function safeStep(t, p) {
-    if (t.actor.clearSidewalk && !t.actor.clearSidewalk(p.x, p.y)) return false
+    if (
+      !p.entrance &&
+      t.actor.clearSidewalk &&
+      !t.actor.clearSidewalk(p.x, p.y)
+    )
+      return false
 
     return (
       !space.blocks(t, p) &&
@@ -570,17 +548,28 @@ export function trafficController(actors) {
       return
 
     t.clock = clock
+    t.stopover = null
     t.offDuty = false
     t.waited = 0
     t.pose = p
   }
 
-  function standDown(t, reset = false) {
+  function standDown(t, reset = false, civil) {
     if (t.pose.remainingLayover != null) t.clock += t.pose.remainingLayover
     else if (reset && t.actor.entryClock != null) t.clock = t.actor.entryClock
 
     t.braking = false
     t.offDuty = true
+    // A change in walking demand delays the next trip. Someone who has
+    // reached an outdoor forecourt is still there until they walk away.
+    if (!reset && t.actor.kind === 'student' && t.pose.activity === 'arrived') {
+      t.stopover = t.actor.stopover?.(t.pose, civil)
+
+      return
+    }
+
+    t.stopover = null
+
     t.offset = [0, 0]
     t.yieldTo = null
     t.pose = {
@@ -667,6 +656,19 @@ export function trafficController(actors) {
         for (const t of neighbours.travellers()) {
           if (t.actor.service) {
             if (t.offDuty) {
+              if (t.stopover) {
+                const { arrival } = t.stopover
+
+                const leaving =
+                  canDepart(t.actor, clock, arrival) || !t.stopover.open(clock)
+
+                const p = t.stopover.step(dt, leaving, (p) => safeStep(t, p))
+
+                t.pose = p ?? { ...t.pose, speed: 0 }
+                if (p !== arrival) continue
+
+                t.stopover = null
+              }
               if (!canDepart(t.actor, clock, t.pose)) continue
 
               if (t.actor.kind !== 'car') {
@@ -687,7 +689,7 @@ export function trafficController(actors) {
                 ? canDepart(t.actor, clock, t.pose)
                 : admits(t.actor, clock, t.pose.secondsToSeat))
             ) {
-              standDown(t)
+              standDown(t, false, clock)
               continue
             } else if (
               t.actor.cruise &&
@@ -871,7 +873,7 @@ export function trafficController(actors) {
 
       return travellers.map(
         (t, i) =>
-          sports.positions.get(i) ?? space.pose(t) ?? t.actor.pose(time),
+          sports.positions.get(i) ?? space.pose(t) ?? t.actor.pose(time, civil),
       )
     },
   }

@@ -5,6 +5,7 @@ import {
 } from '../post/components/factory-yard/vendor/yard/kernel/road-readout'
 import { visitPose } from './visits'
 import { campusWalks } from './outdoor-walk'
+import { venueStopover } from './venue-stopover'
 import { pedestrianCrossings } from './pedestrian-crossings'
 import { squareObstacles } from './spring-square-layout'
 import { entranceJourney } from './entrance-walk'
@@ -21,6 +22,7 @@ import { floorUse } from './venues'
 import { campusDayType, simulationStartHour } from './teaching-day'
 import { campusSun } from './campus-sun'
 import { shelterWalk } from './shelter-walk'
+import { swimPractice } from './swimming'
 import { showerWindow } from './sport-session'
 import { stadiumLayout } from './athletics'
 import { halfCourtGame } from './court'
@@ -39,7 +41,7 @@ export function campusDay(reducedMotion = false) {
       return shift < target
     },
     tick(seconds) {
-      shift = Math.min(target, shift + seconds * (reducedMotion ? 60 : 5))
+      shift = Math.min(target, shift + seconds * 5)
       if (!this.paused) this.elapsed += seconds
 
       const nextDate = Math.floor(this.civilHours() / 24)
@@ -52,8 +54,12 @@ export function campusDay(reducedMotion = false) {
     toggle() {
       this.paused = !this.paused
     },
-    skip() {
+    skip(instant = reducedMotion) {
       target += 6
+      if (instant) {
+        shift = target
+        this.tick(0)
+      }
     },
     cycleDay() {
       // Representative dates from the start of the scene: Friday Dec 4,
@@ -174,6 +180,7 @@ const actors = {
   cycle: ['骑行者', 'Cyclist'],
   student: ['学生', 'Student'],
   runner: ['跑步者', 'Runner'],
+  swimmer: ['游泳学生', 'Student swimmer'],
 }
 
 const activityNames = {
@@ -202,6 +209,8 @@ const activityNames = {
   gym: ['场边休息', 'Resting on the sidelines'],
   training: ['训练中', 'Training'],
   presenting: ['作报告', 'Giving a talk'],
+  teaching: ['授课', 'Teaching'],
+  lessonPrep: ['课间备课', 'Preparing lessons'],
   inAudience: ['听报告', 'Listening to the talk'],
   rally: ['对打练习', 'Rally practice'],
   foyer: ['公共空间活动', 'In the common room'],
@@ -235,6 +244,7 @@ const activityNames = {
   resting: ['休息', 'Resting'],
   arrived: ['已到达', 'Arrived'],
   running: ['绕场慢跑', 'Running a lap'],
+  swimming: ['泳道往返游', 'Swimming laps'],
   walking: ['步行', 'Walking'],
   reading: ['阅读', 'Reading'],
   class: ['上课', 'In class'],
@@ -315,6 +325,8 @@ export function selectionStatus(place, activity, lang, pose, floor) {
       lang,
     )
   }
+  if (activity === 'sheltering' && pose?.forecourt)
+    return ['在宿舍楼前休息', 'Resting outside the residence'][i]
   if (activityNames[activity]) return activityNames[activity][i]
   if (place?.kind === 'sport') return ['运动场地', 'Sports ground'][i]
   if (place?.kind === 'plaza') return ['校园广场', 'Campus square'][i]
@@ -519,7 +531,7 @@ export function makeTraffic({
         boundary,
         monuments,
       )) {
-        if (section && trip.origin) {
+        if (section && trip.origin && !trip.origin.second) {
           const station = trip.road.stations[trip.origin.number - 1].station
           const side = lanes.indexOf(trip.road)
           const { footway } = trip.origin
@@ -626,7 +638,20 @@ export function makeTraffic({
     crossings.blocksApproach,
   )
 
-  for (const { visit, walk, phase, origin, destination, approach } of walks) {
+  const entrances = new Map(
+    walks.flatMap(({ visit }) => (visit ? [[visit.place.id, visit]] : [])),
+  )
+
+  for (const {
+    visit,
+    walk,
+    phase,
+    origin,
+    destination,
+    approach,
+    originPlace,
+    destinationPlace,
+  } of walks) {
     const speed = 1.52,
       dwell = visit ? 13 : 0.6
 
@@ -656,6 +681,17 @@ export function makeTraffic({
           }
     })
 
+    actor.stopover = (p, civil) => {
+      const place = p.returning && !visit ? destinationPlace : originPlace
+
+      return venueStopover(
+        p,
+        entrances.get(place?.id),
+        clearSidewalk,
+        crossings.blocksApproach,
+        civil,
+      )
+    }
     actor.entryClock = 2 * legTime + dwell - offset
     actor.clearSidewalk = clearSidewalk
     if (visit) {
@@ -699,20 +735,38 @@ export function makeTraffic({
   }
 
   for (const field of fields.filter((p) => p.use === 'basketball')) {
-    const base = items.length
+    const courts = field.courts ?? [field]
+    const count = Math.min(3, courts.length)
 
-    halfCourtGame(
-      field.courts ? { ...field.courts[0], name: field.name } : field,
-      add,
-    )
-    registerSport(field, base)
+    for (let group = 0; group < count; group++) {
+      const base = items.length
+
+      const index =
+        count === 1
+          ? 0
+          : Math.round((group * (courts.length - 1)) / (count - 1))
+
+      halfCourtGame(
+        { ...courts[index], name: field.name },
+        (kind, path, pose) => {
+          const actor = add(kind, path, (t) => pose(t + group * 4.25))
+
+          return { id: actor.id, pose }
+        },
+      )
+      registerSport(field, base)
+    }
   }
+
+  for (const field of fields.filter((p) => p.use === 'swimming' && p.basins))
+    swimPractice(field, elevation, add)
 
   function registerSport(field, start) {
     const walk = shelterWalk(
       field,
       buildings,
       fields.filter((f) => f.use === 'swimming'),
+      entrances,
     )
 
     const sport = { walk, field }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
-import { Raycaster, Vector3 } from 'three'
+import { Ray, Vector3 } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { makeCampus } from '../model'
 import { configure } from '../../post/components/factory-yard/platform'
@@ -19,6 +19,62 @@ const campus = makeCampus(
   readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
   geodata('atlas'),
 )
+
+// Some furniture meshes span an entire floor. Index their drawn triangles
+// once so every student and every 15 cm of aisle can still be checked.
+function furnitureHeight(layer) {
+  const cells = new Map()
+  const cell = (n) => Math.floor(n / 2)
+
+  layer.getObjectByName('inside').traverse((mesh) => {
+    if (!mesh.isMesh || !mesh.userData.fill) return
+
+    const { index, attributes } = mesh.geometry
+
+    const vertices = Array.from({ length: attributes.position.count }, (_, i) =>
+      mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld),
+    )
+
+    const at = (i) => vertices[index ? index.getX(i) : i]
+    const count = index?.count ?? vertices.length
+
+    for (let i = 0; i < count; i += 3) {
+      const a = at(i),
+        b = at(i + 1),
+        c = at(i + 2)
+
+      const triangle = [a, b, c]
+      const maxX = cell(Math.max(a.x, b.x, c.x))
+      const maxZ = cell(Math.max(a.z, b.z, c.z))
+
+      for (let x = cell(Math.min(a.x, b.x, c.x)); x <= maxX; x++) {
+        for (let z = cell(Math.min(a.z, b.z, c.z)); z <= maxZ; z++) {
+          const key = x + ',' + z
+
+          if (!cells.has(key)) cells.set(key, [])
+
+          cells.get(key).push(triangle)
+        }
+      }
+    }
+  })
+
+  const ray = new Ray(new Vector3(), new Vector3(0, -1, 0))
+  const hit = new Vector3()
+
+  return (x, top, z) => {
+    ray.origin.set(x, top, z)
+
+    let highest = -Infinity
+
+    for (const [a, b, c] of cells.get(cell(x) + ',' + cell(z)) ?? []) {
+      if (ray.intersectTriangle(a, b, c, false, hit))
+        highest = Math.max(highest, hit.y)
+    }
+
+    return highest
+  }
+}
 
 describe.each([
   ['第二教学楼', 'tiered-seating'],
@@ -95,46 +151,50 @@ describe.each([
   })
 
   it('上下课与自习进出共用过道时，学生始终保持间距', () => {
+    let closest = Infinity
+    let closestAt
+
     for (const start of [7, 11 + 55 / 60, 13, 20.5, 21.5, 24 + 7, 24 + 20.5]) {
       for (let minute = 0; minute < 60; minute += 0.25) {
-        const poses = sample(start + minute / 60).filter((p) => !p.hidden)
+        const time = start + minute / 60
+        const poses = sample(time).filter((p) => !p.hidden)
 
         for (const [i, a] of poses.entries()) {
-          for (const b of poses.slice(i + 1)) {
+          for (let j = i + 1; j < poses.length; j++) {
+            const b = poses[j]
+
             if (!a.speed && !b.speed) continue
 
-            expect(
-              Math.hypot(a.x - b.x, a.y - b.y),
-              '过道内两人相撞 ' + (start + minute / 60),
-            ).toBeGreaterThan(0.4)
+            const squared = (a.x - b.x) ** 2 + (a.y - b.y) ** 2
+
+            if (squared < closest) {
+              closest = squared
+              closestAt = time
+            }
           }
         }
       }
     }
+
+    expect(closestAt).toBeDefined()
+    expect(
+      Math.sqrt(closest),
+      '过道内最近距离出现在 ' + closestAt,
+    ).toBeGreaterThan(0.4)
   })
 
   it('每个离席座位到门口的通道都避开了桌椅和显示屏', () => {
     building.group.updateMatrixWorld(true)
 
-    const ray = new Raycaster(),
-      down = new Vector3(0, -1, 0)
+    const height = furnitureHeight(layer)
 
-    const obstacles = []
-
-    layer.getObjectByName('inside').traverse((m) => {
-      if (m.isMesh && m.userData.fill) obstacles.push(m)
-    })
     for (const guest of students.filter((s) => !s.studySeat)) {
       const path = positionOccupant(guest, building, 0, 12.9).route
 
       for (let d = 0.56; d < path.length; d += 0.15) {
-        const point = path.at(d),
-          feet = building.base + layer.position.y + path.heightAt(d)
-
-        ray.set(new Vector3(point.x, feet + 1.7, point.y), down)
-
-        const surface =
-          ray.intersectObjects(obstacles, false)[0]?.point.y ?? feet
+        const point = path.at(d)
+        const feet = building.base + layer.position.y + path.heightAt(d)
+        const surface = height(point.x, feet + 1.7, point.y)
 
         expect(surface - feet, '家具挡住通道 ' + d).toBeLessThan(0.17)
       }

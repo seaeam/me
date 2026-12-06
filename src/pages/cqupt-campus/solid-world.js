@@ -70,7 +70,7 @@ import { segmentDistance } from './footprint'
 import { halfDoor } from './visit-room'
 import { positionOccupant } from './indoor-occupants'
 import { sittingDrop } from './chair-motion'
-import { venueKind, venueOpen } from './venues'
+import { exteriorOnly, venueKind, venueOpen } from './venues'
 
 function faceMesh(vertices, indices, material) {
   const geometry = new BufferGeometry()
@@ -222,6 +222,19 @@ export function createWorld(canvas, model, cover, actors, projection) {
   })
 
   const windows = places.map(facadeLights)
+  const facadeDetails = []
+
+  for (const { shell } of places) {
+    shell.traverse((node) => {
+      if (
+        (node.parent?.name === 'shell' && node.userData.line === 'detail') ||
+        node.userData.textSize < 3
+      )
+        facadeDetails.push(node)
+    })
+  }
+
+  let fineFacades
   let lightingTick = -1
 
   for (const place of model.monuments) {
@@ -371,6 +384,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
       halfTrack: kind === 'cycle' ? 0 : kind === 'shuttle' ? 1.2 : 0.9,
       full,
       lite,
+      seats:
+        kind === 'shuttle'
+          ? full.getObjectByName('passenger-windows').children
+          : null,
       signal: vehicle ? roadLights.attach(group, kind) : null,
       destination: place.visit ? destinations.get(place.visit.place.id) : null,
       pose: null,
@@ -385,6 +402,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     return o
   })
 
+  const shuttles = items.filter((o) => o.seats)
   const byId = new Map(items.map((o) => [o.place.id, o]))
 
   for (const lights of courtLights)
@@ -432,12 +450,13 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
       const role = {
         class: ['教室里的学生', 'Classroom student'],
+        reading: ['阅览学生', 'Student reader'],
         dorm: ['住校生', 'Student resident'],
         home: ['住户', 'Resident'],
         hotel: ['住客', 'Hotel guest'],
       }[kind] ?? ['访客', 'Visitor']
 
-      guests = section.visitors.map((occupant, i) => {
+      guests = [...section.visitors, ...section.teachers].map((occupant, i) => {
         const { group, seat } = occupant
 
         if (pickables.has(group)) return pickables.get(group)
@@ -491,12 +510,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
       !o.pose.hidden &&
       ((!o.pose.returning && !o.pose.waiting) || o.pose.ramp > 0)
 
+    const entrance = destinations.get(o?.pose?.entrance)
+
     const building = o?.shell
       ? o
-      : (o?.building ?? (approach ? o.destination : null))
+      : (o?.building ?? entrance ?? (approach ? o.destination : null))
 
-    showBuilding(building)
-    if (o?.destination && building && building.section.shown !== 1)
+    showBuilding(exteriorOnly(building?.place) ? null : building)
+    if (o?.destination && building?.section && building.section.shown !== 1)
       displayFloor(building, 1)
     if (o?.climbing) displayFloor(building, o.floor)
   }
@@ -555,7 +576,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
       next,
       floorHeight !== undefined
         ? (x, y, along) => floorHeight + next.heightAt(along)
-        : (selected.destination?.routeHeight ?? model.elevation),
+        : p.surfaceHeight != null
+          ? () => p.surfaceHeight
+          : (selected.destination?.routeHeight ?? model.elevation),
       selected.place.kind,
       selected.group.scale.x,
       model.boundary,
@@ -572,16 +595,36 @@ export function createWorld(canvas, model, cover, actors, projection) {
     lastTime = time
 
     const positions = trafficClock.at(time, civil, restore)
+    const passengers = new Map()
 
     for (const [i, o] of items.entries()) {
-      const pose = positions[i]
+      const position = positions[i]
+
+      // A resting student leaves outdoor traffic. Keep the followed student
+      // in the open lobby while their next walk is on hold.
+      const pose =
+        selected === o &&
+        position.indoor &&
+        position.entrance &&
+        position.hidden
+          ? { ...position, hidden: false }
+          : position
+
       const { x, y, h } = pose
 
-      const base = o.destination
-        ? o.destination.walkHeight(x, y, pose.distance)
-        : model.elevation(x, y) + (pose.altitude ?? 0)
+      if (o.place.kind === 'rider' && pose.carrier)
+        passengers.set(pose.carrier, (passengers.get(pose.carrier) ?? 0) + 1)
 
-      const indoors = pose.indoor ? o.destination : null
+      const approach =
+        pose.entranceDistance != null
+          ? destinations.get(pose.entrance)
+          : o.destination
+
+      const base = approach
+        ? approach.walkHeight(x, y, pose.entranceDistance ?? pose.distance)
+        : (pose.surfaceHeight ?? model.elevation(x, y)) + (pose.altitude ?? 0)
+
+      const indoors = pose.indoor ? destinations.get(pose.indoor) : null
 
       if ((o.building ?? null) !== indoors) {
         o.building = indoors
@@ -629,7 +672,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
       o.offPlate =
         !pose.hidden && !boundary.touches(pose, o.halfLength, o.halfWidth)
-      if (selected === o && o.destination) openFor(o)
+      if (selected === o) openFor(o)
       if (o.halfAxle)
         placeRoadVehicle(
           o.group,
@@ -651,12 +694,18 @@ export function createWorld(canvas, model, cover, actors, projection) {
       o.anchor = project(
         [x, y],
         o.group.position.y +
-          (o.place.kind === 'ball'
+          (o.place.kind === 'ball' || o.place.kind === 'swimmer'
             ? 0.13
             : o.place.kind === 'shuttle'
               ? 3.5
               : 1.74),
       )
+    }
+
+    for (const o of shuttles) {
+      const aboard = passengers.get(o.place.id) ?? 0
+
+      for (const [i, seat] of o.seats.entries()) seat.visible = i < aboard
     }
   }
 
@@ -682,6 +731,14 @@ export function createWorld(canvas, model, cover, actors, projection) {
   }
 
   function render(day, hovered, weather = day.weather()) {
+    // Yard uses 1.5 screen pixels per metre as its far-detail threshold.
+    const showDetails = camera.zoom >= 1.5
+
+    if (fineFacades !== showDetails) {
+      fineFacades = showDetails
+      for (const node of facadeDetails) node.visible = showDetails
+    }
+
     const hour = day.hour()
     const dusk = day.darkness()
 

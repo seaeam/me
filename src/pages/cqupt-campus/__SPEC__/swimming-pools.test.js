@@ -61,3 +61,112 @@ it('两个长池各有十条居中的泳道标线，两端各留两米并画出�
   expect(lengths.filter((n) => Math.abs(n - 1) < 0.001)).toHaveLength(40)
   expect(lengths).toHaveLength(60)
 })
+
+it('学生在两个长池各自的泳道里折返，水面高度恒定，夜间和阵雨暂停', async () => {
+  const { makeTraffic } = await import('../simulation')
+  const { trafficController } = await import('../traffic-controller')
+
+  const swimmers = makeTraffic({
+    fields: [field],
+    buildings: [],
+    roads: [],
+    elevation: campus.elevation,
+  }).filter((p) => p.kind === 'swimmer')
+
+  expect(swimmers.length).toBeGreaterThanOrEqual(4)
+
+  const basins = field.poolOutlines.filter((b) => b.lanes)
+  const { contains } = await import('../footprint')
+  const { base } = swimmingPools(field, campus.elevation)
+  const used = new Set()
+
+  for (const s of swimmers) {
+    const start = s.pose(0, 10)
+    const basin = basins.find((b) => contains([start.x, start.y], b.ring))
+
+    expect(basin).toBeDefined()
+    used.add(basin)
+
+    const headings = []
+
+    for (let t = 0; t < 85; t += 1) {
+      const p = s.pose(t, 10 + t / 15)
+
+      expect(contains([p.x, p.y], basin.ring)).toBe(true)
+      expect(p.surfaceHeight).toBeCloseTo(base - 0.13)
+      expect(p.hidden).toBe(false)
+      headings.push(p.h)
+    }
+
+    expect(Math.max(...headings) - Math.min(...headings)).toBeCloseTo(Math.PI)
+  }
+
+  expect(used.size).toBe(2)
+
+  const controller = trafficController(swimmers)
+
+  for (const [seconds, hour, visible] of [
+    [0, 10, true],
+    [0, 22, false],
+    [0, 14, true],
+    [110, 15, false],
+  ]) {
+    const poses = controller.at(seconds, hour)
+
+    expect(poses.every((p) => Boolean(p.hidden) === !visible)).toBe(true)
+  }
+})
+
+it('泳者横卧在水面并交替划臂，近景与远景共用水线', async () => {
+  const { Box3 } = await import('three')
+  const { buildCampusActor, limbPose } = await import('../actor-model')
+
+  for (const lite of [false, true]) {
+    const swimmer = buildCampusActor('swimmer', 0, lite)
+    const box = new Box3().setFromObject(swimmer)
+
+    expect(box.max.x - box.min.x).toBeGreaterThan(1.4)
+    expect(box.min.y).toBeLessThan(0)
+    expect(box.max.y).toBeLessThan(0.7)
+    if (!lite) {
+      const pose = limbPose(swimmer)
+
+      pose(0, true)
+
+      const arm = swimmer.getObjectByName('stroke-left')
+      const start = arm.rotation.z
+
+      pose(1, true)
+      expect(arm.rotation.z).not.toBe(start)
+    }
+  }
+})
+
+it('正常播放时泳者在雨前和闭馆前游至端墙，先停靠再离场', async () => {
+  const { makeTraffic } = await import('../simulation')
+
+  const swimmer = makeTraffic({
+    fields: [field],
+    buildings: [],
+    roads: [],
+    elevation: campus.elevation,
+  }).find((a) => a.kind === 'swimmer')
+
+  for (const [end, startHour] of [
+    [98, 10],
+    [85, 21 - 85 / 15],
+  ]) {
+    const at = (t) => swimmer.pose(t, startHour + t / 15)
+    const before = at(end - 0.05)
+
+    expect(before.hidden).toBe(false)
+    expect(
+      Math.min(before.distance, swimmer.path.length - before.distance),
+    ).toBeLessThan(1.2)
+    expect(before.speed).toBe(0)
+    expect(
+      Math.hypot(before.x - at(end - 0.3).x, before.y - at(end - 0.3).y),
+    ).toBeLessThan(0.02)
+    expect(at(end + 0.01).hidden).toBe(true)
+  }
+})

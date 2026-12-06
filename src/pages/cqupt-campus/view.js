@@ -13,7 +13,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { serviceMarker } from './shuttle-stop'
 import { shuttleItinerary } from './shuttle-lines'
 import { campusDayType, weekday } from './teaching-day'
-import { venueActivity } from './venues'
+import { exteriorOnly, venueActivity } from './venues'
 import { campusDay, selectionStatus, shuttleSelection } from './simulation'
 import { paperLayer } from './plate'
 import {
@@ -51,7 +51,16 @@ export function mountCampus(
   const grounds = makeGrounds(model, cover, projection)
   const world = createWorld(canvas, model, cover, actors, projection)
   const { places } = world
-  const box = bounds(grounds.rim)
+
+  const box = bounds([
+    ...grounds.rim,
+    ...grounds.baseRim,
+    ...places.flatMap(({ box }) => [
+      [box.minX, box.minY],
+      [box.maxX, box.maxY],
+    ]),
+  ])
+
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const day = campusDay(reduced.matches)
   const transfer = shuttleSelection()
@@ -168,6 +177,8 @@ export function mountCampus(
       weekday: weekday(day.civilHours()),
       dayType: campusDayType(day.civilHours()),
       viewId,
+      homeView,
+      zoomRatio: Math.round((camera.zoom / fitZoom) * 10) / 10,
       levels: selected?.levels,
       floorMode: selected?.section?.shown,
       hasShop: Boolean(selected?.section?.shop),
@@ -299,7 +310,9 @@ export function mountCampus(
   }
 
   function skip() {
-    day.skip()
+    day.skip(reduced.matches)
+    if (!day.shifting) updateSimulation(true)
+
     resume()
   }
 
@@ -518,7 +531,9 @@ export function mountCampus(
       hovered &&
         caption(
           hovered,
-          hovered.shell && !hovered.section?.cut.visible
+          hovered.shell &&
+            !exteriorOnly(hovered.place) &&
+            !hovered.section?.cut.visible
             ? cn
               ? '查看内部'
               : 'Look inside'
@@ -598,13 +613,13 @@ export function mountCampus(
 
     following = false
     viewId = id
+    homeView = false
     if (select) choose(o)
     else {
+      choose(null)
       publish()
       invalidate()
     }
-
-    homeView = false
 
     if (o.place.mobile) {
       aim(...o.anchor, Math.min(width / 85, height / (85 * 0.74), fitZoom * 18))
@@ -822,10 +837,7 @@ export function mountCampus(
       top: height / 2,
       bottom: -height / 2,
     })
-    fitZoom = Math.min(
-      (width * 0.94) / (box.maxX - box.minX),
-      (height * 0.82) / (box.maxY - box.minY),
-    )
+    fitZoom = landmarkFrame(box, width, height).zoom
     controls.minZoom = fitZoom * 0.6
     controls.maxZoom = Math.max(32, fitZoom * 36)
     camera.updateProjectionMatrix()
@@ -906,6 +918,12 @@ export function mountCampus(
       ([' ', 'Enter'].includes(e.key) && e.target.closest?.('button'))
     )
       return
+    if (e.key === 'Enter' && e.target === canvas) {
+      e.preventDefault()
+      if (!e.repeat) choose(world.hit(width / 2, height / 2, width, height))
+
+      return
+    }
     if (e.key.startsWith('Arrow')) {
       if (e.shiftKey) return
 
@@ -951,8 +969,8 @@ export function mountCampus(
 
     if (!act) return
 
-    act()
     e.preventDefault()
+    if (!e.repeat || ['+', '=', '-', '_'].includes(e.key)) act()
   }
 
   const cancelPointer = () => {

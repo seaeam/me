@@ -58,3 +58,96 @@ it('斜放的宿舍把返寝终点放在模拟外墙旁，保留到达的楼名'
   expect(occupies([x, y], dorm, 1)).toBe(false)
   expect(path.destination).toBe(dorm.name)
 })
+
+it('返寝的球员跨过宿舍的可见门洞后休息，返场从同一扇门出来', async () => {
+  const { makeTraffic } = await import('../simulation')
+  const { trafficController } = await import('../traffic-controller')
+
+  const { place } = (await import('./visit-fixture')).visitFixture({
+    name: '宁静苑2舍',
+    use: 'dormitory',
+  })
+
+  const field = {
+    name: '球场',
+    use: 'basketball',
+    frame: [
+      [0, 0],
+      [30, 0],
+      [30, 18],
+      [0, 18],
+    ],
+  }
+
+  const actors = makeTraffic({
+    roads: [
+      {
+        use: 'footway',
+        points: [
+          [0, 0],
+          [36, 0],
+        ],
+      },
+    ],
+    fields: [field],
+    buildings: [place],
+  })
+
+  const visit = actors.find((a) => a.visit).visit
+  const athletes = actors.filter((a) => a.sport)
+  const sim = trafficController(athletes)
+
+  let walkedInside = false,
+    rested = false,
+    backOutside = false,
+    last
+
+  for (let tick = 0; tick < 2400; tick++) {
+    const [p] = sim.at(tick / 10, 15)
+
+    if (p.activity === 'homebound' && occupies([p.x, p.y], place))
+      walkedInside = true
+    if (p.activity === 'sheltering' && p.hidden) {
+      expect(occupies([p.x, p.y], place)).toBe(true)
+      expect(Math.hypot(p.x - visit.door[0], p.y - visit.door[1])).toBeLessThan(
+        1.8,
+      )
+      rested = true
+    }
+    if (rested && last?.hidden && !p.hidden && p.activity === 'backToCourt')
+      backOutside = true
+    if (backOutside) break
+
+    last = p
+  }
+
+  expect([walkedInside, rested, backOutside]).toEqual([true, true, true])
+})
+
+it('没有门洞的宿舍保留楼前休息的运动员，场地无返寝路线时在场边等候', async () => {
+  const { sportSessions } = await import('../sport-session')
+  const field = { center: [0, 0] }
+  const dorm = block('宁静苑2舍', 12)
+
+  for (const walk of [shelterWalk(field, [dorm], []), null]) {
+    const runner = {
+      id: 'runner',
+      kind: 'runner',
+      pose: () => ({ x: 0, y: 0, h: 0, speed: 2, venue: '操场' }),
+      sport: { walk },
+    }
+
+    const sessions = sportSessions([runner])
+    const space = { place() {}, canWalk: () => true }
+
+    sessions.step(0, 0, 20, space)
+    for (let tick = 0; tick < 300; tick++)
+      sessions.step(tick / 10, 0.1, 21, space)
+
+    const p = sessions.positions.get(0)
+
+    expect(p.speed).toBe(0)
+    expect(p.hidden).toBeFalsy()
+    expect(p.venue).toBe(walk ? dorm.name : '操场')
+  }
+})

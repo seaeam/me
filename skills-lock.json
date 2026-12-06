@@ -14,6 +14,13 @@
       "sourceType": "github",
       "skillPath": "good-writing/SKILL.md",
       "computedHash": "5e7a811d0b2a5f63f8a86ee28bbf75bfccfd7200c365f3c9948235a28cdf24cf"
+    },
+    "iso-figure": {
+      "source": "MrBongoC/ai-iso-skill",
+      "commit": "44b4da7714148eef547cc1b102e433472dfe3531",
+      "sourceType": "github",
+      "skillPath": "skills/iso-figure/SKILL.md",
+      "computedHash": "f2066d85f32c681d055b0d8f33bd791b188efbc871d2665d93744094acde2c46"
     }
   }
 }
