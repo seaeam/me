@@ -902,6 +902,29 @@ async function load() {
 
 let timePressed
 
+function scrollSites(event) {
+  // Leave trackpad swipes, browser zoom and Shift-wheel to the browser.
+  if (!event.deltaY || event.deltaX || event.ctrlKey || event.shiftKey) return
+
+  const nav = event.currentTarget
+  const previous = nav.scrollLeft
+
+  const unit =
+    event.deltaMode === 2
+      ? nav.clientWidth
+      : event.deltaMode === 1
+        ? nav.clientHeight
+        : 1
+
+  const right = Math.max(0, nav.scrollWidth - nav.clientWidth)
+  const next = Math.max(0, Math.min(right, previous + event.deltaY * unit))
+
+  if (next !== previous) {
+    nav.scrollLeft = next
+    event.preventDefault()
+  }
+}
+
 function pressTime(event) {
   timePressed = event.timeStamp
 }
@@ -931,6 +954,9 @@ onMounted(() => {
   bindPanel((command, value) => {
     if (command === 'action')
       actions.value.find(([label]) => label === value)?.[1]()
+    if (command === 'zoomIn') figure.value?.zoomBy(1.4)
+    if (command === 'zoomOut') figure.value?.zoomBy(1 / 1.4)
+    if (command === 'home') figure.value?.home()
     if (command === 'pause') figure.value?.togglePause()
     if (command === 'cardFollow') figure.value?.toggleFollow()
     if (command === 'palette') figure.value?.updateInk()
@@ -949,7 +975,10 @@ onBeforeUnmount(() => {
 <template>
   <main>
     <figure aria-labelledby="campus-title">
-      <div class="cap campus-caption">
+      <h1 id="campus-title" class="visually-hidden">
+        {{ words('重庆邮电大学', 'CQUPT') }}
+      </h1>
+      <header class="cap campus-caption">
         <span class="hi plate-clock">
           {{ words('图 2', 'Fig 2') }}
           <template v-if="status === 'ready'">
@@ -964,10 +993,10 @@ onBeforeUnmount(() => {
             ><span v-if="state.weather"> · {{ control(state.weather) }}</span>
           </template>
         </span>
-        <h1 id="campus-title" class="hi">
-          {{ words('重庆邮电大学', 'CQUPT') }}
-        </h1>
-        <nav class="sites" :aria-label="words('校园地标', 'Campus landmarks')">
+        <nav
+          class="sites"
+          :aria-label="words('校园地标', 'Campus landmarks')"
+          @wheel="scrollSites">
           <button
             ref="routeToggle"
             type="button"
@@ -1039,7 +1068,7 @@ onBeforeUnmount(() => {
             words('本线暂无模拟班次', 'No simulated service on this line')
           }}</template>
         </small>
-      </div>
+      </header>
       <div id="stage" class="stage">
         <canvas ref="land" aria-hidden="true" class="land" />
         <canvas
@@ -1054,29 +1083,32 @@ onBeforeUnmount(() => {
               'Isometric campus map. Arrow keys pan, Enter inspects the centre, plus and minus zoom, and 0 resets. Space pauses, N skips six hours, brackets cycle vehicles, F follows, Escape closes details and numeric keys select landmarks.',
             )
           " />
-        <nav class="tools" :aria-label="words('地图视野', 'Map view')">
+        <nav
+          id="tools"
+          class="tools"
+          :aria-label="words('地图视野', 'Map view')">
           <button
+            id="zoomIn"
             type="button"
             :disabled="!figure"
             :aria-label="words('放大', 'Zoom in')"
-            :title="control('Zoom in (+)')"
-            @click="figure.zoomBy(1.4)">
+            :title="control('Zoom in (+)')">
             <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
           </button>
           <button
+            id="zoomOut"
             type="button"
             :disabled="!figure"
             :aria-label="words('缩小', 'Zoom out')"
-            :title="control('Zoom out (−)')"
-            @click="figure.zoomBy(1 / 1.4)">
+            :title="control('Zoom out (−)')">
             <svg viewBox="0 0 16 16"><path d="M3 8h10" /></svg>
           </button>
           <button
+            id="home"
             type="button"
             :disabled="!figure"
             :aria-label="words('总览', 'Reset')"
-            :title="control('Reset view (0)')"
-            @click="figure.home()">
+            :title="control('Reset view (0)')">
             <svg viewBox="0 0 16 16">
               <path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" />
             </svg>
