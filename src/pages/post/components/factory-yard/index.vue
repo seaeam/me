@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { worldSeed } from '../../../cqupt-campus/daily-variation'
+import { worldSeed } from '@/components/cqupt-campus/kernel/world-seed'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 const campus = ref(false)

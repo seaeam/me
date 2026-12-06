@@ -51,7 +51,19 @@ it('校园地图带查询参数的入口能独立打开', async () => {
 
     expect(new URL(response.url).pathname).toBe('/cqupt-campus/')
     expect(new URL(response.url).search).toBe('?lang=en')
-    expect(await response.text()).toContain('重庆邮电大学')
+
+    const html = await response.text()
+
+    expect(html).toContain('重庆邮电大学')
+
+    const entry = html.match(/<script[^>]+src="([^"]*main\.ts)"/)?.[1]
+
+    expect(entry).toBeTruthy()
+
+    const boot = await fetch(new URL(entry!, response.url))
+
+    expect(boot.ok).toBe(true)
+    expect(boot.headers.get('content-type')).toContain('javascript')
   } finally {
     await server.close()
   }

@@ -4,7 +4,7 @@ const yardDirectory = 'src/pages/post/components/factory-yard'
 
 const maps = [
   { slug: 'factory-yard', directory: yardDirectory },
-  { slug: 'cqupt-campus', directory: 'src/pages/cqupt-campus' },
+  { slug: 'cqupt-campus', directory: 'src/components/cqupt-campus' },
 ]
 
 export function factoryYardEntry(): Plugin {

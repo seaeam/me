@@ -75,7 +75,7 @@ export class Corridor {
   constructor(name: string, path: Path, zAt: (s: number) => number, o: { tunnel: number, above: number, flat: number, bed?: number, from?: number, to?: number }) {
     this.name = name; this.path = path; this.flat = o.flat; this.bed = o.bed ?? 0;
     const s0 = o.from ?? 0, s1 = o.to ?? path.length;
-    for (let s = s0; s <= s1; s += 1) { const p = path.at(s), z = zAt(s), n = natural(p.x, p.y);
+    for (let s = s0; s <= s1; s += 1) { const p = path.at(s)!, z = zAt(s), n = natural(p.x, p.y);
       this.samples.push({ s, x:p.x, y:p.y, h:p.h, z, n, mode:n - z > o.tunnel ? 'tunnel' : z - n > o.above ? 'carried' : 'cut' }); }
     // runs shorter than a few metres are noise in the land: they take the mode either side of them
     const S = this.samples;
@@ -131,7 +131,7 @@ export function zAlong(pts: number[][]) {
 }
 export const roadZ = zAlong(ROAD_PTS);
 export const ROAD_PATH = new Path(ROAD_PTS.map(([x, y]) => [x, y]), 9);
-export const ROAD_EAST = new Corridor('Vale Road', ROAD_PATH, s => { const p = ROAD_PATH.at(s); return roadZ(p.x, p.y); }, { tunnel:12, above:6, flat:8, bed:0.05 });
+export const ROAD_EAST = new Corridor('Vale Road', ROAD_PATH, s => { const p = ROAD_PATH.at(s)!; return roadZ(p.x, p.y); }, { tunnel:12, above:6, flat:8, bed:0.05 });
 // a lane of it: the centre line moved d to the right of the way it is driven (the points in driving order)
 export function offsetLine(pts: number[][], d: number) {
   return pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], h0 = Math.atan2(p[1] - a[1], p[0] - a[0]), h1 = Math.atan2(b[1] - p[1], b[0] - p[0]);
