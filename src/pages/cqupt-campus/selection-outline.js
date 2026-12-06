@@ -83,6 +83,8 @@ export function setOutline(item, owners, active) {
     const owner = owners.get(node)
 
     if (owner && owner !== item) return
+    // A building selection outlines its floors. Desks and shelves keep their ink.
+    if (item.shell && node.name === 'inside') return
     if (node.isLineSegments2 && node.userData.line === 'line')
       node.material = material
 

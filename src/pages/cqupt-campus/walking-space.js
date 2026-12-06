@@ -1,3 +1,4 @@
+import { pedestrianPriority } from './crossing-priority'
 import { movePassenger } from './shuttle-passengers'
 import { atOpenDoor } from './shuttle-stop'
 
@@ -29,55 +30,71 @@ export function walkingSpace(travellers, road, byId, meet, near = () => road) {
     return null
   }
 
+  const crossingWalk = (p) =>
+    p.walkingHome || p.activity === 'toShuttle' || p.activity === 'fromShuttle'
+
+  function priority(vehicle, body, p) {
+    if (!crossingWalk(p) || vehicle.actor.kind === 'student') return null
+
+    const speed = p.speed || 0
+    const origin = p.route?.at(p.distance)
+
+    return pedestrianPriority(
+      vehicle,
+      body,
+      speed,
+      (lead) => {
+        const d = speed * lead
+        const along = p.distance + (p.returning ? -d : d)
+
+        const at =
+          origin && p.route.at(Math.max(0, Math.min(p.route.length, along)))
+
+        return at
+          ? { ...at, x: at.x + p.x - origin.x, y: at.y + p.y - origin.y }
+          : { x: p.x + Math.cos(p.h) * d, y: p.y + Math.sin(p.h) * d, h: p.h }
+      },
+      meet,
+    )
+  }
+
   function crossing(t, p) {
     const contact = blocks(t, p)
 
     if (contact || t.actor.kind === 'student') return contact
 
     for (const body of people.values()) {
-      const q = body.pose
-
       if (
-        (!q.walkingHome &&
-          q.activity !== 'toShuttle' &&
-          q.activity !== 'fromShuttle') ||
-        Math.abs(p.x - q.x) > 14 ||
-        Math.abs(p.y - q.y) > 14
+        Math.abs(p.x - body.pose.x) < 32 &&
+        Math.abs(p.y - body.pose.y) < 32 &&
+        priority(t, body, body.pose) === true
       )
-        continue
-
-      const origin = q.route?.at(q.distance)
-
-      for (const lead of [0.45, 0.9, 1.35, 1.8, 2.25, 2.7, 3.15]) {
-        const d = q.speed * lead
-        const along = q.distance + (q.returning ? -d : d)
-
-        const walk =
-          origin && q.route.at(Math.max(0, Math.min(q.route.length, along)))
-
-        const at = walk
-          ? { ...walk, x: walk.x + q.x - origin.x, y: walk.y + q.y - origin.y }
-          : { x: q.x + Math.cos(q.h) * d, y: q.y + Math.sin(q.h) * d, h: q.h }
-
-        const vehicle = t.actor.pose(t.clock + lead)
-
-        if (!vehicle.hidden && meet(vehicle, t.size, at, shoulder)) return body
-      }
+        return body
     }
 
     return null
   }
 
   function free(t, p) {
-    if (t.actor.clearSidewalk && !t.actor.clearSidewalk(p.x, p.y)) return false
+    if (
+      !p.entrance &&
+      t.actor.clearSidewalk &&
+      !t.actor.clearSidewalk(p.x, p.y)
+    )
+      return false
+
+    const body = people.get(t)
 
     return (
       !blocks(t, p, shoulder) &&
       !near(p).some(
         (other) =>
           !other.pose.hidden &&
-          meet(p, shoulder, other.pose, other.size) &&
-          !(other.actor.id === t.actor.vehicleId && atOpenDoor(other.pose, p)),
+          !(
+            other.actor.id === t.actor.vehicleId && atOpenDoor(other.pose, p)
+          ) &&
+          (meet(p, shoulder, other.pose, other.size) ||
+            (body && priority(other, body, p) === false)),
       )
     )
   }

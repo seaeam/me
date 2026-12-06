@@ -7,6 +7,7 @@ import { present } from '../../post/components/factory-yard/presentation'
 vi.mock('../solid-world', () => ({ createWorld: vi.fn() }))
 vi.mock('../grounds', () => ({
   makeGrounds: (model) => ({
+    baseRim: [],
     rim: model.rim ?? [
       [0, 0],
       [20, 20],
@@ -129,6 +130,7 @@ async function setupScene(
 
   return {
     view,
+    canvas,
     motionPreference,
     frame: (time) => draw(time),
     notifyResize: (element) =>
@@ -140,7 +142,7 @@ async function setupScene(
   }
 }
 
-it('十二月日落后地图和页头同步进入夜间', async () => {
+it('减弱动态效果时直接跳到六小时后，地图和页头同步进入夜间', async () => {
   const item = { place: { kind: 'car' }, pose: {}, anchor: [0, 0] }
   const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
   const { view, frame, onState } = await setupScene(item)
@@ -156,7 +158,7 @@ it('十二月日落后地图和页头同步进入夜间', async () => {
     view.skip()
     frame(1035)
     expect(onState.mock.lastCall[0]).toMatchObject({
-      clock: '18:06',
+      clock: '22:00',
       night: true,
     })
   } finally {
@@ -196,6 +198,16 @@ it('悬停浮签只为可剖开的楼体提示查看内部，名称带有食堂�
     pointer('pointermove', 28, 10)
     frame(now + 40)
     expect(tag()).toBe('食堂工作人员 1')
+    hit.mockReturnValue({
+      ...building,
+      place: {
+        kind: 'building',
+        description: ['九教北侧建筑 · 7', 'Building 7'],
+      },
+    })
+    pointer('pointermove', 34, 10)
+    frame(now + 60)
+    expect(tag()).toBe('九教北侧建筑 · 7')
   } finally {
     view.dispose()
   }
@@ -1128,3 +1140,49 @@ it.each(['car', 'shuttle', 'van', 'cycle'])(
     }
   },
 )
+
+it('键盘和地图中心点选命中同一对象，长按空格只切换一次暂停', async () => {
+  const item = {
+    place: { kind: 'car', name: '车辆' },
+    pose: {},
+    anchor: [10, 10],
+  }
+
+  const { canvas, view, frame, pointer, onSelect, onState } =
+    await setupScene(item)
+
+  document.body.append(canvas)
+
+  const key = (key, repeat = false) =>
+    canvas.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, repeat }),
+    )
+
+  try {
+    frame(performance.now())
+    key('Enter')
+    expect(createWorld.mock.results.at(-1).value.hit).toHaveBeenCalledWith(
+      400,
+      250,
+      800,
+      500,
+    )
+    expect(onSelect.mock.lastCall[0]).toBe(item.place)
+    view.clearSelection()
+    pointer('pointerdown', 400, 250)
+    pointer('pointerup', 400, 250)
+    expect(onSelect.mock.lastCall[0]).toBe(item.place)
+    key(' ')
+
+    const paused = onState.mock.lastCall[0].paused
+
+    key(' ', true)
+    expect(onState.mock.lastCall[0].paused).toBe(paused)
+    view.zoomBy(1.4)
+    frame(performance.now() + 30)
+    expect(onState.mock.lastCall[0].zoomRatio).toBe(1.4)
+  } finally {
+    view.dispose()
+    canvas.remove()
+  }
+})

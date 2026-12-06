@@ -216,6 +216,10 @@ export function bindPanel(send, signal) {
       root.classList.remove('pointer-input')
       if (
         event.key.toLowerCase() === 't' &&
+        !event.repeat &&
+        !event.target.closest?.(
+          'input, select, textarea, [contenteditable="true"]',
+        ) &&
         !event.metaKey &&
         !event.ctrlKey &&
         !event.altKey

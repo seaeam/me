@@ -1,3 +1,4 @@
+import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import { chairFront, chairPath, chairTime, chairWalk } from './chair-motion'
 import {
   hourOfDay,
@@ -171,5 +172,85 @@ export function classroomWalk(
       activity: returning ? 'enter' : 'leave',
       hidden: distance >= path.length,
     }
+  }
+}
+
+// The route joins the centre aisle beyond the lectern, easels or front desks.
+// The same turns take the teacher to the front before the first lesson.
+export function instructorWalk(
+  [x, y, height, cross],
+  depth,
+  world,
+  bearing,
+  treadHeight,
+) {
+  const path = new Path(
+    [
+      [x, y],
+      [x, cross],
+      [0, cross],
+      [0, depth / 2 + 0.2],
+    ],
+    0.1,
+  )
+
+  const route = {
+    length: path.length,
+    at(distance) {
+      const p = path.at(distance)
+      const [x, y] = world(p.x, p.y)
+
+      return { x, y, h: bearing + p.h }
+    },
+    heightAt(distance) {
+      const p = path.at(distance)
+
+      const podium =
+        height * Math.max(0, Math.min(1, (-depth / 2 + 1.2 - p.y) / 0.16))
+
+      return Math.max(podium, treadHeight?.(p.y) ?? 0)
+    },
+  }
+
+  const facing = bearing + Math.PI / 2
+
+  return {
+    seat: [...world(x, y), facing, height],
+    pose(time, civil, place, floor, action) {
+      const hour = hourOfDay(civil)
+      const returning = hour < 8
+
+      const seconds = returning
+        ? (8 - hour) * 15
+        : (hour - lastBell(place, floor)) * 15
+
+      const distance = Math.min(path.length, Math.max(0, seconds * pace))
+      const p = route.at(distance)
+      const away = !isTeachingDay(civil) || seconds * pace >= path.length
+      const walking = distance > 0 && !away
+      const teaching = action === 'class'
+
+      return {
+        ...p,
+        z: route.heightAt(distance),
+        h: walking ? p.h + (returning ? Math.PI : 0) : facing,
+        hidden: away,
+        speed: walking ? pace : 0,
+        activity: away
+          ? 'offDuty'
+          : walking
+            ? returning
+              ? 'enter'
+              : 'leave'
+            : teaching
+              ? 'teaching'
+              : 'lessonPrep',
+        swing:
+          !walking && teaching ? 0.82 + Math.sin(time * 1.6) * 0.23 : undefined,
+        route: walking ? route : null,
+        distance,
+        returning,
+      }
+    },
   }
 }

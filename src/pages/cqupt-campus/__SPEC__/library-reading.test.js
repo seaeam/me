@@ -53,3 +53,32 @@ it('阅览桌两侧各有两个朝向桌面的座位，书架前和桌子两端�
   for (const x of [1, 5.1])
     for (let y = front; y < front + 2; y += 0.2) expect(height(x, y)).toBe(0)
 })
+
+it('阅览桌的四个座位各有一本伸手可及的书', async () => {
+  const { roomInterior } = await import('../room-interior')
+
+  const ring = [
+    [0, 0],
+    [6.2, 0],
+    [6.2, 6],
+    [0, 6],
+    [0, 0],
+  ]
+
+  const layout = roomInterior({ place: { rings: [ring] }, base: 0 }, 'reading')
+  const desks = layout.furniture.getObjectByName('reading-desks')
+
+  desks.updateWorldMatrix(true, true)
+  for (const [x, y, h] of layout.seats) {
+    const ray = new Raycaster(
+      new Vector3(x + Math.cos(h) * 0.68, 3, y + Math.sin(h) * 0.68),
+      new Vector3(0, -1, 0),
+    )
+
+    const surface = ray
+      .intersectObject(desks, true)
+      .find((hit) => hit.object.userData.fill)
+
+    expect(surface.point.y).toBeGreaterThan(0.77)
+  }
+})

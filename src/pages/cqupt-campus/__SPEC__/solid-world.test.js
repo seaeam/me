@@ -706,3 +706,151 @@ it('广场空地和矮台都能点选，走上广场的学生保留自己的选�
     world.dispose()
   }
 })
+
+it('总览保留建筑的实体和结构线，放大后恢复窗框的细线', async () => {
+  const { place } = visitFixture()
+  const { world, projection } = await makeWorld([], [place])
+  const { shell } = world.places[0]
+  const outlines = shell.children.filter((n) => n.userData.line === 'line')
+  const windows = shell.children.filter((n) => n.userData.line === 'detail')
+  const walls = shell.children.filter((n) => n.userData.fill === 'body')
+  const day = campusDay()
+
+  try {
+    expect(windows.length && outlines.length && walls.length).toBeGreaterThan(0)
+    for (const zoom of [0.6, 3, 1]) {
+      projection.camera.zoom = zoom
+      world.render(day, null)
+      expect([...outlines, ...walls].every((n) => n.visible)).toBe(true)
+      expect(windows.every((n) => n.visible === zoom >= 1.5)).toBe(true)
+    }
+  } finally {
+    world.dispose()
+  }
+})
+
+it('点选带相对位置说明的无名楼保留外壳，仍可切换到有名称的教学楼', async () => {
+  const { place: hall } = visitFixture()
+
+  const { place: outline, student } = visitFixture({
+    id: 'outline',
+    name: '',
+    description: ['九教北侧建筑 · 7', 'Building north of Teaching 9 · 7'],
+    use: 'dormitory',
+  })
+
+  const { world } = await makeWorld([], [outline, hall])
+  const [shell, classroom] = world.places
+
+  try {
+    world.setSelected(shell)
+    expect(shell.section).toBeNull()
+    expect(shell.shell.visible).toBe(true)
+    expect(shell.residence).toBeNull()
+    expect(student).toBeUndefined()
+    world.setSelected(classroom)
+    expect(classroom.section.cut.visible).toBe(true)
+    world.setSelected(shell)
+    expect(classroom.shell.visible).toBe(true)
+    expect(shell.section).toBeNull()
+  } finally {
+    world.dispose()
+  }
+})
+
+it('校车两侧车窗按实际上下车的人数显示乘客', async () => {
+  const bus = {
+    kind: 'shuttle',
+    id: 'bus-windows',
+    pose: () => ({ x: 0, y: 0, h: 0, speed: 0, activity: 'boarding' }),
+  }
+
+  const riders = [1, 2, 5].map((leave, i) => ({
+    id: 'on-board-' + i,
+    kind: 'rider',
+    vehicleId: bus.id,
+    pose: (t) =>
+      t < leave
+        ? {
+            x: 0,
+            y: 0,
+            h: 0,
+            hidden: true,
+            activity: 'riding',
+            carrier: bus.id,
+          }
+        : { x: i + 8, y: 6, h: 0, speed: 0, activity: 'waiting' },
+  }))
+
+  const { world } = await makeWorld([bus, ...riders])
+
+  try {
+    for (const [time, count] of [
+      [0, 3],
+      [1.5, 2],
+      [3, 1],
+      [6, 0],
+    ]) {
+      world.update(time, 10 + time / 15)
+
+      const seats = []
+
+      world.items[0].group.traverse((node) => {
+        if (node.name === 'occupied-seat' && node.visible) seats.push(node)
+      })
+      expect(seats.length).toBe(count)
+    }
+  } finally {
+    world.dispose()
+  }
+})
+
+it('跟随学生穿过门槛后，剖开的门厅内还能看到同一人休息和离开', async () => {
+  const { student, place } = visitFixture()
+  const door = student.visit
+
+  const guide = {
+    ...student,
+    id: 'reserved-visit',
+    pose: () => ({ ...student.pose(0), hidden: true }),
+  }
+
+  const guest = {
+    kind: 'student',
+    id: 'returning-guest',
+    pose: (t) => {
+      const offset = Math.min(1, t)
+      const [x, y] = door.local(0, offset)
+
+      return {
+        x,
+        y,
+        h: 0,
+        speed: 0,
+        entrance: place.id,
+        indoor: place.id,
+        entranceDistance: door.gate + offset,
+        hidden: t >= 1 && t < 2,
+        activity: t < 1 ? 'enter' : t < 2 ? 'arrived' : 'leave',
+      }
+    },
+  }
+
+  const { world } = await makeWorld([guide, guest], [place])
+
+  try {
+    world.update(0, 10)
+
+    const item = world.items[1]
+
+    world.setSelected(item)
+    world.update(1.2, 10.08)
+    expect(item.pose.hidden).toBeFalsy()
+    expect(item.pose.activity).toBe('arrived')
+    expect(item.building.place).toBe(place)
+    world.update(2.2, 10 + 2.2 / 15)
+    expect(item.pose.activity).toBe('leave')
+  } finally {
+    world.dispose()
+  }
+})

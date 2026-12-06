@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
+import { Raycaster, Vector3 } from 'three'
 import { readFileSync } from 'node:fs'
 import { configure } from '../../post/components/factory-yard/platform'
 import { makeCampus } from '../model'
@@ -112,4 +113,62 @@ it('留校住户分批回寝，晚饭高峰前后食堂人数逐步变化', asyn
   expect(count('dorm', 21)).toBeGreaterThan(count('dorm', 18))
   expect(count('lunch', 17.25)).toBeGreaterThan(count('lunch', 16))
   expect(count('lunch', 18)).toBeGreaterThan(count('lunch', 17.25))
+})
+
+it('每间有课的教室有一名面向学生、站在讲台上的教师，课间和周末停止授课', () => {
+  const b = makeBuilding(hall, campus.elevation)
+
+  openSection(b, true)
+
+  const teachers = (b.section.teachers ?? []).filter((t) => t.floor === 1)
+
+  expect(teachers.length).toBeGreaterThanOrEqual(4)
+
+  const room = b.section.floors[0].getObjectByName('inside')
+
+  room.updateWorldMatrix(true, true)
+
+  const meshes = []
+
+  room.traverse((o) => {
+    if (o.userData.fill) meshes.push(o)
+  })
+  for (const teacher of teachers) {
+    const state = positionOccupant(teacher, b, 1, 10.5)
+
+    expect(state).toMatchObject({ activity: 'teaching', hidden: false })
+
+    const ray = new Raycaster(
+      new Vector3(state.x, b.base + 2, state.y),
+      new Vector3(0, -1, 0),
+    )
+
+    const support = ray.intersectObjects(meshes, false)[0]
+
+    expect(teacher.group.position.y).toBeCloseTo(support?.point.y ?? b.base)
+
+    const pupils = b.section.visitors.filter((p) => p.floor === 1)
+
+    const ahead = pupils.filter(({ seat: [x, y, h] }) => {
+      const [dx, dy] = [x - state.x, y - state.y]
+
+      return Math.hypot(dx, dy) < 9 && dx * Math.cos(h) + dy * Math.sin(h) < 0
+    })
+
+    expect(ahead.length).toBeGreaterThan(2)
+    for (const civil of [10, 12.5])
+      expect(positionOccupant(teacher, b, 1, civil)).toMatchObject({
+        activity: 'lessonPrep',
+        hidden: false,
+      })
+
+    const bell = 20 + 40 / 60
+    const first = positionOccupant(teacher, b, 0, bell + 0.02)
+    const next = positionOccupant(teacher, b, 1, bell + 0.1)
+
+    expect(first).toMatchObject({ activity: 'leave', hidden: false })
+    expect(Math.hypot(next.x - first.x, next.y - first.y)).toBeGreaterThan(0.5)
+    for (const civil of [23, 34.5, morning(1, 1)])
+      expect(positionOccupant(teacher, b, 1, civil).hidden).toBe(true)
+  }
 })

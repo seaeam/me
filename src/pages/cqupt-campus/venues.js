@@ -8,8 +8,12 @@ import {
   isTeachingDay,
 } from './teaching-day'
 
+export function exteriorOnly(place) {
+  return place?.kind === 'building' && !place.name?.trim()
+}
+
 export function venueKind(place) {
-  if (place.mobile) return null
+  if (place.mobile || exteriorOnly(place)) return null
   if (/图书馆/.test(place.name) || place.use === 'library') return 'reading'
   if (place.use === 'canteen' || /餐厅|食堂|美食城/.test(place.name))
     return 'lunch'
@@ -76,6 +80,8 @@ export function closingHour(place, floor, civil = 0) {
 }
 
 export function venueOpen(civil, place, floor) {
+  if (exteriorOnly(place)) return false
+
   const hour = hourOfDay(civil)
 
   return hour >= publicOpening && hour < closingHour(place, floor, civil)
@@ -83,6 +89,8 @@ export function venueOpen(civil, place, floor) {
 
 // Allow a quarter-hour for the last occupants to leave after admission ends.
 export function acceptsVisits(civil, place, floor, travelHours = 0) {
+  if (exteriorOnly(place)) return false
+
   const hour = hourOfDay(civil)
 
   return (
@@ -93,6 +101,9 @@ export function acceptsVisits(civil, place, floor, travelHours = 0) {
 
 // Each public venue runs a fictional programme shared by its visitors.
 export function venueActivity(place, seconds, civil, floor) {
+  if (exteriorOnly(place))
+    return { open: false, action: null, phase: 0, completed: 0 }
+
   const hour = hourOfDay(civil)
   const kind = floorUse(place, floor)
   const period = kind === 'lunch' ? 24 : 32

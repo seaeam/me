@@ -2,6 +2,7 @@ import { Group, Matrix4, Vector3, SphereGeometry } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { beam } from '../post/components/factory-yard/vendor/yard/models/works'
 import { shuttleBody } from './shuttle-body'
+import { swimmerModel, crawlStroke } from './swimmer-model'
 import { chairLegs } from './chair-legs'
 import { seatedThigh } from './chair-motion'
 import { buildBicycle, pedalPose, wheelBase } from './bicycle'
@@ -18,6 +19,8 @@ import {
 } from '../post/components/factory-yard/vendor/yard/models/vehicles'
 
 export const studentOutfits = OUTFITS.walker.length
+
+export const teacherOutfits = OUTFITS.staff.length
 
 // The campus simulation tracks centres; Yard's route parameter tracks the nose.
 export const frontOffset = {
@@ -63,6 +66,7 @@ function umbrellaArm(person, tone) {
 }
 
 export function buildCampusActor(kind, variant = 0, lite = false) {
+  if (kind === 'swimmer') return swimmerModel(variant, lite)
   if (kind === 'cycle') return buildBicycle(variant, lite)
   if (kind === 'ball')
     return new Part()
@@ -92,7 +96,7 @@ export function buildCampusActor(kind, variant = 0, lite = false) {
   const look =
     kind === 'runner' || kind === 'player'
       ? 'racer'
-      : kind === 'diningStaff'
+      : kind === 'diningStaff' || kind === 'teacher'
         ? 'staff'
         : 'walker'
 
@@ -142,6 +146,7 @@ export function buildCampusActor(kind, variant = 0, lite = false) {
 }
 
 export function limbPose(group) {
+  if (group.name === 'swimmer') return crawlStroke(group)
   if (group.name === 'bicycle') return pedalPose(group)
 
   const leftLeg = group.getObjectByName('legL'),

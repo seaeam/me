@@ -216,7 +216,12 @@ function visitTrip(sidewalk, stops, from, to, street, visit) {
   visit.destination = placeName(visit.place, 'zh')
   visit.destinationEnglish = placeName(visit.place, 'en')
 
-  return { visit, walk: visit.path, approach: approach.length }
+  return {
+    visit,
+    walk: visit.path,
+    approach: approach.length,
+    originPlace: origin.place,
+  }
 }
 
 export function campusWalks(
@@ -340,6 +345,8 @@ export function campusWalks(
     return Array.from({ length: count }, (_, i) => ({
       origin: trip.origin,
       destination: trip.destination,
+      originPlace: trip.from.place,
+      destinationPlace: trip.to.place,
       walk: betweenStops(
         trip.sidewalk,
         spreadStop(trip.sidewalk, trip.from, clear, crossesRoad),

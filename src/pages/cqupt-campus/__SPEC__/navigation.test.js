@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { siteAt } from '../navigation'
 
-it('点地标时按屏幕与地标实际边界取景，手机能看到场内人物', async () => {
+it('点地标时按投影边界取景，最贴近图框的一边仍留一成空白', async () => {
   const { landmarkFrame } = await import('../navigation')
   const box = { minX: 200, maxX: 390, minY: -530, maxY: -420 }
   const phone = landmarkFrame(box, 400, 710)
@@ -9,9 +9,9 @@ it('点地标时按屏幕与地标实际边界取景，手机能看到场内人�
 
   expect(phone.x).toBe(295)
   expect(phone.y).toBe(-475)
-  expect(phone.zoom * 190).toBeCloseTo(400 * 0.94)
+  expect(phone.zoom * 190).toBeCloseTo(400 * 0.8)
   expect(phone.zoom).toBeGreaterThan(1.5)
-  expect(wide.zoom * 110).toBeCloseTo(430 * 0.94)
+  expect(wide.zoom * 110).toBeCloseTo(430 * 0.8)
 })
 
 it('放大后地标随画面中心切换，缩回总览或移出地标便取消高亮', () => {
@@ -79,4 +79,13 @@ it('全线概览时密集站位可逐一点击，保留原坐标，选中的站�
 
     expect([p.left, p.top]).toEqual([p.x, p.y])
   }
+})
+
+it('地标快捷键互不重复，也不占用暂停、跟随、快进和切换主题的按键', async () => {
+  const { landmarkKeys } = await import('../landmarks')
+  const keys = Object.values(landmarkKeys)
+
+  expect(new Set(keys).size).toBe(keys.length)
+  for (const reserved of ['T', 'F', 'N', '0'])
+    expect(keys).not.toContain(reserved)
 })

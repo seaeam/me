@@ -6,7 +6,7 @@ import { lampPost } from '../post/components/factory-yard/vendor/yard/world/grou
 import { occupies } from './clearance'
 import { flatFace, makeFoundation } from './foundation'
 import { stadiumLayout } from './athletics'
-import { courtAxes } from './court'
+import { poolBasins, poolFreeboard, poolLanes } from './swimming'
 import { contains } from './model'
 import { segmentDistance } from './footprint'
 
@@ -148,29 +148,11 @@ export function footballGoals(field, elevation) {
   return goals
 }
 
-function estimatedPools(frame) {
-  const { point, ab, bc } = courtAxes(frame)
-  const lanes = Math.max(2, Math.round((0.4 * Math.min(ab, bc)) / 2.5))
+function laneMarkings(paint, basin, height) {
+  for (const [a, b] of poolLanes(basin)) {
+    const near = W(...a, height),
+      far = W(...b, height)
 
-  return [0.055, 0.545].map((side) => ({
-    lanes,
-    ring: [
-      point(0.055, side),
-      point(0.055, side + 0.4),
-      point(0.69, side + 0.4),
-      point(0.69, side),
-      point(0.055, side),
-    ],
-  }))
-}
-
-function laneMarkings(paint, ring, lanes, height) {
-  const [a, b, c, d] = ring.slice(0, 4).map((p) => W(...p, height))
-
-  for (let lane = 0; lane < lanes; lane++) {
-    const fraction = (lane + 0.5) / lanes
-    const near = a.clone().lerp(b, fraction)
-    const far = d.clone().lerp(c, fraction)
     const along = far.clone().sub(near).normalize()
     const across = W(-along.z, along.x)
 
@@ -188,13 +170,14 @@ function laneMarkings(paint, ring, lanes, height) {
 
 export function swimmingPools(field, elevation) {
   const { foundation, base } = makeFoundation(field, elevation)
-  const water = base - 0.13
+  const water = base - poolFreeboard
   const terrace = new Part()
   const markings = new Part()
   const holes = []
 
-  for (const { ring, lanes } of field.poolOutlines ??
-    estimatedPools(field.frame)) {
+  for (const basin of poolBasins(field)) {
+    const { ring } = basin
+
     holes.push(ring)
     flatFace(terrace, [ring], water, 'sea')
 
@@ -211,7 +194,7 @@ export function swimmingPools(field, elevation) {
       terrace.seg('line', W(...a, base), W(...b, base))
     }
 
-    if (lanes) laneMarkings(markings, ring, lanes, water + 0.015)
+    laneMarkings(markings, basin, water + 0.015)
   }
 
   flatFace(terrace, [...field.rings, ...holes], base, 'deck')

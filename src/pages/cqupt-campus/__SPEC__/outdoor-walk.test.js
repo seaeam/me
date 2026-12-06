@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { outdoorStudentSample } from '../campus-population'
 import { makeCampus } from '../model'
+import { occupies } from '../clearance'
 import { segmentDistance } from '../footprint'
 import { expect, it } from 'vitest'
 import { makeTraffic } from '../simulation'
@@ -320,4 +321,155 @@ it('校车经过的双向车道内没有抄近道去楼前的斜向步行线', (
       }
     }
   }
+})
+
+it('上课铃响后走完路程，在露天场所停留的学生仍可跟随，等下一次出发', () => {
+  const students = makeTraffic({
+    roads: [
+      {
+        use: 'footway',
+        points: [
+          [0, 0],
+          [140, 0],
+        ],
+      },
+    ],
+    fields: [],
+    buildings: [hall('春华广场', 12), hall('运动场', 95)],
+  })
+
+  const walker = students.find((a) => a.kind === 'student' && !a.visit)
+  // Arrive during the lesson that starts at 10:15.
+  const leg = walker.path.length / 1.52
+
+  const shifted = {
+    ...walker,
+    service: { rank: 0.5 },
+    pose: (t) => walker.pose(t + walker.entryClock + leg - 6),
+  }
+
+  const sim = trafficController([shifted])
+  const p = (t) => sim.at(t, 10 + t / 15)[0]
+
+  expect(p(0).activity).toBe('walking')
+
+  const resting = p(9)
+
+  expect(resting.hidden).toBeFalsy()
+  expect(resting.activity).toBe('arrived')
+
+  const atBell = p(14)
+
+  expect([atBell.x, atBell.y]).toEqual([resting.x, resting.y])
+
+  const later = p(22)
+
+  expect(later.activity).toBe('walking')
+  expect(Math.hypot(later.x - resting.x, later.y - resting.y)).toBeGreaterThan(
+    1,
+  )
+})
+
+it('楼前有可达门洞时，结束室外行程的学生走进门后停留，再沿原路走出', () => {
+  const halls = [hall('第二教学楼', 12), hall('老图书馆', 95)]
+
+  const actors = makeTraffic({
+    roads: [
+      {
+        use: 'footway',
+        points: [
+          [0, 0],
+          [140, 0],
+        ],
+      },
+    ],
+    fields: [],
+    buildings: halls,
+  })
+
+  const walker = actors.find((a) => a.kind === 'student' && !a.visit)
+
+  const hallsWithDoor = new Set(
+    actors.filter((a) => a.visit).map((a) => a.visit.place.name),
+  )
+
+  const leg = walker.path.length / 1.52
+  let time = walker.entryClock + leg - 5
+
+  if (!hallsWithDoor.has(walker.pose(time).destination)) time += leg + 0.6
+
+  const target = halls.find((a) => a.name === walker.pose(time).destination)
+  const door = actors.find((a) => a.visit?.place.name === target.name).visit
+
+  const shifted = {
+    ...walker,
+    service: { rank: 0.5 },
+    pose: (t) => walker.pose(time + t),
+  }
+
+  const sim = trafficController([shifted])
+
+  let arrived = false,
+    behindDoor = false,
+    cameBack = false,
+    last
+
+  for (let tick = 0; tick < 1800; tick++) {
+    const t = tick / 20
+    // Keep the lesson in session long enough to observe the entire forecourt walk.
+    const civil = t < 48 ? Math.min(10.85, 10 + t / 15) : 11.02
+    const [p] = sim.at(t, civil)
+
+    if (occupiedLobby(p)) behindDoor = true
+    if (last && !last.hidden && p.hidden) {
+      expect(occupiedLobby(p)).toBe(true)
+      arrived = true
+    }
+    if (
+      arrived &&
+      !p.hidden &&
+      p.activity === 'walking' &&
+      !occupies([p.x, p.y], target)
+    )
+      cameBack = true
+    if (last && !p.hidden && !last.hidden)
+      expect(Math.hypot(p.x - last.x, p.y - last.y)).toBeLessThan(0.12)
+
+    last = p
+  }
+
+  function occupiedLobby(p) {
+    return (
+      occupies([p.x, p.y], target) &&
+      Math.hypot(p.x - door.door[0], p.y - door.door[1]) < 1.8
+    )
+  }
+
+  expect([behindDoor, arrived, cameBack]).toEqual([true, true, true])
+})
+
+it('图书馆停止接待后，门前等下一程的学生留在室外', async () => {
+  const { venueStopover } = await import('../venue-stopover')
+  const { student } = visitFixture({ name: '老图书馆' })
+  const door = student.visit
+  const [x, y] = door.outside
+
+  expect(
+    venueStopover(
+      { x, y },
+      door,
+      () => true,
+      () => false,
+      23,
+    ),
+  ).toBeNull()
+  expect(
+    venueStopover(
+      { x, y },
+      door,
+      () => true,
+      () => false,
+      10,
+    ),
+  ).toBeTruthy()
 })

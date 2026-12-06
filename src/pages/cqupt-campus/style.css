@@ -3,6 +3,25 @@
 #app {
   height: 100%;
 }
+.campus-caption {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+.campus-caption .sites {
+  grid-area: 1 / 2;
+}
+.campus-caption h1 {
+  grid-area: 1 / 3;
+  text-align: end;
+}
+.campus-caption .plate-clock {
+  grid-area: 1 / 1;
+}
+.shuttle-selectors,
+.shuttle-section {
+  grid-column: 1 / -1;
+}
 .cap h1 {
   margin: 0;
   font: inherit;
@@ -125,6 +144,19 @@ summary:focus-visible {
 .tools {
   z-index: 1;
 }
+.tools button:is(:active, [aria-pressed='true']):enabled,
+.sites button:active:enabled {
+  color: var(--page-live);
+  border-color: var(--page-live);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tools button svg {
+    transition: transform 60ms ease-out;
+  }
+  .tools button:active:enabled svg {
+    transform: translateY(2px);
+  }
+}
 .note {
   pointer-events: none;
 }
@@ -163,6 +195,28 @@ footer .readout {
   text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.keyboard-hint {
+  display: none;
+}
+:root:not(.pointer-input) figure:has(#view:focus-visible) {
+  & footer :is(.fine, .coarse) {
+    display: none;
+  }
+  & .keyboard-hint {
+    display: inline;
+  }
+  & .stage::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--page-live);
+    border-radius: 50%;
+    pointer-events: none;
+  }
 }
 summary {
   cursor: pointer;
@@ -204,10 +258,18 @@ summary {
   }
   footer .readout {
     grid-column: 1 / -1;
-    text-align: start;
   }
 }
 @media (max-width: 600px) {
+  .campus-caption {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .campus-caption h1 {
+    grid-column: 2;
+  }
+  .campus-caption .sites {
+    grid-area: 2 / 1 / 3 / -1;
+  }
   /* The bottom card occupies up to 55% of the stage. Wrap the controls
      into the next column before they reach the card's scrolling content. */
   .stage:has(.card:not([hidden])) .tools {
@@ -225,8 +287,16 @@ summary {
   footer.cap {
     column-gap: 8px;
   }
-  footer :is(.fine, .coarse) {
+  footer :is(.fine, .coarse, .keyboard-hint) {
     grid-column: 1 / -1;
+  }
+  footer .readout {
+    block-size: 2lh;
+    overflow: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    line-height: 1.4;
   }
   footer .credits {
     grid-row: 2;

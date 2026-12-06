@@ -22,10 +22,15 @@ import { flatFace, makeFoundation } from './foundation'
 import { towerCrown, towerFront, towerWindows } from './tower-front'
 import { libraryEdge, libraryFront } from './library-front'
 import { simulationStartHour } from './teaching-day'
-import { residentialKind, venueKind } from './venues'
+import { exteriorOnly, residentialKind, venueKind } from './venues'
 import { bedroomLightClock, connectBedroomWindows } from './bedroom-lighting'
 import { residenceWindows, roomHours } from './residence-hours'
-import { buildCampusActor, limbPose, studentOutfits } from './actor-model'
+import {
+  buildCampusActor,
+  limbPose,
+  studentOutfits,
+  teacherOutfits,
+} from './actor-model'
 
 function roofOfHall(p, ring, eave) {
   const edges = ring
@@ -384,7 +389,9 @@ function floorPlan(b, entranceLevel = true, sharedStair) {
     market?.level === 1
       ? 'shop'
       : (place.groundDiningUnit ??
-        (teachingLevel === 1 ? place.teachingFacility : undefined))
+        (kind === 'clinic' ? 'clinic-reception' : undefined) ??
+        (teachingLevel === 1 ? place.teachingFacility : undefined) ??
+        place.floorFacilities?.[1])
 
   const services = entranceLevel
     ? [...commonFacilities(kind, place), ...floorServices]
@@ -401,17 +408,12 @@ function floorPlan(b, entranceLevel = true, sharedStair) {
         ? (place.teachingFacility ?? place.floorFacilities?.[floor + 1])
         : place.floorFacilities?.[floor + 1]
 
-    const room = facility
-      ? roomInterior(
-          b,
-          kind,
-          stairs,
-          facility,
-          floor ? floorServices : services,
-        )
-      : floor
-        ? typical
-        : ground
+    const room =
+      floor && facility
+        ? roomInterior(b, kind, stairs, facility, floorServices)
+        : floor
+          ? typical
+          : ground
 
     return { facility, room }
   })
@@ -534,7 +536,8 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
   const cut = new Group(),
     floors = [],
-    visitors = []
+    visitors = [],
+    teachers = []
 
   cut.name = 'cut'
 
@@ -561,11 +564,12 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
   const outfits = new Map()
 
-  function studentModel(variant) {
-    if (!outfits.has(variant))
-      outfits.set(variant, buildCampusActor('student', variant))
+  function occupantModel(kind, variant) {
+    const key = kind + variant
 
-    return outfits.get(variant).clone()
+    if (!outfits.has(key)) outfits.set(key, buildCampusActor(kind, variant))
+
+    return outfits.get(key).clone()
   }
 
   let teachingRoom = ground.teachingRoom
@@ -619,7 +623,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
         const seat = occupied[index]
 
-        const guest = studentModel((floor + i) % studentOutfits)
+        const guest = occupantModel('student', (floor + i) % studentOutfits)
         const animate = limbPose(guest)
 
         const drop = sittingDrop(seat[4])
@@ -662,6 +666,29 @@ function furnish(b, entranceLevel = true, sharedStair) {
       }
 
       schedule?.finish()
+      if (people && group.instructor) {
+        const { seat, pose } = group.instructor()
+
+        const teacher = occupantModel(
+          'teacher',
+          teachers.length % teacherOutfits,
+        )
+
+        teacher.position.set(seat[0], z + seat[3], seat[1])
+        teacher.rotation.y = -seat[2]
+        layer.add(teacher)
+        teachers.push({
+          name: '授课教师 ' + (teachers.length + 1),
+          english: 'Instructor ' + (teachers.length + 1),
+          kind: 'teacher',
+          instructor: pose,
+          group: teacher,
+          seat,
+          animate: limbPose(teacher),
+          layer,
+          floor: floor + 1,
+        })
+      }
     }
 
     for (const [i, seat] of room.counters.entries()) {
@@ -747,6 +774,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
     seats: ground.seats,
     services: ground.services,
     visitors,
+    teachers,
     storey,
     stairs,
     climber,
@@ -777,7 +805,7 @@ export function displayFloor(building, shown) {
 }
 
 export function openSection(b, on) {
-  if (!b.shell) return
+  if (!b.shell || exteriorOnly(b.place)) return
   if (on && !b.section) b.section = furnish(b)
 
   b.shell.visible = !on

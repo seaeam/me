@@ -59,7 +59,7 @@ export function landmarkFrame(box, width, height) {
     x: (box.minX + box.maxX) / 2,
     y: (box.minY + box.maxY) / 2,
     zoom:
-      0.94 *
+      0.8 *
       Math.min(
         width / Math.max(1, box.maxX - box.minX),
         height / Math.max(1, box.maxY - box.minY),

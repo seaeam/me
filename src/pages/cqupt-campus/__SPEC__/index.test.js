@@ -61,9 +61,16 @@ it('沿用小城的线稿图版和读者上次选择的主题', async () => {
   )
   expect(page.get('footer').text()).not.toContain('OpenStreetMap')
   expect(page.find('footer details').exists()).toBe(false)
-  expect(page.find('footer .readout').exists()).toBe(true)
+  expect(page.get('[aria-labelledby="campus-title"] h1').text()).toBe(
+    '重庆邮电大学',
+  )
+  expect(page.get('.plate-clock').text()).toContain('图 2')
+  expect(page.find('time').exists()).toBe(false)
+  expect(page.get('.readout').text()).toContain('暂无地物')
   expect(document.documentElement.dataset.theme).toBe('dark')
   await page.get('#theme').trigger('click')
+  expect(document.documentElement.dataset.theme).toBe('light')
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', repeat: true }))
   expect(document.documentElement.dataset.theme).toBe('light')
   expect(localStorage.getItem('factory-yard-theme')).toBe('light')
   page.unmount()
@@ -342,6 +349,7 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
     expect(line.findAll('option')).toHaveLength(4)
     await line.setValue('2')
     expect(stop.findAll('option')).toHaveLength(18)
+    expect(page.get('.readout').text()).toContain('2 号线')
 
     const section = page.get('select[aria-label="模拟停靠区段"]')
 
@@ -362,6 +370,7 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
     ])
     await section.setValue('1')
     await stop.setValue('38')
+    expect(page.get('.readout').text()).toContain('后勤处路口')
     expect(showStops.mock.lastCall.slice(1)).toEqual([
       38,
       3,
@@ -762,6 +771,11 @@ it('沿用快进按钮，短按跳六小时，长按在同一时刻比较不同�
     dispatch('pointerleave', 1000)
     dispatch('click', 1000)
     expect(skip).toHaveBeenCalledTimes(1)
+    expect(cycleDay).toHaveBeenCalledTimes(1)
+    dispatch('pointerdown', 1100)
+    window.dispatchEvent(new Event('blur'))
+    dispatch('click', 1800)
+    expect(skip).toHaveBeenCalledTimes(2)
     expect(cycleDay).toHaveBeenCalledTimes(1)
   } finally {
     page.unmount()
