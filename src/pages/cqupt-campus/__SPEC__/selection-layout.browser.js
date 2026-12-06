@@ -22,9 +22,14 @@ export function checkSelectionControls() {
     .querySelector('#tagSel:not([hidden])')
     ?.getBoundingClientRect()
 
-  for (const button of document.querySelectorAll('.tools button')) {
+  const tools = document.querySelector('.tools')
+  const left = tools.getBoundingClientRect().left
+
+  for (const button of tools.querySelectorAll('button')) {
     const rect = button.getBoundingClientRect()
 
+    if (Math.abs(rect.left - left) > 1)
+      throw new Error(button.getAttribute('aria-label') + '离开了左侧工具列')
     if (
       rect.left < bounds.right &&
       rect.right > bounds.left &&

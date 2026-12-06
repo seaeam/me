@@ -116,7 +116,57 @@ it('校园对象到达而绘图器还未就绪时，地点按钮会等待', asyn
   vi.doUnmock('../view')
 })
 
-it('顶部沿用小城的地点链接，舞台只保留六个地图工具', async () => {
+it('地标条隐藏滚动条，鼠标滚轮可以浏览后面的地标', async () => {
+  const { readFileSync } = await import('node:fs')
+
+  vi.stubGlobal('matchMedia', () => new EventTarget())
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise(() => {})),
+  )
+
+  const page = mount(Campus, { attachTo: document.body })
+  const sheet = document.createElement('style')
+
+  sheet.textContent = readFileSync('src/pages/cqupt-campus/style.css', 'utf8')
+  document.head.append(sheet)
+
+  try {
+    const nav = page.get('.sites').element
+
+    expect(getComputedStyle(nav).scrollbarWidth).toBe('none')
+    Object.defineProperties(nav, {
+      clientWidth: { value: 200 },
+      scrollWidth: { value: 500 },
+    })
+
+    const wheel = (props) => {
+      const event = new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        ...props,
+      })
+
+      nav.dispatchEvent(event)
+
+      return event.defaultPrevented
+    }
+
+    expect(wheel({ deltaY: 90 })).toBe(true)
+    expect(nav.scrollLeft).toBe(90)
+    expect(wheel({ deltaX: 45 })).toBe(false)
+    expect(wheel({ deltaY: -10, ctrlKey: true })).toBe(false)
+    nav.scrollLeft = 300
+    expect(wheel({ deltaY: 50 })).toBe(false)
+    expect(wheel({ deltaY: -1, deltaMode: 2 })).toBe(true)
+    expect(nav.scrollLeft).toBe(100)
+  } finally {
+    page.unmount()
+    sheet.remove()
+  }
+})
+
+it('图版标题栏沿用 Yard 的时钟和地点两栏，六个工具使用同一顺序', async () => {
   vi.stubGlobal('matchMedia', () => new EventTarget())
   vi.stubGlobal(
     'fetch',
@@ -125,9 +175,25 @@ it('顶部沿用小城的地点链接，舞台只保留六个地图工具', asyn
 
   const page = mount(Campus)
 
-  expect(page.find('select').exists()).toBe(false)
-  expect(page.findAll('.tools button')).toHaveLength(6)
-  page.unmount()
+  try {
+    const html = (
+      await import('../../post/components/factory-yard/index.html?raw')
+    ).default
+
+    const yard = new DOMParser().parseFromString(html, 'text/html')
+
+    const controls = (root) =>
+      Array.from(root.querySelectorAll('.tools button'), (b) => b.id)
+
+    const caption = (root) =>
+      Array.from(root.querySelector('figure > .cap').children, (b) => b.tagName)
+
+    expect(page.find('select').exists()).toBe(false)
+    expect(caption(page.element)).toEqual(caption(yard))
+    expect(controls(page.element)).toEqual(controls(yard))
+  } finally {
+    page.unmount()
+  }
 })
 
 it('校园复用小城详情面板的状态、动作区和关闭后的焦点', async () => {
