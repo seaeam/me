@@ -3,7 +3,7 @@ import { libraryCourtyard } from './library-courtyard'
 import { terrainTerrace } from './terrain-terrace'
 import { bounds } from './footprint'
 import { campusTerrain } from './terrain'
-import { mappedBasketballCourts } from './court'
+import { courtAxes, mappedBasketballCourts } from './court'
 import { describeUnlabelled } from './landmarks'
 import { publishedSections, publishedShuttleLines } from './shuttle-lines'
 
@@ -32,6 +32,7 @@ export function makeCampus(
   osm,
   terrain,
   atlas = { features: [], matchedHeights: {} },
+  worldSeed,
 ) {
   const buildings = []
   const fields = []
@@ -73,7 +74,7 @@ export function makeCampus(
 
     const box = bounds(rings[0])
     const center = [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]
-    const place = { ...properties, id, rings, center, box }
+    const place = { ...properties, id, rings, center, box, worldSeed }
 
     if (kind === 'plaza') {
       if (properties.grove) {
@@ -107,6 +108,16 @@ export function makeCampus(
           place.frame,
           properties.courtCenters.map(local),
         )
+
+      if (place.name === '桂花篮球场') {
+        const { point } = courtAxes(place.frame)
+
+        place.courts = mappedBasketballCourts(place.frame, [
+          point(0.25, 0.51),
+          point(0.75, 0.51),
+        ])
+        place.courtsIllustrated = true
+      }
 
       fields.push(place)
       continue
@@ -151,7 +162,7 @@ export function makeCampus(
   let relief = campusTerrain(terrain, fields, roads)
 
   for (const field of fields)
-    if (field.tennisCenters)
+    if (field.use === 'tennis' || field.courtsIllustrated)
       relief = terrainTerrace(relief, field, relief.elevation(...field.center))
 
   for (const { terraceCenter } of plazas) {
@@ -186,6 +197,7 @@ export function makeCampus(
     monuments,
     plazas,
     roads,
+    worldSeed,
     boundary,
     ...(library && courtyard
       ? libraryCourtyard(relief, library, courtyard)

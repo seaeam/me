@@ -564,7 +564,7 @@ it('阵雨前运动员离开球场，持球人带走篮球，雨中走到宿舍�
     }
     if (arrived && t > 160 && ['offball', 'dribbling'].includes(p.activity))
       returned = true
-    if (previous)
+    if (previous && !previous.hidden && !p.hidden)
       expect(Math.hypot(p.x - previous.x, p.y - previous.y)).toBeLessThan(2)
 
     previous = p
@@ -1206,8 +1206,11 @@ it.each([
     expect(outside).toBeGreaterThan(leaving)
     expect(arrived).toBeGreaterThan(outside)
     expect(poses[arrived].distance).toBeCloseTo(0)
-    expect(poses.slice(arrived).every((p) => !p.hidden && !p.speed)).toBe(true)
-    for (let i = seated + 1; i <= arrived; i++)
+
+    const finished = poses.findIndex((p, i) => i > arrived && p.hidden)
+
+    expect(finished).toBeGreaterThan(arrived)
+    for (let i = seated + 1; i <= finished; i++)
       expect(
         Math.hypot(poses[i].x - poses[i - 1].x, poses[i].y - poses[i - 1].y),
       ).toBeLessThan(0.21)
@@ -1614,3 +1617,29 @@ it.each(['runner', 'cycle'])(
     }
   },
 )
+
+it('宜伦楼与雨红莲的建筑状态显示开放用途，人员进出另列在实况中', async () => {
+  const { selectionStatus } = await import('../simulation')
+  const office = { kind: 'building', name: '宜伦楼' }
+  const hall = { kind: 'building', name: '重庆邮电大学雨红莲' }
+
+  for (const phase of ['enter', 'leave']) {
+    expect(selectionStatus(office, phase, 'zh')).toBe('办公中')
+    expect(selectionStatus(hall, phase, 'zh')).toBe('开放中')
+  }
+})
+
+it('学术报告厅根据会场开放时间接待访客，报告期间不套用教学课表', async () => {
+  const { venueActivity } = await import('../venues')
+  const { selectionStatus } = await import('../simulation')
+  const hall = { name: '学术报告厅', kind: 'building' }
+
+  for (const floor of [1, 2, 3]) {
+    const state = venueActivity(hall, 12, 10, floor)
+
+    expect(state.period).toBeUndefined()
+    expect(selectionStatus(hall, state.action, 'zh', null, floor)).toBe(
+      '会场开放',
+    )
+  }
+})

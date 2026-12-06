@@ -7,6 +7,7 @@ import { occupies } from './clearance'
 import { flatFace, makeFoundation } from './foundation'
 import { stadiumLayout } from './athletics'
 import { poolBasins, poolFreeboard, poolLanes } from './swimming'
+import { poolEquipment } from './pool-equipment'
 import { contains } from './model'
 import { segmentDistance } from './footprint'
 
@@ -175,7 +176,9 @@ export function swimmingPools(field, elevation) {
   const markings = new Part()
   const holes = []
 
-  for (const basin of poolBasins(field)) {
+  const basins = poolBasins(field)
+
+  for (const basin of basins) {
     const { ring } = basin
 
     holes.push(ring)
@@ -202,6 +205,7 @@ export function swimmingPools(field, elevation) {
   const group = terrace.build('swimming-pools')
 
   group.add(foundation, markings.build('pool-lane-markings'))
+  poolEquipment(group, field, basins, base, water)
 
   return { group, base }
 }

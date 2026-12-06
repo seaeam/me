@@ -1,11 +1,13 @@
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import {
   canDepart,
+  firstDepartureClock,
   finishesEveningWalk,
   startOfMorningWalks,
 } from './attendance'
 import { hourOfDay, simulationStartHour } from './teaching-day'
 import { roadSide } from './road-side'
+import { throughPassengers, travelsToday } from './shuttle-demand'
 import { campusExit } from './road-network'
 import { serviceStopName } from './landmarks'
 import { doorAlong, doorTravel, shuttleDwell, stepHeight } from './shuttle-stop'
@@ -107,23 +109,33 @@ function walkStep(p, dt, clear, besideVehicle) {
 
   const passing = activity !== 'alighting'
 
+  const direction = p.passingSide || Math.sign(side) || 1
+
+  const toEitherSide = [
+    side + direction * sideways,
+    side - direction * sideways,
+  ]
+
   const offsets = passing
     ? [
         Math.sign(side) * Math.max(0, Math.abs(side) - sideways),
         side,
-        side + (Math.sign(side) || 1) * sideways,
-        side - (Math.sign(side) || 1) * sideways,
+        ...toEitherSide,
       ]
     : [0]
 
   for (const d of [along, p.distance]) {
     const step = stride(route, d, activity)
 
-    for (const lateral of offsets) {
-      if (d === p.distance && Math.abs(lateral) <= Math.abs(side)) continue
+    // If both the forward step and the current flank are blocked, keep
+    // sidestepping in the free direction, including back across the centre.
+    const inPlace = d === p.distance
+
+    for (const lateral of inPlace && passing ? toEitherSide : offsets) {
+      if (inPlace && lateral === side) continue
 
       const margin =
-        activity === 'boardingShuttle'
+        activity === 'boardingShuttle' || activity === 'fromShuttle'
           ? route.length - d
           : Math.min(d, route.length - d)
 
@@ -143,6 +155,7 @@ function walkStep(p, dt, clear, besideVehicle) {
       if (clear(candidate))
         return {
           ...candidate,
+          passingSide: inPlace ? Math.sign(lateral - side) : undefined,
           speed: dt ? Math.hypot(x - p.x, y - p.y) / dt : 0,
         }
     }
@@ -275,20 +288,31 @@ export function shuttlePassengers(
       const destination =
         off && platform(run, pavement, off, false, boundary, monuments)
 
-      people.push(
-        passenger(run, origin, destination, service.period, bus, shift),
+      const trip = passenger(
+        run,
+        origin,
+        destination,
+        service.period,
+        bus,
+        shift,
       )
+
+      people.push(trip)
+
+      return trip
     }
 
     for (let i = -span; i < run.stops.length; i++)
       add(run.stops[i], run.stops[i + span])
 
     if (bus.lineNumber) {
-      // Published routes extend beyond the displayed section. One passenger
-      // continues through both gates; another comes in to the last stop.
+      // Riders who boarded and will alight off-map share one through-trip
+      // record. Each rider using a visible stop has a separate walking route.
       add(undefined, undefined)
       add(undefined, run.stops.at(-1))
       add(run.stops[0], undefined, true)
+      for (let i = 1; i < run.stops.length - 1; i++)
+        add(run.stops[i], run.stops[i + 1], true).optional = true
     }
   }
 
@@ -315,7 +339,8 @@ function approachBeforeDispatch(t, bus, civil) {
 
   if (
     hour < startOfMorningWalks ||
-    (clock >= bus.clock && !canDepart(bus.actor, civil, bus.pose))
+    (clock >= firstDepartureClock(bus.actor, civil) &&
+      !canDepart(bus.actor, civil, bus.pose))
   )
     return null
 
@@ -331,9 +356,18 @@ export function movePassenger(
   bus,
   dt,
   civil,
-  { clear, canBoard, besideStoppedVehicle },
+  { clear, canBoard, besideStoppedVehicle, approaching },
 ) {
   const trip = t.actor.shuttleTrip
+
+  const takingTrip = (cycle) =>
+    !trip.optional ||
+    travelsToday(
+      civil ?? simulationStartHour,
+      t.actor.id,
+      cycle,
+      t.actor.worldSeed,
+    )
 
   const parked =
     bus.pose.waiting &&
@@ -341,12 +375,25 @@ export function movePassenger(
     !bus.pose.hidden &&
     bus.pose.atStop <= shuttleDwell - doorTravel
 
+  function admitParty(cycle) {
+    if (!trip.origin && !trip.destination && bus.actor.lineNumber) {
+      t.partySize = throughPassengers(
+        civil ?? simulationStartHour,
+        bus.actor.id,
+        cycle,
+        bus.pose.inbound,
+        bus.actor.worldSeed,
+      )
+    }
+  }
+
   const riding = () => ({
     ...bus.pose,
     activity: 'riding',
     route: null,
     hidden: true,
     carrier: bus.actor.id,
+    partySize: t.partySize,
   })
 
   const gone = () => ({
@@ -381,7 +428,14 @@ export function movePassenger(
 
     t.tripCycle = outside ? undefined : scheduled.cycle
 
-    return outside ? gone() : scheduled
+    if (outside || !takingTrip(scheduled.cycle)) return gone()
+    if (scheduled.carrier) {
+      admitParty(scheduled.cycle)
+
+      return { ...scheduled, ...riding() }
+    }
+
+    return scheduled
   }
 
   const p = t.pose
@@ -405,7 +459,10 @@ export function movePassenger(
       return p
 
     t.tripCycle = scheduled.cycle
+    if (!takingTrip(scheduled.cycle)) return p
     if (trip.approach) return stride(trip.approach, 0, 'toShuttle')
+
+    admitParty(scheduled.cycle)
 
     return riding()
   }
@@ -417,9 +474,36 @@ export function movePassenger(
       bus.pose.atStopNumber === trip.destination.number &&
       bus.pose.atStop >= doorTravel
     ) {
-      const door = stride(trip.destination.route, 0, 'alighting')
+      const ramp = trip.destination.route
+      const door = stride(ramp, 0, 'alighting')
 
-      if (clear(door)) return door
+      const kerb = trip.exitWalk.at(0)
+
+      const narrow =
+        approaching &&
+        t.actor.clearSidewalk &&
+        !t.actor.clearSidewalk(
+          kerb.x - 0.85 * Math.sin(bus.pose.h),
+          kerb.y + 0.85 * Math.cos(bus.pose.h),
+        )
+
+      // A coach beside a wall leaves a single-file passage. Someone already
+      // approaching the door can clear it while the alighter is still aboard.
+      if (
+        narrow &&
+        [0.7, 1.4, 2.1, 2.8].some((d) =>
+          approaching(trip.exitWalk.at(Math.min(d, trip.exitWalk.length))),
+        )
+      )
+        return riding()
+
+      // A person on the landing needs room to turn onto the pavement before
+      // the next passenger steps out behind them.
+      if (
+        clear(door) &&
+        [0.5, 1].every((f) => clear(stride(ramp, ramp.length * f, 'alighting')))
+      )
+        return door
     }
 
     return riding()

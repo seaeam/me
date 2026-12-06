@@ -234,6 +234,7 @@ it.each([
     'Media computer labs',
     '8332',
   ],
+  ['zh', '学术报告厅', '查看主会场', '演讲厅与签到区', 'classroom'],
   ['zh', '老图书馆', '查看学术报告厅', '学术报告厅', 'classroom'],
   [
     'en',
@@ -242,6 +243,7 @@ it.each([
     'Academic lecture hall',
     'classroom',
   ],
+  ['zh', '数字图书馆', '查看数字化工作台', '文献数字化工作区', 'programme'],
   ['zh', '数字图书馆', '查看自助服务终端', '学生自助服务终端', 'kiosk'],
   [
     'en',
@@ -304,7 +306,8 @@ it.each([
               clock: '10:00',
               venueAction: 'reading',
               levels: 4,
-              floorMode: 0,
+              floorMode: target === 'programme' ? 2 : 0,
+              hasProgramme: target === 'programme',
               hasTeachingRoom: ['8321', '8332', 'classroom'].includes(target),
               computerLabs: ['8321', '8332'].includes(target)
                 ? ['8321', '8331', '8332']
@@ -349,6 +352,13 @@ it.each([
         )
       }
 
+      if (landmark === '学术报告厅') {
+        expect(page.get('#cardRows').text()).not.toContain('智慧黑板')
+        expect(page.find('a[href*="CyxbsMobile"]').exists()).toBe(false)
+
+        return
+      }
+
       expect(
         page
           .find(
@@ -357,6 +367,7 @@ it.each([
               8332: 'a[href*="668027"]',
               studio: 'a[href*="72030.html"]',
               kiosk: 'a[href*="7411104.html"]',
+              programme: 'a[href*="023C1745"]',
               classroom: 'a[href*="cqzgd.gov.cn"]',
               shop: 'a[href*="rgxn5p6N"]',
               foodCounter: 'a[href*="16024320.html"]',
@@ -786,6 +797,12 @@ it.each([
       await settleCampus()
       await page.get('button[aria-label="' + name + '"]').trigger('click')
       expect(page.get('#cardRows').text()).toContain(small + '1')
+      expect(page.get('#cardRows').text()).toContain(
+        lang === 'zh' ? '训练跳台（示意）' : 'Diving platforms (illustrated)',
+      )
+      expect(page.get('#cardRows').text()).toContain(
+        lang === 'zh' ? '3 米、5 米' : '3 m and 5 m',
+      )
 
       const link = page
         .get('.sources')
@@ -847,5 +864,186 @@ it('沿用快进按钮，短按跳六小时，长按在同一时刻比较不同�
     page.unmount()
     vi.restoreAllMocks()
     vi.doUnmock('../view')
+  }
+})
+
+it('只画外壳的建筑卡片只显示名称，选回图书馆后恢复状态和楼层', async () => {
+  const { readFileSync } = await import('node:fs')
+
+  vi.stubGlobal('matchMedia', () => new EventTarget())
+  vi.stubGlobal('fetch', async (url) => ({
+    ok: true,
+    json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+  }))
+
+  let exterior = true
+
+  vi.doMock('../view', () => ({
+    mountCampus(canvas, land, model, cover, { onState, onSelect }) {
+      return {
+        dispose() {},
+        locate(id) {
+          const place = model.buildings.find((b) =>
+            exterior ? !b.name : b.id === id,
+          )
+
+          onSelect(place)
+          onState({
+            status: exterior ? '' : '开放阅览',
+            levels: 4,
+            floorMode: 0,
+          })
+        },
+      }
+    },
+  }))
+
+  const page = mount(Campus, { attachTo: document.body })
+
+  try {
+    await settleCampus()
+
+    const pick = page.get('button[aria-label="老图书馆"]')
+
+    await pick.trigger('click')
+    expect(page.get('#cardTitle').text()).not.toBe('')
+    expect(page.get('#cardRows').text()).toBe('')
+    expect(page.get('#cardStatus').element.hidden).toBe(true)
+    expect(page.get('#cardRows').element.hidden).toBe(true)
+    exterior = false
+    await pick.trigger('click')
+    expect(page.get('#cardStatus').element.hidden).toBe(false)
+    expect(page.get('#cardRows').text()).toContain('共 4 层')
+  } finally {
+    page.unmount()
+    vi.doUnmock('../view')
+  }
+})
+
+it('整栋与单层详情直接显示楼层操作，均省略人物活动汇总', async () => {
+  const { readFileSync } = await import('node:fs')
+
+  window.history.replaceState({}, '', '?lang=zh')
+  vi.stubGlobal('matchMedia', () => new EventTarget())
+  vi.stubGlobal('fetch', async (url) => ({
+    ok: true,
+    json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+  }))
+
+  vi.doMock('../view', () => ({
+    mountCampus(canvas, land, model, cover, { onSelect, onState }) {
+      const showFloor = (floorMode) =>
+        onState({ venueAction: 'reading', levels: 4, floorMode })
+
+      return {
+        dispose() {},
+        locate(id) {
+          onSelect(model.buildings.find((b) => b.id === id))
+          showFloor(0)
+        },
+        showFloor,
+      }
+    },
+  }))
+
+  const page = mount(Campus, { attachTo: document.body })
+
+  try {
+    await settleCampus()
+    await page.get('button[aria-label="老图书馆"]').trigger('click')
+
+    const card = page.get('#card')
+
+    expect(card.get('#cardTitle').text()).toBe('老图书馆')
+    expect(card.text()).not.toContain('楼内实况')
+    await card.get('button[data-action="查看第 1 层"]').trigger('click')
+    expect(card.get('#cardRows').text()).toContain('第 1 层')
+    expect(card.text()).not.toContain('本层实况')
+    expect(card.get('button[data-action="查看第 2 层"]').exists()).toBe(true)
+  } finally {
+    page.unmount()
+    vi.doUnmock('../view')
+  }
+})
+
+it('运动场详情按当前在场人员显示按钮，点击定位正在游泳的学生', async () => {
+  const { readFileSync } = await import('node:fs')
+
+  window.history.replaceState({}, '', '?lang=zh')
+  vi.stubGlobal('matchMedia', () => new EventTarget())
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => ({
+      ok: true,
+      json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
+    })),
+  )
+
+  const locate = vi.fn()
+
+  vi.doMock('../view', () => ({
+    mountCampus(canvas, land, model, cover, { onSelect, onState }) {
+      locate.mockImplementation((id) => {
+        const pool = model.fields.find((p) => p.id === id)
+
+        if (!pool) return
+
+        onSelect(pool)
+        onState({
+          fieldActivity: {
+            total: 2,
+            samples: [{ id: 'swimmer-1', kind: 'swimmer' }],
+          },
+        })
+      })
+
+      return { locate, dispose() {} }
+    },
+  }))
+
+  const page = mount(Campus, { attachTo: document.body })
+
+  try {
+    await settleCampus()
+    await page.get('button[aria-label="游泳池"]').trigger('click')
+    await page.get('button[data-action="查看泳者"]').trigger('click')
+    expect(locate).toHaveBeenLastCalledWith('swimmer-1')
+  } finally {
+    page.unmount()
+    vi.doUnmock('../view')
+  }
+})
+
+it('无种子入口生成可重开的同世界地址，保留语言、资料参数和锚点', async () => {
+  window.history.replaceState({}, '', '/cqupt-campus/?lang=en&sources#bottom')
+  vi.stubGlobal('matchMedia', () => new EventTarget())
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ type: 'FeatureCollection', features: [] }),
+    }),
+  )
+
+  const first = mount(Campus)
+
+  await flushPromises()
+
+  const url = new URL(location.href)
+
+  first.unmount()
+  try {
+    expect(url.searchParams.get('seed')).toMatch(/^[a-f0-9]{16}$/)
+    expect(url.searchParams.get('lang')).toBe('en')
+    expect(url.searchParams.has('sources')).toBe(true)
+    expect(url.hash).toBe('#bottom')
+
+    const reopened = mount(Campus)
+
+    await flushPromises()
+    expect(location.href).toBe(url.href)
+    reopened.unmount()
+  } finally {
+    window.history.replaceState({}, '', '/')
   }
 })

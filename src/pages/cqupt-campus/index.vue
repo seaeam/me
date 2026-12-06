@@ -1,4 +1,6 @@
 <script setup>
+import { floorProgramme, programmeTitles } from './floor-programmes'
+import { culturalFloors } from './cultural-programme'
 import {
   computed,
   onMounted,
@@ -8,10 +10,12 @@ import {
   watch,
 } from 'vue'
 import { outdoorStudentSample } from './campus-population'
+import { sportObservers } from './outdoor-games'
 import { makeTraffic } from './simulation'
 import { exteriorOnly, venueKind } from './venues'
 import { undergraduateHall } from './residence-hours'
 import { makeCampus } from './model'
+import { worldSeed } from './daily-variation'
 import {
   balconyHalls,
   hallRoomSizes,
@@ -36,6 +40,15 @@ import terrain from './terrain.csv?raw'
 import canopy from './cover.txt?raw'
 
 const query = new URLSearchParams(location.search)
+const seed = worldSeed(query.get('seed'))
+
+if (query.get('seed') !== seed) {
+  const url = new URL(location.href)
+
+  url.searchParams.set('seed', seed)
+  history.replaceState(history.state, '', url)
+}
+
 const lang = ref(query.get('lang') === 'en' ? 'en' : 'zh')
 const showSources = query.has('sources')
 
@@ -194,18 +207,18 @@ const heightNote = computed(() => {
     )
   if (p.id === 'chunhua-qiushi-square')
     return words(
-      '二教和老图书馆之间是春华秋实广场。铺地、草坪和步行通道参照公开卫星影像，银杏与矮台参照 2018 年迎新照片。树位、铺地边界和踏步尺寸为估算。',
-      'Chunhua Qiushi Square lies between Teaching Building 2 and the Old Library. Public satellite imagery shows the paving, lawns and walk. A 2018 welcome photograph shows ginkgo trees and a low stepped platform. Tree positions, paving edges and step dimensions are estimated.',
+      '二教和老图书馆之间是春华秋实广场。铺地、草坪和步行通道参照公开卫星影像，银杏与矮台参照 2018 年迎新照片。树位、边界和踏步尺寸为估算。模型在矮台上设计了银杏叶雕塑，台前铺扇形石带，两侧设坐阶。',
+      'Chunhua Qiushi Square lies between Teaching Building 2 and the Old Library. Public satellite imagery shows the paving, lawns and walk. A 2018 welcome photograph shows ginkgo trees and a low stepped platform. Tree positions, boundaries and step dimensions are estimated. The model adds a folded ginkgo-leaf sculpture on the platform, fan-shaped bands of stone in front and stepped seating on either side.',
     )
   if (p.id === 'chongwen-gate')
     return words(
-      '崇文门是老校门。横廊、双高柱和临街校名参照 2020 年照片绘制。位置依据拍摄方向及崇文门站估算，柱距和檐高为示意。',
-      'Chongwen Gate is the old campus entrance. Its canopy, twin piers and street-facing university name follow a 2020 photograph. The camera bearing and the shuttle stop locate the gate approximately. Pier spacing and canopy height are estimates.',
+      '崇文门是老校门。横廊、双高柱和临街校名参照 2020 年照片绘制。位置依据拍摄方向及崇文门站估算。临街访客窗口、置物台和校内侧返校登记窗的布置为示意。',
+      'Chongwen Gate is the old campus entrance. Its canopy, twin piers and street-facing university name follow a 2020 photograph. The camera bearing and the shuttle stop locate the gate approximately. The street-side visitor window, bag shelf and campus-side check-in counter are illustrative.',
     )
   if (p.id === 'tengfei-gate')
     return words(
-      '双弧梁、斜柱和三角校徽参考腾飞门的实景照片。位置参照公开地图和照片估算，跨度与高度为示意。',
-      'The twin curved beams, inclined pier and triangular crest follow the Tengfei Gate photograph. Placement is estimated from the photograph and public map. The span and height are illustrative.',
+      '双弧梁、斜柱和三角校徽参考腾飞门的实景照片。位置、跨度和高度为估算。模型在校徽外侧布置导览图和等候椅。',
+      'The twin curved beams, inclined pier and triangular crest follow the Tengfei Gate photograph. Placement is estimated from the photograph and public map. The span and height are illustrative. A modelled campus map and bench sit beyond the crest.',
     )
   if (p.heightSource === 'documented-minimum')
     return words(
@@ -219,8 +232,8 @@ const heightNote = computed(() => {
     )
   if (p.poolOutlines)
     return words(
-      '两座长池各约 50 米 × 25 米，每池按影像中可辨的十条泳道标线绘制。西池比东池略靠北，东池北端另有一处弧形小池。树冠遮挡处的岸线和池岸标高为估算，小池用途待核实。',
-      'The two long pools measure roughly 50 × 25 m in the imagery, with ten visible lane markings apiece. The west pool sits slightly farther north. A separate curved pool lies north of the east pool. Its use is unverified. Deck elevation and edges obscured by trees are estimated.',
+      '两座长池各约 50 米 × 25 米，每池按影像中可辨的十条泳道标线绘制。西池比东池略靠北，东池北端另有一处弧形小池。树冠遮挡处的岸线和池岸标高为估算，小池用途待核实。西池南端的双层跳台、训练区浮绳和两个长池北端的出发台均为模拟布置。',
+      'The two long pools measure roughly 50 × 25 m in the imagery, with ten visible lane markings apiece. The west pool sits slightly farther north. A separate curved pool lies north of the east pool. Its use is unverified. Deck elevation and edges obscured by trees are estimated. The diving tower and cordoned training area at the south end of the west pool, and the starting blocks at the north ends of both pools, are illustrative additions.',
     )
   if (p.basins)
     return words(
@@ -234,8 +247,13 @@ const heightNote = computed(() => {
     )
   if (p.use === 'tennis')
     return words(
-      '公开地图将这块约 18 米 × 10 米的用地标为网球场。场线和球网的位置待核实。',
-      'The public map labels this roughly 18 m × 10 m site as a tennis court. Its line markings and net position are unconfirmed.',
+      '公开地图将这块约 18 米 × 10 米的用地标为网球场。场线和球网的位置待核实。短场对练使用示意的便携矮网。',
+      'The public map labels this roughly 18 m × 10 m site as a tennis court. Its markings and net position are unconfirmed. The short-court practice uses an illustrative portable net.',
+    )
+  if (p.courtsIllustrated)
+    return words(
+      '公开地图标出桂花篮球场的用地轮廓。模型在轮廓内布置两块标准全场，篮架、标线、场灯、休息长椅和自动售卖机的位置均为示意。',
+      'The public map provides the outline of Guihua Basketball Courts. The two regulation courts, baskets, markings, lights, benches and vending machine are illustrative.',
     )
   if (p.courts)
     return words(
@@ -283,8 +301,8 @@ const heightNote = computed(() => {
     )
   if (p.levelsSource === 'dining-licence')
     return words(
-      '餐饮许可记载莘莘美食城位于兴业苑食堂三楼。模型绘出三层，层高为估算。',
-      'The food service licence places Shenshen Food Court on the third floor of Xingye Dining Hall. The model shows three storeys with estimated heights.',
+      '餐饮许可记载莘莘美食城位于兴业苑食堂三楼。模型把热食、冷食和饮品档口布置在共享餐座两侧，店面位置、数量和层高为估算。',
+      'The food service licence places Shenshen Food Court on the third floor of Xingye Dining Hall. Hot-food, cold-food and drink stalls flank shared tables in the model. The number and location of stalls and storey heights are estimated.',
     )
   if (p.levelsSource === 'published-minimum')
     return words(
@@ -336,6 +354,12 @@ function bellTime(minutes) {
     .join(':')
 }
 
+const selectedProgramme = computed(
+  () =>
+    state.value.hasProgramme &&
+    floorProgramme(active.value?.name, state.value.floorMode),
+)
+
 const actions = computed(() => {
   const p = active.value,
     v = state.value
@@ -346,6 +370,16 @@ const actions = computed(() => {
       [
         words('查看全线站点', 'Show all stops'),
         () => showLine(p.lineNumber, v.inbound, p.stations),
+      ],
+    ]
+  if (p.mobile && v.buildingId && v.visitorFloor && !v.carrier)
+    return [
+      [
+        words('返回楼层', 'Back to floor'),
+        () => {
+          figure.value.locate(v.buildingId)
+          figure.value.showFloor(v.visitorFloor)
+        },
       ],
     ]
   if (p.mobile)
@@ -359,9 +393,22 @@ const actions = computed(() => {
           ],
         ]
       : []
+  if (p.kind === 'sport')
+    return (v.fieldActivity?.samples ?? []).map(({ id, kind }) => [
+      words(...sportObservers[kind]),
+      () => figure.value.locate(id),
+    ])
   if (!v.venueAction) return []
 
   const next = (v.floorMode + 1) % (v.levels + 1)
+  const culturalFocus = culturalFloors[p.name]?.[v.floorMode - 1]?.focus
+
+  const mainHall =
+    p.name === '学术报告厅' && v.floorMode === 1 && v.hasTeachingRoom
+
+  const focus = selectedProgramme.value
+    ? programmeTitles[selectedProgramme.value[0]]
+    : v.hasProgramme && !mainHall && culturalFocus
 
   return [
     ...(v.levels > 1
@@ -375,6 +422,14 @@ const actions = computed(() => {
         ]
       : []),
     [words('查看内部', 'Look inside'), () => figure.value.inspect()],
+    ...(focus
+      ? [
+          [
+            words('查看', 'View ') + words(...focus),
+            () => figure.value.inspect('programme'),
+          ],
+        ]
+      : []),
     ...(v.hasDrawingStudio
       ? [
           [
@@ -390,11 +445,13 @@ const actions = computed(() => {
     ...(v.hasTeachingRoom && !v.computerLabs?.length
       ? [
           [
-            ['lecture-hall', 'yifu-forum'].includes(p.teachingFacility)
-              ? words('查看学术报告厅', 'View lecture hall')
-              : p.teachingFacility === 'media-lab'
-                ? words('查看传媒机房', 'View media lab')
-                : words('查看智慧教室', 'View smart classroom'),
+            p.name === '学术报告厅'
+              ? words('查看主会场', 'View main auditorium')
+              : ['lecture-hall', 'yifu-forum'].includes(p.teachingFacility)
+                ? words('查看学术报告厅', 'View lecture hall')
+                : p.teachingFacility === 'media-lab'
+                  ? words('查看传媒机房', 'View media lab')
+                  : words('查看智慧教室', 'View smart classroom'),
             () => figure.value.inspect('classroom'),
           ],
         ]
@@ -433,6 +490,11 @@ const card = computed(() => {
 
   const rows = []
 
+  if (p.kind === 'sport' && v.fieldActivity)
+    rows.push([
+      words('模拟在场人数', 'People on site'),
+      String(v.fieldActivity.total),
+    ])
   if (p.mobile) {
     if (v.street) rows.push([words('道路', 'Street'), v.street])
     if (v.nearestStop) {
@@ -452,15 +514,18 @@ const card = computed(() => {
     if (v.speed) rows.push([words('速度', 'Speed'), control(v.speed)])
     if (v.visitorFloor)
       rows.push([words('所在楼层', 'Floor'), floorLabel(v.visitorFloor)])
-    if (v.score != null)
+    if (p.matchSide != null)
+      rows.push([words('球队', 'Team'), p.matchSide === 0 ? 'A' : 'B'])
+    if (v.teamScores)
+      rows.push([
+        words('比分（A / B）', 'Score (A / B)'),
+        v.teamScores.join(' – '),
+      ])
+    else if (v.score != null)
       rows.push([words('本场得分', 'Points scored'), String(v.score)])
     if (p.kind === 'runner' && v.lap != null)
       rows.push([words('圈数', 'Lap'), String(v.lap)])
-    if (v.venue)
-      rows.push([
-        words('地点', 'Place'),
-        placeName({ name: v.venue }, lang.value),
-      ])
+    if (v.venue) rows.push([words('地点', 'Place'), v.venue])
     if (v.destination)
       rows.push([
         words('目的地', 'Destination'),
@@ -493,9 +558,7 @@ const card = computed(() => {
       ])
     if (v.riders != null)
       rows.push([words('车上乘客', 'Passengers on board'), String(v.riders)])
-  } else if (exteriorOnly(p)) {
-    rows.push([words('内部', 'Interior'), words('暂未建模', 'Not modelled')])
-  } else if (v.levels > 1)
+  } else if (!exteriorOnly(p) && v.levels > 1)
     rows.push([
       words('楼层', 'Floors'),
       (v.floorMode > 0
@@ -503,6 +566,12 @@ const card = computed(() => {
         : words('整栋', 'Whole building')) +
         ' · ' +
         words('共 ' + v.levels + ' 层', v.levels + ' floors'),
+    ])
+
+  if (selectedProgramme.value)
+    rows.push([
+      words('本层分区（示意）', 'Illustrated floor layout'),
+      words(selectedProgramme.value[1], selectedProgramme.value[2]),
     ])
 
   if (p.formerNumber)
@@ -561,6 +630,11 @@ const card = computed(() => {
 
   if (p.poolOutlines) {
     const small = p.poolOutlines.filter((pool) => !pool.lanes).length
+
+    rows.push([
+      words('训练跳台（示意）', 'Diving platforms (illustrated)'),
+      words('3 米、5 米', '3 m and 5 m'),
+    ])
 
     if (small)
       rows.push([
@@ -657,7 +731,16 @@ const card = computed(() => {
 
   if (shop) rows.push([words('配套', 'Shop'), words(...shop.label)])
 
-  if (v.hasTeachingRoom)
+  const culturalFloor = culturalFloors[p.name]?.[(v.floorMode || 1) - 1]
+
+  if (culturalFloor)
+    rows.push([
+      v.floorMode
+        ? words('本层布局（示意）', 'Illustrated floor layout')
+        : words('首层布局（示意）', 'Illustrated ground floor'),
+      words(...culturalFloor.layout),
+    ])
+  else if (v.hasTeachingRoom)
     rows.push([
       p.teachingLevel || p.teachingFacility === 'lecture-hall'
         ? floorLabel(p.teachingLevel ?? 1)
@@ -811,7 +894,7 @@ async function load() {
       return
     }
 
-    const model = makeCampus(osm, terrain, atlas)
+    const model = makeCampus(osm, terrain, atlas, seed)
 
     shuttleLines.value = model.shuttleLines
 
@@ -1202,12 +1285,12 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div class="title" id="cardTitle"></div>
-          <div class="status" id="cardStatus"></div>
+          <div class="status" id="cardStatus" :hidden="!card?.status"></div>
           <div class="bar" id="cardBar" hidden>
             <span></span>
             <div><i></i></div>
           </div>
-          <dl id="cardRows"></dl>
+          <dl id="cardRows" :hidden="!card?.rows.length"></dl>
           <div class="foot" id="cardFoot">
             <button
               id="cardFollow"
@@ -1267,10 +1350,10 @@ onBeforeUnmount(() => {
                   words(
                     '重邮 2027 年研究生报考指南列有在校学生约 3.2 万人。按每 50 名在校生取一个步行样本，整幅图共安排约 ' +
                       outdoorStudentSample +
-                      ' 名行人分时出行。尚未查到校方公布的全校日均去重活动人数。各时段的出行量和楼内上座率为模拟值。',
+                      ' 名行人分时出行。模型在晚间保留散步和返宿人流，23:00 后陆续减少出行。各时段人数和楼内上座率为模拟值。',
                     'CQUPT’s 2027 graduate admissions guide reports about 32,000 students. The map samples one walker per 50 enrolled students, giving approximately ' +
                       outdoorStudentSample +
-                      ' walkers who travel at different times. Figures for unique people active on campus per day could not be verified. Trip volumes and room occupancy are simulated.',
+                      ' walkers who travel at different times. Evening walks and trips back to the halls continue after dark. Fewer people set out after 23:00. Foot traffic and room occupancy are simulated.',
                   )
                 }}
                 <a
@@ -1288,6 +1371,55 @@ onBeforeUnmount(() => {
                 <a
                   href="https://www.forestry.gov.cn/lyj/1/szxx/20261105/695102.html"
                   >{{ words('2027 年放假安排', '2027 holiday calendar') }}</a
+                >
+              </p>
+              <p>
+                {{
+                  words(
+                    '地图首次打开时会生成世界种子。保留地址中的 seed 参数，重新打开就能重看这个校园同一天的天气、车辆班次和活动安排。换一天，来上课、坐校车或去游泳的人也会变。',
+                    'The map generates a world seed on your first visit. Keep the seed in the address to replay that campus’s weather, traffic and activities on the same date. On another day, a different mix of people comes to class, takes the shuttle or goes swimming.',
+                  )
+                }}
+              </p>
+              <p v-if="active?.name === '宜伦楼'">
+                {{
+                  words(
+                    '学校教师主页列有宜伦楼 304 办公室。剖面据数统学院的教学工作设置答疑桌、草图板和办公区，位置与陈设均为示意。',
+                    'A faculty profile lists an office in Room 304 of Yilun Building. The consultation tables, graph boards and offices illustrate the work of the mathematics and statistics faculty. Their positions and furnishings are simulated.',
+                  )
+                }}
+                <a
+                  href="https://faculty.cqupt.edu.cn/lizhenkun/zh_CN/index.htm"
+                  >{{ words('数统学院教师主页', 'Faculty profile') }}</a
+                >
+              </p>
+              <p v-if="active?.name === '重庆邮电大学雨红莲'">
+                {{
+                  words(
+                    '校报记载了雨红莲广场的志愿活动。楼内的登记桌、可移动展板和活动手册用于模拟一次校园展览。',
+                    'The university newspaper records volunteer activities on Yuhonglian Square. The indoor sign-in desk, movable panels and programmes are set up for a fictional campus exhibition.',
+                  )
+                }}
+                <a
+                  href="https://xcb.cqupt.edu.cn/__local/F/FC/87/FBCF921DBDE7C2594220EEC815C_FAC598A9_1B5663.pdf#page=3"
+                  >{{ words('校报活动报道', 'University newspaper') }}</a
+                >
+              </p>
+              <p v-if="active?.name === '数字图书馆'">
+                {{
+                  words(
+                    '本科教学质量报告记载校图书馆系统使用 RFID 管理馆藏。剖面将自助借还、电子文献检索和有声资料安排在不同区域，席位数量和设备位置为示意。',
+                    'The university teaching quality report describes RFID use across the university library system. The cutaway illustrates separate areas for self-service loans, electronic journals and audio materials. Equipment locations and seat counts are simulated.',
+                  )
+                }}
+                <a
+                  href="https://www.cqupt.edu.cn/__local/6/77/35/030BC5BB3EB8D927D67ABDA31ED_023C1745_1C0152.pdf?e=.pdf#page=12"
+                  >{{
+                    words(
+                      '本科教学质量报告',
+                      'Undergraduate teaching quality report',
+                    )
+                  }}</a
                 >
               </p>
               <p v-if="active?.fullLine">
@@ -1444,8 +1576,8 @@ onBeforeUnmount(() => {
               <p v-if="active?.id === 'new-administration-building'">
                 {{
                   words(
-                    '新行政楼位于数字图书馆旁。学校公告记载一楼设有会议室，教育信息化办公室位于四楼。两栋楼的分界和室内布置为估算。',
-                    'The New Administration Building adjoins the Digital Library. University records place a meeting room on the ground floor and the IT office on the fourth. The boundary between the wings and the furniture layout are estimates.',
+                    '新行政楼位于数字图书馆旁。学校公告记载一楼设有会议室，教育信息化办公室位于四楼。剖面将办事大厅设在一层入口，二、三层分别模拟档案办理和项目会商。两栋楼的分界及各室尺寸为估算。',
+                    'The New Administration Building adjoins the Digital Library. University records place a meeting room on the ground floor and the IT office on the fourth. The model places a public service hall at the entrance, records services on the second floor and project meeting rooms on the third. The wing boundary and room dimensions are estimates.',
                   )
                 }}
                 <a href="https://cykkgs.cqupt.edu.cn/article/42">{{
@@ -1521,12 +1653,18 @@ onBeforeUnmount(() => {
                   >
                   ·
                 </template>
-                <template v-else-if="active?.name === '滨湖餐厅'">{{
-                  words(
-                    '便利店在模型中绘于底层，所在楼层及货架排列为示意。',
-                    'The shop is shown on the ground floor. Its floor and shelving layout are illustrative.',
-                  )
-                }}</template>
+                <template v-else-if="active?.name === '滨湖餐厅'">
+                  {{
+                    words(
+                      '滨湖餐厅启用时，校方介绍这里兼供就餐、休闲和学习。剖面把便利店放在一楼，二楼设卡座，三楼设学习长桌。楼层安排和陈设为示意。',
+                      'When Binhu Dining Hall opened, the university described it as a place to eat, relax and study. The cutaway places the shop on the ground floor, booth seating on the second and study counters on the third. The floor assignments and furnishings are illustrative.',
+                    )
+                  }}
+                  <a href="https://cbgc.scol.com.cn/news/5435030">{{
+                    words('餐厅启用报道', 'Dining hall opening report')
+                  }}</a>
+                  ·
+                </template>
                 <template v-else-if="active?.name === '大学城食堂'">{{
                   words(
                     '指南把晶星超市列在二、三楼之间。模型将店面接在楼梯的半层平台，店铺尺寸和陈设为示意。',
@@ -1593,6 +1731,21 @@ onBeforeUnmount(() => {
                     words('17 号档口餐饮许可', 'Stall 17 food service licence')
                   }}</a
                 >
+                {{
+                  words(
+                    '2021 年，中心食堂二楼曾举办厨艺劳动技能示范。模型据此搭设示范灶和备料桌。',
+                    'In 2021 the second floor hosted a cooking skills demonstration. The model recreates the activity with a hob and a preparation table.',
+                  )
+                }}
+                <a
+                  href="https://jjc.cqupt.edu.cn/__local/C/02/95/B6C7DCBB11812B404BC15AFEBA9_0318DC07_62F0F.pdf#page=15"
+                  >{{
+                    words(
+                      '学校劳动教育资料',
+                      'University report on practical education',
+                    )
+                  }}</a
+                >
               </p>
               <p v-if="state.services?.includes('student-kiosk')">
                 {{
@@ -1638,8 +1791,8 @@ onBeforeUnmount(() => {
               <p v-if="active && venueKind(active) === 'reading'">
                 {{
                   words(
-                    '模型中的阅览桌每张坐四人，桌边留有取书通道。桌灯沿桌面中央布置，灯具、桌椅数量和摆位为示意。模拟开馆前一刻钟开始亮灯，07:00 接待读者，22:00 闭馆熄灯。实际开放时间待核实。',
-                    'The model seats four readers at each table and leaves an aisle along the shelves. A reading light runs down the centre of each table. Fittings, furniture counts and positions are illustrative. In the simulation, lights start coming on at 06:45, readers enter at 07:00 and the lights go out at closing time at 22:00. Current library hours await verification.',
+                    '共用阅览桌两侧各坐两人，中央设桌灯，桌边留出取书通道。家具数量和摆位为示意。模拟开馆前一刻钟开始亮灯，07:00 接待读者，22:00 闭馆熄灯。实际开放时间待核实。',
+                    'Shared reading tables seat two readers on each side, with a central light and an aisle to the shelves. Fittings, furniture counts and positions are illustrative. In the simulation, lights start coming on at 06:45, readers enter at 07:00 and the lights go out at closing time at 22:00. Current library hours await verification.',
                   )
                 }}
               </p>
@@ -1679,7 +1832,7 @@ onBeforeUnmount(() => {
                   words('查看场地轮廓', 'Mapped field outline')
                 }}</a>
               </p>
-              <p v-if="active?.courts">
+              <p v-if="active?.courtCenters">
                 {{
                   words(
                     '公开地图在场地内分别标注了九块室外篮球场，每块有两个篮筐。模型按 28 米 × 15 米的全场布线，篮圈距场面 3.05 米。场边高杆灯的位置和开灯时段为模拟。晚间收场后，队员离开球场再熄灯。',
@@ -1833,11 +1986,35 @@ onBeforeUnmount(() => {
                   }}</a
                 >
               </p>
+              <p v-if="active?.name === '第四教学楼'">
+                {{
+                  words(
+                    '《重庆日报》记载了 4301 智慧教室的电子电路公开课。模型按房号在三层安排分组教室，桌组和显示屏的位置为示意。',
+                    'Chongqing Daily reports an electronics class in smart classroom 4301. The model infers the third floor from the room number and illustrates a possible layout for group desks and displays.',
+                  )
+                }}
+                <a
+                  href="https://epaper.cqrb.cn/cqrb/2025-09/01/004/cqrb20250901004.pdf"
+                  >{{ words('重庆日报现场报道', 'Chongqing Daily report') }}</a
+                >
+              </p>
+              <p v-if="active?.name === '长波楼'">
+                {{
+                  words(
+                    '校方教师主页将惯性传感与系统实验室列在长波楼 1122。首层传感器转台和相邻工作台用于说明实验流程，具体位置与设备为示意。',
+                    'A university staff profile lists the Inertial Sensing and Systems Laboratory in Changbo Hall, room 1122. The ground-floor turntable and adjacent benches illustrate how a sensor might be tested. Their positions and equipment are modelled.',
+                  )
+                }}
+                <a
+                  href="https://faculty.cqupt.edu.cn/luyongle/en/jsxx/52550/jsxx/jsxx.htm"
+                  >{{ words('校方教师主页', 'University staff profile') }}</a
+                >
+              </p>
               <p v-if="active?.teachingFacility === 'yifu-forum'">
                 {{
                   words(
-                    '重邮 2026 年 10 月的会场照片中，讲台居中，主屏两侧各有一块小屏。听众席和排桌沿弧线逐级升高。模型将报告厅放在逸夫楼西侧弧形楼翼的首层作示意，实际楼层、尺寸和席位数待核实。模拟在工作日 10:00 和 15:00 各安排一场 90 分钟的讲座。',
-                    'An October 2026 university photograph shows a central lectern, a main screen flanked by two smaller displays, and curved tiers of desks and seats. The model illustrates the hall on the ground floor of the rounded west wing. Its actual floor, dimensions and seat count are unverified. The simulation schedules two 90-minute talks on weekdays, at 10:00 and 15:00.',
+                    '重邮 2026 年 10 月的会场照片中，讲台居中，主屏两侧各有一块小屏。听众席和排桌沿弧线逐级升高。模型将报告厅放在逸夫楼西侧弧形楼翼的首层作示意，实际楼层、尺寸和席位数待核实。工作日上午、下午可预约讲座；当天是否开讲、开场时间和到场人数由模拟生成。',
+                    'An October 2026 university photograph shows a central lectern, a main screen flanked by two smaller displays, and curved tiers of desks and seats. The model illustrates the hall on the ground floor of the rounded west wing. Its actual floor, dimensions and seat count are unverified. The simulation varies morning and afternoon bookings, start times and attendance on weekdays.',
                   )
                 }}
                 <a
@@ -2141,8 +2318,8 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   words(
-                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线都有往返班次。1 号线、2 号线分别增设经过留学生楼、国际学院的模拟区段，校车由北校门进出。3 号线在后勤处路口和南部校区十字路口双向停靠。全线图的往返虚线按公开道路推算，沿各自的行车方向靠右绘制。“模拟停靠”区段共覆盖九个站点。切换区段和方向，可以查看乘客等车的那一侧。其余站标采用掌上重邮公布的坐标。出入校路线、班次和客流为模拟。发班时为末站上下客预留时间，收班后校车会继续驶出地图。',
-                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes run in both directions. Additional sections of lines 1 and 2 serve the International Student Residence and International College respectively, entering and leaving through the North Gate. In the south, line 3 serves Logistics Office Junction and South Campus Junction in both directions. On the route map, dashes follow the estimated right-hand lane in each direction. The sections listed under “Simulated stops” serve nine distinct stops. Choose a section and direction to locate its boarding kerb. Other markers use the coordinates published by Handheld CQUPT. Gate approaches, departures and passenger numbers are simulated. Departures allow time for boarding and alighting at the last stop. Coaches can leave the map after service hours.',
+                    '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线都有往返班次。1 号线、2 号线分别增设经过留学生楼、国际学院的模拟区段，校车由北校门进出。3 号线在后勤处路口和南部校区十字路口双向停靠。全线图的往返虚线按公开道路推算，沿各自的行车方向靠右绘制。“模拟停靠”区段共覆盖九个站点。切换区段和方向，可以查看乘客等车的那一侧。其余站标采用掌上重邮公布的坐标。出入校路线、班次和客流为模拟。工作日上午、午间和傍晚的班车通常更满，休息日客流较少。车上人数包含在这一段上下车的乘客和从上一段坐过来的乘客。发班时为末站上下客预留时间，收班后校车会继续驶出地图。',
+                    'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes run in both directions. Additional sections of lines 1 and 2 serve the International Student Residence and International College respectively, entering and leaving through the North Gate. In the south, line 3 serves Logistics Office Junction and South Campus Junction in both directions. On the route map, dashes follow the estimated right-hand lane in each direction. The sections listed under “Simulated stops” serve nine distinct stops. Choose a section and direction to locate its boarding kerb. Other markers use the coordinates published by Handheld CQUPT. Gate approaches, departures and passenger numbers are simulated. Shuttles are usually busier on workday mornings, around lunch and in the late afternoon. Weekends and holidays tend to be quieter. The onboard count includes local passengers and those riding through from earlier stops. Departures allow time for boarding and alighting at the last stop. Coaches can leave the map after service hours.',
                   )
                 }}
                 <a

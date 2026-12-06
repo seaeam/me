@@ -101,6 +101,9 @@ export function selectedRoute(
   projectMarker = (p) => [p.x, p.z],
 ) {
   const line = selectionLine()
+
+  line.name = 'selected-route'
+
   const station = kind === 'shuttle' || kind === 'van'
   const reach = (frontOffset[kind] ?? 0) * scale
 

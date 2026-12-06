@@ -748,6 +748,8 @@ it.each([
   ['studio', 2, 6],
   ['foodCounter', 1, 2],
   ['shop', 2, 7.2],
+  ['supermarket', 1, 1.2],
+  ['programme', 3, 10],
 ])(
   '选看 %s 时切换楼层并把相机对准设施高度',
   async (target, floor, centreHeight) => {
@@ -793,18 +795,36 @@ it.each([
       corners: guest.section.teachingRoom,
     }
 
+    guest.section.programmeRooms = {
+      3: { level: 3, corners: guest.section.teachingRoom },
+    }
+
+    const wholeFloor = target === 'supermarket'
+
+    if (wholeFloor) {
+      guest.place.name = '莘莘美食城'
+      guest.section.shop.level = 1
+    }
+
     const { view, frame, pointer, onState } = await setupScene(guest)
 
     pointer('pointerdown')
     pointer('pointerup')
-    view.inspect(target)
+    if (target === 'programme') view.showFloor(floor)
+
+    view.inspect(wholeFloor ? 'shop' : target)
     expect(onState.mock.lastCall[0].floorMode).toBe(floor)
     expect(guest.section.floors[floor].visible).toBe(false)
     frame(performance.now() + 200)
 
     const { camera } = createWorld.mock.lastCall[4]
     const { Vector3 } = await import('three')
-    const centre = new Vector3(12, centreHeight, 16).project(camera)
+
+    const centre = new Vector3(
+      wholeFloor ? 0 : 12,
+      centreHeight,
+      wholeFloor ? 0 : 16,
+    ).project(camera)
 
     expect(centre.x).toBeCloseTo(0)
     expect(centre.y).toBeCloseTo(0)
@@ -1184,5 +1204,78 @@ it('键盘和地图中心点选命中同一对象，长按空格只切换一次�
   } finally {
     view.dispose()
     canvas.remove()
+  }
+})
+
+it('点选楼内人物后可以跟随，并获取其所在楼层', async () => {
+  const reader = {
+    place: { id: 'reader', kind: 'guest', mobile: true, name: '读者' },
+    building: { place: { id: 'hall' } },
+    floor: 2,
+    anchor: [0, 0],
+    pose: { activity: 'reading', detail: 'turningPages' },
+  }
+
+  const { view, pointer, onState } = await setupScene(reader)
+
+  try {
+    pointer('pointerdown')
+    pointer('pointerup')
+    view.toggleFollow()
+    expect(onState.mock.lastCall[0]).toMatchObject({
+      following: true,
+      visitorFloor: 2,
+      buildingId: 'hall',
+    })
+  } finally {
+    view.dispose()
+  }
+})
+
+it('校车详情显示模拟车次当前的实载人数', async () => {
+  const bus = {
+    place: { kind: 'shuttle', id: 'shuttle-1', mobile: true },
+    anchor: [10, 10],
+    pose: { activity: 'driving' },
+    riders: 16,
+  }
+
+  const { view, pointer, onState } = await setupScene(bus)
+
+  try {
+    pointer('pointerdown')
+    pointer('pointerup')
+    expect(onState.mock.lastCall[0].riders).toBe(16)
+  } finally {
+    view.dispose()
+  }
+})
+
+it('通过场地入口查看运动员时可看清手脚，镜头容纳邻近队友', async () => {
+  const athlete = {
+    place: {
+      id: 'forward',
+      kind: 'footballer',
+      mobile: true,
+      venueId: 'taiji',
+    },
+    anchor: [0, 0],
+    pose: { x: 0, y: 0, h: 0, speed: 1 },
+  }
+
+  const { view, frame } = await setupScene(athlete)
+
+  try {
+    frame(100)
+    view.locate('forward')
+    frame(116)
+
+    const { camera } = createWorld.mock.lastCall.at(-1)
+    const width = (camera.right - camera.left) / camera.zoom
+
+    expect(width).toBeGreaterThanOrEqual(19)
+    expect(width).toBeLessThanOrEqual(35)
+  } finally {
+    view.dispose()
   }
 })

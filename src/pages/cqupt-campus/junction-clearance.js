@@ -179,11 +179,11 @@ export function junctionReservations(road, bodiesMeet, waitChain) {
       if (p.speed < 0.1 || inReverse(p.activity)) return occupied
       if (other.actor.kind === 'student' || !lane || along == null) return false
 
-      // A bus ahead can reach its stop before we reach the far kerb.
+      // A bus may turn into the exit from another arm of this junction.
+      // Its timetable includes the stop even before it shares our lane.
       const stoppingHere =
         p.nextStopAlong != null &&
         p.timetable &&
-        followingSpeed(vehicle, other) != null &&
         bodiesMeet(exit, exit.size, lane.at(p.nextStopAlong), other.size)
 
       if (!occupied && !stoppingHere) return false

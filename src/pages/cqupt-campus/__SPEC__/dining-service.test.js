@@ -108,3 +108,55 @@ it('清晨先备餐再迎客，两餐之间保留供餐窗口，收档后人员�
     expect(litWindows(b.place, hour, 0, 60)).toBe(0)
   }
 })
+
+it('供餐员从菜盆舀菜，收档时换抹布贴着柜面擦拭', () => {
+  const b = diningHall()
+  const staff = b.section.visitors.find((p) => p.counter && p.floor === 1)
+
+  const visibleTool = (name) => {
+    let tool
+
+    staff.group.traverseVisible((o) => {
+      if (o.name === name) tool = o
+    })
+
+    return tool
+  }
+
+  const heights = []
+
+  for (let t = 0; t < 5; t += 0.2) {
+    const pose = positionOccupant(staff, b, t, 12)
+
+    expect(selectionStatus({}, pose.activity, 'zh', pose)).toBe('用餐勺分菜')
+
+    const tip = visibleTool('serving-ladle').localToWorld(
+      new Vector3(0.27, -0.03, 0),
+    )
+
+    heights.push(tip.y - b.base)
+  }
+
+  expect(Math.min(...heights)).toBeCloseTo(1.02, 1)
+  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.14)
+
+  const beforeCleanup = positionOccupant(staff, b, 2, 20.75)
+  const wiping = positionOccupant(staff, b, 2, 20.9)
+
+  expect(
+    Math.hypot(wiping.x - beforeCleanup.x, wiping.y - beforeCleanup.y),
+  ).toBeGreaterThan(0.15)
+  expect(visibleTool('serving-ladle')).toBeUndefined()
+
+  const cloth = visibleTool('counter-cloth')
+
+  cloth.updateWorldMatrix(true, true)
+  expect(new Box3().setFromObject(cloth).min.y - b.base).toBeCloseTo(0.94, 2)
+
+  const before = cloth.getWorldPosition(new Vector3())
+
+  positionOccupant(staff, b, 3, 20.9)
+  expect(
+    cloth.getWorldPosition(new Vector3()).distanceTo(before),
+  ).toBeGreaterThan(0.04)
+})

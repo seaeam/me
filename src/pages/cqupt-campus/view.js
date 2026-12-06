@@ -13,14 +13,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { serviceMarker } from './shuttle-stop'
 import { shuttleItinerary } from './shuttle-lines'
 import { campusDayType, weekday } from './teaching-day'
+import { fieldActivity } from './outdoor-games'
 import { exteriorOnly, venueActivity } from './venues'
 import { campusDay, selectionStatus, shuttleSelection } from './simulation'
 import { paperLayer } from './plate'
-import {
-  FILL,
-  LINE,
-  NIGHT,
-} from '../post/components/factory-yard/vendor/yard/theme'
+import { FILL, NIGHT } from '../post/components/factory-yard/vendor/yard/theme'
 import { createWorld } from './solid-world'
 import { palette, present } from '../post/components/factory-yard/presentation'
 import { bounds } from './model'
@@ -62,7 +59,7 @@ export function mountCampus(
   ])
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const day = campusDay(reduced.matches)
+  const day = campusDay(reduced.matches, model.worldSeed)
   const transfer = shuttleSelection()
 
   const paper = paperLayer(grounds, {
@@ -166,13 +163,12 @@ export function mountCampus(
     const stop = serviceMarker(kind, p)
     const vehicle = vehicles.includes(selected)
 
-    const riders =
-      kind === 'shuttle'
-        ? world.items.filter((o) => o.pose?.carrier === selected.place.id)
-            .length
-        : null
-
     const snapshot = {
+      buildingId: selected?.building?.place.id,
+      fieldActivity:
+        kind === 'sport'
+          ? fieldActivity(selected.place, world.items)
+          : undefined,
       clock: day.clock(),
       weekday: weekday(day.civilHours()),
       dayType: campusDayType(day.civilHours()),
@@ -181,6 +177,9 @@ export function mountCampus(
       zoomRatio: Math.round((camera.zoom / fitZoom) * 10) / 10,
       levels: selected?.levels,
       floorMode: selected?.section?.shown,
+      hasProgramme: Boolean(
+        selected?.section?.programmeRooms?.[selected.section.shown],
+      ),
       hasShop: Boolean(selected?.section?.shop),
       hasFoodCounter: Boolean(selected?.section?.foodCounter),
       hasTeachingRoom: Boolean(selected?.section?.teachingRoom),
@@ -206,18 +205,19 @@ export function mountCampus(
         vehicleLocation(p, selected.place.path, stops, language())),
       direction: Number.isFinite(p?.h) && vehicle ? compass(p.h) : null,
       speed: Number.isFinite(p?.speed) ? kmh(p.speed) : null,
-      venue: p?.venue,
+      venue: p?.venue ? placeName({ name: p.venue }, language()) : undefined,
       destination:
         language() === 'en'
           ? (p?.destinationEnglish ?? p?.destination)
           : p?.destination,
       lap: p?.lap,
       score: p?.score,
+      teamScores: p?.teamScores,
       carrier: p?.carrier,
       stopName: serviceStopName(kind, stop?.number, language(), stop?.station),
       atStop: stop?.atStop,
       inbound: p?.inbound,
-      riders,
+      riders: kind === 'shuttle' ? selected.riders : null,
     }
 
     const key = JSON.stringify(snapshot)
@@ -283,7 +283,7 @@ export function mountCampus(
   }
 
   function updateSimulation(restore = day.paused && !day.shifting) {
-    world.update(day.elapsed, day.civilHours(), restore)
+    world.update(day.elapsed, day.civilHours(), restore, day.weather().rain)
 
     const next = transfer.update(world.items)
 
@@ -462,43 +462,26 @@ export function mountCampus(
       dusk: weather.shade,
     })
 
-    world.render(day, hover, weather)
+    world.render(day, hover, weather, controls.target)
 
     const { status, stopName, atStop, destination } = publish()
 
-    const { rain, fog } = weather
+    const { fog } = weather
 
-    if (fog > 0 || rain > 0) {
+    if (fog > 0) {
       ctx.save()
       ctx.translate(x, y)
       ctx.scale(zoom, zoom)
       ctx.clip(grounds.outline)
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-      if (fog > 0) {
-        const veil = ctx.createLinearGradient(0, 0, 0, height)
 
-        veil.addColorStop(0, '#' + FILL.deck.color.getHexString())
-        veil.addColorStop(1, 'transparent')
-        ctx.globalAlpha = fog * 0.62
-        ctx.fillStyle = veil
-        ctx.fillRect(0, 0, width, height)
-      }
-      if (rain > 0) {
-        ctx.globalAlpha = rain * 0.55
-        ctx.strokeStyle = '#' + LINE.line.color.getHexString()
-        ctx.lineWidth = 0.8
-        ctx.beginPath()
-        for (let i = 0; i < (rain * width * height) / 1900; i++) {
-          const px = (i * 271.3 + day.elapsed * 43) % width
-          const py = (i * 149.7 + day.elapsed * 210) % height
+      const veil = ctx.createLinearGradient(0, 0, 0, height)
 
-          ctx.moveTo(px, py)
-          ctx.lineTo(px - 1.7, py - 8)
-        }
-
-        ctx.stroke()
-      }
-
+      veil.addColorStop(0, '#' + FILL.deck.color.getHexString())
+      veil.addColorStop(1, 'transparent')
+      ctx.globalAlpha = fog * 0.62
+      ctx.fillStyle = veil
+      ctx.fillRect(0, 0, width, height)
       ctx.restore()
     }
 
@@ -622,7 +605,12 @@ export function mountCampus(
     }
 
     if (o.place.mobile) {
-      aim(...o.anchor, Math.min(width / 85, height / (85 * 0.74), fitZoom * 18))
+      const zoom =
+        o.place.sport || o.place.venueId
+          ? Math.min(width / 27, height / 20, 52)
+          : Math.min(width / 85, height / (85 * 0.74), fitZoom * 18)
+
+      aim(...o.anchor, zoom)
     } else {
       const target = landmarkFrame(o.box, width, height)
 
@@ -749,6 +737,7 @@ export function mountCampus(
       let level = 1
 
       const rooms = {
+        programme: section.programmeRooms?.[section.shown],
         shop: section.shop,
         studio: section.drawingStudio,
         foodCounter: section.foodCounter,
@@ -760,7 +749,10 @@ export function mountCampus(
         section.meetingRooms?.[target]
 
       if (room) {
-        outline = room.corners
+        outline =
+          target === 'shop' && place.name === '莘莘美食城'
+            ? place.rings[0]
+            : room.corners
         level = room.level
       } else {
         if (target !== 'kiosk' && target !== 'classroom') return
@@ -839,7 +831,7 @@ export function mountCampus(
     })
     fitZoom = landmarkFrame(box, width, height).zoom
     controls.minZoom = fitZoom * 0.6
-    controls.maxZoom = Math.max(32, fitZoom * 36)
+    controls.maxZoom = Math.max(72, fitZoom * 36)
     camera.updateProjectionMatrix()
     if (first && width < 600 && markers.length) {
       home(true)

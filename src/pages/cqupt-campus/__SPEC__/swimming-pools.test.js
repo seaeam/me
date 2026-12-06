@@ -170,3 +170,47 @@ it('正常播放时泳者在雨前和闭馆前游至端墙，先停靠再离场'
     expect(at(end + 0.01).hidden).toBe(true)
   }
 })
+
+it('同一泳池不同日期和世界有预约空场和实际泳者，暂停或倒回同一时刻可复现', async () => {
+  const { makeTraffic } = await import('../simulation')
+
+  function week(worldSeed) {
+    const people = makeTraffic({
+      fields: [{ ...field, worldSeed }],
+      buildings: [],
+      roads: [],
+      worldSeed,
+      elevation: campus.elevation,
+    }).filter((a) => a.kind === 'swimmer')
+
+    const counts = []
+
+    for (let day = 0; day < 14; day++)
+      for (const hour of [10, 16]) {
+        const civil = day * 24 + hour,
+          time = (civil - 10) * 15
+
+        const swimmers = () =>
+          people.filter((p) => !p.pose(time, civil).hidden).map((p) => p.id)
+
+        const expected = swimmers()
+
+        for (const p of people)
+          expect(p.pose(time, (day + 1) * 24 + 23).hidden).toBe(true)
+
+        expect(swimmers()).toEqual(expected)
+        counts.push(expected)
+      }
+
+    return counts
+  }
+
+  const a = week('ridge'),
+    b = week('valley')
+
+  expect(a).toEqual(week('ridge'))
+  expect(a).not.toEqual(b)
+  expect(a.some((row) => row.length === 0)).toBe(true)
+  expect(a.some((row) => row.length >= 2)).toBe(true)
+  expect(new Set(a.map((row) => row.length)).size).toBeGreaterThan(2)
+})

@@ -327,3 +327,51 @@ it('长凳上的访客离开凳端，在过道中转身，再走回椅前', asyn
 
   expect(furthest).toBeGreaterThan(1.1)
 })
+
+it.each(['老图书馆', '中心食堂'])(
+  '%s 用与教室相同的实际时长屈膝落座',
+  async (name) => {
+    const { makeBuilding, openSection } = await import('../architecture')
+    const { place } = visitFixture({ name })
+    const b = makeBuilding(place, () => 0)
+
+    openSection(b, true)
+
+    const person = b.section.visitors[0]
+    let partial = 0
+
+    for (
+      let frame = 0;
+      frame < (name === '中心食堂' ? 24 : 32) * 0.18 * 100;
+      frame++
+    ) {
+      positionOccupant(person, b, frame / 100, 10)
+
+      const drop = b.base - person.group.position.y
+
+      if (drop > 0.0001 && drop < 0.79 - (person.seat[4] ?? 0.45) - 0.0001)
+        partial++
+    }
+
+    expect(partial / 100).toBeCloseTo(0.65, 1)
+  },
+)
+
+it('入场后随即沿椅侧进座，两秒左右便能开始阅览', async () => {
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { place } = visitFixture({ name: '老图书馆' })
+  const b = makeBuilding(place, () => 0)
+
+  openSection(b, true)
+
+  const reader = b.section.visitors.find(
+    (p) => p.deskTask === 'turningPages' && !p.excursion,
+  )
+
+  const at = positionOccupant(reader, b, 2.1, 10)
+
+  expect(at.detail).toBe('turningPages')
+  expect(Math.hypot(at.x - reader.seat[0], at.y - reader.seat[1])).toBeCloseTo(
+    0,
+  )
+})

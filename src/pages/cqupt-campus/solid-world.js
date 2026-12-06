@@ -29,22 +29,26 @@ import {
   LINE,
   shade,
 } from '../post/components/factory-yard/vendor/yard/theme'
+import { buildRain } from '../post/components/factory-yard/vendor/yard/world/weatherfx'
 import { platform } from '../post/components/factory-yard/platform'
 import { lookOf } from '../post/components/factory-yard/vendor/yard/models/people'
 import { facadeLights, lightPools } from './campus-lighting'
 import { courtFloodlights } from './court-floodlights'
 import { libraryGarden } from './library-garden'
 import { squareFurniture } from './spring-square'
+import { squareLights } from './plaza-terrace'
 import { streetLights, footballGoals, swimmingPools } from './campus-scenery'
 import { spectatorStand } from './spectator-stand'
 import { tengfeiGate } from './tengfei-gate'
 import { chongwenGate } from './chongwen-gate'
 import { crankAdvance } from './bicycle'
+import { actorFade } from './actor-fade'
 import { motionFrames } from './motion-frames'
 import { trafficController } from './traffic-controller'
 import { selectionOutline, setOutline } from './selection-outline'
 import { pedestrianApproaches } from './outdoor-walk'
 import { selectedRoute } from './selected-route'
+import { tennisTrail } from './field-equipment'
 import { outdoorTennis } from './tennis-court'
 import { outdoorBasketball } from './sports-hall'
 import { setShuttleDoors } from './shuttle-body'
@@ -68,9 +72,16 @@ import { grid } from './terrain'
 import { occupies } from './clearance'
 import { segmentDistance } from './footprint'
 import { halfDoor } from './visit-room'
+import { occupantTime } from './occupant-choices'
 import { positionOccupant } from './indoor-occupants'
 import { sittingDrop } from './chair-motion'
+import { dailySample } from './daily-variation'
 import { exteriorOnly, venueKind, venueOpen } from './venues'
+
+const breakGestures = {
+  checkingPhone: 'checkingShuttle',
+  waterBreak: 'drinkingWater',
+}
 
 function faceMesh(vertices, indices, material) {
   const geometry = new BufferGeometry()
@@ -192,6 +203,16 @@ export function createWorld(canvas, model, cover, actors, projection) {
   const ground = groundDepth(model)
   const boundary = plateBoundary(model.boundary)
   const roadLights = vehicleLights(boundary)
+  const fading = actorFade()
+  const rain = buildRain()
+
+  for (const streaks of rain.group.children)
+    streaks.material = boundary.material(streaks.material)
+
+  scene.add(rain.group)
+
+  const rainTarget = new Vector3()
+  let rainTime = 0
 
   const visits = new Map(
     actors.filter((a) => a.visit).map((a) => [a.visit.place.id, a.visit]),
@@ -243,6 +264,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
     places.push(gate(place, model.elevation, project))
   }
 
+  const ambientPools = [pools]
+
+  if (garden) ambientPools.push(garden.light)
+
   const courtLights = []
   const outdoor = []
   const squares = (model.plazas ?? []).filter((p) => p.terraceCenter)
@@ -267,9 +292,15 @@ export function createWorld(canvas, model, cover, actors, projection) {
       ? squareFurniture(place, model.elevation)
       : new Group()
 
-    if (place.tennisCenters) group.add(outdoorTennis(place, model.elevation))
+    if (place.terraceCenter) {
+      const { fixtures, light } = squareLights(place, model.elevation, boundary)
+
+      group.add(fixtures, light)
+      ambientPools.push(light)
+    }
+    if (place.use === 'tennis') group.add(outdoorTennis(place, model.elevation))
     if (place.courts) group.add(outdoorBasketball(place, model.elevation))
-    if (place.floodlit) {
+    if (place.floodlit || place.courtsIllustrated) {
       const lights = courtFloodlights(place, model.elevation, boundary)
 
       group.add(lights.group)
@@ -336,7 +367,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
   }
 
   const destinations = new Map(
-    places.filter((o) => o.visit).map((o) => [o.place.id, o]),
+    places.filter((o) => o.entrance).map((o) => [o.place.id, o]),
   )
 
   const trafficClock = motionFrames(
@@ -346,19 +377,35 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   const items = actors.map((place) => {
     const { kind, id } = place
-    const look = kind === 'runner' || kind === 'player' ? 'racer' : 'walker'
+
+    const look = ['runner', 'player', 'footballer', 'tennisPlayer'].includes(
+      kind,
+    )
+      ? 'racer'
+      : 'walker'
+
     const { variant, scale } = lookOf(look, id)
     const vehicle = ['shuttle', 'van', 'car'].includes(kind)
     const person = !vehicle && kind !== 'ball'
 
     const outfit = person
-      ? variant
+      ? (place.matchSide ?? variant)
       : kind === 'car'
         ? variant % 2
         : (place.lineNumber ?? 0)
 
     const group = new Group()
-    const full = prototype(kind, outfit, false).clone()
+
+    const modelKind =
+      kind === 'ball' && place.discipline
+        ? place.discipline === 'tennis'
+          ? 'tennisBall'
+          : 'football'
+        : kind
+
+    const full = prototype(modelKind, outfit, false).clone()
+
+    if (modelKind === 'tennisBall') full.add(tennisTrail())
 
     const lite =
       person || kind === 'van' || kind === 'car'
@@ -384,16 +431,13 @@ export function createWorld(canvas, model, cover, actors, projection) {
       halfTrack: kind === 'cycle' ? 0 : kind === 'shuttle' ? 1.2 : 0.9,
       full,
       lite,
-      seats:
-        kind === 'shuttle'
-          ? full.getObjectByName('passenger-windows').children
-          : null,
       signal: vehicle ? roadLights.attach(group, kind) : null,
       destination: place.visit ? destinations.get(place.visit.place.id) : null,
       pose: null,
       anchor: [0, 0],
       limbs: limbPose(full),
       pedalLite: kind === 'cycle' ? limbPose(lite) : null,
+      swimLite: kind === 'swimmer' ? limbPose(lite) : null,
       phase: 0,
     }
 
@@ -402,7 +446,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     return o
   })
 
-  const shuttles = items.filter((o) => o.seats)
+  const shuttles = items.filter((o) => o.place.kind === 'shuttle')
   const byId = new Map(items.map((o) => [o.place.id, o]))
 
   for (const lights of courtLights)
@@ -432,6 +476,25 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   scene.add(routeGroup, reticle.line, shuttleMap.line)
 
+  const interiorStrokes = new Map()
+
+  function shadeFurniture(section) {
+    for (const floor of section.floors)
+      floor.getObjectByName('inside')?.traverse((node) => {
+        const key = node.userData.line
+
+        if (
+          !['line', 'detail', 'koline'].includes(key) ||
+          node.material !== LINE[key]
+        )
+          return
+        if (!interiorStrokes.has(key))
+          interiorStrokes.set(key, LINE[key].clone())
+
+        node.material = interiorStrokes.get(key)
+      })
+  }
+
   function showBuilding(nextBuilding) {
     if (openBuilding === nextBuilding) return
     if (openBuilding) openSection(openBuilding, false)
@@ -440,7 +503,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
     guests = []
     stairGuest = null
     if (nextBuilding) {
+      const furnished = Boolean(nextBuilding.section)
+
       openSection(nextBuilding, true)
+      if (!furnished) shadeFurniture(nextBuilding.section)
 
       const { section, place, base } = nextBuilding
 
@@ -526,6 +592,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
     if (selected === o) return
 
     openFor(o)
+
     setOutline(selected, pickables, false)
     selected = o
     reticle.line.material = o?.clipMaterial
@@ -589,7 +656,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   let lastTime = 0
 
-  function update(time, civil, restore) {
+  function update(time, civil, restore, rain = 0) {
     const dt = Math.max(0, time - lastTime)
 
     lastTime = time
@@ -613,7 +680,10 @@ export function createWorld(canvas, model, cover, actors, projection) {
       const { x, y, h } = pose
 
       if (o.place.kind === 'rider' && pose.carrier)
-        passengers.set(pose.carrier, (passengers.get(pose.carrier) ?? 0) + 1)
+        passengers.set(
+          pose.carrier,
+          (passengers.get(pose.carrier) ?? 0) + (pose.partySize ?? 1),
+        )
 
       const approach =
         pose.entranceDistance != null
@@ -662,7 +732,37 @@ export function createWorld(canvas, model, cover, actors, projection) {
       } else if (o.person && !pose.seated && pose.speed > 0.05)
         o.phase += dt * pose.speed * 4.5
 
-      o.pose = pose
+      if (
+        o.place.kind === 'rider' &&
+        !pose.hidden &&
+        pose.activity === 'waiting'
+      ) {
+        const date = Math.floor(civil / 24)
+
+        if (o.waitingDate !== date) {
+          o.waitingDate = date
+          o.waitingOffset =
+            10 *
+            dailySample(date, o.place.id, 'waiting at stop', o.place.worldSeed)
+        }
+
+        const t = (time + o.waitingOffset) % 10
+
+        const detail =
+          rain > 0.3
+            ? 'waitingInRain'
+            : t < 4
+              ? 'checkingShuttle'
+              : 'watchingForShuttle'
+
+        if (detail === 'watchingForShuttle')
+          heading += 0.52 * Math.sin(((t - 4) * Math.PI) / 3)
+
+        o.pose = { ...pose, detail, gestureTime: t }
+      } else if (rain > 0.3 && breakGestures[pose.detail]) {
+        o.pose = { ...pose, detail: 'umbrellaBreak' }
+      } else o.pose = pose
+
       o.signal?.(pose, time)
       if (o.place.kind === 'shuttle')
         setShuttleDoors(
@@ -702,11 +802,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       )
     }
 
-    for (const o of shuttles) {
-      const aboard = passengers.get(o.place.id) ?? 0
-
-      for (const [i, seat] of o.seats.entries()) seat.visible = i < aboard
-    }
+    for (const bus of shuttles) bus.riders = passengers.get(bus.place.id) ?? 0
   }
 
   function anchorAtTop(item, bounds) {
@@ -719,18 +815,63 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
   function animateActor(o, rain) {
     const p = o.pose
+    const running = p.activity === 'running' && p.speed > 0.05
+
+    const task =
+      breakGestures[p.detail] ??
+      (o.place.kind === 'swimmer'
+        ? p.detail
+        : o.place.kind === 'tennisPlayer' || p.activity === 'footballKick'
+          ? p.activity
+          : running || (o.place.kind === 'footballer' && p.speed > 0.05)
+            ? 'running'
+            : p.detail === 'checkingShuttle' ||
+                (o.place.kind === 'player' && !p.walkingHome)
+              ? p.detail
+              : undefined)
 
     o.limbs(
       o.phase,
       p.speed > 0.05,
       p.bend ?? p.seated,
-      !p.indoor && rain > 0.3,
+      !p.indoor && p.activity !== 'boardingShuttle' && rain > 0.3,
       p.carryBall,
       sittingDrop(0.45, o.group.scale.y),
+      task,
+      task && {
+        time: p.gestureTime,
+        handHeight:
+          p.handHeight != null ? p.handHeight / o.group.scale.y : undefined,
+      },
     )
   }
 
-  function render(day, hovered, weather = day.weather()) {
+  function render(day, hovered, weather = day.weather(), target) {
+    if (target) {
+      // The orbit target can be on the camera plane far above or below campus.
+      // Intersect the centre sightline with the hillside before placing the rain.
+      rainTarget.copy(target)
+      for (let i = 0; i < 4 && weather.rain > 0.02; i++) {
+        const rise = model.elevation(rainTarget.x, rainTarget.z) - rainTarget.y
+
+        rainTarget.addScaledVector(
+          projection.direction,
+          rise / projection.direction.y,
+        )
+      }
+
+      const extent = (camera.right - camera.left) / camera.zoom
+
+      rain.update(
+        Math.max(0, day.elapsed - rainTime),
+        rainTarget,
+        extent,
+        weather.rain,
+      )
+      rain.group.position.y = rainTarget.y
+      rainTime = day.elapsed
+    }
+
     // Yard uses 1.5 screen pixels per metre as its far-detail threshold.
     const showDetails = camera.zoom >= 1.5
 
@@ -751,11 +892,19 @@ export function createWorld(canvas, model, cover, actors, projection) {
 
     openBuilding?.section?.lightTables?.(day.civilHours(), dusk)
     openBuilding?.section?.lightBedrooms?.(dusk)
-    pools.userData.setDusk(dusk)
-    garden?.light.userData.setDusk(dusk)
+    for (const pool of ambientPools) pool.userData.setDusk(dusk)
+
     for (const lights of courtLights) lights.update(hour, dusk, lights.players)
 
     shade(weather.shade)
+    if (openBuilding)
+      for (const [key, material] of interiorStrokes) {
+        material.color
+          .copy(LINE[key].color)
+          .lerp(LINE.live.color, key === 'detail' ? 0.16 : 0.27)
+        material.resolution.copy(LINE[key].resolution)
+      }
+
     roadLights.shade(weather.shade)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
@@ -784,6 +933,8 @@ export function createWorld(canvas, model, cover, actors, projection) {
       o.full.visible = full
       if (o.lite) o.lite.visible = !full
       if (o.group.visible && !full && o.pedalLite) o.pedalLite(o.phase)
+      if (o.group.visible && !full && o.swimLite)
+        o.swimLite(o.phase, p.speed > 0.05, false, false, false, 0, p.detail)
       if (
         o.group.visible &&
         full &&
@@ -792,9 +943,11 @@ export function createWorld(canvas, model, cover, actors, projection) {
         !p.carryBall
       )
         animateActor(o, weather.rain)
+      if (o.group.visible && p.opacity < 1) fading.apply(o.group, p.opacity)
     }
 
     renderer.render(scene, camera)
+    fading.restore()
   }
 
   // Measure moving models before framing them. Visibility is decided later
@@ -812,7 +965,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
         animateActor(o, rain)
     }
 
-    for (const [i, guest] of guests.entries()) {
+    for (const guest of guests) {
       const { group, layer } = guest
 
       if (!layer.visible) continue
@@ -820,7 +973,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
       guest.pose = positionOccupant(
         guest,
         openBuilding,
-        guest.play ? day.elapsed : day.elapsed + i * 2,
+        occupantTime(guest, openBuilding, day.hour() * 15, civil),
         civil,
       )
 
@@ -840,7 +993,15 @@ export function createWorld(canvas, model, cover, actors, projection) {
     if (stairGuest) {
       const { section, base } = openBuilding
       const { group } = stairGuest
-      const p = section.climber.pose(day.elapsed)
+
+      const clock = occupantTime(
+        stairGuest,
+        openBuilding,
+        day.hour() * 15,
+        civil,
+      )
+
+      const p = section.climber.pose(clock)
       const open = venueOpen(civil, openBuilding.place, Math.max(2, p.floor))
       const movingFloor = section.floors[p.floor - 1]
 
@@ -868,7 +1029,12 @@ export function createWorld(canvas, model, cover, actors, projection) {
         speed: open ? p.speed : 0,
         hidden: !open,
       }
-      stairGuest.animate(day.elapsed * p.speed * 4.5, open, false, false)
+      stairGuest.animate(
+        clock * p.speed * 4.5,
+        open && p.speed > 0,
+        false,
+        false,
+      )
       stairGuest.anchor = project([p.x, p.y], foot + 1.74)
     }
 
@@ -923,7 +1089,9 @@ export function createWorld(canvas, model, cover, actors, projection) {
     render,
     setSignLocale,
     indoorActor(id) {
-      return guests.find((guest) => guest.place.id === id)
+      return stairGuest?.place.id === id
+        ? stairGuest
+        : guests.find((guest) => guest.place.id === id)
     },
     hit,
     setSelected,
@@ -957,6 +1125,7 @@ export function createWorld(canvas, model, cover, actors, projection) {
           m.dispose()
         }
 
+      fading.dispose()
       boundary.dispose(materials)
       renderer.dispose()
     },

@@ -376,3 +376,47 @@ it('同一入口后到的直行自行车应让前方已在线内的转弯汽车�
   Object.assign(lead.pose, bend.at(cleared), { distance: cleared })
   expect(reserve(rear, rear.pose)).toBeNull()
 })
+
+it('另一条支路转来的校车即将在出口停站，后车须在路口外等到站位腾空', () => {
+  const waiting = approaching('shuttle', [5.75, 1.38])
+
+  waiting.actor.cruise = 5.5
+
+  const turning = {
+    length: 150,
+    at(d) {
+      return d < 50
+        ? { x: 0, y: d - 50, h: Math.PI / 2 }
+        : { x: d - 50, y: 0, h: 0 }
+    },
+  }
+
+  const arriving = {
+    size: [5.75, 1.38],
+    clock: 0,
+    actor: {
+      kind: 'shuttle',
+      path: turning,
+      pose: (t) => {
+        const d = Math.min(66, 42 + t * 5.5)
+
+        return {
+          ...turning.at(d),
+          distance: d,
+          road: turning,
+          speed: d === 66 ? 0 : 5.5,
+          nextStopAlong: 66,
+          timetable: {},
+        }
+      },
+    },
+  }
+
+  arriving.pose = arriving.actor.pose(0)
+
+  const reserve = junctionReservations([waiting, arriving], bodiesMeet)
+
+  expect(reserve(waiting, waiting.pose)).toBe(arriving)
+  arriving.pose = { ...turning.at(81), road: turning, distance: 81, speed: 5.5 }
+  expect(reserve(waiting, waiting.pose)).toBeNull()
+})

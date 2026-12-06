@@ -21,7 +21,13 @@ export function windowSeed(id, index) {
 }
 
 export function roomHours(place, index) {
-  const phase = windowSeed(place.id, index) / 2 ** 32
+  const phase =
+    windowSeed(
+      place.worldSeed == null ? place.id : place.worldSeed + '/' + place.id,
+      index,
+    ) /
+    2 ** 32
+
   const spread = undergraduateHall(place) ? 1.1 : 0.8
 
   // The facade and the room change on the same five-minute clock tick.

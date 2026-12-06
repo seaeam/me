@@ -13,7 +13,15 @@ export function stairBay(place, storey, visit) {
 
   const radius = Math.hypot(length / 2 + 1.2, width / 2 + 0.65)
   const { rings, box, center } = place
-  const target = place.sportsFloors ? rings[0][0] : center
+
+  // Keep the middle of the auditorium available for uninterrupted sightlines.
+  const target =
+    place.name === '学术报告厅'
+      ? (visit?.door ?? rings[0][0])
+      : place.sportsFloors
+        ? rings[0][0]
+        : center
+
   const sides = rings.flatMap((r) => r.slice(1).map((b, i) => [r[i], b]))
 
   let closest = Infinity,
@@ -207,7 +215,7 @@ export function stairWalk(bay, levels) {
   const landing = segment(landingAt, length, storey)
 
   return (time) => {
-    const phase = (time * speed) % (2 * total)
+    const phase = (((time * speed) % (2 * total)) + 2 * total) % (2 * total)
     const descending = phase > total
     const d = descending ? 2 * total - phase : phase
     const level = Math.min(levels - 2, Math.floor(d / length))

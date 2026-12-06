@@ -1,4 +1,7 @@
+import { venueKind } from './venues'
 import { placeName } from './landmarks'
+import { illustratedEntrance } from './illustrated-entrance'
+import { clearResidencePorch } from './residence-porch'
 import { planVisit, studentWalk } from './visits'
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 
@@ -192,16 +195,17 @@ function streetEnd(sidewalk, atEnd) {
   return { along, place: { name: '步道' + side + '端' } }
 }
 
-function visitTrip(sidewalk, stops, from, to, street, visit) {
+function visitTrip(sidewalk, stops, from, to, street, visit, meetingPoint) {
   const alternatives = stops.filter(
     (s) => s.place !== visit.place && s.approach,
   )
 
-  const origin =
+  const nearest =
     alternatives.sort(
       (a, b) => Math.abs(a.along - from) - Math.abs(b.along - from),
     )[0] ?? streetEnd(sidewalk, false)
 
+  const origin = meetingPoint(nearest)
   const approach = betweenStops(sidewalk, origin, { along: to })
   const door = walkSection(visit.path, street.length, visit.path.length)
 
@@ -292,11 +296,14 @@ export function campusWalks(
       const from = ((sidewalk.length - leg) * (n + 0.5)) / count
       const section = walkSection(sidewalk, from, from + leg)
       let street = sidewalk
-      let visit = n === 0 && planVisit(street, buildings, assigned, elevation)
+
+      let visit =
+        n === 0 &&
+        planVisit(street, buildings, assigned, elevation, crossesRoad)
 
       if (!visit) {
         street = section
-        visit = planVisit(street, buildings, assigned, elevation)
+        visit = planVisit(street, buildings, assigned, elevation, crossesRoad)
       }
       if (visit) {
         const to = street === sidewalk ? sidewalk.length : from + leg
@@ -307,7 +314,7 @@ export function campusWalks(
           ? stops
           : walkingStops(sidewalk, places, clear, 0, crossesRoad)
 
-        trips.push(visitTrip(sidewalk, origins, from, to, street, visit))
+        trips.push({ sidewalk, origins, from, to, street, visit })
         continue
       }
       if (sample || stops.length < 2) continue
@@ -333,8 +340,80 @@ export function campusWalks(
   const share = sample && weight ? (sample - assigned.size) / weight : 1
   let covered = 0
 
-  return trips.flatMap((trip) => {
-    if (trip.visit) return [trip]
+  const entrances = new Map(
+    trips.flatMap(({ visit }) => (visit ? [[visit.place.id, visit]] : [])),
+  )
+
+  // Players can return to a residence even if no street walk ends there.
+  for (const place of buildings) {
+    if (place.id && venueKind(place) === 'dorm' && !entrances.has(place.id))
+      entrances.set(place.id, illustratedEntrance(place, elevation))
+  }
+
+  function meetingPoint(stop) {
+    if (!stop.paths || stop.place.kind !== 'building') return stop
+
+    const { place } = stop
+
+    if (!entrances.has(place.id))
+      entrances.set(place.id, illustratedEntrance(place, elevation))
+
+    const door = entrances.get(place.id)
+
+    if (!door) return stop
+
+    const [kerb, near] = stop.paths
+
+    const dx = near[0] - door.door[0],
+      dy = near[1] - door.door[1]
+
+    const side = dx * door.u[0] + dy * door.u[1]
+    const forward = dx * door.n[0] + dy * door.n[1]
+    const photo = Boolean(place.entrancePhoto)
+    const width = photo ? 4.4 : 2.2
+
+    if (Math.abs(side) > width || forward < -door.run - 1.5 || forward > 0)
+      return stop
+
+    // Gather beside the porch, leaving the door, the stair and its turning
+    // space free in both directions. Keep the original spread of arrivals.
+    const reach = width + Math.abs(side) * 0.72
+
+    for (const sign of [Math.sign(side) || 1, -(Math.sign(side) || 1)]) {
+      const point = door.local(sign * reach, photo ? -door.run - 2 : forward)
+      const paths = [kerb, point]
+
+      if (crossesRoad(...paths)) continue
+
+      const approach = new Path(paths)
+      let free = approach.length > 0.1
+
+      for (let d = 0; free && d < approach.length + 0.5; d += 0.5) {
+        const p = approach.at(Math.min(d, approach.length))
+
+        free =
+          clear(p.x, p.y) && (!photo || clearResidencePorch(door, p.x, p.y))
+      }
+
+      if (free) return { ...stop, point, paths, approach }
+    }
+
+    return stop
+  }
+
+  const walks = trips.flatMap((trip) => {
+    if (trip.visit)
+      return [
+        visitTrip(
+          trip.sidewalk,
+          trip.origins,
+          trip.from,
+          trip.to,
+          trip.street,
+          trip.visit,
+          meetingPoint,
+        ),
+      ]
 
     const start = covered
 
@@ -349,12 +428,30 @@ export function campusWalks(
       destinationPlace: trip.to.place,
       walk: betweenStops(
         trip.sidewalk,
-        spreadStop(trip.sidewalk, trip.from, clear, crossesRoad),
-        spreadStop(trip.sidewalk, trip.to, clear, crossesRoad),
+        meetingPoint(spreadStop(trip.sidewalk, trip.from, clear, crossesRoad)),
+        meetingPoint(spreadStop(trip.sidewalk, trip.to, clear, crossesRoad)),
       ),
       phase: (trip.phase + i / count) % 1,
     }))
   })
+
+  for (const door of entrances.values()) {
+    if (!door) continue
+
+    const { box } = door.place
+
+    door.adjoining = buildings.filter(
+      (other) =>
+        other !== door.place &&
+        other.box &&
+        other.box.minX < box.maxX + 3 &&
+        other.box.maxX > box.minX - 3 &&
+        other.box.minY < box.maxY + 3 &&
+        other.box.maxY > box.minY - 3,
+    )
+  }
+
+  return { walks, entrances }
 }
 
 export function pedestrianApproaches(actors) {

@@ -1,3 +1,5 @@
+import { dailySample } from './daily-variation'
+
 // Court and player positions share the long/short axes of the mapped field.
 export function courtAxes(frame) {
   const [a, b, c, d] = frame
@@ -49,6 +51,24 @@ export function mappedBasketballCourts(frame, centers) {
   }))
 }
 
+const formations = {
+  giveAndGo: [
+    [0.28, 0.36],
+    [0.4, 0.55],
+    [0.4, 0.79],
+  ],
+  perimeter: [
+    [0.32, 0.23],
+    [0.51, 0.55],
+    [0.48, 0.83],
+  ],
+  baselineDrive: [
+    [0.27, 0.27],
+    [0.39, 0.59],
+    [0.22, 0.87],
+  ],
+}
+
 export function halfCourtGame(field, add) {
   const court = courtAxes(field.frame)
   const point = (u, v) => court.point(u / court.columns, v / court.rows)
@@ -64,24 +84,108 @@ export function halfCourtGame(field, add) {
   const players = []
   const cycle = 12
   const venue = field.name || null
-  const made = (n) => n % 3 !== 2
-  const score = (round) => 2 * (round - Math.floor(round / 3))
+  const identity = field.sessionId ?? venue ?? 'basketball'
+  const choices = Object.keys(formations)
+  let date, round, bouncePass, dribbleCount, drift
+  let style = 'giveAndGo'
+  let totals
 
-  // Keep a lane to the basket for the rebounder. The two wings stay wide
-  // enough to turn towards the exit at any point in a possession.
-  const spots = [
-    [0.28, 0.36],
-    [0.4, 0.55],
-    [0.4, 0.79],
-  ]
+  function formation(n) {
+    if (!field.sessionId) return 'giveAndGo'
+
+    const draw = dailySample(date, identity, 'formation-' + n, field.worldSeed)
+
+    return choices[Math.floor(draw * choices.length)]
+  }
+
+  function made(n, tactic = style) {
+    return (
+      dailySample(date, identity, 'shot-' + n, field.worldSeed) >
+      (tactic === 'perimeter' ? 0.48 : 0.36)
+    )
+  }
+
+  function score(through) {
+    while (totals.length <= through) {
+      const n = totals.length - 1
+
+      const tactic = formation(n)
+
+      const points = made(n, tactic) ? (tactic === 'perimeter' ? 3 : 2) : 0
+      const stats = { score: totals[n].score + points }
+
+      if (field.scrimmage) {
+        stats.teamScores = [...totals[n].teamScores]
+        stats.teamScores[n % 2] += points
+      }
+
+      totals.push(stats)
+    }
+
+    return totals[through]
+  }
+
+  function setFormation(time, civil = 0) {
+    const day = Math.floor(civil / 24)
+    const play = Math.floor(time / cycle)
+
+    if (date !== day) {
+      date = day
+      totals = [
+        field.scrimmage ? { score: 0, teamScores: [0, 0] } : { score: 0 },
+      ]
+      round = undefined
+    }
+    if (round === play) return
+
+    round = play
+    style = formation(play)
+    bouncePass = Math.floor(
+      dailySample(day, identity, 'pass-' + play, field.worldSeed) * 3,
+    )
+    dribbleCount =
+      play === 0
+        ? 0
+        : Math.floor(
+            dailySample(day, identity, 'dribbles-' + play, field.worldSeed) * 3,
+          ) - 1
+    drift =
+      (dailySample(day, identity, 'cut-' + play, field.worldSeed) - 0.5) * 0.08
+  }
 
   function position(n, t) {
     const angle = (t / cycle) * Math.PI * 2 + n * 2
 
+    const spot = formations[style][n]
+    const start = formations.giveAndGo[n]
+    // Meet at the same outlet positions at the beginning and end of a play.
+    const u = Math.max(0, Math.min(1, t / 2, (cycle - t) / 2))
+    const shape = u * u * (3 - 2 * u)
+    const cutAcross = drift * Math.sin((Math.PI * t) / cycle) ** 2
+
     const normal = point(
-      spots[n][0] + 0.09 * Math.sin(angle),
-      spots[n][1] + 0.08 * Math.cos(angle),
+      start[0] + (spot[0] - start[0]) * shape + 0.09 * Math.sin(angle),
+      start[1] +
+        (spot[1] - start[1]) * shape +
+        0.08 * Math.cos(angle) +
+        cutAcross,
     )
+
+    if (n === 2 && style !== 'perimeter') {
+      const lane =
+        style === 'baselineDrive'
+          ? point(0.105, 0.7 + cutAcross)
+          : point(0.205, 0.7 + cutAcross)
+
+      const progress = Math.max(
+        0,
+        Math.min(1, (t - 5.4) / 2.9, (11.5 - t) / 3.2),
+      )
+
+      const cut = progress * progress * (3 - 2 * progress)
+
+      return normal.map((v, i) => v + cut * (lane[i] - v))
+    }
 
     if (n !== 0 || (t >= 3 && t < 7)) return normal
 
@@ -95,10 +199,67 @@ export function halfCourtGame(field, add) {
     return normal.map((v, i) => v + eased * (pickup[i] - v))
   }
 
-  const hand = (n, t) => offset(position(n, t), 0.28)
+  function facing(n, t, [x, y]) {
+    const target = n < 2 ? position(n + 1, t) : hoop
+
+    return Math.atan2(target[1] - y, target[0] - x)
+  }
+
+  function hand(n, t) {
+    const p = position(n, t)
+    const h = facing(n, t, p)
+
+    // In front of the right shoulder, in the same body frame as the player.
+    return [
+      p[0] + 0.32 * Math.cos(h) + 0.21 * Math.sin(h),
+      p[1] + 0.32 * Math.sin(h) - 0.21 * Math.cos(h),
+    ]
+  }
+
+  function dribbleHeight(n, t) {
+    const [start, end, bounces] =
+      t >= 10.65
+        ? [10.65, 12, 2]
+        : [
+            [0, 3, 4],
+            [3.6, 6, 3],
+            [6.6, 8.3, 2],
+          ][n]
+
+    const u = (t - start) / (end - start)
+    const k = (u * (bounces + dribbleCount) + 0.5) % 1
+    const lift = n === 2 ? Math.max(0, (u - 0.75) * 4) * 0.58 : 0
+
+    return 0.12 + 4 * k * (1 - k) * (1 + lift)
+  }
+
+  function ballGesture(n, t, hasBall) {
+    if (hasBall) {
+      const gather = n === 2 && t >= 7.9
+      const height = dribbleHeight(n, t) + (gather ? -0.06 : 0.1)
+
+      return {
+        detail: gather ? 'gatheringShot' : 'controllingDribble',
+        handHeight: Math.max(0.84, height),
+      }
+    }
+
+    const send = [3, 6, 8.3][n]
+    const catchAt = [10.65, 3.6, 6.6][n]
+
+    if (t >= send && t < send + 0.55)
+      return {
+        detail: n === 2 ? 'shotFollowThrough' : 'passingToTeammate',
+        gestureTime: t - send,
+      }
+    if (t >= catchAt - 0.6 && t < catchAt)
+      return { detail: 'readyToCatch', gestureTime: catchAt - t }
+  }
 
   for (let n = 0; n < 3; n++) {
-    const player = add('player', null, (time) => {
+    const player = add('player', null, (time, civil) => {
+      setFormation(time, civil)
+
       const t = time % cycle
       const [x, y] = position(n, t)
       const next = position(n, t + 0.05)
@@ -113,22 +274,33 @@ export function halfCourtGame(field, add) {
       return {
         x,
         y,
-        h: Math.atan2(next[1] - y, next[0] - x),
+        h: facing(n, t, [x, y]),
+        detail: style,
+        ...ballGesture(n, t, hasBall),
+        playStyle: style,
         speed: Math.hypot(next[0] - x, next[1] - y) / 0.05,
         venue,
         activity: hasBall ? 'dribbling' : 'offball',
-        score: score(Math.floor(time / cycle) + (t >= 9.8 ? 1 : 0)),
+        ...score(Math.floor(time / cycle) + (t >= 9.8 ? 1 : 0)),
       }
     })
 
     players.push(player)
   }
 
-  add('ball', null, (time) => {
+  add('ball', null, (time, civil) => {
+    setFormation(time, civil)
+
     const round = Math.floor(time / cycle),
       t = time % cycle
 
-    const stats = { venue, score: score(round + (t >= 9.8 ? 1 : 0)), h: 0 }
+    const stats = {
+      venue,
+      playStyle: style,
+      ...score(round + (t >= 9.8 ? 1 : 0)),
+      h: 0,
+    }
+
     const rim = made(round) ? hoop : offset(hoop, 0.225)
     const rimHeight = made(round) ? 3.05 : 3.17
 
@@ -167,7 +339,18 @@ export function halfCourtGame(field, add) {
       [0, 3],
       [1, 6],
     ])
-      if (t >= start && t < start + 0.6)
+      if (t >= start && t < start + 0.6) {
+        if (bouncePass === n) {
+          const dt = t - start
+          const from = hand(n, start)
+          const to = hand(n + 1, start + 0.6)
+          const floor = from.map((v, i) => (v + to[i]) / 2)
+
+          return dt < 0.3
+            ? arc(from, floor, dt, 0.3, 1.12, 0.12, 'passing')
+            : arc(floor, to, dt - 0.3, 0.3, 0.12, 1.12, 'passing')
+        }
+
         return arc(
           hand(n, start),
           hand(n + 1, start + 0.6),
@@ -177,6 +360,7 @@ export function halfCourtGame(field, add) {
           1.12,
           'passing',
         )
+      }
 
     if (t >= 8.3 && t < 9.8)
       return arc(hand(2, 8.3), rim, t - 8.3, 1.5, 1.7, rimHeight, 'shooting')
@@ -200,27 +384,17 @@ export function halfCourtGame(field, add) {
     }
 
     const n = t < 3 || t >= 10.65 ? 0 : t < 6 ? 1 : 2
-    const player = players[n].pose(time)
+    const player = players[n].pose(time, civil)
 
-    const [start, end, bounces] =
-      t >= 10.65
-        ? [10.65, 12, 2]
-        : [
-            [0, 3, 4],
-            [3.6, 6, 3],
-            [6.6, 8.3, 2],
-          ][n]
-
-    const u = (t - start) / (end - start)
-    const k = (u * bounces + 0.5) % 1
-    const lift = n === 2 ? Math.max(0, (u - 0.75) * 4) * 0.58 : 0
     const [x, y] = hand(n, t)
 
     return {
-      ...player,
+      ...stats,
       x,
       y,
-      altitude: 0.12 + 4 * k * (1 - k) * (1 + lift),
+      speed: player.speed,
+      activity: 'dribbling',
+      altitude: dribbleHeight(n, t),
       carrier: players[n].id,
     }
   })

@@ -273,6 +273,8 @@ it('腾飞门两道弧梁横跨路面，斜柱和校徽接地并给车身留出�
     if (o.isMesh && !o.isLineSegments2) surfaces.push(o)
   })
 
+  expect(item.group.getObjectByName('arrival-map')).toBeDefined()
+  expect(item.group.getObjectByName('meeting-bench')).toBeDefined()
   expect(beams.children).toHaveLength(2)
   for (const beam of beams.children) {
     const box = new Box3().setFromObject(beam)
@@ -580,6 +582,13 @@ it('同一位楼梯访客经过各层平台再返回，鞋底高度与阶面一�
     actions = new Set()
 
   building.group.updateMatrixWorld(true)
+
+  const surfaces = []
+
+  section.cut.traverse((object) => {
+    if (object.userData.fill) surfaces.push(object)
+  })
+
   for (let t = 0; t < 100; t += 0.23) {
     const p = section.climber.pose(t)
 
@@ -591,9 +600,7 @@ it('同一位楼梯访客经过各层平台再返回，鞋底高度与阶面一�
       new Vector3(0, -1, 0),
       0,
       0.06,
-    )
-      .intersectObject(section.cut, true)
-      .filter((h) => h.object.userData.fill)
+    ).intersectObjects(surfaces, false)
 
     expect(hits.length, '足下应有踏步或楼板 t=' + t).toBeGreaterThan(0)
   }
@@ -2555,10 +2562,12 @@ it('崇文门中央可以步行穿过雨棚，两座高柱高出横廊，临街�
   configureModels(labels)
   try {
     const place = { name: '崇文门', center: [50, 12] }
-    const ground = (x, y) => 15 + 0.06 * (x - 50) - 0.02 * (y - 12)
+    const ground = (x, y) => 15 + 0.075 * (y - 12)
     const gate = chongwenGate(place, ground, ([x, y], h) => [x, y - h])
 
     gate.group.updateMatrixWorld(true)
+    expect(gate.group.getObjectByName('visitor-window')).toBeDefined()
+    expect(gate.group.getObjectByName('parcel-ledge')).toBeDefined()
 
     const surfaces = []
 
@@ -2578,6 +2587,40 @@ it('崇文门中央可以步行穿过雨棚，两座高柱高出横廊，临街�
         direction.length(),
       ).intersectObjects(surfaces)
     }
+
+    // Heights are measured from the pavement where each person stands.
+    const pavement = (x, z) => {
+      const pt = gate.group.localToWorld(new Vector3(x, 0, z))
+
+      return ground(pt.x, pt.z) - gate.base
+    }
+
+    for (const [x, z, inside] of [
+      [6.8, 0.42, -1.05],
+      [8.75, -6.37, -4.45],
+    ]) {
+      const eyes = pavement(x, z) + 1.62
+
+      expect(hit([x, eyes, z], [x, eyes, inside])).toHaveLength(0)
+    }
+
+    for (const [x, z, footZ, name, height] of [
+      [6.83, -0.23, 0.42, 'visitor-window', 1.035],
+      [8.75, -5.57, -6.37, 'campus-check-in', 1.07],
+      [6.94, -5.57, -6.64, 'campus-check-in', 0.865],
+    ]) {
+      const surface = hit([x, 3.2, z], [x, -1, z])[0]
+
+      expect(surface.object.parent.name).toBe(name)
+      expect(
+        Math.abs(surface.point.y - gate.base - pavement(x, footZ) - height),
+      ).toBeLessThan(0.09)
+    }
+
+    expect(labels).toContain('返校登记')
+    for (const x of [-2.5, 0, 2.3])
+      for (const h of [0.85, 1.7, 2.05])
+        expect(hit([x, h, 7], [x, h, -8])).toHaveLength(0)
 
     expect(hit([0, 1.7, 7], [0, 1.7, -7])).toHaveLength(0)
 

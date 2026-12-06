@@ -1,10 +1,11 @@
+import { halfDoor } from './residence-porch'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { dining } from '../post/components/factory-yard/vendor/yard/world/interiors'
 
 export const diningChairOffset = 1.02
 
-export const halfDoor = 1.15
+export { halfDoor }
 
 export const doorHead = 2.7
 

@@ -172,3 +172,19 @@ it('每间有课的教室有一名面向学生、站在讲台上的教师，课�
       expect(positionOccupant(teacher, b, 1, civil).hidden).toBe(true)
   }
 })
+
+it('两个工作日同一时刻由不同的路人出发，回到原日可重现', () => {
+  const walkers = Array.from({ length: 100 }, (_, i) => ({
+    kind: 'student',
+    id: 'weekday-walker-' + i,
+    service: { rank: (i + 0.5) / 100 },
+  }))
+
+  const present = (day) =>
+    walkers.filter((p) => admits(p, day * 24 + 10.5)).map((p) => p.id)
+
+  const first = present(0)
+
+  expect(present(7)).not.toEqual(first)
+  expect(present(0)).toEqual(first)
+})

@@ -2,6 +2,46 @@ import { expect, it } from 'vitest'
 import { bodiesMeet } from '../traffic-controller'
 import { walkingSpace } from '../walking-space'
 
+it('同时恢复的离站乘客在各自步道错开落脚，随后都能继续走', () => {
+  const bus = {
+    actor: { id: 'coach', kind: 'shuttle' },
+    clock: 0,
+    pose: { hidden: true },
+  }
+
+  const route = { length: 42, at: (distance) => ({ x: distance, y: 0, h: 0 }) }
+
+  const pose = () => ({
+    ...route.at(12),
+    route,
+    distance: 12,
+    activity: 'fromShuttle',
+    speed: 1.3,
+  })
+
+  const people = [1, 2, 3].map((id) => ({
+    actor: { id, kind: 'rider', vehicleId: 'coach', shuttleTrip: {}, pose },
+    pose: pose(),
+  }))
+
+  const space = walkingSpace(people, [], new Map([['coach', bus]]), bodiesMeet)
+
+  space.board(0, true, 10)
+
+  const first = people.map((t) => t.pose.x)
+
+  for (let i = 0; i < people.length; i++) {
+    expect(people[i].pose.hidden).toBeFalsy()
+    for (let j = 0; j < i; j++)
+      expect(Math.abs(first[i] - first[j])).toBeGreaterThan(0.62)
+  }
+
+  for (let i = 0; i < 30; i++) space.board(0.15, false, 10)
+
+  for (const [i, t] of people.entries())
+    expect(t.pose.x - first[i]).toBeGreaterThan(3)
+})
+
 it.each([
   [4, 1, true],
   [1, 2, false],

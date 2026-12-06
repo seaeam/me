@@ -1,11 +1,11 @@
-import { admits, canDepart } from './attendance'
+import { admits, canDepart, firstDepartureClock } from './attendance'
 import { followingSpeed, limitPace } from './car-following'
 import { yieldsAtCrossing } from './crossing-priority'
 import { gateAdmission } from './gate-admission'
 import { anticipateWalker } from './pedestrian-passing'
 import { trafficNeighbours } from './traffic-neighbours'
 import { walkingSpace } from './walking-space'
-import { outdoorSportsOpen, sportSessions } from './sport-session'
+import { sportSessions } from './sport-session'
 import { junctionReservations } from './junction-clearance'
 import { acceptsVisits, venueKind } from './venues'
 import {
@@ -19,13 +19,19 @@ import { doorTravel, shuttleDwell } from './shuttle-stop'
 // Reserve the actual oriented body at each step, including the tail of a bus.
 // Waiting changes that traveller's journey clock. Passengers use their bus's
 // clock, so an on-board rider cannot leave a vehicle held at a crossing.
-const bodies = {
+export const roadBodySizes = {
   shuttle: [5.75, 1.38],
   van: [2.65, 1.12],
   car: [2.2, 1.02],
   cycle: [0.96, 0.35],
   student: [0.31, 0.31],
 }
+
+// In a mutual wait on a narrow bend the shorter vehicle gives way. A car
+// yields to a cyclist, and IDs break ties between vehicles of the same kind.
+const reversePriority = { shuttle: 1, van: 2, cycle: 3, car: 4 }
+
+const arrivalRadius = 1.85
 
 function onFoot(t) {
   return (
@@ -69,7 +75,7 @@ export function trafficController(actors) {
     offset: [0, 0],
     waited: 0,
     pose: actor.pose(0),
-    size: bodies[actor.kind],
+    size: roadBodySizes[actor.kind],
     classVisit: actor.visit && venueKind(actor.visit.place) === 'class',
   }))
 
@@ -82,27 +88,6 @@ export function trafficController(actors) {
 
   const byId = new Map(travellers.map((t) => [t.actor.id, t]))
   const fixed = (t) => !['car', 'student'].includes(t.actor.kind)
-  const start = []
-
-  // Move people to a clear starting point on their own route if phase offsets
-  // from independent routes happen to place them on top of an existing vehicle.
-  for (const t of [...road.filter(fixed), ...road.filter((t) => !fixed(t))]) {
-    for (
-      let n = 0;
-      n < 90 &&
-      !t.pose.hidden &&
-      start.some(
-        (o) => !o.pose.hidden && bodiesMeet(t.pose, t.size, o.pose, o.size),
-      );
-      n++
-    ) {
-      t.clock += 0.7
-      t.pose = t.actor.pose(t.clock)
-    }
-
-    start.push(t)
-  }
-
   const neighbours = trafficNeighbours(road)
 
   const space = walkingSpace(
@@ -112,6 +97,45 @@ export function trafficController(actors) {
     bodiesMeet,
     neighbours.near,
   )
+
+  function occupied(t, p) {
+    return (
+      !p.hidden &&
+      (space.blocks(t, p) ||
+        neighbours
+          .near(p)
+          .find(
+            (other) =>
+              other !== t &&
+              !other.pose.hidden &&
+              bodiesMeet(p, t.size, other.pose, other.size),
+          ))
+    )
+  }
+
+  // Resolve the initial snapshot before the first display. If no sampled
+  // spot is free, admit the traveller at the real origin once it clears.
+  for (const t of [...road.filter(fixed), ...road.filter((t) => !fixed(t))]) {
+    let attempts = 0
+
+    while (occupied(t, t.pose)) {
+      if (attempts === 90) {
+        t.clock = t.actor.entryClock ?? 0
+        t.pose = { ...t.actor.pose(t.clock), hidden: true, speed: 0 }
+        t.awaitingEntry = true
+        break
+      }
+
+      attempts++
+      t.clock += 0.7
+      t.pose = t.actor.pose(t.clock)
+    }
+
+    neighbours.update(t)
+  }
+
+  const drivers = road.filter((t) => t.actor.cruiseForDay)
+  let drivingDate
 
   space.board()
 
@@ -216,9 +240,36 @@ export function trafficController(actors) {
   const junctionBlocker = junctionReservations(road, bodiesMeet, waitChain)
   const gateMeter = new Map()
 
-  const canEnter = gateAdmission(road, junctionBlocker.intersects, bodies.car)
+  const canEnter = gateAdmission(
+    road,
+    junctionBlocker.intersects,
+    roadBodySizes.car,
+  )
 
-  function safeStep(t, p) {
+  function dispatch(requests, dt) {
+    // A returning car joins the end of the queue. A blocked route still
+    // leaves the gate available to an older, conflict-free movement.
+    requests.sort((a, b) => a.t.queuedAt - b.t.queuedAt)
+    for (const { t, nominal, key } of requests) {
+      if (
+        elapsed < (gateMeter.get(key) ?? 0) ||
+        !canEnter(t, elapsed) ||
+        blocked(t, nominal) ||
+        junctionBlocker(t, nominal)
+      )
+        continue
+
+      gateMeter.set(key, elapsed + dt + 2.5)
+      t.queuedAt = undefined
+      t.braking = false
+      t.waited = 0
+      t.clock += dt
+      t.pose = nominal
+      neighbours.update(t)
+    }
+  }
+
+  function safeStep(t, p, actualFootstep = false) {
     if (
       !p.entrance &&
       t.actor.clearSidewalk &&
@@ -240,7 +291,12 @@ export function trafficController(actors) {
               0.5 * other.pose.speed
         )
           return false
-        if (blocksBody(t, p, other)) return true
+        if (blocksBody(t, p, other)) {
+          if (actualFootstep && !p.indoor && !p.entrance)
+            other.stopover?.yieldPassage?.(t.pose, p, t.size[1])
+
+          return true
+        }
 
         return (
           other.actor.kind !== 'student' &&
@@ -254,7 +310,53 @@ export function trafficController(actors) {
   function stepAside(t, blocker, dt) {
     const nominal = t.actor.pose(t.clock)
 
-    if (nominal.indoor || nominal.ramp > 0) return false
+    if (nominal.indoor) return false
+    if (nominal.ramp > 0) {
+      const door = t.actor.visit
+
+      if (
+        !door ||
+        !onFoot(blocker) ||
+        blocker.pose.speed > 0.1 ||
+        t.waited < 0.8
+      )
+        return false
+
+      const side = (p) =>
+        (p.x - door.door[0]) * door.u[0] + (p.y - door.door[1]) * door.u[1]
+
+      const across = side(t.pose)
+      const target = side(blocker.pose) > across ? -0.74 : 0.74
+      const dx = Math.max(-dt, Math.min(dt, target - across))
+
+      if (Math.abs(dx) < 0.001) return false
+
+      const x = t.pose.x + dx * door.u[0],
+        y = t.pose.y + dx * door.u[1]
+
+      const depth =
+        (x - door.door[0]) * door.n[0] + (y - door.door[1]) * door.n[1]
+
+      const p = {
+        ...nominal,
+        x,
+        y,
+        speed: Math.abs(dx) / dt,
+        waitingFor: blocker.actor.id,
+        activity: 'yielding',
+      }
+
+      if (depth >= -door.run && depth <= 0 && Math.abs(across + dx) <= 0.82) {
+        p.entrance = door.place.id
+        p.entranceDistance = door.gate + depth
+      }
+      if (!safeStep(t, p)) return false
+
+      t.offset = [x - nominal.x, y - nominal.y]
+      t.pose = p
+
+      return true
+    }
 
     const [ox, oy] = t.offset
     const walker = onFoot(blocker)
@@ -351,8 +453,18 @@ export function trafficController(actors) {
 
     turn.wait += dt
     if (turn.backed < 7) {
-      const rewind = Math.min(t.clock, dt * 0.4)
+      // Service clocks can start before zero. Only the part of the current
+      // run already driven is available for reversing towards the gate.
+      const run = t.pose.timetable
+
+      const travelled =
+        run && Number.isFinite(t.pose.secondsToExit)
+          ? run.end - run.start - t.pose.secondsToExit
+          : t.clock
+
+      const rewind = Math.min(Math.max(0, travelled), dt * 0.4)
       const raw = t.actor.pose(t.clock - rewind)
+
       const p = { ...raw, x: raw.x + t.offset[0], y: raw.y + t.offset[1] }
       const distance = Math.hypot(p.x - t.pose.x, p.y - t.pose.y)
 
@@ -419,7 +531,33 @@ export function trafficController(actors) {
 
     if (safeStep(t, closer) && !blocked(t, closer)) return closer
 
-    return { ...next, x: next.x + ox, y: next.y + oy }
+    const held = { ...next, x: next.x + ox, y: next.y + oy }
+
+    if (
+      t.actor.kind === 'student' &&
+      t.actor.clearSidewalk &&
+      !next.entrance &&
+      !next.indoor &&
+      !t.actor.clearSidewalk(held.x, held.y)
+    ) {
+      // A lateral detour can end at a facade corner. Move back toward
+      // the clear centreline before continuing past that corner.
+      const dx = next.x - t.pose.x,
+        dy = next.y - t.pose.y
+
+      const step = Math.min(
+        1,
+        (Math.max(next.speed, 1) * dt) / (Math.hypot(dx, dy) || 1),
+      )
+
+      const p = { ...next, x: t.pose.x + dx * step, y: t.pose.y + dy * step }
+
+      if (t.actor.clearSidewalk(p.x, p.y)) return p
+
+      return { ...next, x: t.pose.x, y: t.pose.y, speed: 0 }
+    }
+
+    return held
   }
 
   // Leave the walker's path clear even after the vehicle comes to rest.
@@ -469,7 +607,10 @@ export function trafficController(actors) {
 
     const limited = pace?.blocker
 
-    if (blocker ? !pedestrian : !limited && !t.braking) return false
+    const cruise = t.cruiseLimit ?? Infinity
+
+    if (blocker ? !pedestrian : !limited && !t.braking && next.speed <= cruise)
+      return false
 
     const before = t.pose.speed
 
@@ -479,7 +620,8 @@ export function trafficController(actors) {
 
     const speed = Math.min(
       next.speed,
-      limited ? Math.min(free, Math.max(before - 2.5 * dt, pace.limit)) : free,
+      free,
+      Math.max(before - 2.5 * dt, Math.min(cruise, pace?.limit ?? Infinity)),
     )
 
     t.braking = Boolean(pedestrian || speed < next.speed)
@@ -501,6 +643,18 @@ export function trafficController(actors) {
     const p = t.actor.pose(t.clock + step)
 
     if (pedestrian && (!safeStep(t, p) || junctionBlocker(t, p))) return false
+    // The timetable's next pose can be clear beyond a bend while a slower
+    // turn brings the actual front corner onto someone still at the kerb.
+    if (!blocker && pace && step < dt) {
+      const body = occupied(t, p)
+
+      if (body) {
+        pace.blocker = body
+        pace.activity = 'yielding'
+
+        return false
+      }
+    }
 
     t.clock += step
     t.waited = 0
@@ -525,7 +679,8 @@ export function trafficController(actors) {
     const scheduled = t.actor.lineNumber && t.actor.kind === 'shuttle'
 
     const clock = scheduled
-      ? (hourOfDay(civil) - simulationStartHour) * 15
+      ? (hourOfDay(civil) - simulationStartHour) * 15 -
+        (firstDepartureClock(t.actor, civil) - t.actor.entryClock)
       : time
 
     if (scheduled && clock < t.actor.entryClock) return
@@ -533,20 +688,10 @@ export function trafficController(actors) {
     const p = t.actor.pose(clock)
 
     if (!canDepart(t.actor, civil, p)) return
-    if (
-      !p.hidden &&
-      (space.blocks(t, p) ||
-        neighbours
-          .near(p)
-          .some(
-            (other) =>
-              other !== t &&
-              !other.pose.hidden &&
-              bodiesMeet(p, t.size, other.pose, other.size),
-          ))
-    )
-      return
+    if (occupied(t, p)) return
 
+    t.queuedAt = undefined
+    t.awaitingEntry = false
     t.clock = clock
     t.stopover = null
     t.offDuty = false
@@ -558,7 +703,9 @@ export function trafficController(actors) {
     if (t.pose.remainingLayover != null) t.clock += t.pose.remainingLayover
     else if (reset && t.actor.entryClock != null) t.clock = t.actor.entryClock
 
+    t.queuedAt = undefined
     t.braking = false
+    t.awaitingEntry = false
     t.offDuty = true
     // A change in walking demand delays the next trip. Someone who has
     // reached an outdoor forecourt is still there until they walk away.
@@ -568,12 +715,13 @@ export function trafficController(actors) {
       return
     }
 
-    t.stopover = null
+    const origin = t.actor.pose(t.clock)
 
+    t.stopover = null
     t.offset = [0, 0]
     t.yieldTo = null
     t.pose = {
-      ...t.actor.pose(t.clock),
+      ...origin,
       speed: 0,
       hidden: true,
       activity: 'offDuty',
@@ -602,7 +750,6 @@ export function trafficController(actors) {
       }
 
       const startCivil = civil - (time - elapsed) / 15
-      const startHour = hourOfDay(startCivil)
 
       // Change shifts at the requested wall time, including when physics is paused.
       if (
@@ -636,8 +783,7 @@ export function trafficController(actors) {
           }
         }
 
-        if (!outdoorSportsOpen(startHour))
-          sports.step(elapsed, 0, startHour, space, true)
+        sports.step(elapsed, 0, startCivil, space, true)
 
         space.board(0, true, startCivil)
       }
@@ -650,28 +796,56 @@ export function trafficController(actors) {
 
         const clock = civil - (time - elapsed - dt) / 15
         const bell = bellAt(clock)
+        const date = Math.floor(clock / 24)
 
-        sports.step(elapsed + dt, dt, hourOfDay(clock), space)
+        if (drivingDate !== date) {
+          drivingDate = date
+          for (const t of drivers) t.cruiseLimit = t.actor.cruiseForDay(date)
+        }
+
+        sports.step(elapsed + dt, dt, clock, space)
+
+        const gateRequests = []
 
         for (const t of neighbours.travellers()) {
+          if (t.awaitingEntry) {
+            const origin = t.actor.pose(t.clock)
+
+            if (occupied(t, origin)) continue
+
+            t.awaitingEntry = false
+            t.pose = origin
+          }
           if (t.actor.service) {
             if (t.offDuty) {
               if (t.stopover) {
                 const { arrival } = t.stopover
 
-                const leaving =
-                  canDepart(t.actor, clock, arrival) || !t.stopover.open(clock)
+                const departing = canDepart(t.actor, clock, arrival)
 
-                const p = t.stopover.step(dt, leaving, (p) => safeStep(t, p))
+                const leaving = departing || !t.stopover.open(clock)
+
+                const p = t.stopover.step(dt, leaving, (p, actualFootstep) =>
+                  safeStep(t, p, actualFootstep),
+                )
 
                 t.pose = p ?? { ...t.pose, speed: 0 }
-                if (p !== arrival) continue
+                if (p !== arrival && !p?.joinedWalk) continue
 
-                t.stopover = null
+                const centre = t.actor.pose(t.clock)
+
+                t.offset = [p.x - centre.x, p.y - centre.y]
+                t.stopover = departing
+                  ? null
+                  : t.actor.pauseOutside?.({ ...p, joinedWalk: false }, clock)
+                if (t.stopover) continue
               }
               if (!canDepart(t.actor, clock, t.pose)) continue
 
-              if (t.actor.kind !== 'car') {
+              if (
+                t.actor.kind !== 'car' &&
+                (t.actor.kind !== 'student' || t.pose.hidden)
+              ) {
                 const origin = t.actor.pose(t.clock + dt)
 
                 if (!origin.hidden && blocked(t, origin)) continue
@@ -737,19 +911,8 @@ export function trafficController(actors) {
             const p = t.actor.path.at(0)
             const key = Math.round(p.x / 6) + ',' + Math.round(p.y / 6)
 
-            if (
-              elapsed < (gateMeter.get(key) ?? 0) ||
-              !canEnter(t, elapsed) ||
-              blocked(t, nominal) ||
-              junctionBlocker(t, nominal)
-            )
-              continue
-
-            gateMeter.set(key, elapsed + dt + 2.5)
-            t.braking = false
-            t.waited = 0
-            t.clock += dt
-            t.pose = nominal
+            t.queuedAt ??= elapsed
+            gateRequests.push({ t, nominal, key })
             continue
           }
 
@@ -792,18 +955,73 @@ export function trafficController(actors) {
 
           const blocker = obstacle || pace?.blocker
 
+          if (
+            blocker &&
+            t.actor.kind === 'student' &&
+            onFoot(blocker) &&
+            !nominal.indoor &&
+            !nominal.entrance
+          ) {
+            const remaining = nominal.waiting ? 0 : nominal.secondsToDestination
+
+            // A crowd can fill the last metres of a forecourt. Check how far
+            // the journey still goes as well as the distance from the actual
+            // standing spot to the destination, before turning there.
+            if (
+              remaining != null &&
+              (nominal.waiting ||
+                (nominal.speed > 0 &&
+                  remaining * nominal.speed <= arrivalRadius)) &&
+              (!t.actor.canWaitAt || t.actor.canWaitAt(t.pose.x, t.pose.y)) &&
+              (nominal.waiting || (blocker.pose.speed < 0.1 && t.waited > 0.6))
+            ) {
+              const rest = nominal.waiting
+                ? nominal
+                : t.actor.pose(t.clock + dt + remaining + 0.00001)
+
+              if (
+                rest.activity === 'arrived' &&
+                rest.waiting &&
+                Math.hypot(rest.x - t.pose.x, rest.y - t.pose.y) < arrivalRadius
+              ) {
+                t.offset = [t.pose.x - rest.x, t.pose.y - rest.y]
+                t.pose = { ...rest, x: t.pose.x, y: t.pose.y, h: t.pose.h }
+                t.clock += dt + (nominal.waiting ? 0 : remaining + 0.00001)
+                t.waited = 0
+                continue
+              }
+            }
+          }
           if (blocker) {
             t.waited += dt
+            if (
+              t.actor.kind === 'student' &&
+              !next.indoor &&
+              !next.entrance &&
+              t.waited >= 0.8
+            )
+              blocker.stopover?.yieldPassage?.(t.pose, next, t.size[1])
 
             const chain = t.waited > 1.2 && blocker && waitChain(blocker, t)
 
-            const carYields =
-              t.actor.kind === 'car' &&
+            const rank = reversePriority[t.actor.kind]
+
+            const vehicleYields =
+              rank &&
+              !t.pose.atStopNumber &&
               chain &&
-              chain.every(
-                (other) =>
-                  other.actor.kind !== 'car' || t.actor.id > other.actor.id,
-              )
+              chain.every((other) => {
+                const otherRank = reversePriority[other.actor.kind]
+
+                // Keep the coach still while a pedestrian is already walking
+                // around its body. Backing up moves the obstacle beside them.
+                if (!otherRank) return t.actor.kind === 'car'
+
+                return (
+                  rank > otherRank ||
+                  (rank === otherRank && t.actor.id > other.actor.id)
+                )
+              })
 
             const walkersOnly =
               chain && chain.every((other) => other.actor.kind === 'student')
@@ -829,7 +1047,17 @@ export function trafficController(actors) {
                 ? behind
                 : chain.every((other) => t.actor.id > other.actor.id))
 
-            if (carYields || walkerYields) {
+            // If there is no room between two vehicles, the walker can return
+            // along the crossing to the pavement and wait for it to clear.
+            const returnToKerb =
+              t.actor.kind === 'student' &&
+              !t.pose.indoor &&
+              !t.pose.ramp &&
+              t.waited > 6 &&
+              chain &&
+              !onFoot(blocker)
+
+            if (vehicleYields || walkerYields || returnToKerb) {
               t.yieldTo = {
                 vehicle: blocker,
                 clock: blocker.clock,
@@ -867,6 +1095,7 @@ export function trafficController(actors) {
             t.classVisit && next.seated ? { ...next, activity: lesson } : next
         }
 
+        dispatch(gateRequests, dt)
         space.board(dt, false, clock)
         elapsed = Math.min(time, elapsed + dt)
       }

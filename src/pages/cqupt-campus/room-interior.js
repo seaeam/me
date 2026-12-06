@@ -1,3 +1,29 @@
+import {
+  academicFloor,
+  academicCommons,
+  academicVisitor,
+} from './academic-floor'
+import { publicFloorZones } from './public-floor-zones'
+import {
+  academicAuditorium,
+  yuhonglianFloor,
+  yilunFloor,
+} from './cultural-floors'
+import { digitalLibraryFloor } from './digital-library-floor'
+import { placeAdministrationFloor } from './administration-floor'
+import { binhuAisle, furnishBinhuFloor } from './binhu-floor'
+import { floorProgramme } from './floor-programmes'
+import { placeTeachingWings, workshopClass } from './teaching-workshops'
+import { pairedDesks, teamSeminar } from './academic-furnishings'
+import { deskVisit, standingVisit } from './indoor-task'
+import { placeFoodStreet } from './food-court'
+import {
+  arrangePublicHall,
+  exhibitionBay,
+  tutorialBay,
+  serviceWindow,
+  exhibitWorkshop,
+} from './public-interior'
 import { Group } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { dining } from '../post/components/factory-yard/vendor/yard/world/interiors'
@@ -15,15 +41,31 @@ import {
   mingliRoomSizes,
   zhixingRooms,
 } from './residence-room'
-import { bayByLobby, serviceBay } from './common-facilities'
+import { bayByLobby, serviceBay, serviceUser } from './common-facilities'
 import { furnishSportsHall } from './sports-hall'
 import { discussionRoom, teachingEquipment } from './smart-classroom'
-import { shopFittings } from './campus-shops'
+import { shopFittings, shopCustomer } from './campus-shops'
+import { marketEntrance, placeSupermarket } from './supermarket-floor'
 import { conferenceRoom } from './meeting-room'
 import { mediaLab } from './media-lab'
 import { drawingStudio, studioPitch } from './drawing-studio'
+import { openBook } from './book'
+import { placeDiningZones, diningRoomRows } from './dining-zones'
+import { officeBayKinds, publicOfficeBay } from './public-offices'
+import { furnishLibrary, libraryFloor } from './library-bays'
+import {
+  workroom,
+  canteenCounter,
+  clinicalEquipment,
+  mealSettings,
+  trayReturn,
+  bedsideSupplies,
+  foyerNotices,
+  warmupBay,
+} from './room-equipment'
 import { addTableLights } from './table-lighting'
-import { placeLectureHall } from './lecture-hall'
+import { lectureSupport, placeLectureHall } from './lecture-hall'
+import { washroomBay } from './classroom-washroom'
 import { classroomWalk, instructorWalk, rowExit } from './classroom-walk'
 
 function desk(p, x, y, z = 0) {
@@ -41,9 +83,13 @@ function room(kind, w, d, capacity = 4, dormLayout) {
 
   const parts = new Map(),
     seats = [],
+    tasks = [],
     berths = []
 
-  const exits = kind === 'group-classroom' ? new Map() : undefined
+  const exits = ['group-classroom', 'team-seminar'].includes(kind)
+    ? new Map()
+    : undefined
+
   let tableLight, treadHeight
 
   function piece(name) {
@@ -58,6 +104,8 @@ function room(kind, w, d, capacity = 4, dormLayout) {
   const classroom = [
     'class',
     'smart-classroom',
+    'paired-class',
+    'team-seminar',
     'group-classroom',
     'media-lab',
     'drawing-studio',
@@ -71,6 +119,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
       'hotel',
       'lab',
       'office',
+      'case-office',
       'meeting-room',
       'conference-room',
       'reading-room',
@@ -94,6 +143,22 @@ function room(kind, w, d, capacity = 4, dormLayout) {
         : balcony || dormLayout === 'loft'
           ? furnishLoftDorm(piece, w, d, capacity, balcony)
           : furnishDorm(piece, w, d, capacity)
+
+    const materials = piece('study-materials')
+
+    for (const [sx, sy, h] of dorm.seats) {
+      const dx = Math.cos(h)
+
+      materials.box(
+        sx + dx * 0.77 - 0.095,
+        sy - 0.14,
+        dormLayout === 'shared-table' ? 0.81 : 0.8,
+        0.19,
+        0.28,
+        0.024,
+      )
+      tasks.push({ deskTask: 'takingNotes' })
+    }
 
     seats.push(...dorm.seats)
     berths.push(...dorm.berths)
@@ -133,12 +198,23 @@ function room(kind, w, d, capacity = 4, dormLayout) {
       lounge.box(side - 0.95, y + 1.01, 0, 0.33, 0.66, 0.39)
     }
 
+    bedsideSupplies(piece, d, hotel)
+
+    const spine = openBook(piece('desk-book'), 0, 0.48, 0.8)
+
+    tasks.push({ deskTask: 'turningPages', spine })
     desk(piece('study-desks'), 0, 0.32)
     seats.push([0, 1.12, -Math.PI / 2, 0, 0.47])
+  } else if (kind === 'team-seminar') {
+    teamSeminar(piece, w, d, seats, tasks, exits)
+  } else if (kind === 'paired-class') {
+    pairedDesks(piece, w, d, seats, tasks)
   } else if (kind === 'media-lab') {
     seats.push(...mediaLab(piece, w, d))
+    tasks.push(...seats.map(() => ({ deskTask: 'typingNotes' })))
   } else if (kind === 'drawing-studio') {
     seats.push(...drawingStudio(piece, w, d))
+    tasks.push(...seats.map(() => ({ deskTask: 'sketching' })))
   } else if (kind === 'group-classroom') {
     seats.push(...discussionRoom(piece, w, d, exits))
   } else if (classroom) {
@@ -186,6 +262,18 @@ function room(kind, w, d, capacity = 4, dormLayout) {
 
           p.box(xx - 0.22, yy + 0.55, height, 0.44, 0.44, 0.44)
           p.box(xx - 0.22, yy + 0.94, height + 0.44, 0.44, 0.055, 0.37)
+          if ((row + i) % 3 !== 1) {
+            piece('course-notes').box(
+              xx - 0.16,
+              yy - 0.014,
+              height + 0.78,
+              0.32,
+              0.24,
+              0.016,
+            )
+            tasks[seats.length] = { deskTask: 'takingNotes' }
+          }
+
           seats.push([xx, yy + 0.77, -Math.PI / 2, height, 0.44])
         }
       }
@@ -240,22 +328,45 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     }
 
     tableLight = { kind: 'counter', y: 0, length: w - 0.6 }
-  } else if (kind === 'counter') {
-    const p = piece('serving-counter')
-
+  } else if (kind === 'counter' || kind === 'soup-counter') {
     tableLight = { kind: 'counter', y: y + 1.69, length: w - 0.6 }
-
-    p.box(x + 0.3, y + 1.3, 0, w - 0.6, 0.78, 0.94)
-    for (let dx = x + 0.6; dx < -x - 0.6; dx += 0.84)
-      p.box(dx, y + 1.4, 0.94, 0.57, 0.51, 0.075, 'k')
-
-    p.box(x + 0.34, y + 2.18, 0.98, w - 0.68, 0.07, 0.44, 'g')
+    canteenCounter(piece, w, d, kind === 'soup-counter')
   } else if (kind === 'conference-room') {
     seats.push(...conferenceRoom(piece, w))
-  } else if (kind === 'lunch' || kind === 'meeting-room') {
+  } else if (kind === 'tray-return') {
+    const spots = { dine: [] }
+
+    dining(
+      piece('dining-tables'),
+      spots,
+      -0.65,
+      0,
+      0,
+      1.5,
+      2,
+      diningChairOffset,
+    )
+    for (const s of spots.dine) {
+      seats.push([...s.at, s.h, 0])
+      tasks.push({ deskTask: 'eatingMeal' })
+    }
+
+    mealSettings(piece, seats, seats[1])
+    trayReturn(piece, w, seats, tasks)
+  } else if (
+    ['lunch', 'two-top', 'sharing-table', 'meeting-room'].includes(kind)
+  ) {
     const meeting = kind === 'meeting-room'
     const patrons = { dine: [] }
-    const length = Math.min(w - 1, meeting ? 3.6 : 2.6)
+
+    const tableSizes = {
+      'two-top': [1.38, 2],
+      'sharing-table': [3.4, 6],
+      'meeting-room': [3.6, 8],
+    }
+
+    const [span, chairs] = tableSizes[kind] ?? [2.6, 4]
+    const length = Math.min(w - 0.7, span)
 
     if (!meeting) tableLight = { kind: 'dining', y: 0, length }
 
@@ -266,48 +377,46 @@ function room(kind, w, d, capacity = 4, dormLayout) {
       0,
       0,
       length,
-      meeting ? 8 : 4,
+      chairs,
       diningChairOffset,
     )
-    for (const s of patrons.dine) seats.push([...s.at, s.h, 0])
-  } else if (kind === 'reading' || kind === 'reading-room') {
-    const shelf = piece('shelves')
+    for (const s of patrons.dine) {
+      seats.push([...s.at, s.h, 0])
+      tasks.push({ deskTask: meeting ? 'takingNotes' : 'eatingMeal' })
+      if (meeting)
+        openBook(
+          piece('meeting-papers'),
+          s.at[0],
+          Math.sign(s.at[1]) * 0.3,
+          0.76,
+        )
+    }
 
-    for (const h of [0.08, 0.55, 1.02, 1.49, 1.96])
-      shelf.box(x + 0.35, y + 0.35, h, w - 0.7, 0.55, 0.06)
+    if (!meeting) mealSettings(piece, seats)
+  } else if (
+    [
+      'reading',
+      'reading-room',
+      'e-resources',
+      'periodicals',
+      'catalogue',
+      'carrels',
+      'stacks',
+    ].includes(kind) ||
+    kind.startsWith('library-')
+  ) {
+    tableLight = furnishLibrary(kind, piece, desk, w, d, seats, tasks)
+  } else if (kind === 'case-office') {
+    const spots = { dine: [] }
+    const p = piece('case-review-table')
 
-    for (const xx of [x + 0.35, -x - 0.42])
-      shelf.box(xx, y + 0.35, 0, 0.07, 0.55, 2.05)
+    dining(p, spots, 0, -0.35, 0, Math.min(w - 1.4, 3.4), 4, 0.88)
+    for (const person of spots.dine) {
+      const [u, v] = person.at
 
-    for (let xx = x + 0.55; xx < -x - 0.6; xx += 0.24)
-      for (let h = 0.14; h < 1.8; h += 0.47)
-        shelf.box(xx, y + 0.42, h, 0.17, 0.36, 0.29, 'k')
-
-    const desks = piece('reading-desks')
-
-    if (kind === 'reading') {
-      const readers = { dine: [] }
-      const length = w - 2.6
-      const middle = 0.72
-
-      tableLight = { kind: 'reading', y: middle, length }
-
-      dining(desks, readers, 0, middle, 0, length, 4, diningChairOffset)
-      for (const {
-        at: [xx, yy],
-        h,
-      } of readers.dine) {
-        seats.push([xx, yy, h, 0])
-
-        const bookY = middle + Math.sign(yy - middle) * 0.28
-
-        desks.box(xx - 0.2, bookY - 0.135, 0.76, 0.4, 0.27, 0.025, 'k')
-        for (const dx of [-0.185, 0.008])
-          desks.box(xx + dx, bookY - 0.125, 0.785, 0.177, 0.25, 0.015)
-      }
-    } else {
-      desk(desks, 0, 0.25)
-      seats.push([0, 1.05, -Math.PI / 2, 0, 0.47])
+      seats.push([u, v, person.h, 0, 0.45])
+      tasks.push({ deskTask: 'takingNotes' })
+      p.box(u - 0.2, -0.35 + Math.sign(v + 0.35) * 0.22, 0.76, 0.4, 0.21, 0.014)
     }
   } else if (kind === 'lab' || kind === 'office') {
     const p = piece(kind === 'lab' ? 'workbenches' : 'office-desks')
@@ -319,6 +428,7 @@ function room(kind, w, d, capacity = 4, dormLayout) {
     }
 
     p.box(x + 0.3, y + 0.3, 0, w - 0.6, 0.6, 0.9)
+    workroom(kind, piece, w, d, seats, tasks)
   } else if (kind === 'clinic') {
     const couch = piece('exam-couches')
     const side = x + 0.32
@@ -330,6 +440,19 @@ function room(kind, w, d, capacity = 4, dormLayout) {
 
     desk(piece('consultation-desks'), 0.94, -0.5)
     seats.push([0.94, 0.3, -Math.PI / 2, 0, 0.47])
+    tasks.push(clinicalEquipment(piece, w, d, seats[0]))
+  } else if (kind.startsWith('auditorium-')) {
+    lectureSupport(kind, piece, desk, seats, tasks)
+  } else if (kind === 'forms' || kind === 'signup') {
+    serviceWindow(piece, desk, seats, tasks, kind === 'signup')
+  } else if (officeBayKinds.has(kind)) {
+    publicOfficeBay(kind, piece, desk, seats, tasks)
+  } else if (kind === 'tutorial') {
+    tutorialBay(piece, seats, tasks)
+  } else if (kind === 'workshop') {
+    exhibitWorkshop(piece, desk, seats, tasks)
+  } else if (kind === 'exhibition') {
+    exhibitionBay(piece, desk, seats, tasks)
   } else if (kind === 'clinic-reception') {
     const counter = piece('reception')
 
@@ -340,32 +463,42 @@ function room(kind, w, d, capacity = 4, dormLayout) {
   } else {
     const p = piece(kind === 'gym' ? 'sports-benches' : 'benches')
 
+    if (kind === 'notice-foyer') tasks.push(foyerNotices(piece, d))
+    if (kind === 'gym') tasks.push(warmupBay(piece))
+
     bench(p, 0, 0.4, 's', 0)
     seats.push([0, 0.4, Math.PI / 2, 0, 0.48, 1.2])
   }
 
   return {
     parts,
+    kind,
+    tasks,
     seats,
     berths,
     tableLight,
     exits,
     treadHeight,
+    board: kind === 'class' || kind === 'smart-classroom',
     instructor: classroom
-      ? kind === 'group-classroom'
-        ? [0, y + 3.45, 0, y + 3.45]
-        : kind === 'media-lab'
-          ? [x + 1.12, y + 0.58, 0, y + 0.58]
-          : kind === 'drawing-studio'
-            ? [-1.24, y + 1.02, 0, y + 1.52]
-            : [-1.24, y + 0.72, 0.18, y + 1.25]
+      ? kind === 'paired-class' || kind === 'team-seminar'
+        ? [-1.16, y + 0.87, 0, y + 1.14]
+        : kind === 'group-classroom'
+          ? [0, y + 3.45, 0, y + 3.45]
+          : kind === 'media-lab'
+            ? [x + 1.12, y + 0.58, 0, y + 0.58]
+            : kind === 'drawing-studio'
+              ? [-1.24, y + 1.02, 0, y + 1.52]
+              : [-1.24, y + 0.72, 0.18, y + 1.25]
       : null,
     chairSpacing:
-      kind === 'media-lab'
-        ? 1.08
-        : kind === 'drawing-studio'
-          ? studioPitch
-          : 0.86,
+      kind === 'paired-class'
+        ? 1.025
+        : kind === 'media-lab'
+          ? 1.08
+          : kind === 'drawing-studio'
+            ? studioPitch
+            : 0.86,
     bedroom:
       kind === 'dorm' && seats.length
         ? { w, d, deskHeight: dormLayout === 'shared-table' ? 0.81 : 0.8 }
@@ -382,6 +515,7 @@ export function roomInterior(
   facility,
   services = [],
   opening,
+  level = 1,
 ) {
   const { place, base, visit } = b
   const [outer, ...holes] = place.rings
@@ -427,7 +561,28 @@ export function roomInterior(
     !holes.some((r) => contains(p, r)) &&
     !(stairs && besideStair(stairs, ...p))
 
-  const good = (p) => walkable(p) && !(visit && byDoor(visit, ...p))
+  const publicProgram = {
+    重庆邮电大学雨红莲: yuhonglianFloor,
+    宜伦楼: yilunFloor,
+    学术报告厅: academicAuditorium,
+    数字图书馆: digitalLibraryFloor,
+  }[place.name]
+
+  // The smaller room fixtures use their compact bays. On the mapped wings
+  // there is room for suites, their equipment and circulation all on one floor.
+  const largePublic = publicProgram && bnd.maxX - bnd.minX >= 35
+  const academic = academicFloor(place.name, level)
+
+  const supermarket =
+    place.name === '莘莘美食城' && kind === 'shop' && level === 1
+
+  const doorway =
+    visit ??
+    (((academic || largePublic) && level === 1) || supermarket
+      ? b.entrance
+      : null)
+
+  const good = (p) => walkable(p) && !(doorway && byDoor(doorway, ...p))
 
   const circuits = new Map()
   const bedrooms = []
@@ -436,6 +591,7 @@ export function roomInterior(
 
   const seats = [],
     beds = new Map(),
+    stations = new Map(),
     players = []
 
   function addParts(parts, x, y, angle = h) {
@@ -458,16 +614,29 @@ export function roomInterior(
       })
     }
 
+    if (template.customer)
+      players.push({
+        ...template.customer(
+          point,
+          angle,
+          place.id + ':' + x + ':' + y,
+          place.worldSeed,
+        ),
+        orderWindow: counters.length + 1,
+      })
+
     if (template.practice && !players.length)
       players.push(...template.practice(point, place, angle))
 
     if (template.tableLight) {
       const { kind, length, y: offset } = template.tableLight
 
-      if (!circuits.has(kind)) circuits.set(kind, { length, positions: [] })
+      const key = kind + '/' + length
+
+      if (!circuits.has(key)) circuits.set(key, { kind, length, positions: [] })
 
       circuits
-        .get(kind)
+        .get(key)
         .positions.push([...point(0, offset), Math.cos(angle), Math.sin(angle)])
     }
 
@@ -480,6 +649,25 @@ export function roomInterior(
       const seat = [...point(dx, dy), rot + angle, z, surface, aisleDistance]
 
       seats.push(seat)
+
+      const station = template.tasks?.[i]
+
+      if (station) {
+        const trip = station.trip
+
+        stations.set(seat, {
+          deskTask: station.deskTask,
+          spine: station.spine && [
+            ...point(station.spine[0], station.spine[1]),
+            station.spine[2],
+          ],
+          trip: trip && {
+            ...trip,
+            stops: trip.stops.map(([u, v]) => point(u, v)),
+            facing: angle + trip.facing,
+          },
+        })
+      }
 
       const berth = template.berths[i]
 
@@ -539,7 +727,9 @@ export function roomInterior(
 
   const sports = place.sportsFloors?.includes(kind)
 
-  const reserved = []
+  const diningPlan = kind === 'lunch' && diningRoomRows(place.name, level)
+  const binhuUpper = place.name === '滨湖餐厅' && level > 1
+  const reserved = binhuUpper ? [binhuAisle(bnd, level)] : []
 
   if (opening) {
     const { minX, maxX, minY, maxY } = bounds(opening.map(toLocal))
@@ -553,6 +743,7 @@ export function roomInterior(
   }
 
   const placed = []
+  const serviceUsers = []
 
   const fits = (x, y, ww, dd, spacing = sports ? 1.5 : 0) => {
     if (
@@ -586,7 +777,14 @@ export function roomInterior(
       ? {
           w: shopWidth,
           d: shopWidth,
-          parts: [['convenience-store', shopFittings(shopWidth, shopWidth)]],
+          parts: [
+            [
+              'convenience-store',
+              supermarket
+                ? marketEntrance(shopWidth)
+                : shopFittings(shopWidth, shopWidth),
+            ],
+          ],
         }
       : serviceBay(type)
 
@@ -595,10 +793,12 @@ export function roomInterior(
 
     const nearDoor = type === 'student-kiosk' || shop
 
-    if (nearDoor && visit) {
-      const foyer = toLocal(visit.local(0, 1.4))
+    const lobby = supermarket && shop ? doorway : visit
 
-      const turns = [-3.4, 3.4].map((side) => toLocal(visit.local(side, 1.4)))
+    if (nearDoor && lobby) {
+      const foyer = toLocal(lobby.local(0, 1.4))
+
+      const turns = [-3.4, 3.4].map((side) => toLocal(lobby.local(side, 1.4)))
 
       spot = bayByLobby(
         foyer,
@@ -609,7 +809,7 @@ export function roomInterior(
 
           return (
             walkable(p) &&
-            !byVisitTable(visit, ...p) &&
+            !byVisitTable(lobby, ...p) &&
             !reserved.some(
               (r) => Math.abs(x - r.x) < r.w / 2 && Math.abs(y - r.y) < r.d / 2,
             )
@@ -666,15 +866,25 @@ export function roomInterior(
       else kioskBay = corners
     }
 
-    addParts(bay.parts, spot.x, spot.y, h + (spot.angle ?? 0))
+    const bearing = h + (spot.angle ?? 0)
+
+    const user = serviceUser(type, toWorld(spot.x, spot.y), bearing)
+
+    if (user) serviceUsers.push(user)
+
+    if (shop) players.push(shopCustomer(toWorld(spot.x, spot.y), bearing, w, d))
+
+    addParts(bay.parts, spot.x, spot.y, bearing)
     reserved.push(spot)
     if (!shop) placed.push(type)
   }
 
+  const grouping4301 = place.name === '第四教学楼' && level === 3
   const computerLabs = {}
   const labNumbers = facility === 'media-lab' ? place.computerLabs : null
   const taken = []
   const classrooms = []
+  let washroomPlaced = false
   const counters = []
 
   const forum = facility === 'yifu-forum'
@@ -682,56 +892,168 @@ export function roomInterior(
   const west = forum && outer.reduce((a, b) => (a[0] < b[0] ? a : b))
   const arc = west && bounds(outer.filter(([x]) => x < west[0] + 8))
   const wing = arc && [west[0] + 12, (arc.minY + arc.maxY) / 2]
-  const hallDoor = wing ? [wing[0] + 8, wing[1]] : (visit?.door ?? origin)
-  const lecture = forum || facility === 'lecture-hall'
+
+  const hallDoor = wing
+    ? [wing[0] + 8, wing[1]]
+    : (visit?.door ?? b.entrance?.door ?? origin)
+
+  const auditorium = place.name === '学术报告厅'
+
+  const lecture =
+    forum || facility === 'lecture-hall' || (auditorium && level === 1)
 
   const hall = lecture
-    ? placeLectureHall(bnd, fits, toWorld, hallDoor, h, base, wing)
+    ? placeLectureHall(
+        bnd,
+        fits,
+        toWorld,
+        hallDoor,
+        h,
+        base,
+        wing,
+        auditorium
+          ? [
+              [16, 21],
+              [13.5, 18.5],
+              [12.8, 16],
+              [12, 16],
+              [11, 14],
+              [9, 12],
+              [8.4, 10.8],
+            ]
+          : undefined,
+        place.worldSeed,
+      )
     : null
 
   if (hall) reserved.push(hall.reserved)
 
+  let programmeBay
+  const workshops = []
   let teachingRoom = hall?.corners
   let foodCounter
   let serviceY
 
-  if (kind === 'lunch') {
+  const foodStreet = facility === 'food-street'
+
+  if (foodStreet) {
+    placeFoodStreet(bnd, fits, add, toWorld, h, reserved, counters)
+  } else if (kind === 'lunch') {
     const width = 5.2
     const depth = 3.2
     const unitDepth = 5.4
-    const counter = room('counter', width, depth)
 
-    for (
-      let y = bnd.minY + 0.4 + depth / 2;
-      y < bnd.maxY - depth / 2 && serviceY === undefined;
-      y += 1.2
+    const outlets = ['counter', 'soup-counter'].map((type) =>
+      room(type, width, depth),
     )
-      for (let x = bnd.minX + 3; x < bnd.maxX - 2.8; x += 5.6)
-        if (fits(x, y, width, depth)) {
-          const centre = y + (unitDepth - depth) / 2
+
+    const studyDining = binhuUpper && level === 3
+
+    const wide =
+      bnd.maxY - bnd.minY > 34 &&
+      !studyDining &&
+      !(place.name === '大学城食堂' && level === 3)
+
+    const endOfService = studyDining
+      ? bnd.minX + (bnd.maxX - bnd.minX) * 0.65
+      : bnd.maxX
+
+    for (const sign of wide ? [1, -1] : [1]) {
+      const edge = sign > 0 ? bnd.minY : bnd.maxY
+
+      for (let x = bnd.minX + 3; x < endOfService - 2.8; x += 5.6) {
+        // Find the wall independently at each bay; a curved wing may taper to
+        // a single counter in its very first row and widen into a full hall.
+        for (
+          let offset = 2;
+          offset < (bnd.maxY - bnd.minY) / 2;
+          offset += 0.9
+        ) {
+          const y = edge + sign * offset
+          const lane = y + sign * 1.15
+
+          if (!fits(x, lane, width, depth + 2.3, 0.75)) continue
+
+          const centre = y + (sign * (unitDepth - depth)) / 2
 
           const outlet =
             facility === 'burger-counter' &&
             !foodCounter &&
             fits(x, centre, width, unitDepth, 0.8)
 
+          const bearing = sign > 0 ? h : h + Math.PI
+          const point = (u, v) => toWorld(x + sign * u, y + sign * v)
+
           if (outlet) {
-            add(room(facility, width, unitDepth), x, centre)
+            add(room(facility, width, unitDepth), x, centre, sign)
             foodCounter = {
               level: 1,
               corners: cornersOf(x, centre, width, unitDepth),
             }
-            reserved.push({ x, y: centre, w: width, d: unitDepth })
-          } else add(counter, x, y)
+          } else {
+            add(outlets[counters.length % outlets.length], x, y, sign)
+            if (counters.length % 3 === 0)
+              players.push({
+                ...standingVisit(
+                  [point(-1.28, 1.15), point(1.18, 1.15)],
+                  [bearing - Math.PI / 2, bearing - Math.PI / 2],
+                  ['orderingAtStall', 'collectingMeal'],
+                  (counters.length % 7) * 0.8,
+                ),
+                orderWindow: counters.length + 1,
+                roomKind: 'lunch',
+                seatRank: 0.12 + (counters.length % 4) * 0.18,
+              })
+          }
 
-          counters.push([
-            ...toWorld(x, outlet ? centre - 1.03 : y - depth / 2 + 0.68),
-            h + Math.PI / 2,
-            0,
-          ])
-          serviceY = y
+          reserved.push({ x, y: lane, w: width, d: depth + 2.3 })
+          counters.push({
+            seat: [
+              ...toWorld(x, outlet ? centre - sign * 1.03 : y - sign * 0.92),
+              bearing + Math.PI / 2,
+              0,
+            ],
+            takeaway: outlet,
+          })
+          if (!wide) serviceY = Math.min(serviceY ?? y, y)
+
+          break
         }
+      }
+    }
   }
+
+  if (kind === 'lunch' || kind === 'shop') {
+    const shopFront =
+      shopCorners &&
+      toLocal([
+        (shopCorners[2][0] + shopCorners[3][0]) / 2,
+        (shopCorners[2][1] + shopCorners[3][1]) / 2,
+      ])
+
+    programmeBay = placeDiningZones(place, level, {
+      bounds: bnd,
+      fits,
+      add,
+      toWorld,
+      angle: h,
+      reserved,
+      people: players,
+      shopFront,
+    })
+  }
+
+  if (supermarket)
+    placeSupermarket({
+      bounds: bnd,
+      doorY: doorway ? toLocal(doorway.door)[1] : bnd.maxY,
+      fits,
+      addParts,
+      reserved,
+      angle: h,
+      toWorld,
+      people: players,
+    })
 
   const meetingRooms = {}
 
@@ -761,7 +1083,7 @@ export function roomInterior(
     }
   }
 
-  function furnishRows(rooms, w, d, dx, dy) {
+  function furnishRows(rooms, w, d, dx, dy, limit = Infinity) {
     for (
       let y =
         (serviceY ?? bnd.minY) + (serviceY === undefined ? 0.45 : 2.9) + d / 2;
@@ -781,9 +1103,16 @@ export function roomInterior(
           )
         )
           continue
-        if (!fits(x, y, w, d)) continue
+        // Reserve the full classroom threshold in the narrower teaching wings.
+        if (academic ? !fits(x, y + 0.65, w, d + 1.3, 0.75) : !fits(x, y, w, d))
+          continue
 
         let layout = rooms[taken.length % rooms.length]
+
+        if (kind === 'foyer' && taken.length === 1)
+          layout = room('notice-foyer', w, d)
+        if (kind === 'lunch' && taken.length === 1)
+          layout = room('tray-return', w, d)
 
         if (
           facility &&
@@ -803,11 +1132,60 @@ export function roomInterior(
           }
         }
 
+        if (grouping4301 && !taken.length && w >= 12.4)
+          layout = room('group-classroom', w, d)
+
         const start = seats.length
 
         add(layout, x, y)
-        if (kind === 'class')
+        if (kind === 'class' && !layout.instructor && layout.seats.length) {
+          const seat = seats[start]
+          const station = stations.get(seat)
+          const trip = station?.trip && deskVisit(seat, station.trip)
+          const activity = layout.kind === 'lab' ? 'lab' : 'office'
+
+          players.push({
+            kind: 'student',
+            roomKind: activity,
+            seatRank: 0.35,
+            seatHeight: seat[4],
+            play(time) {
+              const phase = ((((time + start) % 32) + 32) % 32) / 32
+
+              return (
+                trip?.({ phase, action: activity }, 32) ?? {
+                  x: seat[0],
+                  y: seat[1],
+                  h: seat[2],
+                  seated: true,
+                  activity,
+                  detail: station?.deskTask,
+                }
+              )
+            },
+          })
+        }
+        if (kind === 'class' && layout.instructor) {
+          const rear = y + d / 2
+          const bay = { x: x + 0.68, y: rear + 1.54, w: 3.06, d: 2.86 }
+
+          const washroom =
+            !washroomPlaced &&
+            fits(bay.x, bay.y, bay.w, bay.d, 0.65) &&
+            !taken.some(
+              (r) =>
+                Math.abs(bay.x - r.x) < (bay.w + r.w) / 2 + 0.15 &&
+                Math.abs(bay.y - r.y) < (bay.d + r.d) / 2 + 0.15,
+            )
+
+          if (washroom) {
+            addParts(washroomBay(), x, rear)
+            reserved.push(bay)
+            washroomPlaced = true
+          }
+
           classrooms.push({
+            board: layout.board,
             seats: seats.slice(start),
             instructor() {
               return instructorWalk(
@@ -829,6 +1207,7 @@ export function roomInterior(
                 turns,
                 {
                   depth: d,
+                  washroom,
                   world: (u, v) => toWorld(x + u, y + v),
                   bearing: h,
                   floorHeight: layout.treadHeight,
@@ -839,16 +1218,236 @@ export function roomInterior(
               )
             },
           })
+        }
 
         taken.push({ x, y, w, d })
+        if (taken.length >= limit) return
       }
   }
 
-  if (sports) furnishSportsHall(kind, bnd, fits, add)
-  else if (kind !== 'shop') {
-    const templates = (sizes ?? [4]).map((size) =>
-      room(kind, w, d, size, dormLayout),
+  if (academic) {
+    const { width, depth, rooms } = academic
+    const layouts = rooms.map((type) => room(type, width, depth))
+
+    if (kind === 'class' && (facility || grouping4301))
+      furnishRows(layouts, width, depth, 1.35, 1.25, labNumbers?.length ?? 1)
+
+    for (const bay of taken)
+      reserved.push({ ...bay, d: bay.d + 1.4, y: bay.y + 0.7 })
+
+    const commons = academicCommons(
+      academic.commons,
+      bnd,
+      fits,
+      toLocal(b.entrance?.door ?? visit?.door ?? origin),
+      level,
+      addParts,
+      reserved,
     )
+
+    const colleague = academicVisitor(academic.commons, commons, toWorld, h)
+
+    if (colleague) players.push(colleague)
+
+    const programme = floorProgramme(place.name, level)
+
+    if (programme) {
+      programmeBay = placeTeachingWings(programme[0], level, place.name, {
+        bounds: bnd,
+        fits,
+        add(layout, x, y, depth) {
+          const start = seats.length
+
+          add(layout, x, y)
+          if (kind === 'class' && layout.seats.length) {
+            const world = (dx, dy) => toWorld(x + dx, y + dy)
+
+            workshops.push(
+              workshopClass(layout.seats, seats.slice(start), {
+                depth,
+                world,
+                bearing: h,
+              }),
+            )
+          }
+        },
+        reserved,
+      })
+    }
+
+    furnishRows(layouts, width, depth, width + 1.8, depth + 3.2)
+    // In a courtyard wing the facade may be narrower than the large modules.
+    // Keep the primary wing's corridors clear when fitting smaller rooms.
+    if (kind === 'class') {
+      const sw = 7.7,
+        sd = 6.35
+
+      const small = rooms.map((type) => room(type, sw, sd))
+
+      furnishRows(small, sw, sd, sw + 1.6, sd + 2.7)
+      if (taken.length < 3) furnishRows(small, sw, sd, 1.45, 1.25)
+    }
+  } else if (place.id === 'new-administration-building') {
+    placeAdministrationFloor(level, {
+      bounds: bnd,
+      fits,
+      add,
+      room,
+      toWorld,
+      heading: h,
+      people: players,
+    })
+  } else if (largePublic) {
+    if (hall) {
+      for (const [index, seat] of hall.audience.entries()) {
+        seats.push(seat)
+        stations.set(seat, {
+          deskTask: index % 3 ? 'listeningToTalk' : 'takingNotes',
+        })
+      }
+    }
+
+    programmeBay = publicProgram(
+      level,
+      publicFloorZones({
+        bounds: bnd,
+        fits,
+        add,
+        room,
+        toWorld,
+        h,
+        reserved,
+        players,
+        kind,
+        door: toLocal(visit?.door ?? b.entrance?.door ?? origin),
+      }),
+      hall,
+      players,
+    )
+  } else if (auditorium) {
+    if (hall) seats.push(...hall.audience)
+
+    const uses =
+      level === 1
+        ? ['auditorium-reception', 'auditorium-storage']
+        : level === 2
+          ? [
+              'auditorium-seminar',
+              'auditorium-discussion',
+              'auditorium-seminar',
+              'auditorium-reception',
+            ]
+          : [
+              'auditorium-control',
+              'auditorium-rehearsal',
+              'auditorium-storage',
+              'auditorium-rehearsal',
+            ]
+
+    arrangePublicHall(
+      bnd,
+      fits,
+      toLocal(visit?.door ?? origin),
+      uses,
+      room,
+      add,
+    )
+  } else if (sports) furnishSportsHall(kind, bnd, fits, add)
+  else if (place.name === '重庆邮电大学雨红莲') {
+    arrangePublicHall(
+      bnd,
+      fits,
+      toLocal(visit?.door ?? origin),
+      facility === 'event-exhibit'
+        ? ['exhibition', 'signup', 'exhibition', 'signup']
+        : ['workshop', 'mounting', 'workshop'],
+      room,
+      add,
+    )
+  } else if (kind === 'foyer' && !facility) {
+    const layouts =
+      place.name === '综合服务中心'
+        ? ['forms', 'notice-foyer', 'forms', 'foyer']
+        : ['foyer', 'notice-foyer', 'foyer']
+
+    arrangePublicHall(
+      bnd,
+      fits,
+      toLocal(visit?.door ?? origin),
+      layouts,
+      room,
+      add,
+    )
+  } else if (place.name === '宜伦楼') {
+    const layouts =
+      facility === 'tutorial-reception'
+        ? ['tutorial', 'notice-foyer', 'office', 'tutorial']
+        : level === 3
+          ? ['faculty-office', 'office', 'faculty-office', 'tutorial']
+          : [
+              'modelling',
+              'tutorial',
+              'office',
+              'modelling',
+              'office',
+              'tutorial',
+            ]
+
+    arrangePublicHall(
+      bnd,
+      fits,
+      toLocal(visit?.door ?? origin),
+      layouts,
+      room,
+      add,
+    )
+  } else if (kind === 'reading') {
+    const entrance = visit
+      ? toLocal(visit.door)
+      : [(bnd.maxX + bnd.minX) / 2, bnd.maxY]
+
+    players.push(
+      ...libraryFloor(
+        bnd,
+        w,
+        d,
+        fits,
+        entrance,
+        room,
+        add,
+        toWorld,
+        h,
+        place.name === '数字图书馆',
+        level,
+      ),
+    )
+  } else if (binhuUpper) {
+    // The compact dining area beside the serving windows remains open on the
+    // study floor, including in a small footprint with little room for wings.
+    furnishRows([room('lunch', w, d)], w, d, 1.1, 1.05, 2)
+    for (const r of taken) reserved.push({ ...r, w: r.w + 1, d: r.d + 1 })
+
+    furnishBinhuFloor(
+      level,
+      bnd,
+      fits,
+      (x, y) => contains(toWorld(x, y), outer),
+      add,
+      reserved,
+    )
+  } else if (diningPlan) {
+    const { layout, w, d, dx, dy } = diningPlan
+
+    // A compact return station shares the serving edge with the first small tables.
+    furnishRows([room('lunch', 4.2, 3.3)], 4.2, 3.3, 1.4, 1.25, 2)
+    furnishRows([layout], w, d, dx, dy)
+  } else if (kind !== 'shop' && !foodStreet) {
+    const templates =
+      kind === 'lunch'
+        ? ['lunch', 'two-top', 'lunch', 'sharing-table', 'two-top'].map(
+            (type) => room(type, w, d),
+          )
+        : (sizes ?? [4]).map((size) => room(kind, w, d, size, dormLayout))
 
     if (balcony) {
       placeBalconyRooms(
@@ -859,12 +1458,14 @@ export function roomInterior(
         (x, y, sign) => add(templates[0], x, y, sign),
       )
     } else {
-      furnishRows(templates, w, d, w + 0.38, d + 1.6)
+      const diningAisle = kind === 'lunch' ? 1.35 : 0.38
+
+      furnishRows(templates, w, d, w + diningAisle, d + 1.6)
       // End walls and entrance facilities can offset a whole row on a narrow wing.
       if (dormLayout) furnishRows(templates, w, d, 0.8, 0.8)
     }
   }
-  if (kind === 'class')
+  if (kind === 'class' && !auditorium && !academic)
     furnishRows([room(kind, 7.7, 6.35)], 7.7, 6.35, 1.65, 1.6)
   // Narrow wings can still accommodate a bench even when a full room cannot fit.
   if (!seats.length && kind !== 'shop') {
@@ -906,15 +1507,20 @@ export function roomInterior(
       return (furniture ??= buildFurniture())
     },
     bedrooms,
+    stations,
     seats,
     beds,
-    performers: hall ? [...players, ...hall.participants] : players,
+    performers: [...players, ...(hall?.participants ?? []), ...serviceUsers],
     counters,
     services: placed,
     kioskBay,
     foodCounter,
     shopCorners,
     teachingRoom,
+    workshops,
+    programmeRoom:
+      programmeBay &&
+      cornersOf(programmeBay.x, programmeBay.y, programmeBay.w, programmeBay.d),
     meetingRooms,
     computerLabs,
     classrooms,

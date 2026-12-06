@@ -2,7 +2,10 @@ import { Group, Matrix4, Vector3, SphereGeometry } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { beam } from '../post/components/factory-yard/vendor/yard/models/works'
 import { shuttleBody } from './shuttle-body'
-import { swimmerModel, crawlStroke } from './swimmer-model'
+import { fieldBall, tennisRacket } from './field-equipment'
+import { swimmerModel, swimStroke } from './swimmer-model'
+import { articulatedArms } from './articulated-arms'
+import { runningStride } from './running-stride'
 import { chairLegs } from './chair-legs'
 import { seatedThigh } from './chair-motion'
 import { buildBicycle, pedalPose, wheelBase } from './bicycle'
@@ -38,7 +41,10 @@ export const halfAxleByKind = {
 }
 
 export function actorDetailZoom(kind) {
-  return kind in frontOffset || kind === 'ball' ? 1.5 : 4.2
+  return kind in frontOffset ||
+    ['ball', 'footballer', 'tennisPlayer', 'swimmer'].includes(kind)
+    ? 1.5
+    : 4.2
 }
 
 // The upper arm drops to the elbow and the forearm brings the handle up
@@ -67,6 +73,7 @@ function umbrellaArm(person, tone) {
 
 export function buildCampusActor(kind, variant = 0, lite = false) {
   if (kind === 'swimmer') return swimmerModel(variant, lite)
+  if (kind === 'football' || kind === 'tennisBall') return fieldBall(kind)
   if (kind === 'cycle') return buildBicycle(variant, lite)
   if (kind === 'ball')
     return new Part()
@@ -93,14 +100,26 @@ export function buildCampusActor(kind, variant = 0, lite = false) {
     return group
   }
 
-  const look =
-    kind === 'runner' || kind === 'player'
-      ? 'racer'
-      : kind === 'diningStaff' || kind === 'teacher'
-        ? 'staff'
-        : 'walker'
+  const look = ['runner', 'player', 'footballer', 'tennisPlayer'].includes(kind)
+    ? 'racer'
+    : kind === 'diningStaff' || kind === 'teacher'
+      ? 'staff'
+      : 'walker'
 
   const person = buildPerson(look, variant % OUTFITS[look].length, lite)
+
+  if (kind === 'tennisPlayer') {
+    const racket = tennisRacket()
+    const arm = person.getObjectByName('armR')
+
+    if (arm) {
+      racket.position.y = -0.65
+      arm.add(racket)
+    } else {
+      racket.position.set(0, 0.76, -0.21)
+      person.add(racket)
+    }
+  }
 
   if (kind === 'diningStaff') {
     const apron = new Part()
@@ -139,14 +158,15 @@ export function buildCampusActor(kind, variant = 0, lite = false) {
       width: outfit.lower === 'skirt' ? 0.12 : 0.15,
       tone: outfit.lower !== 'skirt' && outfit.bottom === 'k' ? 'kb' : 'nb',
     }
-    umbrellaArm(person, outfit.top === 'k' ? 'kb' : 'nb')
+    person.userData.sleeveTone = outfit.top === 'k' ? 'kb' : 'nb'
+    umbrellaArm(person, person.userData.sleeveTone)
   }
 
   return person
 }
 
 export function limbPose(group) {
-  if (group.name === 'swimmer') return crawlStroke(group)
+  if (group.name === 'swimmer') return swimStroke(group)
   if (group.name === 'bicycle') return pedalPose(group)
 
   const leftLeg = group.getObjectByName('legL'),
@@ -167,7 +187,7 @@ export function limbPose(group) {
     .add(bent.getObjectByName('umbrellaHand').position)
     .sub(W(0.08, -0.22, 1.25))
 
-  let bendLegs
+  let bendLegs, runningLegs, workingHands
 
   return (
     phase,
@@ -176,6 +196,8 @@ export function limbPose(group) {
     wet = false,
     carryBall = false,
     drop = 0.39,
+    task,
+    motion,
   ) => {
     const bend = Number(sitting)
 
@@ -185,7 +207,12 @@ export function limbPose(group) {
 
     const swing = walking && !sitting ? Math.sin(phase) * 0.5 : 0
 
-    leftLeg.visible = rightLeg.visible = !sitting
+    const running = walking && !sitting && task === 'running'
+
+    if (running) runningLegs ??= runningStride(group)
+
+    runningLegs?.(running, phase)
+    leftLeg.visible = rightLeg.visible = !sitting && !running
     leftLeg.rotation.z = swing
     rightLeg.rotation.z = -swing
     seated.visible = bend === 1
@@ -200,6 +227,34 @@ export function limbPose(group) {
     umbrella.visible = Boolean(wet && !sitting)
     bent.visible = umbrella.visible
     rightArm.visible = !bent.visible
+    if (task === 'footballKick') {
+      const t = motion?.time ?? 0
+
+      rightLeg.rotation.z = 0.95 * Math.sin((t + 0.11) * 7)
+      leftLeg.rotation.z = -0.08
+    }
+
+    const tennis = ['forehand', 'backhand', 'tennisReady'].includes(task)
+
+    if (tennis) {
+      const swing =
+        task === 'tennisReady' ? 0 : Math.sin((motion?.time ?? 0) * 6)
+
+      const side = task === 'backhand' ? -1 : 1
+
+      rightArm.rotation.z = 0.76 + 0.67 * swing
+      rightArm.rotation.y = side * 1.45 * swing
+      leftArm.rotation.z = 0.42 - 0.23 * swing
+    }
+
+    if (task && !tennis)
+      workingHands ??= articulatedArms(group, leftArm, rightArm)
+
+    workingHands?.(
+      tennis ? undefined : task,
+      motion?.time ?? (running ? phase : phase / 5),
+      motion?.handHeight,
+    )
     if (umbrella.visible) umbrella.position.copy(grip)
     else umbrella.position.set(0, 0, 0)
   }

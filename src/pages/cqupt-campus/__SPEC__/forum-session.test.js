@@ -129,3 +129,42 @@ it('讲座听众坐在各排面向讲台，分批走下台阶，晚上和周末�
     expect(at(person, 15.25).hidden).toBeFalsy()
   }
 })
+
+it('逸夫楼每场讲座共用预约，跨日换场次和听众，重复打开同一世界仍可复现', async () => {
+  const { forumParticipants } = await import('../forum-session')
+  const { forumFurniture, forumDepth } = await import('../yifu-forum')
+
+  const agendaKey = (seed, date) => {
+    const seats = []
+
+    forumFurniture(seats)
+
+    const [host, ...listeners] = forumParticipants(
+      seats,
+      (x, y) => [x, y],
+      0,
+      -forumDepth / 2,
+      seed,
+    )
+
+    return Array.from({ length: 44 }, (_, i) => {
+      const civil = date * 24 + 7 + i / 4
+      const speaking = host.play(12, civil).activity === 'presenting'
+
+      const attending = listeners.filter(
+        (p) => p.play(12, civil).activity === 'inAudience',
+      ).length
+
+      return [speaking, attending]
+    })
+  }
+
+  const day = agendaKey('town', 0)
+
+  expect(day).toEqual(agendaKey('town', 0))
+  expect(day).not.toEqual(agendaKey('winter', 0))
+
+  const week = [0, 3, 4, 5, 6].map((d) => JSON.stringify(agendaKey('town', d)))
+
+  expect(new Set(week).size).toBeGreaterThan(2)
+})

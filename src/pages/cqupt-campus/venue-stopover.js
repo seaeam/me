@@ -1,5 +1,9 @@
+import { startOfMorningWalks } from './attendance'
+import { hourOfDay } from './teaching-day'
 import { acceptsVisits, venueKind, venueOpen } from './venues'
-import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+import { doorwayPath } from './doorway-path'
+import { forecourtDetour } from './forecourt-detour'
+import { forecourtApproach } from './forecourt-approach'
 
 // Only cross the facade at the same opening the building mesh uses.
 export function venueStopover(arrival, visit, clear, crossesRoad, civil) {
@@ -7,77 +11,222 @@ export function venueStopover(arrival, visit, clear, crossesRoad, civil) {
 
   const start = [arrival.x, arrival.y]
 
-  const lateral =
-    (arrival.x - visit.door[0]) * visit.u[0] +
-    (arrival.y - visit.door[1]) * visit.u[1]
-
-  const corner = visit.local(lateral, -visit.run)
-
-  const approach = [
-    [start, visit.outside],
-    [start, corner, visit.outside],
-  ].find((points) => {
-    const path = new Path(points, 0.15)
-
-    if (
-      path.length > 50 ||
-      points.slice(1).some((p, i) => crossesRoad(points[i], p))
-    )
-      return false
-
-    for (let d = 0; d < path.length; d += 0.5) {
-      const p = path.at(d)
-
-      if (!clear(p.x, p.y)) return false
-    }
-
-    return true
-  })
+  const approach = forecourtApproach(start, visit, clear, crossesRoad)
 
   if (!approach) return null
 
-  const route = new Path([...approach, visit.door, visit.local(0, 1)], 0.15)
-  const gate = route.nearest(...visit.door)
+  function outsideClear(a, b) {
+    if (crossesRoad(a, b)) return false
+
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25),
+    )
+
+    for (let j = 0; j <= steps; j++) {
+      const k = j / steps
+
+      if (!clear(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k))
+        return false
+    }
+
+    return true
+  }
+
+  const route = doorwayPath(approach, visit, outsideClear)
   const dorm = venueKind(visit.place) === 'dorm'
 
-  if (!dorm && !acceptsVisits(civil, visit.place, 1, gate / 1.3 / 15))
+  if (
+    !dorm &&
+    !acceptsVisits(civil, visit.place, 1, route.threshold / 1.3 / 15)
+  )
     return null
 
   let distance = 0
+  let exiting = false
+  let detour = null
+  let retry = 0
+
+  function position(at, leaving, speed) {
+    const p = route.at(at)
+
+    const forward =
+      (p.x - visit.door[0]) * visit.n[0] + (p.y - visit.door[1]) * visit.n[1]
+
+    const onApproach = at >= route.threshold - visit.run - 0.65
+    const home = at >= route.length
+
+    return {
+      ...p,
+      h: p.h + (leaving ? Math.PI : 0),
+      route,
+      distance: at,
+      returning: leaving,
+      speed,
+      hidden: home,
+      indoor: onApproach && forward >= 0 ? visit.place.id : null,
+      entrance: onApproach ? visit.place.id : null,
+      entranceDistance: onApproach ? visit.gate + forward : undefined,
+      activity: home ? 'arrived' : leaving ? 'leave' : 'enter',
+      venue: visit.place.name,
+    }
+  }
+
+  function bypass(dt, canStep) {
+    const { path, along, rejoin } = detour
+    const next = Math.min(path.length, along + dt * 1.3)
+
+    const p = {
+      ...path.at(next),
+      route: path,
+      distance: next,
+      speed: (next - along) / dt,
+      activity: exiting ? 'leave' : 'enter',
+      venue: visit.place.name,
+    }
+
+    if (!canStep(p, next !== along)) {
+      retry -= dt
+      if (retry <= 0) {
+        const here = path.at(along)
+
+        // Measure only the part of the original approach this detour covers.
+        // A nearby section behind a wall or beyond the door is not a shortcut.
+        const progress = Math.max(
+          Math.min(distance, rejoin),
+          Math.min(Math.max(distance, rejoin), route.nearest(here.x, here.y)),
+        )
+
+        // Keep a reachable junction. Only search farther down the approach
+        // when another file has filled the original gap.
+        const origins = [distance]
+
+        if (Math.abs(progress - distance) > 0.2) origins.push(progress)
+
+        for (const at of origins) {
+          const replacement = forecourtDetour(
+            here,
+            route,
+            at,
+            exiting,
+            clear,
+            crossesRoad,
+            canStep,
+          )
+
+          if (replacement) {
+            distance = at
+            detour = replacement
+            break
+          }
+        }
+
+        retry = 1
+      }
+
+      return null
+    }
+
+    detour.along = next
+    if (next === path.length) {
+      distance = rejoin
+      detour = null
+      if (exiting && distance === 0)
+        return { ...arrival, x: p.x, y: p.y, h: p.h, joinedWalk: true }
+    }
+
+    return p
+  }
 
   return {
     arrival,
+    get pose() {
+      return position(distance, exiting, 0)
+    },
     open: (clock) => dorm || venueOpen(clock, visit.place, 1),
     step(dt, leaving, canStep) {
+      if (detour) return bypass(dt, canStep)
+      // Once on the steps, finish the crossing before reacting to a new bell.
+      // Someone already outside can turn back before reaching the first tread.
+      if (
+        leaving &&
+        (distance === route.length ||
+          distance < route.threshold - visit.run - 0.65 ||
+          distance === 0)
+      )
+        exiting = true
+      // After a completed stay, start the next journey on the public walk.
+      // Keep the person inside until their original outdoor position is clear.
+      if (exiting && distance === route.length)
+        return canStep(arrival) ? arrival : null
+
       const next = Math.min(
         route.length,
-        Math.max(0, distance + (leaving ? -1 : 1) * dt * 1.3),
+        Math.max(0, distance + (exiting ? -1 : 1) * dt * 1.3),
       )
 
-      const p = route.at(next)
-      const forward = next - gate
-      const indoors = forward >= 0
-      const home = next >= route.length
+      const pose = position(next, exiting, next === distance ? 0 : 1.3)
 
-      const pose = {
-        ...p,
-        h: p.h + (leaving ? Math.PI : 0),
-        route,
-        distance: next,
-        speed: next === distance ? 0 : 1.3,
-        hidden: home,
-        indoor: indoors ? visit.place.id : null,
-        entrance: forward >= -visit.run ? visit.place.id : null,
-        entranceDistance: visit.gate + forward,
-        activity: home ? 'arrived' : leaving ? 'leave' : 'enter',
-        venue: visit.place.name,
+      if (!canStep(pose, next !== distance)) {
+        // A pedestrian standing on the exact junction does not close the
+        // footway. Hand off the current, already occupied spot beside them.
+        if (exiting && !pose.entrance && distance <= 1.35) {
+          const p = position(distance, true, 0)
+
+          return { ...arrival, x: p.x, y: p.y, h: p.h, joinedWalk: true }
+        }
+
+        retry -= dt
+        if (retry > 0 || distance === route.length) return null
+
+        retry = 0.75
+        detour = forecourtDetour(
+          route.at(distance),
+          route,
+          distance,
+          exiting,
+          clear,
+          crossesRoad,
+          canStep,
+        )
+
+        return detour ? bypass(dt, canStep) : null
       }
 
-      if (!canStep(pose)) return null
+      retry = 0
 
       distance = next
 
-      return leaving && next === 0 ? arrival : pose
+      return exiting && next === 0 ? arrival : pose
     },
   }
+}
+
+// A late walk can end at a nearby residence on the same block. Use the same
+// clear approach, entrance lanes and return walk as an ordinary building visit.
+export function nearbyNightResidence(
+  arrival,
+  doors,
+  clear,
+  crossesRoad,
+  civil,
+) {
+  const hour = hourOfDay(civil)
+
+  if (hour >= startOfMorningWalks && hour < 23) return null
+
+  const distance = (door) =>
+    Math.hypot(arrival.x - door.outside[0], arrival.y - door.outside[1])
+
+  const nearby = doors
+    .filter((door) => distance(door) <= 80)
+    .sort((a, b) => distance(a) - distance(b))
+
+  for (const door of nearby) {
+    const trip = venueStopover(arrival, door, clear, crossesRoad, civil)
+
+    if (trip) return trip
+  }
+
+  return null
 }

@@ -1,4 +1,5 @@
 import { drivingProfile } from './driving-profile'
+import { dailySample } from './daily-variation'
 
 export function inReverse(activity) {
   return activity === 'givingWay' || activity === 'reverseWait'
@@ -36,7 +37,7 @@ export function roadCircuit(path) {
   }
 }
 
-export function roadCars({ paths, metres }, add) {
+export function roadCars({ paths, metres }, add, worldSeed) {
   if (!paths.length) return
 
   const total = Math.max(paths.length, Math.round(metres / 60))
@@ -54,8 +55,14 @@ export function roadCars({ paths, metres }, add) {
 
     const period = driving + layover
 
+    // Shift each lane as a group so the initial cars retain their headway.
+    const offset =
+      worldSeed == null
+        ? 0.28 + (index % 5) * 0.08
+        : 0.12 + 0.72 * dailySample(0, index, 'first cars', worldSeed)
+
     for (let i = 0; i < count; i++) {
-      const phase = ((i + 0.28 + (index % 5) * 0.08) * driving) / count
+      const phase = ((i + offset) * driving) / count
 
       const actor = add('car', path, (t) => {
         const clock = (t + phase) % period

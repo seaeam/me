@@ -1,6 +1,7 @@
 import { Group } from 'three'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
+import { arrivalMap, slattedBench } from './arrival-furniture'
 import { gateLandmark } from './gate-landmark'
 
 // Cross sections follow the photographed cantilever, from the raised tips
@@ -223,6 +224,14 @@ export function tengfeiGate(place, ground, project) {
     ties.build('cross-ties'),
     crest.build('crest-plinth'),
   )
+
+  const map = arrivalMap()
+  const seat = slattedBench('meeting-bench')
+
+  // Keep the meeting point by the outer end of the crest, off the carriageway.
+  map.position.set(-1.68, ground(cx - 1.68, cy + 18.6) - base, 18.6)
+  seat.position.set(1.56, ground(cx + 1.56, cy + 18.6) - base, 18.6)
+  group.add(map, seat)
   group.position.set(cx, base, cy)
 
   return gateLandmark(place, group, base, project)

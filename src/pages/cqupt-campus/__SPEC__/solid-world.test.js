@@ -488,14 +488,7 @@ it('小汽车倒车让行时亮倒车灯并收起引导线，挂回前进挡时�
       clock.elapsed = t
       world.prepare(clock)
 
-      const route = car.group.parent.children
-        .flatMap((o) => o.children)
-        .find(
-          (o) =>
-            o.isLineSegments2 &&
-            !o.frustumCulled &&
-            o.geometry.attributes.instanceStart,
-        )
+      const route = car.group.parent.getObjectByName('selected-route')
 
       expect(route.visible).toBe(!backing)
       expect(light.visible).toBe(backing)
@@ -702,6 +695,19 @@ it('广场空地和矮台都能点选，走上广场的学生保留自己的选�
       expect(world.hit(50 + 5 * x, 50 + 5 * z, 100, 100)?.place).toBe(square)
 
     expect(world.hit(65, 55, 100, 100)?.place.id).toBe('student')
+
+    const lights = world.places
+      .find((v) => v.place === square)
+      .group.getObjectByName('square-light-pools')
+
+    expect(lights?.visible).toBe(false)
+
+    const evening = campusDay()
+
+    evening.tick(12 * 15)
+    world.render(evening)
+    expect(lights.visible).toBe(true)
+    expect(world.hit(65, 55, 100, 100)?.place.id).toBe('student')
   } finally {
     world.dispose()
   }
@@ -758,7 +764,7 @@ it('点选带相对位置说明的无名楼保留外壳，仍可切换到有名�
   }
 })
 
-it('校车两侧车窗按实际上下车的人数显示乘客', async () => {
+it('校车近景和总览都保留空车窗，详情人数随实际上下客更新', async () => {
   const bus = {
     kind: 'shuttle',
     id: 'bus-windows',
@@ -778,27 +784,33 @@ it('校车两侧车窗按实际上下车的人数显示乘客', async () => {
             hidden: true,
             activity: 'riding',
             carrier: bus.id,
+            partySize: i === 0 ? 22 : 1,
           }
         : { x: i + 8, y: 6, h: 0, speed: 0, activity: 'waiting' },
   }))
 
-  const { world } = await makeWorld([bus, ...riders])
+  const { world, projection } = await makeWorld([bus, ...riders])
+  const day = campusDay()
 
   try {
     for (const [time, count] of [
-      [0, 3],
+      [0, 24],
       [1.5, 2],
       [3, 1],
       [6, 0],
     ]) {
       world.update(time, 10 + time / 15)
 
-      const seats = []
+      for (const zoom of [0.6, 3, 35]) {
+        projection.camera.zoom = zoom
+        projection.camera.updateProjectionMatrix()
+        world.render(day)
+        expect(
+          Boolean(world.items[0].group.getObjectByName('occupied-seat')),
+        ).toBe(false)
+      }
 
-      world.items[0].group.traverse((node) => {
-        if (node.name === 'occupied-seat' && node.visible) seats.push(node)
-      })
-      expect(seats.length).toBe(count)
+      expect(world.items[0].riders).toBe(count)
     }
   } finally {
     world.dispose()
@@ -850,6 +862,300 @@ it('跟随学生穿过门槛后，剖开的门厅内还能看到同一人休息�
     expect(item.building.place).toBe(place)
     world.update(2.2, 10 + 2.2 / 15)
     expect(item.pose.activity).toBe('leave')
+  } finally {
+    world.dispose()
+  }
+})
+
+it('候车时取出手机看一眼再收起，雨中腾出手撑伞，上车时收回物件', async () => {
+  let activity = 'waiting'
+
+  const { world } = await makeWorld([
+    {
+      id: 'passenger',
+      kind: 'rider',
+      pose: () => ({
+        x: activity === 'waiting' ? 0 : 0.3,
+        y: 0,
+        h: 0,
+        speed: 0,
+        activity,
+      }),
+    },
+  ])
+
+  const [passenger] = world.items
+  const day = campusDay()
+
+  world.setSelected(passenger)
+
+  function frame(t, rain = 0) {
+    day.elapsed = t
+    world.update(t, day.civilHours(), true, rain)
+    world.prepare({ ...day, weather: () => ({ rain }) })
+
+    const visible = []
+
+    passenger.full.traverseVisible((o) => visible.push(o.name))
+
+    return visible
+  }
+
+  try {
+    expect(frame(2)).toContain('phone')
+    expect(passenger.pose.detail).toBe('checkingShuttle')
+    expect(frame(7)).not.toContain('phone')
+    expect(passenger.pose.detail).toBe('watchingForShuttle')
+    expect(frame(2, 0.8)).toContain('umbrella')
+    expect(passenger.pose.detail).toBe('waitingInRain')
+    expect(frame(2, 0.8)).not.toContain('phone')
+    activity = 'boardingShuttle'
+    expect(frame(11, 0.8)).not.toContain('phone')
+    expect(frame(11, 0.8)).not.toContain('umbrella')
+    expect(passenger.pose.detail).toBeUndefined()
+  } finally {
+    world.dispose()
+  }
+})
+
+it('图书馆单层剖面中读者在开放时出现，闭馆后离开', async () => {
+  const { place } = visitFixture({ name: '老图书馆' })
+  const { world } = await makeWorld([], [place])
+  const { displayFloor } = await import('../architecture')
+  const day = campusDay()
+  const b = world.places.find((o) => o.place === place)
+
+  try {
+    world.setSelected(b)
+    world.update(0, day.civilHours())
+    displayFloor(b, 2)
+    world.prepare(day)
+
+    const readers = b.section.visitors.filter((guest) => guest.floor === 2)
+
+    expect(readers.some((guest) => guest.group.visible)).toBe(true)
+    day.tick((22 - day.hour()) * 15)
+    world.prepare(day)
+    expect(readers.every((guest) => !guest.group.visible)).toBe(true)
+    expect(
+      readers.every((guest) => guest.group.parent === b.section.floors[1]),
+    ).toBe(true)
+    expect(b.section.shown).toBe(2)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('深色剖面内陈设的线条比背景清楚，并与轮廓高亮区分', async () => {
+  const { place } = visitFixture({ name: '宜伦楼' })
+  const { world } = await makeWorld([], [place])
+  const b = world.places.find((o) => o.place === place)
+  const day = campusDay()
+
+  try {
+    world.theme(
+      new Proxy(
+        { '--line': '#33373a', '--detail': '#202325', '--live': '#f4f5f5' },
+        { get: (o, k) => o[k] ?? '#141516' },
+      ),
+    )
+    world.setSelected(b)
+    world.update(0, 10)
+    world.prepare(day)
+    world.render(day, undefined, { shade: 0 })
+
+    const table = b.section.floors[0].getObjectByName('consultation-table')
+    const stroke = table.children.find((p) => p.userData.line === 'line')
+    const rgb = stroke.material.color.getHex() >> 16
+
+    expect(rgb).toBeGreaterThan(100)
+    expect(rgb).toBeLessThan(190)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('快进六小时与自然经过六小时在同一楼层得到相同的动作和位置', async () => {
+  const { place } = visitFixture({ name: '数字图书馆' })
+  const { world } = await makeWorld([], [place])
+  const b = world.places.find((o) => o.place === place)
+
+  const natural = campusDay(),
+    skipped = campusDay()
+
+  natural.tick(90)
+  skipped.skip(true)
+  expect(natural.civilHours()).toBe(skipped.civilHours())
+
+  function sample(day) {
+    world.update(day.elapsed, day.civilHours(), true)
+    world.prepare(day)
+
+    return b.section.visitors
+      .filter((p) => p.floor === 1 && p.group.visible)
+      .map((p) => p.group.position.toArray())
+  }
+
+  try {
+    world.setSelected(b)
+    expect(sample(skipped)).toEqual(sample(natural))
+  } finally {
+    world.dispose()
+  }
+})
+
+it('剖面开放时可跟随楼梯访客，闭馆时按营业状态结束显示', async () => {
+  const { place } = visitFixture({ name: '老图书馆' })
+  const { world } = await makeWorld([], [place])
+  const b = world.places.find((o) => o.place === place)
+  const day = campusDay()
+
+  try {
+    day.tick((21.8 - day.hour()) * 15)
+    world.setSelected(b)
+    world.prepare(day)
+
+    const guest = world.indoorActor(place.id + '-stairs')
+
+    world.setSelected(guest)
+
+    const previous = guest.group.position.clone()
+
+    day.tick(0.25)
+    world.prepare(day)
+    expect(['ascending', 'descending']).toContain(guest.pose.activity)
+    expect(guest.group.position.distanceTo(previous)).toBeGreaterThan(0.03)
+    day.tick((22.02 - day.hour()) * 15)
+    world.prepare(day)
+    expect(guest.pose).toMatchObject({
+      activity: 'closed',
+      hidden: true,
+      speed: 0,
+    })
+    expect(guest.group.visible).toBe(false)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('雨幕跟随山地镜头，使用 Yard 两层随雨量和倍率变化的雨丝，暂停时悬停', async () => {
+  const pose = () => ({ x: 0, y: 0, h: 0, speed: 0, activity: 'arrived' })
+
+  const { world, projection } = await makeWorld(
+    [{ kind: 'student', id: 'student-1', pose }],
+    [],
+    [],
+    { elevation: () => 56 },
+  )
+
+  const clock = campusDay()
+  const camera = projection.camera
+
+  Object.assign(camera, { left: -400, right: 400, zoom: 4 })
+
+  const target = camera.position.clone().set(12, 56, -9)
+  let root = world.items[0].group
+
+  while (root.parent) root = root.parent
+
+  try {
+    const rain = root.getObjectByName('rain')
+
+    expect(rain).toBeDefined()
+
+    const weather = { ...clock.weather(), rain: 0.5 }
+
+    world.render(clock, null, weather, target)
+    expect(rain.visible).toBe(true)
+    expect(rain.children.map((line) => line.geometry.instanceCount)).toEqual([
+      550, 550,
+    ])
+    expect(rain.position.toArray()).toEqual([12, 56, -9])
+    expect(rain.scale.x).toBeCloseTo(320)
+
+    const y = rain.children[0].position.y
+
+    clock.tick(0.1)
+    world.render(clock, null, weather, target)
+    expect(rain.children[0].position.y).not.toBe(y)
+
+    const paused = rain.children[0].position.y
+
+    camera.zoom *= 2
+    world.render(clock, null, weather, target)
+    expect(rain.scale.x).toBeCloseTo(160)
+    expect(rain.children[0].position.y).toBe(paused)
+    world.render(clock, null, { ...weather, rain: 0 }, target)
+    expect(rain.visible).toBe(false)
+  } finally {
+    world.dispose()
+  }
+})
+
+it.each([
+  ['checkingPhone', 'phone'],
+  ['waterBreak', 'water-bottle'],
+])('室外驻足时人物手中有与 %s 状态对应的物件', async (detail, prop) => {
+  const pose = () => ({
+    x: 0,
+    y: 0,
+    h: 0,
+    speed: 0,
+    activity: 'arrived',
+    detail,
+    gestureTime: 1.2,
+  })
+
+  const { world } = await makeWorld([
+    { kind: 'student', id: 'student-1', pose },
+  ])
+
+  try {
+    world.update(0, 10)
+
+    const [student] = world.items
+
+    world.setSelected(student)
+    world.prepare(campusDay())
+    expect(student.full.getObjectByName(prop)?.visible).toBe(true)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('雨中停留的学生收起手机撑伞，人物卡片与手上动作一致', async () => {
+  const { selectionStatus } = await import('../simulation')
+
+  const pose = () => ({
+    x: 0,
+    y: 0,
+    h: 0,
+    speed: 0,
+    activity: 'arrived',
+    detail: 'checkingPhone',
+  })
+
+  const { world } = await makeWorld([
+    { kind: 'student', id: 'student-1', pose },
+  ])
+
+  try {
+    world.update(0, 10, false, 1)
+
+    const [student] = world.items
+    const clock = campusDay()
+
+    clock.weather = () => ({ rain: 1 })
+    world.setSelected(student)
+    world.prepare(clock)
+    expect(
+      selectionStatus(student.place, student.pose.activity, 'zh', student.pose),
+    ).toBe('撑伞稍候')
+    expect(student.full.getObjectByName('umbrella').visible).toBe(true)
+    expect(student.full.getObjectByName('phone')).toBeUndefined()
+    expect(
+      selectionStatus(student.place, 'arrived', 'zh', { indoor: 'hall' }),
+    ).toBe('楼内休息')
   } finally {
     world.dispose()
   }

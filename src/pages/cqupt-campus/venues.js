@@ -22,11 +22,11 @@ export function venueKind(place) {
   if (place.kind !== 'building') return null
   if (/宿舍|苑.*舍/.test(place.name) || place.use === 'dormitory') return 'dorm'
   if (/宾馆/.test(place.name)) return 'hotel'
-  if (place.use === 'college_office') return 'office'
+  if (place.use === 'college_office' || place.name === '宜伦楼') return 'office'
   if (/实验|信科|学院/.test(place.name)) return 'lab'
   if (/医院/.test(place.name) || place.use === 'hospital') return 'clinic'
   if (/风雨操场|体育馆/.test(place.name)) return 'gym'
-  if (/报告厅/.test(place.name)) return 'class'
+  if (/报告厅/.test(place.name)) return 'auditorium'
   if (
     /住宅|香樟园|茶花园/.test(place.name) ||
     ['residential', 'apartments', 'house'].includes(place.use)
@@ -45,6 +45,7 @@ const closing = {
   lunch: 21,
   reading: 22,
   class: 21.5,
+  auditorium: 21.5,
   lab: 21.5,
   office: 19,
   gym: 21,

@@ -1,15 +1,19 @@
+import { counterPose, servingWindow } from './dining-shift'
+import { interiorGesture } from './interior-activity-names'
+import { deskActivity, occupantRank } from './occupant-choices'
+import { classroomExchange } from './classroom-exchange'
 import { indoorAttendance } from './campus-population'
 import {
   chairFront,
   chairPath,
   chairPoint,
   chairTime,
-  chairTransfer,
+  indoorPace,
   chairWalk,
   sittingDrop,
 } from './chair-motion'
 import { hourOfDay, campusDayType } from './teaching-day'
-import { venueActivity, venueKind } from './venues'
+import { venueActivity, venueKind, venueOpen } from './venues'
 import { dormEveningDelay } from './residence-hours'
 
 function turn(from, to, progress) {
@@ -86,7 +90,9 @@ export function bedsideRoute(seat, bed, { bedtime, rise }) {
   }
 }
 
-function atSeat(seat, state) {
+const aislePaths = new WeakMap()
+
+function atSeat(seat, state, period) {
   const action = state.action
   const moving = ['enter', 'leave', 'break', 'closing'].includes(action)
 
@@ -101,76 +107,82 @@ function atSeat(seat, state) {
       activity: action,
     }
 
-  const offset =
-    action === 'enter'
-      ? 1 - state.phase / 0.18
-      : action === 'leave'
-        ? (state.phase - 0.8) / 0.2
-        : action === 'break'
-          ? 0.5 - 0.5 * Math.cos(state.phase * 2 * Math.PI)
-          : action === 'closing'
-            ? state.phase
-            : 0
-
   const arriving =
     action === 'enter' || (action === 'break' && state.phase > 0.5)
 
-  const aisle = seat[5] ?? 0.48
-  const pace = 0.6
-  const atAisle = chairTime + aisle / pace
-  const seconds = Math.max(0, offset) * (atAisle + 0.4)
-  const side = Math.min(aisle, Math.max(0, seconds - chairTime) * pace)
-  const turn = Math.min(1, Math.max(0, (seconds - atAisle) / 0.4))
-  const heading = seat[2] + ((arriving ? -1 : 1) * (1 + turn) * Math.PI) / 2
-  const transfer = chairTransfer(seconds, seat[2], heading)
-  const [x, y] = chairPoint(seat, transfer.distance, side)
+  if (!aislePaths.has(seat))
+    aislePaths.set(
+      seat,
+      chairPath(seat, [chairPoint(seat, chairFront, seat[5] ?? 0.48)]),
+    )
+
+  const path = aislePaths.get(seat)
+  const end = chairTime + (path.length - chairFront) / indoorPace
+
+  const seconds =
+    action === 'enter'
+      ? end + 0.45 - state.phase * period
+      : action === 'leave'
+        ? (state.phase - 0.8) * period
+        : action === 'closing'
+          ? state.phase * 3.75
+          : Math.min(state.phase, 1 - state.phase) * period
+
+  const motion = chairWalk(
+    path,
+    seat[2],
+    Math.max(0, seconds),
+    arriving,
+    indoorPace,
+  )
+
+  const pivot = Math.min(1, Math.max(0, (seconds - end) / 0.45))
 
   return {
-    x,
-    y,
-    h: transfer.h,
-    bend: transfer.bend,
+    ...path.at(motion.distance),
+    ...motion,
+    seated: seconds <= 0,
+    h: motion.h + ((arriving ? -1 : 1) * pivot * Math.PI) / 2,
     z: seat[3] ?? 0,
-    seated: false,
-    speed: side > 0 && side < aisle ? pace : 0,
     activity: action,
+    detail:
+      action === 'leave'
+        ? 'stretchingBySeat'
+        : action === 'enter' && seconds > 0
+          ? 'returningToSeat'
+          : undefined,
   }
 }
 
-function atCounter({ seat, counter }, state, hour, time) {
-  const [x, y, h] = seat
-
-  const peak =
-    hour < 9 || (hour >= 11 && hour < 13.5) || (hour >= 17 && hour < 19.5)
-
-  let activity = state.action
-
-  if (activity === 'closing') activity = 'cleaningCounter'
-  else if (state.open)
-    activity = peak || counter === 1 ? 'servingMeal' : 'mealPrep'
-
-  return { x, y, h, activity, swing: 0.55 + 0.22 * Math.sin(time * 2) }
-}
-
 export function positionOccupant(person, b, time, civil) {
+  const floor = person.floor
   const hour = hourOfDay(civil)
-  const state = venueActivity(b.place, time, civil, person.floor)
+  const state = venueActivity(b.place, time, civil, floor)
   const dayType = campusDayType(civil)
   const dayOff = dayType !== 'workday'
 
-  const walk = person.classWalk?.(civil, b.place, person.floor)
+  const walk = person.classWalk?.(civil, b.place, floor)
 
   const studying =
     person.classWalk &&
     state.action !== 'class' &&
     state.action !== 'shortBreak'
 
-  const counter = person.counter && atCounter(person, state, hour, time)
+  const period = person.roomKind === 'lunch' ? 24 : 32
+
+  const excursion =
+    state.open && state.action === person.roomKind
+      ? person.excursion?.(state, period)
+      : null
+
+  const counter =
+    person.counter && counterPose(person, state, time, civil, b.place.worldSeed)
 
   const p =
-    person.instructor?.(time, civil, b.place, person.floor, state.action) ??
+    person.instructor?.(time, civil, b.place, floor, state.action) ??
     counter ??
     walk ??
+    excursion ??
     person.play?.(time, civil) ??
     person.routine?.(hour, dormEveningDelay(b.place, civil)) ??
     atSeat(
@@ -180,29 +192,61 @@ export function positionOccupant(person, b, time, civil) {
         : person.bed || state.action === 'training'
           ? { action: venueKind(b.place) }
           : state,
+      period,
     )
-
-  const speed = p.speed ?? 0
 
   const hidden =
     (!state.open &&
       p.activity !== 'leave' &&
       counter?.activity !== 'mealPrep') ||
     p.hidden ||
-    !indoorAttendance(person.roomKind, person.seatRank, dayType, hour) ||
+    (person.orderWindow && !servingWindow(hour, person.orderWindow)) ||
+    (person.standing && !venueOpen(civil, b.place, floor)) ||
+    !indoorAttendance(
+      person.roomKind,
+      occupantRank(person, b, civil),
+      dayType,
+      hour,
+    ) ||
     (person.studySeat === false && dayOff) ||
     (person.play && state.action === 'closing') ||
     (state.action === 'sleeping' && !person.bed)
 
+  const speed = p.speed ?? 0
   const group = person.group
 
   const bend = p.bend ?? Number(Boolean(p.seated))
   const drop = sittingDrop(person.seat[4] ?? person.seatHeight)
 
+  const exchange =
+    !hidden && person.lesson
+      ? classroomExchange(person.lesson, person, p, state, civil)
+      : null
+
   group.visible = !hidden
   group.position.set(p.x, b.base + (p.altitude ?? p.z ?? 0) - bend * drop, p.y)
-  group.rotation.set(0, -p.h, p.tilt ?? 0)
-  person.animate(time * 5, speed > 0, bend, false, false, drop)
+  group.rotation.set(0, -(exchange?.h ?? p.h), p.tilt ?? 0)
+
+  const detail =
+    exchange?.detail ??
+    p.detail ??
+    (p.seated ? deskActivity(person, b, state, civil) : undefined)
+
+  const gesture =
+    !hidden &&
+    !['walkingToStation', 'headingToWashroom', 'backFromWashroom'].includes(
+      detail,
+    )
+      ? interiorGesture(detail)
+      : undefined
+
+  person.drawChalk?.(exchange?.chalk)
+  person.turnPage?.(gesture === 'turningPages', time)
+  person.moveTray?.(p, state.phase)
+  person.animate(time * 5, speed > 0, bend, false, false, drop, gesture, {
+    time: exchange?.taskTime ?? p.gestureTime ?? time,
+    handHeight: p.handHeight,
+  })
 
   if (p.swing != null) group.getObjectByName('armR').rotation.z = p.swing
 
@@ -214,8 +258,12 @@ export function positionOccupant(person, b, time, civil) {
     x: p.x,
     y: p.y,
     activity: p.activity,
+    detail,
+    station: p.station,
+    floor,
+    h: p.h,
     speed,
-    hidden,
+    hidden: Boolean(hidden),
     venue: b.place.name,
     score: p.score,
     carrier: p.carrier,

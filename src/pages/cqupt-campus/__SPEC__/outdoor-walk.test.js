@@ -334,8 +334,11 @@ it('上课铃响后走完路程，在露天场所停留的学生仍可跟随，�
         ],
       },
     ],
-    fields: [],
-    buildings: [hall('春华广场', 12), hall('运动场', 95)],
+    fields: [
+      { ...hall('春华广场', 12), kind: 'plaza', use: 'square' },
+      { ...hall('运动场', 95), kind: 'sport', use: 'athletics' },
+    ],
+    buildings: [],
   })
 
   const walker = students.find((a) => a.kind === 'student' && !a.visit)
@@ -370,7 +373,7 @@ it('上课铃响后走完路程，在露天场所停留的学生仍可跟随，�
   )
 })
 
-it('楼前有可达门洞时，结束室外行程的学生走进门后停留，再沿原路走出', () => {
+it('楼前有可达门洞时，学生进门后停留，下一程从原室外步道恢复', () => {
   const halls = [hall('第二教学楼', 12), hall('老图书馆', 95)]
 
   const actors = makeTraffic({
@@ -412,6 +415,7 @@ it('楼前有可达门洞时，结束室外行程的学生走进门后停留，�
   let arrived = false,
     behindDoor = false,
     cameBack = false,
+    arrival,
     last
 
   for (let tick = 0; tick < 1800; tick++) {
@@ -420,6 +424,13 @@ it('楼前有可达门洞时，结束室外行程的学生走进门后停留，�
     const civil = t < 48 ? Math.min(10.85, 10 + t / 15) : 11.02
     const [p] = sim.at(t, civil)
 
+    if (!arrived && !p.hidden && p.activity === 'arrived' && !p.indoor)
+      arrival = p
+    if (arrived && last?.hidden && !p.hidden) {
+      expect(p.entrance).toBeFalsy()
+      expect(p.indoor).toBeFalsy()
+      expect(Math.hypot(p.x - arrival.x, p.y - arrival.y)).toBeLessThan(0.18)
+    }
     if (occupiedLobby(p)) behindDoor = true
     if (last && !last.hidden && p.hidden) {
       expect(occupiedLobby(p)).toBe(true)
@@ -472,4 +483,261 @@ it('图书馆停止接待后，门前等下一程的学生留在室外', async (
       10,
     ),
   ).toBeTruthy()
+})
+
+it('宁静苑2舍西端的学生能沿外墙绕到东端宿舍门', () => {
+  const { students } = campusStudents()
+  const walker = students.find((a) => a.id === 'student-67')
+  const arrival = walker.pose(walker.entryClock)
+  const visit = students.find((a) => a.visit?.place.name === '宁静苑2舍').visit
+  const stay = walker.stopover(arrival, 10)
+
+  expect(stay).toBeTruthy()
+
+  let crossed = false
+
+  for (let t = 0; t < 120; t += 0.1) {
+    const p = stay.step(0.1, false, () => true)
+
+    if (!p.entrance) expect(walker.clearSidewalk(p.x, p.y)).toBe(true)
+    if (p.indoor) {
+      const side =
+        (p.x - visit.door[0]) * visit.u[0] + (p.y - visit.door[1]) * visit.u[1]
+
+      expect(Math.abs(side)).toBeLessThan(1.15)
+      crossed = true
+      break
+    }
+  }
+
+  expect(crossed).toBe(true)
+})
+
+it('凌晨恢复的普通学生与教室访客都从原步道起步', () => {
+  const { students } = campusStudents()
+
+  for (const id of ['student-174', 'student-196']) {
+    const actor = students.find((a) => a.id === id)
+    const origin = actor.pose(actor.entryClock)
+    const controller = trafficController([actor])
+    const [night] = controller.at(0, 4)
+
+    expect(night.hidden).toBe(true)
+
+    let first
+
+    for (let tick = 1; tick < 1200; tick++) {
+      const t = tick / 10,
+        [p] = controller.at(t, 4 + t / 15)
+
+      if (!p.hidden) {
+        first = p
+        break
+      }
+    }
+
+    expect(first, id).toBeDefined()
+    expect(first.entrance, id).toBeFalsy()
+    expect(first.indoor, id).toBeFalsy()
+    expect(Math.hypot(first.x - origin.x, first.y - origin.y), id).toBeLessThan(
+      0.3,
+    )
+  }
+})
+
+it('没有预约桌的宁静苑9舍采用剖面模型预留的同一扇示意门', async () => {
+  const { illustratedEntrance } = await import('../illustrated-entrance')
+  const { campus, students } = campusStudents()
+  const hall = campus.buildings.find((b) => b.name === '宁静苑9舍')
+  const doorway = illustratedEntrance(hall, campus.elevation)
+  const walker = students.find((a) => a.id === 'student-290')
+
+  expect(students.some((a) => a.visit?.place.id === hall.id)).toBe(false)
+
+  const stay = walker.stopover(walker.pose(walker.entryClock), 4)
+
+  expect(stay?.pose.venue).toBe(hall.name)
+
+  let last = stay.pose
+
+  for (let n = 0; n < 1400; n++) {
+    const p = stay.step(0.1, false, () => true)
+
+    if (!last.indoor && p.indoor) {
+      expect(p.entrance).toBe(hall.id)
+      expect(
+        Math.hypot(p.x - doorway.door[0], p.y - doorway.door[1]),
+      ).toBeLessThan(1.15)
+
+      return
+    }
+
+    last = p
+  }
+
+  throw Error('未通过示意门进入宿舍')
+})
+
+it('原9栋和10栋的楼前集合点与门前路线给花盆、凸窗留出行人肩宽', () => {
+  const { students } = campusStudents()
+
+  const doors = students
+    .map((a) => a.visit)
+    .filter((v) => v?.place.entrancePhoto)
+
+  let checked = 0
+
+  for (const v of doors) {
+    const sides = v.place.formerNumber === 9 ? [-1, 1] : [1]
+
+    let closestBay = Infinity,
+      closestPlanter = Infinity
+
+    let bayWalker, planterWalker
+
+    function check(p, id) {
+      const x = p.x - v.door[0],
+        y = p.y - v.door[1]
+
+      const side = -x * v.n[1] + y * v.n[0]
+      const front = -x * v.n[0] - y * v.n[1]
+
+      for (const sign of sides) {
+        const lateral = side * sign
+
+        const toBay = Math.hypot(
+          Math.max(1.15 - lateral, 0, lateral - 2.9),
+          Math.max(
+            -front,
+            0,
+            front - (v.place.formerNumber === 9 ? 0.95 : 1.03),
+          ),
+        )
+
+        const toPlanter = Math.hypot(lateral - 2.2, front - 1.52)
+
+        if (!Number.isFinite(toBay + toPlanter))
+          throw new Error(id + ' 路线坐标无效')
+        if (toBay < closestBay) {
+          closestBay = toBay
+          bayWalker = id
+        }
+        if (toPlanter < closestPlanter) {
+          closestPlanter = toPlanter
+          planterWalker = id
+        }
+      }
+    }
+
+    for (const a of students) {
+      for (const d of [0, a.path.length]) {
+        const p = a.path.at(d)
+
+        const belongs =
+          d === 0
+            ? a.pose(a.entryClock - 0.01).venue === v.place.name
+            : (a.visit?.place.name ??
+                a.pose(a.entryClock + 0.1).destination) === v.place.name
+
+        if (!belongs) continue
+
+        checked++
+        for (let i = 0; i <= 6; i += 0.25)
+          check(a.path.at(d === 0 ? i : d - i), a.id)
+
+        if (a.visit === v && d > 0) continue
+
+        const dx = p.x - v.door[0],
+          dy = p.y - v.door[1]
+
+        const side = dx * v.u[0] + dy * v.u[1]
+        const depth = dx * v.n[0] + dy * v.n[1]
+
+        expect(
+          depth > 1.55 || depth < -v.run - 1 || Math.abs(side) > 2.2,
+          a.id + ' 等候区',
+        ).toBe(true)
+
+        const arrival = { ...p, returning: d > 0 }
+
+        for (const out of [false, true]) {
+          const stay = a.stopover(arrival, 8, out)
+
+          expect(stay, a.id).toBeTruthy()
+
+          for (let i = 0; i < 1200; i++) {
+            const next = stay.step(0.1, out, () => true)
+
+            check(next, a.id)
+            if (next.hidden || next === arrival) break
+          }
+        }
+      }
+    }
+
+    expect(closestBay, bayWalker + ' 到玻璃边厅').toBeGreaterThan(0.3)
+    expect(closestPlanter, planterWalker + ' 到花盆中心').toBeGreaterThan(0.62)
+  }
+
+  expect(checked).toBeGreaterThan(12)
+})
+
+it('临车道的兴业苑3舍和明理苑9舍沿人行侧进门，门廊脚端留在路缘内', async () => {
+  const { pedestrianCrossings } = await import('../pedestrian-crossings')
+  const { campus, students } = campusStudents()
+  const { blocksApproach } = pedestrianCrossings(campus.roads)
+
+  for (const name of ['兴业苑3舍', '明理苑9舍']) {
+    const walker = students.find(
+      (a) => a.pose(a.entryClock - 0.01).venue === name,
+    )
+
+    const stay = walker.stopover(walker.pose(walker.entryClock), 10)
+
+    expect(stay, name).toBeTruthy()
+
+    let arrived = false
+
+    for (let n = 0; n < 1200; n++) {
+      const p = stay.step(0.1, false, () => true)
+      const xy = [p.x, p.y]
+
+      expect(blocksApproach(xy, xy), name + ' 路缘').toBe(false)
+      if (p.hidden) {
+        arrived = true
+        break
+      }
+    }
+
+    expect(arrived).toBe(true)
+  }
+})
+
+it('长波楼与实验楼B栋从背面绕行时能避开相邻楼体，到达自己楼的入口', () => {
+  const { campus, students } = campusStudents()
+
+  for (const name of ['长波楼', '实验楼B栋']) {
+    const place = campus.buildings.find((b) => b.name === name)
+
+    const walkers = students.filter(
+      (a) => a.pose(a.entryClock - 0.01).venue === name,
+    )
+
+    expect(walkers.length).toBeGreaterThan(4)
+    for (const a of walkers) {
+      const stay = a.stopover(a.pose(a.entryClock), 8)
+
+      let pose = stay?.pose,
+        crossedWall = false
+
+      for (let step = 0; pose && !pose.indoor && step < 700; step++) {
+        pose = stay.step(0.4, false, () => true)
+        if (pose && !pose.entrance && !a.clearSidewalk(pose.x, pose.y))
+          crossedWall = true
+      }
+
+      expect(crossedWall, a.id).toBe(false)
+      expect(pose?.indoor, a.id + ' ' + name).toBe(place.id)
+    }
+  }
 })

@@ -1,3 +1,4 @@
+import { standingVisit } from './indoor-task'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 
 function clearAisle(start, end, clear) {
@@ -77,7 +78,9 @@ export function commonFacilities(kind, place) {
   if (kind === 'dorm') return ['water', 'laundry']
   if (place?.studentKiosk) return ['water', 'student-kiosk']
 
-  return ['class', 'lab', 'reading', 'office'].includes(kind) ? ['water'] : []
+  return ['class', 'lab', 'reading', 'office', 'auditorium'].includes(kind)
+    ? ['water']
+    : []
 }
 
 // The free space in front is part of the bay, for filling a bottle or
@@ -163,4 +166,32 @@ export function serviceBay(type) {
   }
 
   return { parts, seats: [], w: 1.92, d: 2.12 }
+}
+
+// Paths stay inside the equipment bay already reserved when the floor was laid out.
+export function serviceUser(type, centre, angle) {
+  const face = angle - Math.PI / 2
+
+  const point = (u, v) => [
+    centre[0] + u * Math.cos(angle) - v * Math.sin(angle),
+    centre[1] + u * Math.sin(angle) + v * Math.cos(angle),
+  ]
+
+  if (type === 'laundry')
+    return {
+      ...standingVisit(
+        [point(-0.44, 0.31), point(0.44, 0.31)],
+        [face, face],
+        ['unloadingWasher', 'loadingDryer'],
+      ),
+      roomKind: 'dorm',
+      seatRank: 0.24,
+    }
+
+  if (type === 'student-kiosk')
+    return standingVisit(
+      [point(0, 0.03), point(0.17, 0.82)],
+      [face, face],
+      ['usingStudentKiosk', 'checkingPrintout'],
+    )
 }

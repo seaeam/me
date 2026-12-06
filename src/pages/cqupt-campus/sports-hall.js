@@ -5,6 +5,12 @@ import {
   bench,
   ring,
 } from '../post/components/factory-yard/vendor/yard/world/ground'
+import { courtAxes } from './court'
+import {
+  floodlitSidelines,
+  guihuaSupply,
+  scorerTable,
+} from './basketball-amenities'
 import { basketballPractice, tablePractice } from './sports-practice'
 
 function seating(part, seats, x, y, face) {
@@ -118,6 +124,48 @@ export function outdoorBasketball(field, elevation) {
     group.add(batch.build(name))
   }
 
+  if (field.courtsIllustrated) {
+    const { point } = courtAxes(field.frame)
+    const seats = new Part()
+    const cabinet = new Part()
+
+    for (const offset of [-4.6, -2.2, 2.2, 4.6]) bench(seats, offset, 0, 's', 0)
+
+    // Glass front, drink shelves, payment panel and delivery slot.
+    cabinet.box(-0.63, -0.42, 0, 1.26, 0.84, 1.96)
+    cabinet.box(-0.54, 0.419, 0.52, 0.76, 0.02, 1.27, 'g')
+    for (let row = 0; row < 3; row++) {
+      const z = 0.59 + row * 0.39
+
+      cabinet.box(-0.5, 0.44, z, 0.69, 0.02, 0.024, 'k')
+      for (let i = 0; i < 4; i++)
+        cabinet.cylZ(-0.42 + i * 0.15, 0.46, z + 0.02, 0.042, 0.19, 8)
+    }
+
+    cabinet.box(0.31, 0.42, 1.09, 0.21, 0.034, 0.36, 'k')
+    cabinet.box(-0.42, 0.42, 0.2, 0.62, 0.025, 0.19, 'k')
+
+    const center = point(0.5, 0.15)
+    const target = point(0.5, 0.5)
+
+    const angle =
+      Math.atan2(target[1] - center[1], target[0] - center[0]) - Math.PI / 2
+
+    guihuaSupply(group, center, angle, elevation)
+
+    for (const [part, name] of [
+      [seats, 'court-rest-benches'],
+      [cabinet, 'court-vending'],
+    ]) {
+      const batch = new Part()
+
+      batch.put(part, ...center, angle, elevation(...center))
+      group.add(batch.build(name))
+    }
+  }
+
+  if (field.floodlit) floodlitSidelines(group, field, elevation)
+
   return group
 }
 
@@ -149,10 +197,37 @@ function tableTennisRoom() {
   partitions.box(20.85, -11.7, 0, 0.15, 23.4, 1.25)
   for (const x of [-12, 0, 12]) seating(benches, seats, x, -10.6, 's')
 
+  const dividers = new Part(),
+    cart = new Part()
+
+  for (const y of [-3.5, 3.5]) {
+    for (const x of [-15, -5, 5, 15]) {
+      dividers.box(x - 3.5, y - 0.035, 0.13, 7, 0.07, 0.72, 'g')
+      for (const end of [-3.4, 3.4])
+        dividers.box(x + end - 0.08, y - 0.21, 0, 0.16, 0.42, 0.13)
+    }
+  }
+
+  // Park the folding ball cart in the waiting bay, beyond all table ends.
+  cart.box(17.92, -10.72, 0.62, 1.26, 0.7, 0.08)
+  for (const x of [17.95, 19.1])
+    for (const y of [-10.68, -10.09]) {
+      cart.cylZ(x, y, 0.08, 0.035, 0.99, 8)
+      cart.cylY(x, y - 0.035, 0.09, 0.08, 0.07, 8, 'k')
+    }
+
+  for (const y of [-10.69, -10.07])
+    cart.box(17.94, y, 0.7, 1.2, 0.035, 0.33, 'g')
+
+  cart.box(17.94, -10.69, 1.06, 1.2, 0.035, 0.045)
+  cart.box(17.94, -10.07, 1.06, 1.2, 0.035, 0.045)
+
   return {
     practice: tablePractice,
     parts: new Map([
       ['table-tops', tops],
+      ['table-court-dividers', dividers],
+      ['table-kit-cart', cart],
       ['table-nets', nets],
       ['table-frames', frames],
       ['sports-room-walls', partitions],
@@ -232,6 +307,12 @@ export function furnishSportsHall(sport, bounds, fits, add) {
   if (sport === 'basketball') {
     const court = basketballCourt()
 
+    // This table fits between the two existing team benches, looking across
+    // the touchline. Keep it out of the outdoor court template.
+    const officials = new Part()
+
+    officials.put(scorerTable(), 9.5, 0, Math.PI / 2)
+    court.parts.set('indoor-scorers', officials)
     for (const dx of [-29, 0, 29]) place(court, dx, 0, 21.8, 33.6)
   } else {
     place(tableTennisRoom(), -20, 0, 43, 24.5)

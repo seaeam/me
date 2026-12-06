@@ -9,7 +9,10 @@ import {
   yaw,
 } from '../post/components/factory-yard/vendor/yard/world/ground'
 import { beam } from '../post/components/factory-yard/vendor/yard/models/works'
+import { slattedBench } from './arrival-furniture'
 import { contains } from './footprint'
+import { plazaPaving } from './plaza-paving'
+import { ginkgoSculpture, terraceSeating } from './plaza-terrace'
 import { terraceOutline, treeWellOutline } from './spring-square-layout'
 
 function ginkgo(trees, x, y, base, size, angle) {
@@ -63,6 +66,54 @@ function treeWell(part, x, y, elevation) {
     part.seg('detail', corners[i], corners[(i + 1) % 4])
 }
 
+function gardenSeating(square, elevation) {
+  const seating = new Group()
+
+  seating.name = 'grove-seating'
+
+  const bins = new Part()
+
+  // These two mapped lawn edges face one another across the through walk.
+  for (const [i, edge] of [5, 1].entries()) {
+    const lawn = square.lawns[i]
+
+    if (!lawn?.[edge + 1]) continue
+
+    const [a, b] = lawn.slice(edge, edge + 2)
+    const angle = Math.atan2(b[1] - a[1], b[0] - a[0])
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+
+    const nx = -Math.sin(angle),
+      ny = Math.cos(angle)
+
+    const side = contains([mid[0] + nx, mid[1] + ny], lawn) ? 1 : -1
+
+    const x = mid[0] + side * 0.7 * nx,
+      y = mid[1] + side * 0.7 * ny
+
+    const bench = slattedBench('garden-bench')
+
+    bench.position.set(x, elevation(x, y), y)
+    bench.rotation.y = -angle + (side === 1 ? 0 : Math.PI)
+    seating.add(bench)
+
+    if (i === 0) {
+      for (const offset of [2.2, 2.78]) {
+        const u = x + offset * Math.cos(angle),
+          v = y + offset * Math.sin(angle)
+
+        const z = elevation(u, v)
+
+        bins.box(u - 0.23, v - 0.22, z, 0.46, 0.44, 0.81, 'k')
+        bins.box(u - 0.25, v - 0.24, z + 0.81, 0.5, 0.48, 0.075)
+        bins.box(u - 0.15, v - 0.246, z + 0.55, 0.3, 0.018, 0.13, 'g')
+      }
+    }
+  }
+
+  return [seating, bins.build('plaza-recycling')]
+}
+
 // The low platform is seen from the side in the Redrock welcome photograph.
 // The last three treads face the paved walk. Their dimensions are estimated.
 export function squareFurniture(square, elevation) {
@@ -101,9 +152,13 @@ export function squareFurniture(square, elevation) {
   }
 
   group.add(
+    ...plazaPaving(square, elevation),
     platform.build('plaza-steps'),
+    ginkgoSculpture(square, elevation),
+    terraceSeating(square, elevation),
     trees.build('ginkgo-grove'),
     wells.build('tree-wells'),
+    ...gardenSeating(square, elevation),
   )
 
   return group

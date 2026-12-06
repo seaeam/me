@@ -1,7 +1,8 @@
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
+import { dailySample } from './daily-variation'
 import { courtAxes } from './court'
 import { surveyFoundation } from './foundation-survey'
-import { showerWindow } from './sport-session'
+import { showerWindow } from './campus-weather'
 import { hourOfDay, simulationStartHour } from './teaching-day'
 
 export const poolFreeboard = 0.13
@@ -43,55 +44,105 @@ export function swimPractice(field, elevation, add) {
       if (lane % 3 !== 1) continue
 
       const path = new Path(ends, 0)
-      const speed = 0.9 + ((lane + basin) % 4) * 0.12
+      const swimmer = field.name + '-' + basin + '-' + lane
+      let date, style, speed, bookings
       // Leave enough room for the extended hand on each turn.
       const length = path.length - 2
       const delay = (lane + 2 * basin) % 6
       const rest = 1.5 + ((lane + basin) % 3)
 
-      add('swimmer', path, (time, civil = simulationStartHour + time / 15) => {
-        const { start, end } = showerWindow(time)
-        const hour = hourOfDay(civil)
+      const actor = add(
+        'swimmer',
+        path,
+        (time, civil = simulationStartHour + time / 15) => {
+          const day = Math.floor(civil / 24)
 
-        const from =
-          Math.max(
-            time + (7 - hour) * 15,
-            time >= end ? end : showerWindow(time - 360).end,
-          ) + delay
+          if (date !== day) {
+            date = day
+            style =
+              dailySample(day, swimmer, 'stroke', field.worldSeed) < 0.5
+                ? 'breaststroke'
+                : 'frontCrawl'
+            speed =
+              (style === 'frontCrawl' ? 1.16 : 0.9) +
+              0.25 * dailySample(day, swimmer, 'pace', field.worldSeed)
+            bookings = ['morning', 'afternoon'].map((slot, i) => {
+              if (field.worldSeed == null) return { opens: 7, closes: 21 }
 
-        const until = Math.min(
-          time + (21 - hour) * 15,
-          time < start ? start : showerWindow(time + 360).start,
-        )
+              const draw = (id, purpose) =>
+                dailySample(day, id, slot + ' ' + purpose, field.worldSeed)
 
-        const duration = until - rest - from
-        const lengths = Math.round((duration * speed) / length)
+              const density = draw(field.id, 'pool use')
 
-        const open =
-          time >= from &&
-          time < until &&
-          (time < start || time >= end) &&
-          lengths > 0
+              const reserved =
+                density > 0.2 && draw(swimmer, 'lane') < 0.22 + 0.7 * density
 
-        const progress = Math.max(0, Math.min(1, (time - from) / duration))
-        const travelled = Math.max(0, lengths) * progress
-        const along = travelled % 2
-        const returning = along >= 1
-        const distance = 1 + length * (returning ? 2 - along : along)
-        const pose = path.at(distance)
+              return {
+                opens: reserved
+                  ? (i ? 13.15 : 7.1) + 1.65 * draw(field.id, 'admission')
+                  : Infinity,
+                closes:
+                  (i ? 18.8 : 11.7) +
+                  (i ? 1.9 : 1.05) * draw(field.id, 'closing'),
+              }
+            })
+          }
 
-        return {
-          ...pose,
-          h: pose.h + (returning ? Math.PI : 0),
-          distance,
-          route: path,
-          returning,
-          speed: open && progress < 1 ? (lengths * length) / duration : 0,
-          surfaceHeight,
-          hidden: !open,
-          activity: !open ? 'offDuty' : progress === 1 ? 'resting' : 'swimming',
-          venue: field.name,
-        }
-      })
+          const { start, end } = showerWindow(time, civil, field.worldSeed)
+          const hour = hourOfDay(civil)
+          const { opens, closes } = bookings[Number(hour >= 13)]
+
+          const from =
+            Math.max(
+              time + (opens - hour) * 15,
+              time >= end ? end : -Infinity,
+            ) + delay
+
+          const until = Math.min(
+            time + (closes - hour) * 15,
+            time < start ? start : Infinity,
+          )
+
+          const duration = Math.max(0, until - rest - from)
+          const lengths = Math.round((duration * speed) / length)
+
+          const open =
+            time >= from &&
+            time < until &&
+            (time < start || time >= end) &&
+            lengths > 0
+
+          const progress =
+            duration > 0
+              ? Math.max(0, Math.min(1, (time - from) / duration))
+              : 0
+
+          const travelled = Math.max(0, lengths) * progress
+          const along = travelled % 2
+          const returning = along >= 1
+          const distance = 1 + length * (returning ? 2 - along : along)
+          const pose = path.at(distance)
+
+          return {
+            ...pose,
+            h: pose.h + (returning ? Math.PI : 0),
+            distance,
+            route: path,
+            returning,
+            speed: open && progress < 1 ? (lengths * length) / duration : 0,
+            surfaceHeight,
+            hidden: !open,
+            detail: open && progress < 1 ? style : undefined,
+            activity: !open
+              ? 'offDuty'
+              : progress === 1
+                ? 'resting'
+                : 'swimming',
+            venue: field.name,
+          }
+        },
+      )
+
+      actor.venueId = field.id
     }
 }

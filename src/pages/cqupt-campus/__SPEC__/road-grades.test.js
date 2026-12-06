@@ -7,7 +7,7 @@ const campus = makeCampus(
   readFileSync('src/pages/cqupt-campus/terrain.csv', 'utf8'),
 )
 
-const field = campus.fields.find((f) => f.courts)
+const field = campus.fields.find((f) => f.floodlit)
 
 function surveyLanes(
   nearby = (x, y) => Math.hypot(x - field.center[0], y - field.center[1]) <= 95,
@@ -79,7 +79,7 @@ it('直路上横跨双向车辙的坡度低于百分之四', () => {
 
 it('沿四座运动场地外围走完一圈，切过太极场地包围盒的弯道仍能通车', () => {
   const fields = campus.fields.filter(
-    (f) => f.courts || f.basins || f.use.includes('soccer'),
+    (f) => f.floodlit || f.basins || f.use.includes('soccer'),
   )
 
   const { peak, distance } = surveyLanes((x, y) =>

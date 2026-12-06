@@ -1,7 +1,9 @@
 import { Group } from 'three'
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
 import { W } from '../post/components/factory-yard/vendor/yard/kernel/iso'
+import { terraceFront, terracePitch, terraceRise } from './stand-layout'
 import { courtAxes } from './court'
+import { tracksideFacilities } from './trackside'
 
 function surveyedRoof(corners) {
   const [rearNorth, frontNorth, frontSouth, rearSouth] = corners.map((p) =>
@@ -57,10 +59,10 @@ export function spectatorStand(field, elevation) {
     const survey =
       covered && field.standRoof ? surveyedRoof(field.standRoof) : null
 
-    const pitch = 0.82,
-      rise = 0.34
+    const pitch = terracePitch,
+      rise = terraceRise
 
-    const front = 1.2 + rows * pitch,
+    const front = terraceFront(rows),
       eave = front + 0.75
 
     const rearEave = survey ? eave - survey.depth : 0.5
@@ -276,6 +278,8 @@ export function spectatorStand(field, elevation) {
     platform.build('rostrum'),
   )
   if (taiji) group.add(seats.build('grandstand-seats'))
+
+  tracksideFacilities(group, field, elevation)
 
   return group
 }

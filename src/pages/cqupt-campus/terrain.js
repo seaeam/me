@@ -21,7 +21,10 @@ export function campusTerrain(table, fields, roads = []) {
   const raw = raster(samples, grid.x, grid.y, grid.step)
 
   const sports = fields.filter(
-    (f) => f.courts || f.basins || f.use?.includes('soccer'),
+    (f) =>
+      (f.courts && !f.courtsIllustrated) ||
+      f.basins ||
+      f.use?.includes('soccer'),
   )
 
   if (!sports.length)

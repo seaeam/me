@@ -1,3 +1,4 @@
+import { doorwayPath } from './doorway-path'
 import { occupies } from './clearance'
 import { contains } from './model'
 import { venueKind } from './venues'
@@ -7,7 +8,12 @@ const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 // Choose illustrative meeting points outside the residence. A visibility
 // graph around building corners keeps the walk off walls and out of the pool.
-export function shelterWalk(field, buildings, pools, entrances = new Map()) {
+export function shelterWalk(
+  field,
+  buildings,
+  fieldObstacles,
+  entrances = new Map(),
+) {
   const centre = field.center ?? field.frame[0]
 
   const dorms = buildings
@@ -19,7 +25,7 @@ export function shelterWalk(field, buildings, pools, entrances = new Map()) {
 
   const reach = Math.max(...dorms.map((b) => distance(b.center, centre))) + 115
 
-  const obstacles = [...buildings, ...pools].filter(
+  const obstacles = [...buildings, ...fieldObstacles].filter(
     (b) =>
       b.box &&
       b.box.minX <= centre[0] + reach &&
@@ -168,12 +174,23 @@ export function shelterWalk(field, buildings, pools, entrances = new Map()) {
 
     const { dorm, entrance } = destinations.get(goal)
 
-    if (entrance) points.push(entrance.door, entrance.local(0, 1))
+    const approach = [start, ...points]
 
-    const path = new Path([start, ...points], 0.15)
+    function stairWalk() {
+      // Turn onto the inbound lane before reaching the first tread.
+      const turn = entrance.local(1.75, -entrance.run - 2.4)
+
+      const lane =
+        clear(approach.at(-2), turn) && clear(turn, goal)
+          ? [...approach.slice(0, -1), turn, goal]
+          : approach
+
+      return doorwayPath(lane, entrance)
+    }
+
+    const path = entrance ? stairWalk() : new Path(approach, 0.15)
 
     path.destination = dorm.name
-    path.entrance = entrance
     path.forecourt = !entrance
 
     return path

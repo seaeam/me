@@ -1,3 +1,5 @@
+import { illustratedEntrance } from './illustrated-entrance'
+import { readerHeadphones } from './library-bays'
 import { sittingDrop } from './chair-motion'
 import { Group } from 'three'
 import { floorSample, seatingGroups } from './campus-population'
@@ -6,12 +8,16 @@ import {
   W,
   plane,
 } from '../post/components/factory-yard/vendor/yard/kernel/iso'
+import { chalkboard } from './chalkboard'
 import { bedsideRoute } from './indoor-occupants'
 import { tableLightClock } from './table-lighting'
 import { classroomSchedule } from './classroom-walk'
-import { campusShops } from './landmarks'
+import { campusShops, labels } from './landmarks'
 import { mezzanineShop } from './campus-shops'
 import { commonFacilities } from './common-facilities'
+import { bookAtDesk } from './book'
+import { returnTray } from './meal-tray'
+import { deskVisit } from './indoor-task'
 import { roomInterior } from './room-interior'
 import { bounds, contains } from './footprint'
 import { exteriorDoor, visitTable, wallSpans } from './visit-room'
@@ -137,6 +143,12 @@ export function makeBuilding(place, elevation, visit) {
   const { rings, height } = place
   const outer = rings[0]
 
+  const entrance =
+    visit ??
+    (place.name && place.heightSource !== 'tower'
+      ? illustratedEntrance(place, elevation)
+      : null)
+
   const { base, foundation } = makeFoundation(
     place,
     elevation,
@@ -174,7 +186,7 @@ export function makeBuilding(place, elevation, visit) {
       const aTop = W(...a, roof),
         bTop = W(...b, roof)
 
-      const door = ring === outer && i === visit?.edge ? visit : null
+      const door = ring === outer && i === entrance?.edge ? entrance : null
 
       if (door) exteriorDoor(shellPart, door, length, base, roof)
       else shellPart.poly('body', [floorA, floorB, bTop, aTop])
@@ -299,13 +311,13 @@ export function makeBuilding(place, elevation, visit) {
     if (contains(probe, outer)) [a, b] = [b, a]
 
     shell.add(
-      libraryFront(a, b, base, roof, top, elevation, visit?.edge === front),
+      libraryFront(a, b, base, roof, top, elevation, entrance?.edge === front),
     )
   }
 
   group.add(foundation, shell)
 
-  const approach = visit ? entranceApproach(visit, base, elevation) : null
+  const approach = entrance ? entranceApproach(entrance, base, elevation) : null
 
   if (approach) group.add(approach.group)
 
@@ -318,6 +330,7 @@ export function makeBuilding(place, elevation, visit) {
     top,
     levels,
     visit,
+    entrance,
     residence: residentialKind(venueKind(place))
       ? residenceWindows(shell, place, base, wallHeight / levels)
       : null,
@@ -356,9 +369,10 @@ function floorPlan(b, entranceLevel = true, sharedStair) {
   const kind = venueKind(place)
   const storey = (b.roof - z) / b.levels
 
+  const exhibition = place.name === '重庆邮电大学雨红莲'
+
   const stairs =
-    sharedStair ??
-    (b.levels > 1 && kind !== 'foyer' ? stairBay(place, storey, visit) : null)
+    sharedStair ?? (b.levels > 1 ? stairBay(place, storey, visit) : null)
 
   const market = campusShops[place.name]
 
@@ -374,14 +388,18 @@ function floorPlan(b, entranceLevel = true, sharedStair) {
 
   const floorServices = place.floorServices ?? []
 
-  const typical = roomInterior(
-    b,
-    upperFloor,
-    stairs,
-    undefined,
-    floorServices,
-    mezzanine?.corners,
-  )
+  const distinct = labels.includes(place.name)
+
+  const typical =
+    !distinct &&
+    roomInterior(
+      b,
+      upperFloor,
+      stairs,
+      undefined,
+      floorServices,
+      mezzanine?.corners,
+    )
 
   const teachingLevel = place.teachingLevel ?? 1
 
@@ -389,6 +407,8 @@ function floorPlan(b, entranceLevel = true, sharedStair) {
     market?.level === 1
       ? 'shop'
       : (place.groundDiningUnit ??
+        (exhibition ? 'event-exhibit' : undefined) ??
+        (place.name === '宜伦楼' ? 'tutorial-reception' : undefined) ??
         (kind === 'clinic' ? 'clinic-reception' : undefined) ??
         (teachingLevel === 1 ? place.teachingFacility : undefined) ??
         place.floorFacilities?.[1])
@@ -398,19 +418,33 @@ function floorPlan(b, entranceLevel = true, sharedStair) {
     : floorServices
 
   const ground =
-    mezzanine || groundFacility || services.length || firstFloor !== upperFloor
+    distinct ||
+    mezzanine ||
+    groundFacility ||
+    services.length ||
+    firstFloor !== upperFloor
       ? roomInterior(b, firstFloor, stairs, groundFacility, services)
       : typical
 
   const rooms = Array.from({ length: b.levels }, (_, floor) => {
     const facility =
-      floor > 0 && floor + 1 === teachingLevel
-        ? (place.teachingFacility ?? place.floorFacilities?.[floor + 1])
-        : place.floorFacilities?.[floor + 1]
+      place.name === '莘莘美食城' && floor === 2
+        ? 'food-street'
+        : floor > 0 && floor + 1 === teachingLevel
+          ? (place.teachingFacility ?? place.floorFacilities?.[floor + 1])
+          : place.floorFacilities?.[floor + 1]
 
     const room =
-      floor && facility
-        ? roomInterior(b, kind, stairs, facility, floorServices)
+      floor && (facility || distinct)
+        ? roomInterior(
+            b,
+            upperFloor,
+            stairs,
+            facility,
+            floorServices,
+            floor === 2 ? mezzanine?.corners : undefined,
+            floor + 1,
+          )
         : floor
           ? typical
           : ground
@@ -448,7 +482,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
     return section
   }
 
-  const { place, base: z, roof, visit } = b,
+  const { place, base: z, roof, visit, entrance } = b,
     { rings } = place
 
   const kind = venueKind(place)
@@ -478,7 +512,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
       const nx = (-dy / l) * 0.13,
         ny = (dx / l) * 0.13
 
-      const door = ring === rings[0] && i === visit?.edge ? visit : null
+      const door = ring === rings[0] && i === entrance?.edge ? entrance : null
       const spans = door ? wallSpans(door, l) : [[0, l]]
 
       for (const [index, [from, to]] of spans.entries()) {
@@ -559,7 +593,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
   const slab = section.build('storey')
 
-  const closedWall = visit || stairs ? upperWall.build('upper-wall') : null
+  const closedWall = entrance || stairs ? upperWall.build('upper-wall') : null
   const flight = stairs ? stairFlight(stairs, z) : null
 
   const outfits = new Map()
@@ -574,6 +608,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
   let teachingRoom = ground.teachingRoom
   let drawingStudio
+  const programmeRooms = {}
   let staffNumber = 0
   const meetingRooms = {}
   const computerLabs = {}
@@ -585,6 +620,11 @@ function furnish(b, entranceLevel = true, sharedStair) {
 
     const { kind: roomKind, furniture, beds, performers } = room
 
+    if (room.programmeRoom)
+      programmeRooms[floor + 1] = {
+        level: floor + 1,
+        corners: room.programmeRoom,
+      }
     if (floor + 1 === teachingLevel) teachingRoom = room.teachingRoom
     if (facility === 'drawing-studio' && room.teachingRoom)
       drawingStudio = { level: floor + 1, corners: room.teachingRoom }
@@ -616,12 +656,21 @@ function furnish(b, entranceLevel = true, sharedStair) {
       const schedule = group.walk && classroomSchedule(place, floor + 1)
       const people = floorSample(roomKind, occupied.length, group.walk)
 
+      const lesson = group.instructor && {
+        id: place.id + '-room-' + teachers.length,
+        worldSeed: place.worldSeed,
+        board: group.board,
+        seats: [],
+      }
+
       for (let i = 0; i < people; i++) {
         const index =
           (Math.floor((i * occupied.length) / people) + floor * 7) %
           occupied.length
 
         const seat = occupied[index]
+
+        lesson?.seats.push(seat)
 
         const guest = occupantModel('student', (floor + i) % studentOutfits)
         const animate = limbPose(guest)
@@ -632,6 +681,11 @@ function furnish(b, entranceLevel = true, sharedStair) {
         guest.position.set(seat[0], z + seat[3] - drop, seat[1])
         guest.rotation.y = -seat[2]
         layer.add(guest)
+
+        const station = room.stations.get(seat)
+
+        if (station?.deskTask === 'listeningAudio')
+          guest.add(readerHeadphones())
 
         const bed = beds.get(seat)
         const studySeat = kind === 'class' ? (i + floor) % 4 === 0 : undefined
@@ -648,6 +702,16 @@ function furnish(b, entranceLevel = true, sharedStair) {
         visitors.push({
           group: guest,
           seat,
+          moveTray:
+            station?.trip?.task === 'returningTray'
+              ? returnTray(layer, seat, station.trip, z)
+              : undefined,
+          turnPage:
+            station?.spine && bookAtDesk(layer, station.spine, seat[2], z),
+          lesson,
+          deskIndex: i,
+          deskTask: station?.deskTask,
+          excursion: station?.trip && deskVisit(seat, station.trip),
           seatRank: ((i + floor) * 0.61803398875) % 1,
           roomKind,
           bed,
@@ -681,7 +745,9 @@ function furnish(b, entranceLevel = true, sharedStair) {
           name: '授课教师 ' + (teachers.length + 1),
           english: 'Instructor ' + (teachers.length + 1),
           kind: 'teacher',
+          lesson,
           instructor: pose,
+          drawChalk: lesson.board ? chalkboard(layer, seat, z) : undefined,
           group: teacher,
           seat,
           animate: limbPose(teacher),
@@ -691,7 +757,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
       }
     }
 
-    for (const [i, seat] of room.counters.entries()) {
+    for (const [i, { seat, takeaway, specialty }] of room.counters.entries()) {
       const group = buildCampusActor('diningStaff', staffNumber)
 
       staffNumber++
@@ -702,6 +768,8 @@ function furnish(b, entranceLevel = true, sharedStair) {
         name: '食堂工作人员 ' + staffNumber,
         english: 'Dining hall staff ' + staffNumber,
         counter: i + 1,
+        takeaway,
+        specialty,
         group,
         seat,
         animate: limbPose(group),
@@ -710,7 +778,10 @@ function furnish(b, entranceLevel = true, sharedStair) {
       })
     }
 
-    for (const [i, performer] of performers.entries()) {
+    const floorPerformers =
+      floor === 1 && mezzanine ? [...performers, mezzanine.shopper] : performers
+
+    for (const [i, performer] of floorPerformers.entries()) {
       const group = buildCampusActor(performer.kind, i)
 
       if (performer.tableTennis) {
@@ -730,6 +801,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
       layer.add(group)
       visitors.push({
         ...performer,
+        moveTray: performer.trayModel?.(layer, z, group),
         group,
         seat: [start.x, start.y],
         animate: limbPose(group),
@@ -761,6 +833,7 @@ function furnish(b, entranceLevel = true, sharedStair) {
     cut,
     floors,
     teachingRoom,
+    programmeRooms,
     drawingStudio,
     meetingRooms,
     computerLabs,

@@ -7,6 +7,7 @@ import { surveyFoundation } from './foundation-survey'
 import { doorFraction } from './library-courtyard'
 import { entranceFlight } from './entrance-walk'
 import { chairFront } from './chair-motion'
+import { halfDoor } from './residence-porch'
 
 // Place the reserved desk and the walk relative to the same threshold.
 const inset = 2.8
@@ -28,7 +29,26 @@ export function studentWalk(path, offset, inset = 0) {
   return roadSide(path, offset, inset, path.length - inset)
 }
 
-export function planVisit(street, places, assigned, elevation) {
+// Reserve enough pavement at the toe for both shoulders and the turn into
+// the door. A narrow apron beside a mapped vehicle lane needs a shorter ramp.
+function pavementRun(bay, crossesRoad) {
+  for (let run = approachRun; run >= 1; run -= 0.25) {
+    const toe = -run - 1
+
+    if (!crossesRoad(bay.local(-halfDoor, toe), bay.local(halfDoor, toe)))
+      return run
+  }
+
+  return 0
+}
+
+export function planVisit(
+  street,
+  places,
+  assigned,
+  elevation,
+  crossesRoad = () => false,
+) {
   const tip = street.at(street.length)
   const end = [tip.x, tip.y]
   const candidates = []
@@ -37,9 +57,15 @@ export function planVisit(street, places, assigned, elevation) {
     if (
       !place.id ||
       assigned.has(place.id) ||
-      !['class', 'lunch', 'reading', 'dorm', 'lab', 'office'].includes(
-        venueKind(place),
-      )
+      ![
+        'class',
+        'lunch',
+        'reading',
+        'dorm',
+        'lab',
+        'office',
+        'auditorium',
+      ].includes(venueKind(place))
     )
       continue
 
@@ -139,12 +165,18 @@ export function planVisit(street, places, assigned, elevation) {
 
   candidates.sort((a, b) => a.distance - b.distance)
   for (const bay of candidates) {
+    const steps = bay.place.entranceSteps
+    const apron = steps ? approachRun : pavementRun(bay, crossesRoad)
+
+    if (!apron) continue
+
+    const approach = bay.local(0, -apron)
     const front = bay.local(chairFront, inset)
 
     const leg = new Path(
       [
         end,
-        bay.outside,
+        approach,
         bay.door,
         bay.local(0, 0.8),
         bay.local(chairFront, 1.5),
@@ -174,10 +206,9 @@ export function planVisit(street, places, assigned, elevation) {
 
     if (!clear) continue
 
-    const steps = bay.place.entranceSteps
     const { base } = surveyFoundation(bay.place, elevation)
-    const run = steps ? porchRun(bay, elevation, base, steps) : approachRun
-    const outside = steps ? bay.local(0, -run) : bay.outside
+    const run = steps ? porchRun(bay, elevation, base, steps) : apron
+    const outside = steps ? bay.local(0, -run) : approach
     const toe = elevation(...outside)
     const minimumBase = steps ? toe + steps * 0.15 : -Infinity
 
@@ -192,7 +223,7 @@ export function planVisit(street, places, assigned, elevation) {
       ...bay,
       outside,
       minimumBase,
-      approach: [end, bay.outside, bay.door],
+      approach: [end, approach, bay.door],
       path,
       flight: entranceFlight(run, Math.max(base, minimumBase) - toe, steps),
       gate: street.length + gate,

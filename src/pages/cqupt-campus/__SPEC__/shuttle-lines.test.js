@@ -589,3 +589,153 @@ it('一号线首站有独立排队的学生先后上车，发车时与跨站乘�
   expect(boarded.size).toBeGreaterThanOrEqual(2)
   expect(afterStop).toBeGreaterThan(boarded.size)
 })
+
+it('工作日高峰的多条线路载有十人以上，周末同一时间乘客较少', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const actors = makeTraffic(model()).filter((a) => a.lineNumber || a.vehicleId)
+
+  function loads(civil) {
+    const poses = trafficController(actors).at(0, civil)
+
+    return actors.flatMap((a, i) =>
+      a.lineNumber && !poses[i].hidden
+        ? [
+            poses.reduce(
+              (n, p) => n + (p.carrier === a.id ? (p.partySize ?? 1) : 0),
+              0,
+            ),
+          ]
+        : [],
+    )
+  }
+
+  const weekday = loads(10)
+  const weekend = loads(34)
+
+  expect(weekday.filter((n) => n >= 10).length).toBeGreaterThan(
+    weekday.length / 2,
+  )
+  expect(Math.max(...weekday)).toBeLessThanOrEqual(24)
+  expect(Math.min(...weekday)).toBeGreaterThan(Math.min(...weekend))
+  expect(loads(10 + 7 * 24)).not.toEqual(weekday)
+  expect(loads(10)).toEqual(weekday)
+})
+
+it('中间站的第二位候车者按日期出行，到站后有自己排队的位置', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const actors = makeTraffic(model())
+  const bus = actors.find((a) => a.lineNumber === 2)
+
+  const queue = actors.filter(
+    (a) =>
+      a.vehicleId === bus.id &&
+      a.shuttleTrip?.road === bus.path &&
+      a.shuttleTrip.origin?.number === 2,
+  )
+
+  expect(queue).toHaveLength(2)
+
+  const [first, extra] = queue
+  const at = (a) => a.shuttleTrip.origin.route.at(0)
+  const [p, q] = queue.map(at)
+
+  expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(0.8)
+
+  const start = first.shuttleTrip.origin.arrival + bus.entryClock - 1
+
+  const travellers = [bus, extra].map((a) => ({
+    ...a,
+    pose: (t) => a.pose(start + t),
+  }))
+
+  const boards = (day) =>
+    !trafficController(travellers).at(0, 10 + day * 24)[1].hidden
+
+  const days = Array.from({ length: 14 }, (_, i) => boards(i))
+
+  expect(new Set(days)).toEqual(new Set([true, false]))
+  expect(days).toEqual(days.map((_, i) => boards(i)))
+})
+
+it('同车首班按模拟日错开发车，仍在公布运营时段内进场', async () => {
+  const { trafficController } = await import('../traffic-controller')
+  const actors = makeTraffic(model())
+  const bus = actors.find((a) => a.lineNumber === 1)
+  const base = simulationStartHour + bus.entryClock / 15
+
+  function departure(day) {
+    const sim = trafficController([bus])
+    const start = day * 24 + base - 0.1
+
+    sim.at(0, start)
+    for (let tick = 1; tick < 100; tick++) {
+      const t = tick * 0.05
+
+      if (!sim.at(t, start + t / 15)[0].hidden) return (start % 24) + t / 15
+    }
+
+    throw new Error('首班车没有进场')
+  }
+
+  const shifts = [0, 1, 3, 7].map(departure)
+
+  expect(new Set(shifts.map((hour) => hour.toFixed(3))).size).toBeGreaterThan(2)
+  expect(Math.min(...shifts)).toBeGreaterThanOrEqual(base)
+  expect(Math.max(...shifts)).toBeLessThan(base + 0.15)
+  expect(departure(7)).toBe(shifts[3])
+})
+
+it.each(['car', 'van', 'cycle'])(
+  '%s 在同一段车道上按日期和驾驶者改变巡航速度，位置与报速一致',
+  async (kind) => {
+    const { trafficController } = await import('../traffic-controller')
+
+    const actors = makeTraffic(model()).filter(
+      (a) => a.kind === kind && (kind !== 'car' || a.service.rank < 0.14),
+    )
+
+    function drive(day, vehicle) {
+      const cruise = vehicle.cruise
+      let start = 0
+
+      while (
+        start < 300 &&
+        ![0, 1, 2].every((dt) => {
+          const p = vehicle.pose(start + dt)
+
+          return p.secondsToExit < 105 && Math.abs(p.speed - cruise) < 1e-6
+        })
+      )
+        start++
+
+      expect(start).toBeLessThan(300)
+
+      const sim = trafficController([
+        { ...vehicle, pose: (t) => vehicle.pose(start + t) },
+      ])
+
+      let [last] = sim.at(0, 10 + 24 * day)
+
+      expect(last.hidden).toBeFalsy()
+      for (let tick = 1; tick <= 30; tick++) {
+        const time = tick / 20
+        const [p] = sim.at(time, 10 + 24 * day + time / 15)
+
+        expect(p.speed).toBeLessThanOrEqual(cruise)
+        expect(p.speed).toBeGreaterThan(cruise * 0.8)
+        expect(p.speed - last.speed).toBeGreaterThanOrEqual(-2.5 / 20 - 1e-8)
+        expect(p.distance - last.distance).toBeCloseTo(
+          (last.speed + p.speed) / 40,
+          7,
+        )
+        last = p
+      }
+
+      return last.speed / cruise
+    }
+
+    expect(drive(0, actors[0])).not.toBe(drive(7, actors[0]))
+    expect(drive(0, actors[0])).not.toBe(drive(0, actors[1]))
+    expect(drive(0, actors[0])).toBe(drive(0, actors[0]))
+  },
+)

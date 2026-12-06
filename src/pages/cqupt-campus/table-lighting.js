@@ -50,7 +50,7 @@ function fitting(kind, length, storey) {
 }
 
 export function addTableLights(furniture, circuits, base, storey) {
-  for (const [kind, { positions, length }] of circuits) {
+  for (const { kind, positions, length } of circuits.values()) {
     const fixtures = new Part()
     const part = fitting(kind, length, storey)
     const counter = kind === 'counter'
@@ -80,20 +80,21 @@ export function tableLightClock(floors, place) {
 
   for (const [i, floor] of floors.entries()) {
     for (const kind of ['reading', 'dining', 'counter']) {
-      const group = floor.getObjectByName(kind + '-lights')
+      for (const group of floor.getObjectsByProperty(
+        'name',
+        kind + '-lights',
+      )) {
+        const lens = group
+          .getObjectByName('fixtures')
+          .children.find((o) => o.userData.fill === 'lamp')
 
-      if (!group) continue
-
-      const lens = group
-        .getObjectByName('fixtures')
-        .children.find((o) => o.userData.fill === 'lamp')
-
-      circuits.push({
-        kind,
-        floor: i + 1,
-        lens,
-        pool: group.getObjectByName('lamp-light'),
-      })
+        circuits.push({
+          kind,
+          floor: i + 1,
+          lens,
+          pool: group.getObjectByName('lamp-light'),
+        })
+      }
     }
   }
 

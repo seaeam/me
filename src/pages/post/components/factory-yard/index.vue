@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { worldSeed } from '../../../cqupt-campus/daily-variation'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
 const campus = ref(false)
+const seed = ref('')
 
 const mapUrl = computed(
   () =>
     (campus.value ? '/cqupt-campus/' : '/factory-yard/') +
     '?lang=' +
-    props.locale,
+    props.locale +
+    (campus.value ? '&seed=' + seed.value : ''),
 )
 
 const frameUrl = ref(mapUrl.value)
 
 function showCampus(show: boolean) {
+  if (show && !seed.value) seed.value = worldSeed()
+
   campus.value = show
   frameUrl.value = mapUrl.value
   frame.value?.scrollIntoView?.({ block: 'center' })

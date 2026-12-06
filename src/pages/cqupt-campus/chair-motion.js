@@ -7,6 +7,8 @@ export function sittingDrop(seatHeight = 0.45, scale = 1) {
   return seatedThigh - seatHeight / scale
 }
 
+export const indoorPace = 1.35
+
 export const chairFront = 0.28
 
 const rising = 0.65

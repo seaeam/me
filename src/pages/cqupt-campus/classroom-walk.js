@@ -1,5 +1,12 @@
+import { scheduleWashroom, washroomVisit } from './classroom-washroom'
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
-import { chairFront, chairPath, chairTime, chairWalk } from './chair-motion'
+import {
+  chairFront,
+  chairPath,
+  chairTime,
+  chairWalk,
+  indoorPace as pace,
+} from './chair-motion'
 import {
   hourOfDay,
   lastBell,
@@ -19,7 +26,6 @@ export function rowExit([x, y], chairSpacing) {
   ]
 }
 
-const pace = 1.35
 const stand = chairTime - chairFront / pace
 
 // Reserve the shared aisle once when the cutaway is built. Reading the same
@@ -72,6 +78,7 @@ export function classroomSchedule(place, floor) {
         slot.studyDelay = slot.studySeat ? reserveAisle(study, slot.path) : 0
       }
 
+      scheduleWashroom(reservations)
       reservations.length = 0
 
       const bell = lastBell(place, floor)
@@ -92,7 +99,7 @@ export function classroomSchedule(place, floor) {
 export function classroomWalk(
   seat,
   turns,
-  { depth, world, bearing, floorHeight },
+  { depth, world, bearing, floorHeight, washroom },
   schedule,
   earliest,
   studySeat,
@@ -101,25 +108,79 @@ export function classroomWalk(
   const path = chairPath(seat, [...turns, [aisle, depth / 2 + 0.14]])
   const reservation = schedule.reserve(path, earliest, studySeat)
 
-  const route = {
-    length: path.length,
-    at(d) {
-      const p = path.at(d)
-      const [x, y] = world(p.x, p.y)
+  const bathroomPath =
+    washroom && studySeat
+      ? chairPath(seat, [
+          ...turns,
+          [aisle, depth / 2 + 0.14],
+          [-0.17, depth / 2 + 0.86],
+          [-0.17, depth / 2 + 1.93],
+        ])
+      : null
 
-      return { x, y, h: bearing + p.h }
-    },
-    heightAt(d) {
-      return floorHeight?.(path.at(d).y) ?? 0
-    },
+  if (bathroomPath) reservation.bathroomPath = bathroomPath
+
+  function worldRoute(track) {
+    return {
+      length: track.length,
+      at(d) {
+        const p = track.at(d)
+        const [x, y] = world(p.x, p.y)
+
+        return { x, y, h: bearing + p.h }
+      },
+      heightAt(d) {
+        return floorHeight?.(track.at(d).y) ?? 0
+      },
+    }
   }
 
+  const route = worldRoute(path)
+  const washroomRoute = bathroomPath && worldRoute(bathroomPath)
   const duration = stand + path.length / pace
+  const tripTime = bathroomPath && stand + bathroomPath.length / pace
 
   return (civil, place, storey) => {
     const { delay, studyDelay } = reservation
     let seconds, returning
 
+    const trip =
+      bathroomPath &&
+      washroomVisit(
+        civil,
+        place.id + '/' + storey,
+        reservation,
+        tripTime,
+        place.worldSeed,
+      )
+
+    if (trip) {
+      const motion = chairWalk(
+        bathroomPath,
+        seat[2],
+        trip.seconds,
+        trip.returning,
+        pace,
+      )
+
+      const hidden = motion.distance >= bathroomPath.length
+
+      return {
+        ...washroomRoute.at(motion.distance),
+        ...motion,
+        h: bearing + motion.h,
+        z: washroomRoute.heightAt(motion.distance),
+        route: washroomRoute,
+        returning: trip.returning,
+        hidden,
+        activity: 'selfStudy',
+        detail: hidden
+          ? 'washroomBreak'
+          : trip.returning
+            ? 'backFromWashroom'
+            : 'headingToWashroom',
+      }
+    }
     if (studySeat) {
       const hour = hourOfDay(civil)
       const since = (hour - publicOpening) * 15

@@ -3,6 +3,7 @@ import { makeTraffic } from '../simulation'
 import { bodiesMeet, trafficController } from '../traffic-controller'
 import { walkingSpace } from '../walking-space'
 import { motionFrames } from '../motion-frames'
+import { movePassenger } from '../shuttle-passengers'
 import { doorOpening, shuttleDwell } from '../shuttle-stop'
 
 const road = {
@@ -850,4 +851,197 @@ it('乘客去站台时指向候车点，正常离站或收班折返时指向实�
   vehicle.offDuty = true
   space.board(0.05)
   atGate(space.pose(traveller))
+})
+
+it('刚走下车的乘客在路缘遇到等候的人，能侧身绕过后给后门腾位置', () => {
+  const path = { length: 8, at: (d) => ({ x: d, y: 0, h: 0 }) }
+
+  const rider = {
+    actor: {
+      id: 'rider',
+      kind: 'rider',
+      vehicleId: 'bus',
+      shuttleTrip: {},
+      pose: () => ({
+        ...path.at(0),
+        speed: 1.3,
+        distance: 0,
+        route: path,
+        activity: 'fromShuttle',
+      }),
+    },
+  }
+
+  const bus = { actor: { id: 'bus' }, pose: {}, clock: 0 }
+
+  const standing = {
+    actor: { id: 'waiting', kind: 'student' },
+    pose: { x: 0.67, y: 0, h: 0, speed: 0 },
+    size: [0.31, 0.31],
+  }
+
+  const space = walkingSpace(
+    [rider],
+    [standing],
+    new Map([['bus', bus]]),
+    bodiesMeet,
+  )
+
+  space.board(0)
+
+  let last = space.pose(rider),
+    far = 0
+
+  for (let n = 0; n < 85; n++) {
+    space.board(0.1)
+
+    const p = space.pose(rider)
+
+    if (p.hidden) break
+
+    expect(bodiesMeet(p, [0.31, 0.31], standing.pose, standing.size)).toBe(
+      false,
+    )
+    expect(Math.hypot(p.x - last.x, p.y - last.y)).toBeLessThan(0.17)
+    far = Math.max(far, p.x)
+    last = p
+  }
+
+  expect(far).toBeGreaterThan(3)
+})
+
+it('上一处避让留下的偏移被堵住时，行人能在原地换到另一侧再前进', () => {
+  const path = { length: 12, at: (d) => ({ x: d, y: 0, h: 0 }) }
+
+  const rider = {
+    actor: {
+      id: 'rider',
+      kind: 'rider',
+      vehicleId: 'bus',
+      shuttleTrip: {},
+      clearSidewalk: (x, y) => y > -0.34,
+      pose: () => ({
+        x: 3,
+        y: -0.25,
+        h: 0,
+        lateral: -0.25,
+        speed: 1.3,
+        distance: 3,
+        route: path,
+        activity: 'fromShuttle',
+      }),
+    },
+  }
+
+  const bus = { actor: { id: 'bus' }, pose: {}, clock: 0 }
+
+  const waiting = {
+    actor: { id: 'waiting', kind: 'student' },
+    pose: { x: 3.67, y: -0.1, h: 0, speed: 0 },
+    size: [0.31, 0.31],
+  }
+
+  const space = walkingSpace(
+    [rider],
+    [waiting],
+    new Map([['bus', bus]]),
+    bodiesMeet,
+  )
+
+  space.board(0)
+
+  let far = 0
+
+  for (let n = 0; n < 90; n++) {
+    space.board(0.1)
+
+    const p = space.pose(rider)
+
+    if (p.hidden) break
+
+    expect(bodiesMeet(p, [0.31, 0.31], waiting.pose, waiting.size)).toBe(false)
+    far = Math.max(far, p.x)
+  }
+
+  expect(far).toBeGreaterThan(6)
+})
+
+it('前一位还在后门落脚处时，下一位乘客留在车上等通道清空', () => {
+  const road = {}
+  const ramp = { length: 1.5, at: (d) => ({ x: d, y: 0, h: 0 }) }
+  const pavement = { length: 8, at: (d) => ({ x: 1.5, y: d, h: Math.PI / 2 }) }
+
+  const bus = {
+    actor: { id: 'bus' },
+    pose: { road, waiting: true, atStopNumber: 1, atStop: 4 },
+  }
+
+  const passenger = {
+    actor: {
+      id: 'second',
+      shuttleTrip: {
+        road,
+        destination: { number: 1, route: ramp },
+        exitWalk: pavement,
+      },
+    },
+    pose: { carrier: 'bus' },
+    passengerReady: true,
+  }
+
+  let occupied = true
+  const clear = (p) => !occupied || Math.hypot(p.x - 1.5, p.y - 0.05) > 0.6
+
+  expect(movePassenger(passenger, bus, 0.1, 10, { clear }).carrier).toBe('bus')
+  occupied = false
+  expect(movePassenger(passenger, bus, 0.1, 10, { clear }).activity).toBe(
+    'alighting',
+  )
+})
+
+it('后门外步道贴墙无法并行时，乘客先让迎面走来的学生通过', () => {
+  const road = {}
+
+  const ramp = {
+    length: 1.2,
+    at: (d) => ({ x: 0, y: d + 1.2, h: Math.PI / 2 }),
+  }
+
+  const pavement = { length: 9, at: (d) => ({ x: d, y: 2.4, h: 0 }) }
+
+  const bus = {
+    actor: { id: 'bus' },
+    pose: { road, h: 0, waiting: true, atStopNumber: 1, atStop: 4 },
+  }
+
+  const passenger = {
+    actor: {
+      id: 'r',
+      clearSidewalk: (x, y) => y <= 2.5,
+      shuttleTrip: {
+        road,
+        destination: { number: 1, route: ramp },
+        exitWalk: pavement,
+      },
+    },
+    pose: { carrier: 'bus' },
+    passengerReady: true,
+  }
+
+  let occupied = true
+  const clear = (p) => !occupied || Math.hypot(p.x - 2.1, p.y - 2.4) > 0.5
+
+  expect(
+    movePassenger(passenger, bus, 0.1, 10, {
+      clear,
+      approaching: (p) => !clear(p),
+    }).carrier,
+  ).toBe('bus')
+  occupied = false
+  expect(
+    movePassenger(passenger, bus, 0.1, 10, {
+      clear,
+      approaching: (p) => !clear(p),
+    }).activity,
+  ).toBe('alighting')
 })

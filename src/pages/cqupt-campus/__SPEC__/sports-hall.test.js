@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
-import { Box3 } from 'three'
+import { Box3, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { configure } from '../../post/components/factory-yard/platform'
 import { makeCampus } from '../model'
@@ -144,4 +144,37 @@ it('乒乓球回到击球一侧时能碰到挥出的球拍', async () => {
       new Box3().setFromObject(paddle).distanceToPoint(ball.group.position),
     ).toBeLessThan(0.021)
   }
+})
+
+it('运球反弹到掌下，传球者送手，接球队员伸手，投篮出手后保持随球动作', async () => {
+  const hall = await openHall()
+  const team = hall.section.visitors.filter((p) => p.floor === 2 && p.play)
+  const ball = team.find((p) => p.kind === 'ball')
+  const players = team.filter((p) => p.kind === 'player')
+
+  for (const [i, t] of [
+    [0, 0.75],
+    [1, 4.4],
+    [2, 8.3],
+  ]) {
+    const player = players[i]
+
+    positionOccupant(player, hall, t, 10)
+    positionOccupant(ball, hall, t, 10)
+
+    const arm = player.group.getObjectsByProperty('name', 'forearm')[1]
+
+    expect(arm?.visible).toBe(true)
+
+    const wrist = arm.localToWorld(new Vector3(0, -0.34, 0))
+    const centre = ball.group.getWorldPosition(new Vector3())
+
+    expect(wrist.distanceTo(centre)).toBeLessThan(0.16)
+  }
+
+  const at = (i, t) => positionOccupant(players[i], hall, t, 10).detail
+
+  expect(at(0, 3.1)).toBe('passingToTeammate')
+  expect(at(1, 3.1)).toBe('readyToCatch')
+  expect(at(2, 8.55)).toBe('shotFollowThrough')
 })

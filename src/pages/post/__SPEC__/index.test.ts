@@ -158,9 +158,15 @@ it.each(['zh', 'en'] as const)(
     await link.trigger('click')
     expect(bringMapIntoView).toHaveBeenCalledOnce()
     expect(page.get('iframe').element).not.toBe(iframe)
-    expect(page.get('iframe').attributes('src')).toBe(url)
+
+    const campusUrl = page.get('iframe').attributes('src')
+    const opened = new URL(campusUrl, location.origin)
+
+    expect(opened.pathname).toBe('/cqupt-campus/')
+    expect(opened.searchParams.get('lang')).toBe(locale)
+    expect(opened.searchParams.get('seed')).toMatch(/^[a-f0-9]{16}$/)
     expect(page.get('figcaption a[target="_blank"]').attributes('href')).toBe(
-      url,
+      campusUrl,
     )
     await page.get('figcaption button').trigger('click')
     expect(page.get('iframe').attributes('src')).toBe(

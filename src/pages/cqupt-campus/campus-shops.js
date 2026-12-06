@@ -1,5 +1,27 @@
 import { Part } from '../post/components/factory-yard/vendor/yard/kernel/part'
+import { standingVisit } from './indoor-task'
 import { contains } from './model'
+
+export function shopCustomer([cx, cy], h, w, d, z = 0) {
+  const point = (x, y) => [
+    cx + x * Math.cos(h) - y * Math.sin(h),
+    cy + x * Math.sin(h) + y * Math.cos(h),
+  ]
+
+  const till = d / 2 - 1.36
+
+  return {
+    ...standingVisit(
+      [point(0.2, -d / 2 + 1.1), point(0.2, till), point(w / 2 - 0.91, till)],
+      [h - Math.PI / 2, h + Math.PI / 2],
+      ['choosingGroceries', 'checkingOut'],
+      0,
+      z,
+    ),
+    name: '超市顾客',
+    english: 'Shopper',
+  }
+}
 
 export function shopFittings(w, d) {
   const p = new Part(),
@@ -95,6 +117,43 @@ export function mezzanineShop(place, stairs, base) {
     base + storey / 2,
   )
 
+  const packing = new Part()
+  // Place the counter along the wall opposite the fridge, before the till.
+  // Shoppers can still walk straight from the shared half landing to the shelves.
+  const cx = (high - low) / 2 - 0.52
+
+  packing.box(cx - 0.29, -0.87, 0.82, 0.58, 1.54, 0.065)
+  for (const sy of [-0.8, 0.54])
+    for (const sx of [-0.23, 0.17])
+      packing.box(cx + sx, sy, 0, 0.065, 0.065, 0.82)
+
+  for (let i = 0; i < 3; i++) {
+    const bx = cx - 0.22,
+      by = -0.74,
+      bz = 0.885 + i * 0.075
+
+    packing.box(bx, by, bz, 0.44, 0.48, 0.035)
+    for (const dx of [0, 0.405])
+      packing.box(bx + dx, by, bz + 0.035, 0.035, 0.48, 0.135, 'g')
+
+    for (const dy of [0, 0.445])
+      packing.box(bx, by + dy, bz + 0.035, 0.44, 0.035, 0.135, 'g')
+  }
+
+  const shop = fittings.build('convenience-store')
+
+  shop.add(
+    new Part()
+      .put(
+        packing,
+        (left + right) / 2,
+        (low + high) / 2,
+        Math.PI / 2,
+        base + storey / 2,
+      )
+      .build('mezzanine-packing-counter'),
+  )
+
   const rail = new Part()
 
   // Protect all five exposed edges on the floor above the half landing.
@@ -133,7 +192,14 @@ export function mezzanineShop(place, stairs, base) {
     hole,
     level: 2.5,
     platform: platform.build('shop-platform'),
-    fittings: fittings.build('convenience-store'),
+    fittings: shop,
+    shopper: shopCustomer(
+      [(left + right) / 2, (low + high) / 2],
+      Math.PI / 2,
+      high - low,
+      right - left,
+      storey / 2,
+    ),
     rail: rail.build('gallery-rail'),
   }
 }

@@ -3,11 +3,12 @@ import {
   FRONT,
   W,
 } from '../post/components/factory-yard/vendor/yard/kernel/iso'
-import { doorHead, halfDoor } from './visit-room'
+import { doorHead } from './visit-room'
+import { halfDoor, bayOuter, bayDepth, planter } from './residence-porch'
 
 function glazedBay(p, side, depth) {
-  const left = side < 0 ? -2.9 : halfDoor
-  const width = 2.9 - halfDoor
+  const left = side < 0 ? -bayOuter : halfDoor
+  const width = bayOuter - halfDoor
 
   const top = doorHead - 0.05,
     sill = 0.72
@@ -36,7 +37,7 @@ function pottedCycad() {
   const p = new Part()
 
   p.cylZ(0, 0, 0, 0.27, 0.32, 10)
-  p.cylZ(0, 0, 0.28, 0.31, 0.08, 10)
+  p.cylZ(0, 0, 0.28, planter.radius, 0.08, 10)
   p.cylZ(0, 0, 0.36, 0.085, 0.38, 7, 'k')
   for (let i = 0; i < 13; i++) {
     const angle = (i * 2 * Math.PI) / 13
@@ -69,9 +70,9 @@ export function residenceEntrance(place, visit, base, elevation) {
 
   // The original ninth hall has a bay on either side. At the tenth, only
   // the right bay projects and the entrance sits under a deeper canopy.
-  if (paired) glazedBay(p, -1, 0.95)
+  if (paired) glazedBay(p, -1, bayDepth(paired))
 
-  glazedBay(p, 1, paired ? 0.95 : 1.03)
+  glazedBay(p, 1, bayDepth(paired))
 
   const left = paired ? -halfDoor : -1.58
 
@@ -103,8 +104,8 @@ export function residenceEntrance(place, visit, base, elevation) {
 
   group.rotation.y = Math.atan2(-nx, -ny)
   group.position.set(visit.door[0], base, visit.door[1])
-  for (const side of paired ? [-2.2, 2.2] : [2.2]) {
-    const front = 1.52
+  for (const side of paired ? [-planter.side, planter.side] : [planter.side]) {
+    const front = planter.front
     const x = visit.door[0] - side * ny - front * nx
     const y = visit.door[1] + side * nx - front * ny
     const pot = pottedCycad()

@@ -1,3 +1,4 @@
+import { dailySample } from './daily-variation'
 import { Path } from '../post/components/factory-yard/vendor/yard/kernel/path'
 import { hourOfDay, isTeachingDay } from './teaching-day'
 import { chairFront, chairPoint, chairTime, chairWalk } from './chair-motion'
@@ -5,7 +6,7 @@ import { forumAisleAngle, forumTierHeight } from './yifu-forum'
 
 // The example talks use simulation time. A seat's departure walk is also
 // its reversed arrival, including every turn and tread of the radial aisle.
-export function forumParticipants(seats, world, bearing, front) {
+export function forumParticipants(seats, world, bearing, front, seed) {
   const focus = front + 2
   const point = (r, angle) => [r * Math.sin(angle), focus + r * Math.cos(angle)]
 
@@ -43,6 +44,40 @@ export function forumParticipants(seats, world, bearing, front) {
       delay: row * 0.78 + (side > 0 ? 0.32 : 0),
     }
   })
+
+  let booking
+
+  function session(civil) {
+    const day = Math.floor(civil / 24)
+    const afternoon = hourOfDay(civil) >= 13.25
+
+    if (booking?.day === day && booking.afternoon === afternoon) return booking
+
+    const draw = (purpose) =>
+      dailySample(day, afternoon ? 'yifu-pm' : 'yifu-am', purpose, seed)
+
+    const start =
+      seed == null
+        ? afternoon
+          ? 15
+          : 10
+        : (afternoon ? 14 : 9) + Math.floor(draw('start') * 6) / 4
+
+    const attendance = seed == null ? 1 : 0.4 + 0.6 * draw('audience')
+
+    booking = {
+      day,
+      afternoon,
+      start,
+      end:
+        start + (seed == null ? 1.5 : 1 + Math.floor(draw('length') * 3) / 4),
+      confirmed:
+        isTeachingDay(civil) && (seed == null || draw('booked') < 0.78),
+      seats: listeners.map((_, index) => draw(index) < attendance),
+    }
+
+    return booking
+  }
 
   return [speaker, ...listeners].map((person, i) => {
     const seat = [...person.start, person.facing]
@@ -84,12 +119,11 @@ export function forumParticipants(seats, world, bearing, front) {
       english: i ? 'Audience member ' + i : 'Speaker',
       play(time, civil) {
         const hour = hourOfDay(civil)
-        const start = hour < 13.25 ? 10 : 15
-        const end = start + 1.5
+        const { start, end, confirmed, seats } = session(civil)
         const returning = hour < start
         const t = Math.max(start - hour, hour - end) * 15 - person.delay
 
-        if (!isTeachingDay(civil) || t >= duration)
+        if (!confirmed || (i && !seats[i - 1]) || t >= duration)
           return { ...rest, hidden: true, activity: 'offDuty', speed: 0 }
         if (t <= 0)
           return {

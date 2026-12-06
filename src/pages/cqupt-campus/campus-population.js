@@ -18,7 +18,7 @@ export function seatingGroups(room, floor) {
 
   // Keep the room the visitor can zoom into in use. Rotate the other cohorts
   // through the remaining rooms so successive floors have different classes.
-  return Array.from({ length: count }, (_, i) => {
+  const groups = Array.from({ length: count }, (_, i) => {
     if (!i) return classrooms[featured]
 
     const slot = Math.floor(((i - 1) * (total - 1)) / (count - 1))
@@ -26,6 +26,10 @@ export function seatingGroups(room, floor) {
 
     return classrooms[(featured + offset) % total]
   })
+
+  if (room.workshops) groups.push(...room.workshops)
+
+  return groups
 }
 
 // Each occupied seat is a distinct physical seat on the illustrated floor.

@@ -193,3 +193,102 @@ it('学生在广场错身时会避开绿地、树池和高台，保留铺地通�
   expect(walker.clearSidewalk(x, y)).toBe(false)
   expect(walker.clearSidewalk(x + 8, y)).toBe(true)
 })
+
+it('广场树荫座椅和分类桶靠两侧绿地，横穿广场的步道留空', async () => {
+  const { squareFurniture } = await import('../spring-square')
+  const { Box3, Vector3 } = await import('three')
+  const group = squareFurniture(square, campus.elevation)
+  const walk = campus.roads.find((r) => r.id === 'chunhua-qiushi-walk')
+  const seats = group.getObjectByName('grove-seating')
+
+  expect(seats?.children.length).toBeGreaterThanOrEqual(2)
+  expect(group.getObjectByName('plaza-recycling')).toBeDefined()
+  for (const s of seats.children) {
+    const mid = new Box3().setFromObject(s).getCenter(new Vector3())
+
+    expect(square.lawns.some((r) => contains([mid.x, mid.z], r))).toBe(true)
+    expect(
+      Math.min(
+        ...walk.points
+          .slice(1)
+          .map((q, i) => segmentDistance(mid.x, mid.z, q, walk.points[i])),
+      ),
+    ).toBeGreaterThan(2)
+  }
+})
+
+it('石铺广场的铺缝跨过整片空地，顺着地形收在绿地和树池边缘', async () => {
+  const { squareFurniture } = await import('../spring-square')
+  const { Box3, Vector3 } = await import('three')
+  const group = squareFurniture(square, campus.elevation)
+  const joints = group.getObjectByName('plaza-paving-joints')
+
+  expect(joints).toBeDefined()
+
+  const box = new Box3().setFromObject(joints)
+
+  expect(box.max.x - box.min.x).toBeGreaterThan(75)
+  expect(box.max.z - box.min.z).toBeGreaterThan(37)
+
+  const lines = joints.children.find((o) => o.userData.line === 'detail')
+  const { instanceStart, instanceEnd } = lines.geometry.attributes
+
+  const p = new Vector3(),
+    q = new Vector3()
+
+  for (let i = 0; i < instanceStart.count; i++) {
+    p.fromBufferAttribute(instanceStart, i)
+    q.fromBufferAttribute(instanceEnd, i)
+
+    const x = (p.x + q.x) / 2,
+      y = (p.z + q.z) / 2
+
+    expect(contains([x, y], square.rings[0])).toBe(true)
+    expect(square.lawns.some((r) => contains([x, y], r))).toBe(false)
+    expect(Math.abs(campus.elevation(x, y) - (p.y + q.y) / 2)).toBeLessThan(
+      0.12,
+    )
+  }
+})
+
+it('广场矮台后部有立体主景，前缘三级踏步和两侧入口留空', async () => {
+  const { squareFurniture } = await import('../spring-square')
+  const { Box3 } = await import('three')
+  const group = squareFurniture(square, campus.elevation)
+  const sculpture = group.getObjectByName('ginkgo-sculpture')
+
+  expect(sculpture).toBeDefined()
+
+  const box = new Box3().setFromObject(sculpture)
+  const [x, y] = square.terraceCenter
+
+  expect(box.max.y - box.min.y).toBeGreaterThan(4)
+  expect(box.max.x - box.min.x).toBeGreaterThan(3)
+  expect(box.max.x).toBeLessThan(x + 1)
+  expect(box.min.x).toBeGreaterThan(x - 9.5)
+  expect(box.min.z).toBeGreaterThan(y - 4.4)
+  expect(box.max.z).toBeLessThan(y + 4.4)
+})
+
+it('矮台两侧的看台式坐凳能点到，学生会绕开坐凳，台前通路可行', async () => {
+  const { squareFurniture } = await import('../spring-square')
+  const { Box3, Vector3 } = await import('three')
+  const group = squareFurniture(square, campus.elevation)
+  const seats = group.getObjectByName('terrace-seating')
+
+  expect(seats?.children.length).toBe(2)
+
+  const walker = makeTraffic(campus).find((a) => a.kind === 'student')
+
+  for (const wing of seats.children) {
+    const box = new Box3().setFromObject(wing)
+    const mid = box.getCenter(new Vector3())
+
+    expect(box.max.x - box.min.x).toBeGreaterThan(7)
+    expect(walker.clearSidewalk(mid.x, mid.z)).toBe(false)
+  }
+
+  expect(
+    walker.clearSidewalk(square.terraceCenter[0] + 10, square.terraceCenter[1]),
+  ).toBe(true)
+})

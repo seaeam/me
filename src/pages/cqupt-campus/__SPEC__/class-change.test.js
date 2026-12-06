@@ -92,7 +92,9 @@ describe.each([
     building = makeBuilding(place, campus.elevation)
     openSection(building, true)
     layer = building.section.floors[floor - 1]
-    students = building.section.visitors.filter((p) => p.floor === floor)
+    students = building.section.visitors.filter(
+      (p) => p.floor === floor && p.classWalk,
+    )
     expect(layer.getObjectByName(piece)).toBeDefined()
     expect(students.length).toBeGreaterThanOrEqual(8)
   })
@@ -108,9 +110,11 @@ describe.each([
 
     const noon = sample(12.9)
 
-    expect(noon.map((p) => !p.hidden)).toEqual(students.map((s) => s.studySeat))
+    expect(noon.map((p) => !p.hidden || p.detail === 'washroomBreak')).toEqual(
+      students.map((s) => s.studySeat),
+    )
 
-    const student = students[noon.findIndex((p) => p.hidden)]
+    const student = students.find((s) => !s.studySeat)
     const track = []
 
     for (let minute = 0; minute <= 125; minute += 0.25) {

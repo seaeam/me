@@ -201,3 +201,169 @@ it('兴业苑食堂的首层显示商店营业，坐在门厅的访客等候，�
     '门厅等候',
   )
 })
+
+it('莘莘超市货架、鲜果、冷链和收银沿真实一楼展开，保留大门和楼梯净空', async () => {
+  const { besideStair } = await import('../stairs')
+  const { byDoor } = await import('../visit-room')
+  const place = model.buildings.find((p) => p.name === '莘莘美食城')
+  const guest = traffic.findLast((a) => a.visit?.place === place).visit
+  const building = makeBuilding(place, model.elevation, guest)
+
+  openSection(building, true)
+
+  const [market, second, third] = building.section.floors
+  const tiles = new Set()
+
+  for (const [name, minExtent] of [
+    ['grocery-aisles', 40],
+    ['produce-islands', 12],
+    ['dairy-refrigerators', 30],
+    ['frozen-food-cases', 15],
+    ['checkout-lanes', 12],
+  ]) {
+    const group = market.getObjectByName(name)
+
+    expect(group, name).toBeDefined()
+    expect(second.getObjectByName(name)).toBeUndefined()
+    expect(third.getObjectByName(name)).toBeUndefined()
+
+    const xs = [],
+      ys = []
+
+    let hitsBoundary = false
+
+    group.traverse((mesh) => {
+      if (!mesh.userData.fill) return
+
+      const pos = mesh.geometry.attributes.position
+
+      for (let i = 0; i < pos.count; i += 3) {
+        const x = pos.getX(i),
+          y = pos.getZ(i)
+
+        xs.push(x)
+        ys.push(y)
+        tiles.add(Math.floor(x / 8) + ',' + Math.floor(y / 8))
+        if (
+          !contains([x, y], place.rings[0]) ||
+          besideStair(building.section.stairs, x, y) ||
+          byDoor(guest, x, y)
+        )
+          hitsBoundary = true
+      }
+    })
+
+    const extent = Math.hypot(
+      Math.max(...xs) - Math.min(...xs),
+      Math.max(...ys) - Math.min(...ys),
+    )
+
+    expect(extent, name).toBeGreaterThan(minExtent)
+    expect(hitsBoundary, name).toBe(false)
+  }
+
+  expect(tiles.size).toBeGreaterThan(34)
+})
+
+it('莘莘一楼营业时顾客和理货员在各自货架旁活动，打烊后离场', async () => {
+  const { positionOccupant } = await import('../indoor-occupants')
+  const place = model.buildings.find((p) => p.name === '莘莘美食城')
+  const guest = traffic.findLast((a) => a.visit?.place === place).visit
+  const b = makeBuilding(place, model.elevation, guest)
+
+  openSection(b, true)
+  b.group.updateMatrixWorld(true)
+
+  const front = b.section.shop.corners[0]
+
+  const people = b.section.visitors.filter(
+    (p) =>
+      p.floor === 1 &&
+      p.play &&
+      Math.hypot(p.seat[0] - front[0], p.seat[1] - front[1]) > 16,
+  )
+
+  expect(people.length).toBeGreaterThanOrEqual(6)
+  expect(people.filter((p) => p.name?.includes('理货'))).toHaveLength(1)
+
+  const inside = b.section.floors[0].getObjectByName('inside')
+  const fixtures = []
+
+  inside.traverse((mesh) => {
+    if (mesh.userData.fill) fixtures.push(mesh)
+  })
+
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 2.3)
+  const beside = new Set()
+
+  for (const person of people) {
+    const p = positionOccupant(person, b, 0, 10)
+
+    const reach = new Raycaster(
+      new Vector3(p.x, b.base + 0.68, p.y),
+      new Vector3(),
+      0,
+      1.75,
+    )
+
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+      [0, 1],
+    ]) {
+      reach.ray.direction.set(dx, 0, dy)
+
+      const hit = reach.intersectObjects(fixtures, false)[0]
+
+      if (hit) beside.add(hit.object.parent.name)
+    }
+  }
+
+  expect([...beside]).toEqual(
+    expect.arrayContaining([
+      'grocery-aisles',
+      'produce-islands',
+      'frozen-food-cases',
+      'dairy-refrigerators',
+    ]),
+  )
+
+  const ranges = people.map(() => [])
+  const actions = new Set()
+
+  for (let t = 0; t < 40; t += 2) {
+    const visible = people.map((person) => positionOccupant(person, b, t, 10))
+
+    for (const [index, p] of visible.entries()) {
+      expect(p.hidden).toBe(false)
+      actions.add(p.detail)
+      ranges[index].push(p)
+      for (const [dx, dy] of [
+        [0, 0],
+        [0.3, 0],
+        [-0.3, 0],
+        [0, 0.3],
+        [0, -0.3],
+      ]) {
+        ray.ray.origin.set(p.x + dx, b.base + 2.3, p.y + dy)
+        expect(ray.intersectObjects(fixtures, false)).toHaveLength(0)
+      }
+
+      for (const other of visible.slice(index + 1))
+        expect(Math.hypot(p.x - other.x, p.y - other.y)).toBeGreaterThan(1)
+    }
+  }
+
+  expect([...actions]).toEqual(
+    expect.arrayContaining(['choosingGroceries', 'restockingShelf']),
+  )
+  for (const [index, person] of people.entries()) {
+    const [start, ...others] = ranges[index]
+
+    expect(
+      Math.max(...others.map((p) => Math.hypot(start.x - p.x, start.y - p.y))),
+    ).toBeGreaterThan(1)
+    expect(positionOccupant(person, b, 10, 22).hidden).toBe(true)
+  }
+})

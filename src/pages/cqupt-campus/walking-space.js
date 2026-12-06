@@ -9,6 +9,15 @@ const shoulder = [0.31, 0.31]
 export function walkingSpace(travellers, road, byId, meet, near = () => road) {
   const people = new Map()
   const passengers = travellers.filter((t) => t.actor.kind === 'rider')
+  const byVehicle = new Map()
+
+  for (const t of passengers) {
+    const id = t.actor.vehicleId
+
+    if (!byVehicle.has(id)) byVehicle.set(id, [])
+
+    byVehicle.get(id).push(t)
+  }
 
   function put(t, p) {
     const body = people.get(t)
@@ -24,14 +33,22 @@ export function walkingSpace(travellers, road, byId, meet, near = () => road) {
   }
 
   function blocks(t, p, size = t.size) {
-    for (const [other, body] of people)
-      if (other !== t && meet(p, size, body.pose, shoulder)) return body
+    for (const body of people.values())
+      if (
+        body.actor !== t.actor &&
+        !body.pose.hidden &&
+        meet(p, size, body.pose, body.size)
+      )
+        return body
 
     return null
   }
 
   const crossingWalk = (p) =>
-    p.walkingHome || p.activity === 'toShuttle' || p.activity === 'fromShuttle'
+    p.walkingHome ||
+    p.entrance ||
+    p.activity === 'toShuttle' ||
+    p.activity === 'fromShuttle'
 
   function priority(vehicle, body, p) {
     if (!crossingWalk(p) || vehicle.actor.kind === 'student') return null
@@ -99,6 +116,28 @@ export function walkingSpace(travellers, road, byId, meet, near = () => road) {
     )
   }
 
+  function approaching(t, p) {
+    function walkingTowards(other) {
+      const q = other.pose
+
+      return (
+        other.actor !== t.actor &&
+        !q.hidden &&
+        !q.indoor &&
+        q.speed > 0 &&
+        Math.cos(p.h - q.h) < 0.25 &&
+        meet(p, shoulder, q, other.size)
+      )
+    }
+
+    if (near(p).some((o) => o.actor.kind === 'student' && walkingTowards(o)))
+      return true
+
+    for (const other of people.values()) if (walkingTowards(other)) return true
+
+    return false
+  }
+
   function besideStoppedVehicle(p) {
     return near(p).some(
       (other) =>
@@ -110,20 +149,65 @@ export function walkingSpace(travellers, road, byId, meet, near = () => road) {
   }
 
   function unloading(bus) {
-    return passengers.some(
-      ({ actor, pose }) =>
-        actor.vehicleId === bus.actor.id &&
-        actor.shuttleTrip?.road === bus.pose.road &&
-        actor.shuttleTrip.destination?.number === bus.pose.atStopNumber &&
-        (pose.carrier === bus.actor.id || pose.activity === 'alighting'),
-    )
+    return byVehicle
+      .get(bus.actor.id)
+      ?.some(
+        ({ actor, pose }) =>
+          actor.shuttleTrip?.road === bus.pose.road &&
+          actor.shuttleTrip.destination?.number === bus.pose.atStopNumber &&
+          (pose.carrier === bus.actor.id || pose.activity === 'alighting'),
+      )
   }
 
   function leaving({ pose }) {
     return Number(Boolean(pose.carrier) || pose.activity === 'alighting')
   }
 
+  function restoreFootstep(t, p) {
+    if (free(t, p)) return p
+
+    const waiting = p.activity === 'waiting'
+    const route = waiting ? t.actor.shuttleTrip.approach : p.route
+
+    if (
+      route &&
+      (waiting || ['fromShuttle', 'toShuttle'].includes(p.activity))
+    ) {
+      const along = waiting ? route.length : p.distance
+
+      // Several timetable entries can describe the same metre of pavement.
+      // Space the initial snapshot along the walk; normal playback then takes
+      // every step from that same distance.
+      for (let gap = 0.9; gap <= 7.3; gap += 0.9) {
+        for (const distance of [along - gap, along + gap]) {
+          if (distance < 0 || distance >= route.length) continue
+
+          const candidate = {
+            ...p,
+            ...route.at(distance),
+            activity: waiting ? 'toShuttle' : p.activity,
+            distance,
+            route,
+          }
+
+          if (free(t, candidate)) return candidate
+        }
+      }
+    }
+
+    t.passengerReady = false
+
+    return { ...p, hidden: true, speed: 0, activity: 'offDuty' }
+  }
+
   function board(dt = 0, seek = false, civil) {
+    if (seek) {
+      for (const t of passengers) {
+        people.delete(t)
+        t.spot = null
+      }
+    }
+
     // Clear the rear door before the front queue checks this same stop.
     passengers.sort((a, b) => leaving(b) - leaving(a))
     for (const t of passengers) {
@@ -132,11 +216,21 @@ export function walkingSpace(travellers, road, byId, meet, near = () => road) {
       if (t.actor.shuttleTrip) {
         if (seek) t.passengerReady = false
 
-        t.pose = movePassenger(t, bus, dt, civil, {
+        const restoring = !t.passengerReady
+        const cycle = t.tripCycle
+
+        const next = movePassenger(t, bus, dt, civil, {
           clear: (p) => free(t, p),
           canBoard: () => !unloading(bus),
+          approaching: (p) => approaching(t, p),
           besideStoppedVehicle,
         })
+
+        if (restoring && !next.hidden) t.pose = restoreFootstep(t, next)
+        else if (t.pose.hidden && !next.hidden && !free(t, next))
+          t.tripCycle = cycle
+        else t.pose = next
+
         put(t, t.pose)
         continue
       }
@@ -186,12 +280,11 @@ export function walkingSpace(travellers, road, byId, meet, near = () => road) {
     holds(bus) {
       return (
         unloading(bus) ||
-        passengers.some(
-          (t) =>
-            t.actor.vehicleId === bus.actor.id &&
-            t.actor.shuttleTrip &&
-            t.pose.activity === 'boardingShuttle',
-        )
+        byVehicle
+          .get(bus.actor.id)
+          ?.some(
+            (t) => t.actor.shuttleTrip && t.pose.activity === 'boardingShuttle',
+          )
       )
     },
     blocks,

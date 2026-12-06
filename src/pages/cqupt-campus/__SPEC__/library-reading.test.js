@@ -82,3 +82,40 @@ it('阅览桌的四个座位各有一本伸手可及的书', async () => {
     expect(surface.point.y).toBeGreaterThan(0.77)
   }
 })
+
+it('读者翻动的单页绕桌上书脊转动，离开座位时书仍在桌上', async () => {
+  const { visitFixture } = await import('./visit-fixture')
+  const { makeBuilding, openSection } = await import('../architecture')
+  const { positionOccupant } = await import('../indoor-occupants')
+  const { place } = visitFixture({ name: '老图书馆' })
+  const b = makeBuilding(place, () => 0)
+
+  openSection(b, true)
+
+  const p = b.section.visitors.find(
+    (r) => r.floor === 1 && r.deskTask === 'turningPages' && !r.excursion,
+  )
+
+  let first
+  const angles = new Set()
+
+  for (let t = 10; t < 15; t += 0.1) {
+    positionOccupant(p, b, t, 10)
+
+    const page = p.layer.getObjectByName('turning-page')
+
+    expect(page).toBeDefined()
+    if (!page.visible) continue
+
+    const spine = page.getWorldPosition(new Vector3())
+
+    if (first) expect(spine.distanceTo(first)).toBeCloseTo(0)
+
+    first = spine
+    angles.add(Math.round(page.rotation.z * 10))
+  }
+
+  expect(angles.size).toBeGreaterThan(8)
+  positionOccupant(p, b, 31, 10)
+  expect(p.layer.getObjectByName('turning-page').visible).toBe(false)
+})

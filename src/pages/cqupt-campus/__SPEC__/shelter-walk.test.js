@@ -59,7 +59,7 @@ it('斜放的宿舍把返寝终点放在模拟外墙旁，保留到达的楼名'
   expect(path.destination).toBe(dorm.name)
 })
 
-it('返寝的球员跨过宿舍的可见门洞后休息，返场从同一扇门出来', async () => {
+it('球员返寝进门休息，返场时从空闲的室外步道接续', async () => {
   const { makeTraffic } = await import('../simulation')
   const { trafficController } = await import('../traffic-controller')
 
@@ -114,8 +114,12 @@ it('返寝的球员跨过宿舍的可见门洞后休息，返场从同一扇门�
       )
       rested = true
     }
-    if (rested && last?.hidden && !p.hidden && p.activity === 'backToCourt')
+    if (rested && last?.hidden && !p.hidden && p.activity === 'backToCourt') {
+      expect(p.entrance).toBeFalsy()
+      expect(occupies([p.x, p.y], place)).toBe(false)
+      expect(p.speed).toBeLessThan(2.5)
       backOutside = true
+    }
     if (backOutside) break
 
     last = p
@@ -150,4 +154,46 @@ it('没有门洞的宿舍保留楼前休息的运动员，场地无返寝路线�
     expect(p.hidden).toBeFalsy()
     expect(p.venue).toBe(walk ? dorm.name : '操场')
   }
+})
+
+it('场上队员与建筑剖面共用未分配道路访客的宿舍门洞', async () => {
+  const { makeTraffic } = await import('../simulation')
+  const dorm = { ...block('明理苑2舍', 65), id: 'dorm', height: 12, levels: 3 }
+
+  const field = {
+    name: '球场',
+    use: 'basketball',
+    frame: [
+      [0, 0],
+      [30, 0],
+      [30, 18],
+      [0, 18],
+    ],
+  }
+
+  const actors = makeTraffic({
+    roads: [
+      {
+        use: 'footway',
+        points: [
+          [0, 80],
+          [36, 80],
+        ],
+      },
+    ],
+    fields: [field],
+    buildings: [dorm],
+  })
+
+  expect(actors.some((a) => a.visit)).toBe(false)
+
+  const player = actors.find((a) => a.kind === 'player')
+  const at = player.pose(0)
+  const path = player.sport.walk([at.x, at.y], 1)
+
+  expect(path.entrance?.place).toBe(dorm)
+
+  const end = path.at(path.length)
+
+  expect(occupies([end.x, end.y], dorm)).toBe(true)
 })

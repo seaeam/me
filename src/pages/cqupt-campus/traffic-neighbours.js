@@ -44,9 +44,8 @@ export function trafficNeighbours(road) {
     occupied.set(t, { key: next, buckets })
   }
 
-  road.forEach(update)
-
   return {
+    update,
     near(p) {
       const bucket = cells.get(cell(p.x) + ',' + cell(p.y))
 

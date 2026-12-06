@@ -1,3 +1,4 @@
+import { Path } from '../../post/components/factory-yard/vendor/yard/kernel/path'
 import { expect, it } from 'vitest'
 import { bodiesMeet, trafficController } from '../traffic-controller'
 
@@ -959,3 +960,314 @@ it.each([
     expect(Math.min(...end)).toBeGreaterThan(2)
   },
 )
+
+it('起点长期被车身占住时，后车等前车清空后才从起点进入车道', () => {
+  const slow = {
+    id: 'loading',
+    kind: 'shuttle',
+    pose: (t) => ({
+      x: Math.max(0, t - 5) * 4,
+      y: 0,
+      h: 0,
+      speed: t <= 5 ? 0 : 4,
+    }),
+  }
+
+  const next = {
+    id: 'waiting',
+    kind: 'car',
+    entryClock: 0,
+    pose: (t) => ({
+      x: 0,
+      y: 0,
+      h: 0,
+      speed: 0,
+      activity: 'loading',
+      distance: t,
+    }),
+  }
+
+  const sim = trafficController([slow, next])
+  let entered = false
+
+  for (let tick = 0; tick < 110; tick++) {
+    const [a, b] = sim.at(tick / 10)
+
+    if (!b.hidden) {
+      expect(bodiesMeet(a, [5.75, 1.38], b, [2.2, 1.02])).toBe(false)
+      entered = true
+    }
+  }
+
+  expect(entered).toBe(true)
+})
+
+it('凌晨待班的普通学生在原步道起点有空位后开始晨间行程', () => {
+  const actor = {
+    id: 'resident',
+    kind: 'student',
+    entryClock: 0,
+    service: { rank: 0.25 },
+    pose: (t) => ({ x: 5 + t, y: 0, h: 0, speed: 1, activity: 'walking' }),
+    stopover() {
+      throw Error('凌晨待班者没有实际到访建筑')
+    },
+  }
+
+  const neighbour = {
+    id: 'neighbour',
+    kind: 'student',
+    pose: (t) => ({ x: 5, y: Math.max(0, t - 43), h: 0, speed: 0 }),
+  }
+
+  const sim = trafficController([actor, neighbour])
+  let first
+
+  for (let tick = 0; tick <= 550; tick++) {
+    const t = tick / 10
+    const [p, q] = sim.at(t, 4 + t / 15)
+
+    if (p.hidden) continue
+
+    expect(bodiesMeet(p, [0.25, 0.22], q, [0.25, 0.22])).toBe(false)
+    first ??= p
+  }
+
+  expect(first?.activity).toBe('walking')
+  expect(first.x).toBeCloseTo(5, 0)
+  expect(first.entrance).toBeFalsy()
+})
+
+it('校车和配送车在窄弯互等时，小车退回宽处让校车通过', () => {
+  const out = new Path(
+    [
+      [0, -4],
+      [8, -4],
+      [12, 0],
+      [18, 0],
+      [22, -4],
+      [100, -4],
+    ],
+    0.8,
+  )
+
+  const back = new Path(
+    [
+      [32, 4],
+      [24, 4],
+      [20, 0],
+      [10, 0],
+      [6, 4],
+      [-100, 4],
+    ],
+    0.8,
+  )
+
+  const bus = {
+    id: 'coach',
+    kind: 'shuttle',
+    path: out,
+    pose: (t) => ({
+      ...out.at(t * 2),
+      distance: t * 2,
+      speed: 2,
+      activity: 'driving',
+    }),
+  }
+
+  const van = {
+    id: 'delivery',
+    kind: 'van',
+    path: back,
+    pose: (t) => ({
+      ...back.at(t * 1.2),
+      distance: t * 1.2,
+      speed: 1.2,
+      activity: 'driving',
+    }),
+  }
+
+  const sim = trafficController([bus, van])
+  let reversed = false
+  let end
+
+  for (let tick = 0; tick <= 450; tick++) {
+    const [a, b] = sim.at(tick * 0.1)
+
+    expect(bodiesMeet(a, [5.75, 1.38], b, [2.65, 1.12])).toBe(false)
+    reversed ||= b.activity === 'givingWay'
+    end = [a.x, b.x]
+  }
+
+  expect(reversed, JSON.stringify(end)).toBe(true)
+  expect(end[0]).toBeGreaterThan(23)
+  expect(end[1]).toBeLessThan(5)
+})
+
+it('晨班时钟仍为负数时，路口倒车按实际步长退回', () => {
+  function van(id, reverse) {
+    const path = {
+      length: 100,
+      at: (d) => ({ x: reverse ? 26 - d : d, y: 0, h: reverse ? Math.PI : 0 }),
+    }
+
+    const timetable = { start: 0, end: 50 }
+
+    return {
+      id,
+      kind: 'van',
+      entryClock: -20,
+      cruise: 2,
+      service: { rank: 0.01 },
+      path,
+      pose: (t) => {
+        const elapsed = t + 20
+
+        return {
+          ...path.at(elapsed * 2),
+          distance: elapsed * 2,
+          road: path,
+          roadAlong: elapsed * 2,
+          speed: 2,
+          activity: 'driving',
+          timetable,
+          secondsToExit: 50 - elapsed,
+        }
+      },
+    }
+  }
+
+  const sim = trafficController([van('van-a', false), van('van-z', true)])
+
+  let last,
+    reversed = false
+
+  for (let n = 0; n <= 420; n++) {
+    const t = n / 10
+    const [a, b] = sim.at(t, 4 + t / 15)
+
+    if (!b.hidden && last && !last.hidden)
+      expect(Math.abs(b.x - last.x)).toBeLessThan(0.21)
+    if (!b.hidden && !a.hidden)
+      expect(bodiesMeet(a, [2.65, 1.12], b, [2.65, 1.12])).toBe(false)
+    if (b.activity === 'givingWay') reversed = true
+
+    last = b
+  }
+
+  expect(reversed).toBe(true)
+})
+
+it('学生绕过近处车头时，停稳的校车留在原处直到行人走开', () => {
+  const bus = {
+    kind: 'shuttle',
+    id: 'bus',
+    pose: (t) => ({ x: t * 3, y: 0, h: 0, speed: 3 }),
+  }
+
+  const walker = {
+    kind: 'student',
+    id: 'walker',
+    pose: (t) => ({
+      x: 8 + Math.cos(2.5) * t,
+      y: -1 + Math.sin(2.5) * t,
+      h: 2.5,
+      speed: 1,
+    }),
+  }
+
+  const sim = trafficController([bus, walker])
+
+  let last = -Infinity,
+    paused = false
+
+  for (let n = 0; n < 200; n++) {
+    const [coach, p] = sim.at(n / 10)
+
+    expect(bodiesMeet(coach, [5.75, 1.38], p, [0.31, 0.31])).toBe(false)
+    expect(coach.x).toBeGreaterThanOrEqual(last)
+    paused ||= coach.speed === 0
+    last = coach.x
+  }
+
+  expect(paused).toBe(true)
+  expect(last).toBeGreaterThan(14)
+})
+
+it('两辆对向校车间没有可用绕行空间时，行人退回路缘让车驶过再横穿', () => {
+  const bus = (id, x, y, dir) => ({
+    id,
+    kind: 'shuttle',
+    pose: (t) => ({
+      x,
+      y: y + dir * Math.max(0, t - 4) * 3,
+      h: (dir * Math.PI) / 2,
+      speed: t <= 4 ? 0 : 3,
+    }),
+  })
+
+  const walker = {
+    id: 'crossing',
+    kind: 'student',
+    clearSidewalk: (x, y) => y > -3 && y < 8,
+    pose: (t) => ({ x: 5 - t * 1.5, y: 0, h: Math.PI, speed: 1.5 }),
+  }
+
+  const sim = trafficController([
+    bus('up', 0, -4, 1),
+    bus('down', 2.8, 8, -1),
+    walker,
+  ])
+
+  let end
+
+  for (let n = 0; n <= 600; n++) {
+    const [a, b, p] = sim.at(n / 10)
+
+    expect(bodiesMeet(a, [5.75, 1.38], p, [0.31, 0.31])).toBe(false)
+    expect(bodiesMeet(b, [5.75, 1.38], p, [0.31, 0.31])).toBe(false)
+    end = [a.y, b.y, p.x]
+  }
+
+  expect(end[0], JSON.stringify(end)).toBeGreaterThan(15)
+  expect(end[1]).toBeLessThan(-5)
+  expect(end[2]).toBeLessThan(-5)
+})
+
+it('同一校门多辆车等候时，已经开过一趟的车在等候车辆之后再次入场', () => {
+  const path = { length: 8, at: (d) => ({ x: d, y: 0, h: 0 }) }
+
+  const car = (id) => ({
+    id,
+    kind: 'car',
+    path,
+    cruise: 8,
+    service: { rank: 0.01 },
+    entryClock: 0,
+    pose(t) {
+      const phase = t % 2
+      const hidden = phase < 0.5 || phase >= 1.5
+
+      return {
+        ...path.at(Math.max(0, phase - 0.5) * 8),
+        hidden,
+        speed: hidden ? 0 : 8,
+      }
+    },
+  })
+
+  const sim = trafficController(['a', 'b', 'c'].map(car))
+  let previous = [true, true, true]
+  const arrivals = []
+
+  for (let tick = 0; tick <= 150; tick++) {
+    const p = sim.at(tick / 10)
+
+    for (let i = 0; i < p.length; i++)
+      if (previous[i] && !p[i].hidden) arrivals.push(i)
+
+    previous = p.map((s) => s.hidden)
+  }
+
+  expect(arrivals.slice(0, 3)).toEqual([0, 1, 2])
+})

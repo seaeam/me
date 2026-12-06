@@ -25,6 +25,20 @@ export function pedestrianCrossings(roads) {
   const side = (a, b, p) =>
     (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
 
+  // Leave the kerb clear for crossing pedestrians and the overhang of turning buses.
+  function canStand(x, y) {
+    const setback = 1.5
+
+    return !edges.some(
+      ({ c, d, radius, x0, x1, y0, y1 }) =>
+        x >= x0 - setback &&
+        x <= x1 + setback &&
+        y >= y0 - setback &&
+        y <= y1 + setback &&
+        segmentDistance(x, y, c, d) < radius + setback,
+    )
+  }
+
   // A diagonal shortcut can start in the near lane without ever crossing
   // the centreline. Mapped footpaths still cross at their normal junctions.
   const blocksApproach = (a, b) =>
@@ -96,5 +110,5 @@ export function pedestrianCrossings(roads) {
     ]
   }
 
-  return { blocksApproach, footpathPoints }
+  return { blocksApproach, canStand, footpathPoints }
 }
