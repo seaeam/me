@@ -171,15 +171,18 @@ footer.cap {
 }
 footer .readout {
   max-width: 100%;
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (min-width: 601px) {
-  footer .readout {
-    flex: 1 1 0;
-    text-align: end;
+@media (max-width: 900px) {
+  /* Let Yard's caption wrap while keeping the map steady as cards open. */
+  footer.cap {
+    min-height: calc(3em + 4px);
+    align-content: end;
+  }
+  footer:has(.credits) .readout {
+    flex-basis: 100%;
   }
 }
 .keyboard-hint {
@@ -238,13 +241,6 @@ summary {
   padding-left: 1rem;
 }
 @media (max-width: 600px) {
-  footer.cap {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  footer .readout {
-    grid-column: 1 / -1;
-  }
   .stage {
     container-type: size;
   }

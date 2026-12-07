@@ -1,5 +1,4 @@
 import { computed, watch } from 'vue'
-import { placeName } from '../data/landmarks'
 import {
   hallRoomSizes,
   balconyHalls,
@@ -15,14 +14,7 @@ import type { CampusScene } from './use-campus-scene'
 import type { CampusLocale } from './use-campus-locale'
 
 export function useCampusSelection(scene: CampusScene, locale: CampusLocale) {
-  const {
-    active,
-    state,
-    status,
-    featured,
-    routes: { routeNumber, routeStations, stationId },
-  } = scene
-
+  const { active, state, status } = scene
   const { words, floorLabel, lang, control } = locale
 
   const roomSizes = computed(() =>
@@ -77,44 +69,15 @@ export function useCampusSelection(scene: CampusScene, locale: CampusLocale) {
         graphics: words('图形不可用', 'graphics unavailable'),
       }[status.value]
 
-    const p = active.value
-    const v = state.value
-    const parts = []
+    const selected = card.value
 
-    if (v.paused) parts.push(words('已暂停', 'paused'))
-    if (routeNumber.value) {
-      parts.push(
-        words(routeNumber.value + ' 号线', 'line ' + routeNumber.value),
-      )
-
-      const stop = routeStations.value.find((s) => s.id === stationId.value)
-      const end = routeStations.value.at(-1)
-
-      if (stop) parts.push(words(stop.name, stop.english))
-      if (end) parts.push(words('往' + end.name, 'towards ' + end.english))
-    } else if (p) {
-      parts.push(placeName(p, lang.value))
-      if (v.following) parts.push(words('跟随中', 'following'))
-      if (v.floorMode != null && v.floorMode > 0)
-        parts.push(floorLabel(v.floorMode))
-
-      if (card.value?.status) parts.push(card.value.status)
-      if (p.kind === 'shuttle' && v.riders != null)
-        parts.push(control(v.riders + ' on board'))
-    } else {
-      const site = featured.value.find((place) => place.id === v.viewId)
-
-      parts.push(
-        site
-          ? placeName(site, lang.value)
-          : v.homeView
-            ? words('全校总览', 'campus overview')
-            : words('自由视野', 'free view'),
-      )
-    }
-    if (v.zoomRatio) parts.push(v.zoomRatio + '×')
-
-    return parts.filter(Boolean).join(' · ')
+    return [
+      state.value.paused && control('paused'),
+      selected ? selected.title : control('nothing selected'),
+      selected?.status,
+    ]
+      .filter(Boolean)
+      .join(' · ')
   })
 
   watch(

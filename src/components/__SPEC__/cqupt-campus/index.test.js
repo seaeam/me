@@ -429,7 +429,7 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
     expect(line.findAll('option')).toHaveLength(4)
     await line.setValue('2')
     expect(stop.findAll('option')).toHaveLength(18)
-    expect(page.get('.readout').text()).toContain('2 号线')
+    expect(page.get('.readout').text()).toBe('未选中物件')
 
     const section = page.get('select[aria-label="模拟停靠区段"]')
 
@@ -450,7 +450,8 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
     ])
     await section.setValue('1')
     await stop.setValue('38')
-    expect(page.get('.readout').text()).toContain('后勤处路口')
+    expect(stop.element.selectedOptions[0].textContent).toContain('后勤处路口')
+    expect(page.get('.readout').text()).toBe('未选中物件')
     expect(showStops.mock.lastCall.slice(1)).toEqual([
       38,
       3,
@@ -499,11 +500,19 @@ it('从校园地图浏览四条校车线路，按站序点选并定位南部校�
 })
 
 it.each([
-  ['zh', '车上 2 人', '车上 0 人', '方向', '向西'],
-  ['en', '2 on board', '0 on board', 'Direction', 'westbound'],
+  ['zh', '未选中物件', '已暂停', '校车 1', '车上乘客', '方向', '向西'],
+  [
+    'en',
+    'nothing selected',
+    'paused',
+    'Shuttle 1',
+    'Passengers on board',
+    'Direction',
+    'westbound',
+  ],
 ])(
-  '%s 版底栏随选中校车更新人数，换乘骑行者后显示其实际朝向',
-  async (lang, aboard, empty, label, west) => {
+  '%s 版底栏跟随选中对象，详情卡显示车上人数和骑行方向',
+  async (lang, none, paused, shuttle, riders, label, west) => {
     const { readFileSync } = await import('node:fs')
 
     window.history.replaceState({}, '', '?sources&lang=' + lang)
@@ -514,10 +523,12 @@ it.each([
     }))
 
     let selection
+    let stadium
 
     vi.doMock('@/components/cqupt-campus/renderer/view', () => ({
       mountCampus(canvas, land, model, cover, events) {
         selection = events
+        stadium = model.fields.find((field) => field.name === '风华运动场')
 
         return { dispose() {} }
       },
@@ -531,6 +542,10 @@ it.each([
       expect(page.get('.sources').text()).toContain(
         lang === 'zh' ? '共覆盖九个站点' : 'serve nine distinct stops',
       )
+
+      selection.onState({ homeView: false, viewId: stadium.id, zoomRatio: 19 })
+      await flushPromises()
+      expect(page.get('.readout').text()).toBe(none)
 
       const stops = [
         { name: '崇文门', english: 'Chongwen Gate' },
@@ -566,7 +581,10 @@ it.each([
         street: lang === 'zh' ? '友谊路' : 'Youyi Road',
       })
       await flushPromises()
-      expect(page.get('.readout').text()).toContain(aboard)
+      expect(page.get('.readout').text()).toBe(
+        [paused, shuttle, pose.status].join(' · '),
+      )
+      expect(page.get('#cardRows').text()).toContain(riders + '2')
       expect(page.get('#cardRows').text()).toContain(
         lang === 'zh' ? '道路友谊路' : 'StreetYouyi Road',
       )
@@ -578,7 +596,7 @@ it.each([
       )
       selection.onState({ ...pose, riders: 0, inbound: true })
       await flushPromises()
-      expect(page.get('.readout').text()).toContain(empty)
+      expect(page.get('#cardRows').text()).toContain(riders + '0')
       expect(page.get('#cardRows').text()).toContain(
         lang === 'zh' ? '往崇文门' : 'towards Chongwen Gate',
       )
@@ -603,8 +621,10 @@ it.each([
           ? '最近站点腾飞门 · 直线约 35 米'
           : 'Nearest stopTengfei Gate · about 35 m away in a straight line',
       )
-      expect(page.get('.readout').text()).not.toContain(empty)
       expect(page.get('#cardRows').text()).toContain(label + west)
+      selection.onSelect(null)
+      await flushPromises()
+      expect(page.get('.readout').text()).toBe(paused + ' · ' + none)
     } finally {
       page.unmount()
       vi.doUnmock('@/components/cqupt-campus/renderer/view')
