@@ -1,3 +1,4 @@
+import { factorySheet, type YardContext } from './factory-surface'
 import { sampleRidge } from './engraved'
 import { groundHeight, smooth } from './height'
 
@@ -5,7 +6,7 @@ import { groundHeight, smooth } from './height'
 export const yardHorizonDepth = 4
 
 export function yardRangePainter(
-  canvas: CanvasRenderingContext2D,
+  canvas: YardContext,
   width: number,
   height: number,
   horizon: number,
@@ -45,10 +46,10 @@ export function yardRangePainter(
     return { field, sections, padding, depth, foot, alpha: 0.51 - 0.23 * t }
   })
 
-  const sheet = document.createElement('canvas')
-
-  sheet.width = Math.ceil(visibleWidth * ratio)
-  sheet.height = Math.ceil(height * ratio)
+  const sheet = factorySheet(
+    Math.ceil(visibleWidth * ratio),
+    Math.ceil(height * ratio),
+  )
 
   const ctx = sheet.getContext('2d')!
 

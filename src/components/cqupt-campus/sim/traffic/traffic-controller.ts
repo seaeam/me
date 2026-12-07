@@ -76,7 +76,7 @@ export function trafficController(actors: CampusActor[]) {
     road,
     byId,
     bodiesMeet,
-    neighbours.near,
+    neighbours.contacts,
   )
 
   function occupied(t: Traveller, p: CampusPose) {
@@ -84,7 +84,7 @@ export function trafficController(actors: CampusActor[]) {
       !p.hidden &&
       (space.blocks(t, p) ||
         neighbours
-          .near(p)
+          .contacts(p)
           .find(
             (other) =>
               other !== t &&
@@ -244,7 +244,7 @@ export function trafficController(actors: CampusActor[]) {
   }
 
   const junctionBlocker = junctionReservations<WalkingBody, Traveller>(
-    road,
+    neighbours.atExit,
     bodiesMeet,
     (a, b) => Boolean(waitChain(a, b)),
   )
@@ -293,7 +293,7 @@ export function trafficController(actors: CampusActor[]) {
 
     return (
       !space.blocks(t, p) &&
-      !neighbours.near(p).some((other) => {
+      !neighbours.contacts(p).some((other) => {
         if (
           other === t ||
           other.pose.hidden ||
@@ -490,7 +490,7 @@ export function trafficController(actors: CampusActor[]) {
         (!t.actor.clearSidewalk || t.actor.clearSidewalk(p.x, p.y)) &&
         !space.blocks(t, p) &&
         !neighbours
-          .near(p)
+          .contacts(p)
           .some(
             (o) =>
               o !== t &&
@@ -961,8 +961,8 @@ export function trafficController(actors: CampusActor[]) {
               t,
               nominal,
               dt,
-              neighbours.walkers(t.pose),
-              space.people(t.pose),
+              neighbours.walkers,
+              space.people,
               safeStep,
             )
 

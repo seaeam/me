@@ -1,3 +1,4 @@
+import { factorySheet, type YardContext } from './factory-surface'
 import {
   focalLength,
   footerBand,
@@ -16,7 +17,7 @@ type Pixel = [number, number]
 // A low viewpoint beside the points. All track, sleepers, buildings and
 // rolling stock share the same perspective, including the stippled shadows.
 export function factoryPainter(
-  canvas: CanvasRenderingContext2D,
+  canvas: YardContext,
   viewportWidth: number,
   viewportHeight: number,
   pixelRatio: number,
@@ -24,7 +25,12 @@ export function factoryPainter(
   // Project the yard once in panorama coordinates, including on narrow screens.
   const width = 1360
   const height = 328
-  const scale = Math.min(viewportWidth / width, viewportHeight / height)
+  // Anchor the highest ridge to the top, keeping the entire yard in view.
+  // Taller windows reveal more of the near track bed.
+  const scale = viewportWidth / width
+  const ridgeTop = Math.max(79, height - viewportHeight / scale)
+  const groundBottom = ridgeTop + viewportHeight / scale
+  const trackBed = height * 2.45
   const ratio = Math.max(1, pixelRatio * scale)
   // A reduced print needs slightly heavier ink to keep the same marks legible.
   const inkScale = Math.max(1, 1 / Math.sqrt(scale))
@@ -35,7 +41,7 @@ export function factoryPainter(
   const focal = focalLength(footerBand(viewportWidth), landscapeFov) / scale
   // Match the footer at the near edge and meet the mountains at the horizon.
   // Ground parallax interpolates between those two inverse depths.
-  const nearDepth = (eye * focus) / (height - skyline)
+  const nearDepth = (eye * focus) / (groundBottom - skyline)
 
   const depthScale =
     (nearDepth / focus) * (1 / landscapeNear - 1 / yardHorizonDepth)
@@ -68,10 +74,8 @@ export function factoryPainter(
     ground = false,
   ) {
     const [left, top, w, h] = bounds
-    const sheet = document.createElement('canvas')
+    const sheet = factorySheet(Math.ceil(w * ratio), Math.ceil(h * ratio))
 
-    sheet.width = Math.ceil(w * ratio)
-    sheet.height = Math.ceil(h * ratio)
     pen = sheet.getContext('2d')!
     pen.setTransform(ratio, 0, 0, ratio, -left * ratio, -top * ratio)
     pen.strokeStyle = pen.fillStyle = ink
@@ -291,7 +295,7 @@ export function factoryPainter(
     for (let i = 0; i < count; i++) {
       const x = random() * (width + 2 * pad) - pad,
         v = random() * 1.4,
-        y = skyline + (height - skyline) * v
+        y = skyline + (trackBed - skyline) * (v / 1.4)
 
       const patch =
         noise(x * 0.014, y * 0.085) * 0.72 + noise(x * 0.047, y * 0.035) * 0.28
@@ -615,7 +619,12 @@ export function factoryPainter(
   const lines = [-18, -12.6, -6.4, 8.8, 14.7]
 
   const rails = print(
-    [wide[0], skyline - 1, wide[2], height * 1.4 - skyline + 1],
+    [
+      wide[0],
+      skyline - 1,
+      wide[2],
+      Math.min(trackBed, groundBottom + height * 0.18) - skyline + 1,
+    ],
     0,
     () => {
       ballast()
@@ -651,10 +660,7 @@ export function factoryPainter(
 
   function draw(time: number, panX: number, panY: number) {
     canvas.save()
-    canvas.translate(
-      (viewportWidth - width * scale) / 2,
-      viewportHeight - height * scale,
-    )
+    canvas.translate(0, -ridgeTop * scale)
     canvas.scale(scale, scale)
 
     const camera = landscapeCamera(panX, panY)
@@ -684,7 +690,7 @@ export function factoryPainter(
     for (let i = 5; i >= 0; i--) {
       const z = nose + i * 8.25
 
-      if (z > 9 && project([10, z + 8, 3])[1] < height + 3)
+      if (z > 9 && project([10, z + 8, 3])[1] < groundBottom + 3)
         railcar(8.8, z, i === 0)
     }
 

@@ -1,4 +1,4 @@
-import type { RoadPose } from './traffic-types'
+import type { RoadPose, TrafficPoint } from './traffic-types'
 
 type WalkerPose = RoadPose & { ramp?: number }
 
@@ -22,7 +22,13 @@ interface WalkingBody extends Walker {
 
 // Estimate the closest approach of two walking bodies over the next three
 // seconds. Uphill steps and reserved indoor seats keep their own choreography.
-function encounter(t: Walker, next: WalkerPose, other: Walker) {
+function encounter(
+  t: Walker,
+  next: WalkerPose,
+  other: Walker,
+  c: number,
+  s: number,
+) {
   const p = other.pose
 
   if (!p || p.hidden || p.indoor || other === t) return null
@@ -31,9 +37,6 @@ function encounter(t: Walker, next: WalkerPose, other: Walker) {
     dy = p.y - t.pose.y
 
   if (Math.abs(dx) > 10 || Math.abs(dy) > 10) return null
-
-  const c = Math.cos(next.h),
-    s = Math.sin(next.h)
 
   const oc = Math.cos(p.h),
     os = Math.sin(p.h)
@@ -81,8 +84,8 @@ export function anticipateWalker<T extends WalkingBody, P extends WalkerPose>(
   t: T,
   next: P,
   dt: number,
-  nearby: Iterable<Walker>,
-  people: Iterable<Walker>,
+  studentsNear: (p: TrafficPoint) => Iterable<Walker>,
+  peopleNear: (p: TrafficPoint) => Iterable<Walker>,
   safe: (t: T, p: P) => boolean,
 ) {
   if (
@@ -114,17 +117,17 @@ export function anticipateWalker<T extends WalkingBody, P extends WalkerPose>(
   }
 
   if (!conflict) {
-    for (const other of nearby) {
+    for (const other of studentsNear(t.pose)) {
       if (other.actor.kind !== 'student') continue
 
-      const candidate = encounter(t, next, other)
+      const candidate = encounter(t, next, other, c, s)
 
       if (candidate && (!conflict || candidate.time < conflict.time))
         conflict = candidate
     }
 
-    for (const other of people) {
-      const candidate = encounter(t, next, other)
+    for (const other of peopleNear(t.pose)) {
+      const candidate = encounter(t, next, other, c, s)
 
       if (candidate && (!conflict || candidate.time < conflict.time))
         conflict = candidate

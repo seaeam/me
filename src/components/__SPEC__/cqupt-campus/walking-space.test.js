@@ -161,3 +161,76 @@ it('宽度超过步行网格的占地仍能看见远边已经站住的行人', (
 
   expect(space.blocks(truck, { x: 0, y: 1, h: 0 }).actor.id).toBe('walker')
 })
+
+it('行人与车的预测走廊没有交集时，两方都无需逐姿态比较车身', async () => {
+  const { yieldsAtCrossing } =
+    await import('@/components/cqupt-campus/sim/traffic/crossing-priority')
+
+  function moving(id, kind, y, speed, size) {
+    const pose = (t) => ({ x: speed * t, y, h: 0, speed })
+
+    return {
+      actor: { id, kind, pose },
+      clock: 0,
+      pose: pose(0),
+      offset: [0, 0],
+      size,
+    }
+  }
+
+  const car = moving('c', 'car', 0, 4, [2.2, 1.02])
+  const walker = moving('s', 'student', 7, 1.2, [0.31, 0.31])
+  let contacts = 0
+
+  function touch(...args) {
+    contacts++
+
+    return bodiesMeet(...args)
+  }
+
+  expect(yieldsAtCrossing(car, walker, touch)).toBe(false)
+  expect(yieldsAtCrossing(walker, car, touch)).toBe(false)
+  expect(contacts).toBe(0)
+})
+
+it('暂停走动或已有侧身对象时不重查两批近邻，恢复直行时再查', async () => {
+  const { anticipateWalker } =
+    await import('@/components/cqupt-campus/sim/traffic/pedestrian-passing')
+
+  const walker = {
+    actor: { id: 'walker', kind: 'student' },
+    pose: { x: 0, y: 0, h: 0, speed: 0 },
+    offset: [0, 0],
+  }
+
+  const other = {
+    actor: { id: 'other', kind: 'student' },
+    pose: { x: 2, y: 0, h: Math.PI, speed: 1 },
+  }
+
+  let queries = 0
+
+  const near = () => {
+    queries++
+
+    return []
+  }
+
+  const step = (speed) =>
+    anticipateWalker(
+      walker,
+      { ...walker.pose, speed },
+      0.1,
+      near,
+      near,
+      () => true,
+    )
+
+  step(0)
+  expect(queries).toBe(0)
+  step(1)
+  expect(queries).toBe(2)
+  walker.encounter = { other, side: 1, time: 1 }
+  step(1)
+  expect(queries).toBe(2)
+})

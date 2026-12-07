@@ -1,3 +1,4 @@
+import type { Bounds } from '../../kernel/footprint'
 import type { Heading, RoadPose, Footprint } from './traffic-types'
 import type { bodiesMeet } from './traffic-bodies'
 
@@ -14,7 +15,7 @@ interface Traveller extends CrossingBody {
   actor: CrossingBody['actor'] & { pose(time: number): RoadPose }
   clock: number
   offset: readonly [number, number]
-  prediction?: { clock: number; path: RoadPose[] }
+  prediction?: Bounds & { clock: number; path: RoadPose[] }
 }
 
 // Project the same curved routes the simulation will actually follow.
@@ -22,14 +23,32 @@ const shoulderClearance: Footprint = [0.41, 0.41]
 const leads = Array.from({ length: 21 }, (_, i) => (i + 1) * 0.15)
 
 function projected(t: Traveller) {
-  if (t.prediction?.clock !== t.clock) {
-    t.prediction = {
-      clock: t.clock,
-      path: leads.map((lead) => t.actor.pose(t.clock + lead)),
-    }
+  if (t.prediction?.clock === t.clock) return t.prediction
+
+  const path: RoadPose[] = []
+
+  const forecast = {
+    clock: t.clock,
+    path,
+    minX: Infinity,
+    maxX: -Infinity,
+    minY: Infinity,
+    maxY: -Infinity,
   }
 
-  return t.prediction.path
+  for (const lead of leads) {
+    const pose = t.actor.pose(t.clock + lead)
+
+    path.push(pose)
+    forecast.minX = Math.min(forecast.minX, pose.x)
+    forecast.maxX = Math.max(forecast.maxX, pose.x)
+    forecast.minY = Math.min(forecast.minY, pose.y)
+    forecast.maxY = Math.max(forecast.maxY, pose.y)
+  }
+
+  t.prediction = forecast
+
+  return forecast
 }
 
 // true grants passage to the pedestrian, false to the vehicle. No reservation
@@ -43,6 +62,7 @@ export function pedestrianPriority(
     index: number,
   ) => Heading & { hidden?: boolean; indoor?: RoadPose['indoor'] },
   meet: typeof bodiesMeet,
+  walkBounds?: (seconds: number) => Bounds,
 ) {
   const p = walker.pose
   const q = vehicle.pose ?? vehicle.actor.pose(vehicle.clock)
@@ -65,11 +85,6 @@ export function pedestrianPriority(
 
   if (Math.abs(p.x - q.x) > reach || Math.abs(p.y - q.y) > reach) return null
 
-  const drive = projected(vehicle)
-
-  const intersects = (v: RoadPose, w: ReturnType<typeof walkAt>) =>
-    !v.hidden && !w.hidden && !w.indoor && meet(v, vehicle.size, w, walker.size)
-
   const reserved = walker.crossings?.get(vehicle)
 
   const active =
@@ -81,10 +96,38 @@ export function pedestrianPriority(
 
   if (active && reserved.winner === walker) return true
 
+  const drive = projected(vehicle)
+
+  if (!active && walkBounds) {
+    const walk = walkBounds(leads[leads.length - 1])
+
+    const reach =
+      vehicle.size[0] + vehicle.size[1] + walker.size[0] + walker.size[1]
+
+    // Even a rotating body fits in this margin. Disjoint swept bounds need
+    // no per-instant contact tests; overlapping bounds still use both poses.
+    if (
+      drive.minX - walk.maxX > reach ||
+      walk.minX - drive.maxX > reach ||
+      drive.minY - walk.maxY > reach ||
+      walk.minY - drive.maxY > reach
+    )
+      return null
+  }
+
   let last = -1
 
-  for (let i = 0; i < leads.length; i++) {
-    if (intersects(drive[i], walkAt(leads[i], i))) last = i
+  for (let i = leads.length - 1; i >= 0; i--) {
+    const v = drive.path[i]
+
+    if (v.hidden) continue
+
+    const w = walkAt(leads[i], i)
+
+    if (!w.hidden && !w.indoor && meet(v, vehicle.size, w, walker.size)) {
+      last = i
+      break
+    }
   }
 
   if (last < 0 && !active) return null
@@ -92,7 +135,9 @@ export function pedestrianPriority(
   // The outer corner of a turning vehicle sweeps across the pavement. Allow
   // ten centimetres around the shoulders when deciding if waiting is safe.
   if (
-    drive.some((v) => !v.hidden && meet(v, vehicle.size, p, shoulderClearance))
+    drive.path.some(
+      (v) => !v.hidden && meet(v, vehicle.size, p, shoulderClearance),
+    )
   )
     return true
   if (active) return false
@@ -127,6 +172,9 @@ export function yieldsAtCrossing(
       ? walker.actor.pose(walker.clock).speed
       : p.speed
 
+  const [dx, dy] = walker.offset
+  let walk: ReturnType<typeof projected> | undefined
+
   const priority = pedestrianPriority(
     vehicle,
     walker,
@@ -134,12 +182,27 @@ export function yieldsAtCrossing(
     (_, i) => {
       if (held) return p
 
-      const w = projected(walker)[i]
-      const [dx, dy] = walker.offset
+      walk ??= projected(walker)
+
+      const w = walk.path[i]
 
       return dx || dy ? { ...w, x: w.x + dx, y: w.y + dy } : w
     },
     meet,
+    () => {
+      if (held) return { minX: p.x, maxX: p.x, minY: p.y, maxY: p.y }
+
+      walk ??= projected(walker)
+
+      return dx || dy
+        ? {
+            minX: walk.minX + dx,
+            maxX: walk.maxX + dx,
+            minY: walk.minY + dy,
+            maxY: walk.maxY + dy,
+          }
+        : walk
+    },
   )
 
   return priority === !walking

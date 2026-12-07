@@ -36,3 +36,59 @@ it('路口查询只把附近的车辆交给驶近的行人，先后顺序按原�
   index.update(road[1])
   expect(index.vehicles({ x: 5, y: 0 })).toEqual([road[2]])
 })
+
+it('路口净空按名册顺序检查出口附近行人及所有可能即将停靠的车辆', () => {
+  const row = (kind, x) => ({ actor: { kind }, pose: { x, y: 0 } })
+
+  const roster = [
+    row('student', 3),
+    row('shuttle', 200),
+    row('student', 160),
+    row('car', 40),
+    row('student', -3),
+  ]
+
+  const index = trafficNeighbours(roster)
+
+  for (const traveller of [...roster].reverse()) index.update(traveller)
+
+  const exit = { x: 0, y: 0 }
+
+  expect(index.atExit(exit)).toEqual([
+    roster[0],
+    roster[1],
+    roster[3],
+    roster[4],
+  ])
+  roster[2].pose.x = 4
+  index.update(roster[2])
+  expect(index.atExit(exit)).toEqual(roster)
+  roster[0].pose.hidden = true
+  index.update(roster[0])
+  expect(index.atExit(exit)).toEqual(roster.slice(1))
+})
+
+it('身体接触只需近处行人，驶近车辆仍从完整预测距离按道路名册检查', () => {
+  const row = (kind, x) => ({ actor: { kind }, pose: { x, y: 0 } })
+
+  const road = [
+    row('car', 30),
+    row('student', 35),
+    row('student', 2),
+    row('shuttle', 8),
+  ]
+
+  const index = trafficNeighbours(road)
+
+  for (const traveller of [...road].reverse()) index.update(traveller)
+
+  const p = { x: 0, y: 0 }
+
+  expect(index.contacts(p)).toEqual([road[0], road[2], road[3]])
+  road[1].pose.x = -0.1
+  index.update(road[1])
+  expect(index.contacts(p)).toEqual(road)
+  road[0].pose.hidden = true
+  index.update(road[0])
+  expect(index.contacts(p)).toEqual(road.slice(1))
+})

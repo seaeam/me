@@ -171,10 +171,11 @@ function turningAhead(
 }
 
 export function junctionReservations<B, T extends B & CrossingBody>(
-  road: readonly T[],
+  traffic: readonly T[] | ((exit: Heading) => readonly T[]),
   bodiesMeet: typeof overlapBodies,
   waitChain?: (other: T, target: T) => boolean,
 ) {
+  const atExit = typeof traffic === 'function' ? traffic : () => traffic
   const junctions = new Map<string, JunctionQueue<T>>()
   const laneBoxes = new WeakMap<Road, Map<Junction, Map<Footprint, SweptBox>>>()
 
@@ -237,7 +238,7 @@ export function junctionReservations<B, T extends B & CrossingBody>(
   }
 
   function clearanceBlocker(vehicle: T, { exit }: SweptBox, gate: Junction) {
-    return road.find((other) => {
+    return atExit(exit).find((other) => {
       const p = other.pose
 
       if (other === vehicle || p.hidden) return false

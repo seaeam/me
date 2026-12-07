@@ -86,6 +86,16 @@ export function roadSide(
     p.h = previous + Math.atan2(Math.sin(h - previous), Math.cos(h - previous))
   }
 
+  // Bodies and route dashes repeatedly sample the same lane. Each metre
+  // starts at its last preceding vertex, including coincident samples.
+  const first = new Uint32Array(Math.floor(length) + 1)
+  let index = 0
+
+  for (let metre = 0; metre < first.length; metre++) {
+    while (index < count - 1 && points[index + 1].s <= metre) index++
+    first[metre] = index
+  }
+
   return {
     length,
     closed: false,
@@ -100,18 +110,12 @@ export function roadSide(
       return points[i].s + (f - i) * (points[i + 1].s - points[i].s)
     },
     at(d: number) {
-      let lo = 0,
-        hi = count
+      let lo = d >= length ? count - 1 : d >= 0 ? first[Math.floor(d)] : 0
 
-      while (hi - lo > 1) {
-        const mid = Math.floor((hi + lo) / 2)
-
-        if (points[mid].s <= d) lo = mid
-        else hi = mid
-      }
+      while (lo < count - 1 && points[lo + 1].s <= d) lo++
 
       const a = points[lo],
-        b = points[hi]
+        b = points[lo + 1]
 
       const f = (d - a.s) / (b.s - a.s || 1)
 

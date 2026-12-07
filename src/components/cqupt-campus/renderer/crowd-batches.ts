@@ -1,16 +1,16 @@
-interface FillSurface {
+interface CrowdSurface {
   geometry: object
-  userData: { fill?: string }
+  userData: { fill?: string; line?: string }
   layers: { set(channel: number): void }
 }
 
-interface Walker<Matrix, Surface extends FillSurface> {
+interface Walker<Matrix, Surface extends CrowdSurface> {
   group: { matrix: Matrix; updateMatrix(): void; visible: boolean }
   lite: { children: Surface[]; visible: boolean }
   pose: { opacity?: number } | null
 }
 
-interface FillBatch<Matrix> {
+interface CrowdBatch<Matrix> {
   count: number
   visible: boolean
   instanceMatrix: {
@@ -19,44 +19,47 @@ interface FillBatch<Matrix> {
     addUpdateRange(start: number, count: number): void
   }
   setMatrixAt(index: number, matrix: Matrix): void
-  dispose(): void
+  updateSegmentCount?(): void
+  dispose?(): void
 }
 
-// The original faces stay in the picking layer. Wide outlines keep their
-// own draw order, and fading people need their own transparent material.
+// Keep individual surfaces for picking and for fading figures, which need
+// their own transparent material.
 export const crowdPickLayer = 1
 
-export function crowdFills<Matrix, Surface extends FillSurface>(
+export function crowdBatches<Matrix, Surface extends CrowdSurface>(
   walkers: Walker<Matrix, Surface>[],
-  create: (surface: Surface, capacity: number) => FillBatch<Matrix>,
+  create: (surface: Surface, capacity: number) => CrowdBatch<Matrix>,
 ) {
   const capacities = new Map<object, number>()
-  const batches = new Map<object, FillBatch<Matrix>>()
+  const batches = new Map<object, CrowdBatch<Matrix>>()
 
   const sources = walkers.map((actor) => {
-    const fills = actor.lite.children.filter((mesh) => mesh.userData.fill)
+    const surfaces = actor.lite.children.filter(
+      (mesh) => mesh.userData.fill || mesh.userData.line,
+    )
 
-    for (const { geometry } of fills)
+    for (const { geometry } of surfaces)
       capacities.set(geometry, (capacities.get(geometry) ?? 0) + 1)
 
-    return { actor, fills }
+    return { actor, surfaces }
   })
 
-  const instances = sources.map(({ actor, fills }) => ({
+  const instances = sources.map(({ actor, surfaces }) => ({
     actor,
-    parts: fills.flatMap((face) => {
-      const capacity = capacities.get(face.geometry) ?? 0
+    parts: surfaces.flatMap((surface) => {
+      const capacity = capacities.get(surface.geometry) ?? 0
 
       if (capacity < 2) return []
 
-      let batch = batches.get(face.geometry)
+      let batch = batches.get(surface.geometry)
 
       if (!batch) {
-        batch = create(face, capacity)
-        batches.set(face.geometry, batch)
+        batch = create(surface, capacity)
+        batches.set(surface.geometry, batch)
       }
 
-      return [{ face, batch }]
+      return [{ surface, batch }]
     }),
   }))
 
@@ -70,13 +73,14 @@ export function crowdFills<Matrix, Surface extends FillSurface>(
 
       if (opaque) actor.group.updateMatrix()
 
-      for (const { face, batch } of parts) {
-        face.layers.set(opaque ? crowdPickLayer : 0)
+      for (const { surface, batch } of parts) {
+        surface.layers.set(opaque ? crowdPickLayer : 0)
         if (opaque) batch.setMatrixAt(batch.count++, actor.group.matrix)
       }
     }
 
     for (const batch of batches.values()) {
+      batch.updateSegmentCount?.()
       batch.visible = batch.count > 0
       if (!batch.visible) continue
 
@@ -89,7 +93,7 @@ export function crowdFills<Matrix, Surface extends FillSurface>(
   return {
     update,
     dispose() {
-      for (const batch of batches.values()) batch.dispose()
+      for (const batch of batches.values()) batch.dispose?.()
     },
   }
 }

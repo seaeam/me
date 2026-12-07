@@ -6,6 +6,7 @@ import { buildTerrain, isWater, type Scene } from '../terrain-landscape/scene'
 import { terrainMotion } from '../terrain-landscape/motion'
 import * as motion from '../terrain-landscape/motion'
 import { factoryPainter } from '../terrain-landscape/factory'
+import { factoryRenderer } from '../terrain-landscape/factory-renderer'
 import { yardRangePainter } from '../terrain-landscape/factory-range'
 import { harbourSkyline } from '../terrain-landscape/harbour'
 import { sampleRidge } from '../terrain-landscape/engraved'
@@ -1101,23 +1102,30 @@ it.each([390, 1360])(
   (width) => {
     const height = Math.ceil((width * 328) / 1360)
     const transform = vi.fn()
+    const translate = vi.fn()
 
     mockYardSheets(yardContext())
 
-    const paint = factoryPainter(yardContext({ transform }), width, height, 1)
+    const paint = factoryPainter(
+      yardContext({ transform, translate }),
+      width,
+      height,
+      1,
+    )
 
     paint(0, 1, 1, 1)
 
     const ground = transform.mock.calls.find(([, , shear]) => shear !== 0)!
     const scale = width / 1360
+    const nearEdge = (height - translate.mock.calls[0][1]) / scale
     const footer = buildTerrain('summit', width, height, 1, true)
     const nearest = footer.rows.at(-1)!.distance
 
-    expect((ground[2] * 328 + ground[4]) * scale).toBeCloseTo(
+    expect((ground[2] * nearEdge + ground[4]) * scale).toBeCloseTo(
       (-0.34 * footer.focal) / nearest,
       5,
     )
-    expect(((ground[3] - 1) * 328 + ground[5]) * scale).toBeCloseTo(
+    expect(((ground[3] - 1) * nearEdge + ground[5]) * scale).toBeCloseTo(
       (0.052 * footer.focal) / nearest,
       5,
     )
@@ -1162,4 +1170,112 @@ it('货场近轨和远山对同一次鼠标移动产生不同视差，镜头停�
   wheels.mockClear()
   draw(3, 1, 0, 1)
   expect(wheels.mock.calls[0].slice(0, 2)).not.toEqual(firstWheel)
+})
+
+it('窄屏货场从山脊到近轨占满页头的绘景带', () => {
+  const scale = vi.fn()
+  const translate = vi.fn()
+  const ballast: number[] = []
+
+  mockYardSheets(
+    yardContext({
+      fillRect(x, y) {
+        if (x >= 0 && x <= 1360) ballast.push(y)
+      },
+    }),
+  )
+  factoryPainter(yardContext({ scale, translate }), 390, 121, 2)(0, 0, 0, 1)
+
+  const [horizontal, vertical] = scale.mock.calls[0]
+  const [left, top] = translate.mock.calls[0]
+
+  expect(horizontal).toBe(vertical)
+  // The first visible contours are about 78 px down the 328 px master print.
+  expect(top + 78 * vertical).toBeLessThanOrEqual(4)
+  expect(
+    ballast.some((y) => top + y * vertical >= 119 && top + y * vertical <= 121),
+  ).toBe(true)
+  // Both the left loading sheds and the mill at 93% of the panorama stay in frame.
+  expect(left + 1360 * 0.08 * horizontal).toBeGreaterThanOrEqual(0)
+  expect(left + 1360 * 0.93 * horizontal).toBeLessThanOrEqual(390)
+})
+
+it('支持离屏绘制时，首帧货场不占用页面线程生成静态图层', () => {
+  mockYardSheets(yardContext())
+
+  const worker = mockFactoryWorker()
+  const view = mountLandscape('factory')
+
+  view.intersect(true)
+  view.tick(20)
+
+  expect(
+    worker.postMessage.mock.calls.map(([message]) => message.type),
+  ).toEqual(['init', 'frame'])
+  view.wrapper.unmount()
+  expect(worker.terminate).toHaveBeenCalledOnce()
+})
+
+function mockFactoryWorker() {
+  const worker = {
+    postMessage: vi.fn(),
+    terminate: vi.fn(),
+    onmessage: vi.fn<(event: { data: { close(): void } | null }) => void>(),
+  }
+
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class {
+      transferToImageBitmap() {}
+    },
+  )
+  vi.stubGlobal(
+    'Worker',
+    class {
+      constructor() {
+        return worker
+      }
+    },
+  )
+
+  return worker
+}
+
+it('货场后台绘制未结束时保留最新镜头，离开页头后释放迟到的位图', () => {
+  const worker = mockFactoryWorker()
+  const drawImage = vi.fn()
+  const renderer = factoryRenderer(yardContext({ drawImage }), 390, 121, 2)
+
+  for (const time of [1, 2, 3]) renderer.paint(time, 0, 0, 1)
+
+  expect(worker.postMessage).toHaveBeenCalledTimes(2)
+
+  const bitmap = { close: vi.fn() }
+
+  worker.onmessage({ data: bitmap })
+  expect(worker.postMessage.mock.lastCall).toEqual([
+    { type: 'frame', frame: [3, 0, 0, 1] },
+  ])
+  expect(drawImage).toHaveBeenCalledTimes(1)
+  expect(bitmap.close).toHaveBeenCalledOnce()
+
+  renderer.dispose()
+  worker.onmessage({ data: bitmap })
+  expect(drawImage).toHaveBeenCalledTimes(1)
+  expect(bitmap.close).toHaveBeenCalledTimes(2)
+})
+
+it('后台画布不可用时在当前页头补画用户已请求的货场', () => {
+  const worker = mockFactoryWorker()
+
+  mockYardSheets(yardContext())
+
+  const drawImage = vi.fn()
+  const renderer = factoryRenderer(yardContext({ drawImage }), 390, 121, 2)
+
+  renderer.paint(0, 0, 0, 1)
+  worker.onmessage({ data: null })
+  expect(worker.terminate).toHaveBeenCalledOnce()
+  expect(drawImage).toHaveBeenCalled()
+  renderer.dispose()
 })

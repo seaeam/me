@@ -55,3 +55,38 @@ it.each([
     }
   },
 )
+
+it('两次交通采样之间的多个显示帧共用弯道端点，仍逐帧计算中间位置', () => {
+  const queries = []
+
+  const turn = {
+    length: 20,
+    at(d) {
+      queries.push(d)
+
+      return { x: Math.sin(d), y: Math.cos(d), h: -d }
+    },
+  }
+
+  const frames = motionFrames((t) => [
+    {
+      x: Math.sin(t),
+      y: Math.cos(t),
+      h: -t,
+      distance: t,
+      speed: 1,
+      route: turn,
+    },
+  ])
+
+  frames.at(0)
+  for (const time of [0.06, 0.07, 0.08, 0.09, 0.11, 0.12]) {
+    const [p] = frames.at(time)
+
+    expect(p.x).toBeCloseTo(Math.sin(time - 0.05), 8)
+  }
+
+  expect(queries.filter((d) => d === 0)).toHaveLength(1)
+  expect(queries.filter((d) => d === 0.05)).toHaveLength(1)
+  expect(queries.filter((d) => d === 0.1)).toHaveLength(1)
+})

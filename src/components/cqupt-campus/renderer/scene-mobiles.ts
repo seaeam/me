@@ -1,19 +1,12 @@
 import { lookOf } from '@/pages/post/components/factory-yard/vendor/yard/models/people'
-import {
-  Box3,
-  DynamicDrawUsage,
-  Group,
-  InstancedMesh,
-  Mesh,
-  Scene,
-  Sphere,
-} from 'three'
+import { Box3, Group, Mesh, Scene, Sphere } from 'three'
 import { buildCampusActor, limbPose } from '../models/actor-model'
 import { vehicleLights } from '../models/vehicle-lights'
 import type { CampusActor } from '../sim/traffic/actor-types'
 import { tennisTrail } from '../world/sports/field-equipment'
 import { actorDetail } from './actor-detail'
-import { crowdFills } from './crowd-fills'
+import { crowdBatches } from './crowd-batches'
+import { actorBatch } from './actor-batch'
 import { axleReach, bumperReach, clipSceneMaterial } from './scene-materials'
 import type {
   Boundary,
@@ -144,7 +137,7 @@ export function sceneMobiles(
     return o
   })
 
-  const crowd = crowdFills(
+  const crowd = crowdBatches(
     items.flatMap((item) => {
       const { lite } = item
 
@@ -167,19 +160,7 @@ export function sceneMobiles(
         },
       ]
     }),
-    (face, capacity) => {
-      const batch = new InstancedMesh(face.geometry, face.material, capacity)
-
-      batch.count = 0
-      batch.visible = false
-      batch.frustumCulled = false
-      batch.instanceMatrix.setUsage(DynamicDrawUsage)
-      // The original body owns hits. This mesh submits the same visible faces.
-      batch.raycast = () => {}
-      scene.add(batch)
-
-      return batch
-    },
+    (face, capacity) => actorBatch(scene, face, capacity),
   )
 
   const shuttles = items.filter((o) => o.place.kind === 'shuttle')

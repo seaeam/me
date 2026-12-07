@@ -152,11 +152,32 @@ it('同装束的远景学生合批绘制，淡出与切换选中对象时恢复�
       expect(drawn.elements[index]).toBeCloseTo(value, 5)
 
     expect(camera.layers.test(fill.layers)).toBe(false)
-    expect(camera.layers.test(left.lite.children.at(-1).layers)).toBe(true)
+
+    const outline = left.lite.children.find((node) => node.userData.line)
+
+    const strokes = left.group.parent.children.find(
+      (node) =>
+        node.name === 'crowd-outlines' &&
+        node.userData.line === outline.userData.line,
+    )
+
+    expect(camera.layers.test(outline.layers)).toBe(false)
+    expect(strokes.geometry.instanceCount).toBe(
+      outline.geometry.instanceCount * 2,
+    )
+    expect(strokes.geometry.getAttribute('walkerMatrix').meshPerAttribute).toBe(
+      outline.geometry.instanceCount,
+    )
+    for (const [i, value] of left.group.matrix.elements.entries())
+      expect(
+        strokes.geometry.getAttribute('walkerMatrix').array[i],
+      ).toBeCloseTo(value, 5)
 
     left.pose.opacity = 0.5
     world.render(clock)
     expect(batch.count).toBe(1)
+    expect(strokes.geometry.instanceCount).toBe(outline.geometry.instanceCount)
+    expect(camera.layers.test(outline.layers)).toBe(true)
     expect(camera.layers.test(fill.layers)).toBe(true)
 
     const stroke = right.lite.children.find(
@@ -1342,6 +1363,394 @@ it('雨中停留的学生收起手机撑伞，人物卡片与手上动作一致'
     expect(
       selectionStatus(student.place, 'arrived', 'zh', { indoor: 'hall' }),
     ).toBe('楼内休息')
+  } finally {
+    world.dispose()
+  }
+})
+
+it('平移镜头时复用楼体外壳的世界变换，屏外人物重新入镜时用最新位置', async () => {
+  const { WebGLRenderer } = await import('three')
+  const { place } = visitFixture()
+  let x = 1000
+
+  const actor = {
+    id: 'walker',
+    kind: 'student',
+    pose: () => ({ x, y: 0, h: 0, speed: 1, activity: 'walking' }),
+  }
+
+  const { world, projection } = await makeWorld([actor], [place])
+  const [building] = world.places
+  const [walker] = world.items
+  const day = campusDay()
+  const { camera } = projection
+
+  // Match WebGLRenderer's matrix-update contract before projecting the scene.
+  vi.spyOn(WebGLRenderer.prototype, 'render').mockImplementation((scene) => {
+    if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld()
+  })
+
+  try {
+    camera.left = camera.bottom = -15
+    camera.right = camera.top = 15
+    camera.updateProjectionMatrix()
+    world.update(0, 10)
+    world.render(day)
+
+    const shellMatrix = vi.spyOn(building.shell.children[0], 'updateMatrix')
+    const walkerMatrix = vi.spyOn(walker.lite.children[0], 'updateMatrix')
+
+    world.render(day)
+    expect(shellMatrix).not.toHaveBeenCalled()
+    expect(walkerMatrix).not.toHaveBeenCalled()
+
+    x = 2
+    world.update(1, 10)
+    world.render(day)
+    expect(walkerMatrix).toHaveBeenCalled()
+    expect(walker.group.matrixWorld.elements[12]).toBeCloseTo(x)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('绘制时跳过屏外整栋，平移到屋檐便恢复绘制和拾取，剖面仍可超出外壳', async () => {
+  const { WebGLRenderer } = await import('three')
+  const { place } = visitFixture()
+  const { world, projection } = await makeWorld([], [place])
+  const [building] = world.places
+  const day = campusDay()
+  const { camera } = projection
+  let projected = new Set()
+
+  vi.spyOn(WebGLRenderer.prototype, 'render').mockImplementation((scene) => {
+    projected = new Set()
+    scene.traverseVisible((o) => projected.add(o))
+  })
+
+  function pointAt(x, y) {
+    camera.position.set(x, y, 100)
+    camera.lookAt(x, y, 0)
+    world.render(day)
+  }
+
+  try {
+    camera.left = camera.bottom = -8
+    camera.right = camera.top = 8
+    camera.updateProjectionMatrix()
+    pointAt(-200, 5)
+    expect(projected.has(building.shell)).toBe(false)
+    expect(building.group.visible).toBe(true)
+
+    const wall = building.shell.children.find((node) => node.userData.fill)
+    const inspectWall = vi.spyOn(wall, 'raycast')
+
+    expect(world.hit(50, 50, 100, 100)).toBeNull()
+    expect(inspectWall).not.toHaveBeenCalled()
+
+    pointAt(place.box.minX - 6, 5)
+    expect(projected.has(building.shell)).toBe(true)
+    expect(world.hit(95, 50, 100, 100)).toBe(building)
+
+    world.setSelected(building)
+
+    const floor = building.section.floors[0]
+
+    floor.position.y = 40
+    pointAt(place.center[0], 41)
+    expect(projected.has(floor)).toBe(true)
+    expect(floor.matrixWorld.elements[13]).toBeCloseTo(40)
+
+    world.setSelected(null)
+    pointAt(place.center[0], 41)
+    expect(projected.has(floor)).toBe(false)
+    expect(projected.has(building.shell)).toBe(false)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('停在原处的校车仍更新到站信息，车身只在重新驶动时采样地面', async () => {
+  const elevation = vi.fn((x) => 0.03 * x)
+
+  const actor = {
+    id: 'shuttle-geometry',
+    kind: 'shuttle',
+    pose: (t) => ({
+      x: Math.max(0, t - 1),
+      y: 0,
+      h: 0,
+      speed: t > 1 ? 1 : 0,
+      activity: t > 1 ? 'driving' : 'boarding',
+      atStop: t,
+    }),
+  }
+
+  const { world } = await makeWorld([actor], [], [], { elevation })
+
+  try {
+    world.update(0, 10)
+
+    const bus = world.items[0]
+    const start = bus.group.position.clone()
+
+    elevation.mockClear()
+    world.update(0.25)
+    world.update(0.5)
+    expect(bus.pose.atStop).toBeGreaterThan(0)
+    expect(elevation).not.toHaveBeenCalled()
+    expect(bus.group.position.equals(start)).toBe(true)
+
+    world.update(1.5)
+    expect(bus.group.position.x).toBeGreaterThan(0)
+    expect(elevation).toHaveBeenCalled()
+  } finally {
+    world.dispose()
+  }
+})
+
+it('全校总览合绘相邻楼的实墙与宽轮廓，仍能分别点选并切回原楼体', async () => {
+  const { WebGLRenderer } = await import('three')
+  const { place } = visitFixture()
+
+  const neighbor = {
+    ...place,
+    id: 'neighbor',
+    name: '第六教学楼',
+    center: [place.center[0] + 35, place.center[1]],
+    rings: place.rings.map((r) => r.map(([x, y]) => [x + 35, y])),
+    box: { ...place.box, minX: place.box.minX + 35, maxX: place.box.maxX + 35 },
+  }
+
+  const { world, projection } = await makeWorld([], [place, neighbor])
+  const { camera } = projection
+  const day = campusDay()
+
+  const originals = world.places.flatMap((b) => [
+    b.shell.children.find((m) => m.userData.fill === 'body'),
+    b.shell.children.find((m) => m.userData.line === 'line'),
+  ])
+
+  let submitted = []
+
+  vi.spyOn(WebGLRenderer.prototype, 'render').mockImplementation((scene) => {
+    submitted = []
+    scene.traverseVisible((node) => {
+      if (node.isMesh && node.layers.test(camera.layers)) submitted.push(node)
+    })
+  })
+
+  function frame(zoom) {
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    world.render(day)
+  }
+
+  try {
+    camera.left = camera.bottom = -22
+    camera.right = camera.top = 22
+    camera.up.set(0, 0, -1)
+    camera.position.set(73.5, 100, 2)
+    camera.lookAt(73.5, 0, 2)
+    frame(0.5)
+    expect(originals.every((m) => !submitted.includes(m))).toBe(true)
+    for (const [px, building] of [
+      [30, world.places[0]],
+      [70, world.places[1]],
+    ])
+      expect(world.hit(px, 50, 100, 100)).toBe(building)
+
+    const farCount = submitted.length
+
+    world.setSelected(world.places[0])
+    frame(0.5)
+    expect(world.places[0].section.cut.visible).toBe(true)
+    expect(submitted).toContain(originals[2])
+    world.setSelected(null)
+    frame(1)
+    expect(originals.every((m) => submitted.includes(m))).toBe(true)
+    expect(submitted.length).toBeGreaterThan(farCount)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('总览按当前开灯状态合绘窗片，快进后保留两种窗色各自真实的三角形', async () => {
+  const { WebGLRenderer } = await import('three')
+  const { place } = visitFixture()
+
+  const neighbor = {
+    ...place,
+    id: 'neighbor',
+    name: '第六教学楼',
+    center: [place.center[0] + 35, place.center[1]],
+    rings: place.rings.map((ring) => ring.map(([x, y]) => [x + 35, y])),
+    box: { ...place.box, minX: place.box.minX + 35, maxX: place.box.maxX + 35 },
+  }
+
+  const { world, projection } = await makeWorld([], [place, neighbor])
+  const { camera } = projection
+  const day = campusDay()
+
+  const originals = world.places.flatMap(({ shell }) =>
+    shell.children.filter(
+      (m) => Array.isArray(m.material) && m.userData.fill === 'window',
+    ),
+  )
+
+  const submissions = []
+
+  vi.spyOn(WebGLRenderer.prototype, 'render').mockImplementation((scene) => {
+    submissions.length = 0
+    scene.traverseVisible((m) => {
+      if (
+        m.isMesh &&
+        Array.isArray(m.material) &&
+        m.material[0] === originals[0].material[0] &&
+        m.layers.test(camera.layers)
+      )
+        submissions.push(m)
+    })
+  })
+
+  const totals = (meshes) => {
+    const totals = [0, 0]
+
+    for (const m of meshes)
+      for (const g of m.geometry.groups) totals[g.materialIndex] += g.count
+
+    return totals
+  }
+
+  try {
+    world.theme(new Proxy({}, { get: () => '#333333' }))
+    camera.left = camera.bottom = -140
+    camera.right = camera.top = 140
+    camera.zoom = 0.2
+    camera.updateProjectionMatrix()
+    world.render(day)
+    expect(submissions).toHaveLength(1)
+    expect(totals(submissions)).toEqual(totals(originals))
+
+    const morning = totals(submissions)
+
+    day.skip(true)
+    day.skip(true)
+    world.render(day)
+    expect(totals(submissions)).toEqual(totals(originals))
+    expect(totals(submissions)).not.toEqual(morning)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('全校远景按校车各部件的实际世界坐标合绘，选中与放大还原原车', async () => {
+  const { Matrix4 } = await import('three')
+
+  const { world, projection } = await makeWorld(
+    [-4, 6].map((x, i) => ({
+      id: 'bus-' + i,
+      kind: 'shuttle',
+      lineNumber: 1,
+      pose: () => ({ x, y: 0, h: 0.35, speed: 0, activity: 'boarding' }),
+    })),
+  )
+
+  const day = campusDay()
+  const { camera } = projection
+
+  function body(item) {
+    let face
+
+    item.full.traverse((m) => {
+      if (!face && m.userData.fill === 'body') face = m
+    })
+
+    return face
+  }
+
+  const [a, b] = world.items
+
+  const left = body(a),
+    right = body(b)
+
+  const batch = () =>
+    a.group.parent.children.find(
+      (m) => m.isInstancedMesh && m.geometry === left.geometry,
+    )
+
+  try {
+    world.update(0, 10)
+    world.render(day)
+    expect(batch()).toBeUndefined()
+    camera.left = camera.bottom = -40
+    camera.right = camera.top = 40
+    camera.zoom = 0.2
+    camera.updateProjectionMatrix()
+    world.update(0, 10)
+    world.render(day)
+    expect(left.geometry).toBe(right.geometry)
+    expect(batch()?.count).toBe(2)
+    for (const [i, face] of [left, right].entries()) {
+      const actual = new Matrix4()
+
+      batch().getMatrixAt(i, actual)
+      for (const [j, value] of face.matrixWorld.elements.entries())
+        expect(actual.elements[j]).toBeCloseTo(value, 5)
+
+      expect(camera.layers.test(face.layers)).toBe(false)
+    }
+
+    world.setSelected(a)
+    world.render(day)
+    expect(camera.layers.test(left.layers)).toBe(true)
+    expect(batch().count).toBe(1)
+    camera.zoom = 3
+    camera.updateProjectionMatrix()
+    world.render(day)
+    expect(batch().visible).toBe(false)
+    expect(camera.layers.test(right.layers)).toBe(true)
+  } finally {
+    world.dispose()
+  }
+})
+
+it('总览拖动整身实例化的学生只更新绘制批次，点选时使用这一帧的坐标', async () => {
+  let x = -4
+
+  const { world, projection } = await makeWorld(
+    [0, 1].map((n) => ({
+      id: 'student-' + n,
+      kind: 'student',
+      matchSide: 1,
+      pose: () => ({ x: n ? 6 : x, y: 0, h: 0, speed: 1, activity: 'walking' }),
+    })),
+  )
+
+  const [student] = world.items
+  const day = campusDay()
+  const { camera } = projection
+
+  try {
+    camera.position.set(0, 50, 0)
+    camera.up.set(0, 0, -1)
+    camera.lookAt(0, 0, 0)
+    camera.left = camera.bottom = -2
+    camera.right = camera.top = 2
+    camera.zoom = 0.2
+    camera.updateProjectionMatrix()
+    world.update(0, 10)
+    world.render(day)
+
+    const matrix = vi.spyOn(student.lite.children[0], 'updateMatrix')
+
+    x = 2
+    world.update(1, 10)
+    world.render(day)
+    expect(matrix).not.toHaveBeenCalled()
+    expect(student.group.visible).toBe(true)
+    expect(world.hit(60, 50, 100, 100)).toBe(student)
+    expect(student.lite.children[0].matrixWorld.elements[12]).toBeCloseTo(2)
   } finally {
     world.dispose()
   }

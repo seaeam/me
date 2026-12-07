@@ -95,7 +95,7 @@ export function walkingSpace(
     const speed = p.speed || 0
     const route = p.route
     const distance = p.distance ?? 0
-    const origin = route?.at(distance)
+    let origin: Heading | undefined
 
     return pedestrianPriority(
       vehicle,
@@ -105,6 +105,8 @@ export function walkingSpace(
         const d = speed * lead
         const along = distance + (p.returning ? -d : d)
 
+        origin ??= route?.at(distance)
+
         const at =
           origin && route?.at(Math.max(0, Math.min(route.length, along)))
 
@@ -113,6 +115,22 @@ export function walkingSpace(
           : { x: p.x + Math.cos(p.h) * d, y: p.y + Math.sin(p.h) * d, h: p.h }
       },
       meet,
+      (seconds) => {
+        // Distance is chainage in metres; a curved walk cannot leave this
+        // square. Include any extrapolation back to the end of the route.
+        const beyond = route
+          ? Math.max(0, -distance, distance - route.length)
+          : 0
+
+        const reach = Math.abs(speed) * seconds + beyond
+
+        return {
+          minX: p.x - reach,
+          maxX: p.x + reach,
+          minY: p.y - reach,
+          maxY: p.y + reach,
+        }
+      },
     )
   }
 

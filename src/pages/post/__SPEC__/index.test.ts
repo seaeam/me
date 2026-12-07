@@ -95,13 +95,15 @@ it('每篇收录的文章都有配好的页头', () => {
 
 it.each(['zh', 'en'] as const)(
   '%s 读者能在正文操作 Yard，也能打开独立地图',
-  (locale) => {
+  async (locale) => {
     const { page } = render({
       ...post,
       slug: 'factory-yard',
       locale,
       sections: [{ figure: 'factory-yard' }],
     })
+
+    await flushPromises()
 
     const frame = page.get('iframe')
     const entry = frame.attributes('src')

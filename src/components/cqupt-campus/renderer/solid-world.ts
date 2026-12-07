@@ -26,7 +26,9 @@ import { vehicleLights } from '../models/vehicle-lights'
 import type { CampusActor } from '../sim/traffic/actor-types'
 import { displayFloor } from '../world/buildings/architecture'
 import { actorFade } from './actor-fade'
-import { crowdPickLayer } from './crowd-fills'
+import { crowdPickLayer } from './crowd-batches'
+import { overviewActors } from './overview-actors'
+import { overviewScenery } from './overview-scenery'
 import { visibleHit } from './picking'
 import { sceneInteriors } from './scene-interiors'
 import {
@@ -39,6 +41,7 @@ import {
 import { sceneMobiles } from './scene-mobiles'
 import { animateActor, sceneMovement } from './scene-movement'
 import { sceneSites } from './scene-sites'
+import { sceneTransforms } from './scene-transforms'
 import type {
   PickingOwners,
   Projection,
@@ -87,6 +90,7 @@ export function createWorld(
 
   const {
     places,
+    fixedRoots,
     windows,
     facadeDetails,
     ambientPools,
@@ -129,6 +133,13 @@ export function createWorld(
   const shuttleMap = shuttleRouteLayer(model.elevation, model.buildings)
 
   scene.add(routeGroup, reticle.line, shuttleMap.line)
+
+  const distantActors = overviewActors(scene, items)
+  const frameTransforms = sceneTransforms(scene, fixedRoots)
+  const overview = overviewScenery(scene, frameTransforms.groups, facadeDetails)
+
+  let viewportWidth = Math.max(1, canvas.width),
+    viewportHeight = Math.max(1, canvas.height)
 
   const interiors = sceneInteriors(project, pickables)
   const { interiorStrokes } = interiors
@@ -357,8 +368,34 @@ export function createWorld(
     }
 
     crowd.update()
-    renderer.render(scene, camera)
-    fading.restore()
+
+    const cut = interiors.building?.section?.cut
+
+    const pixel =
+      Math.max(
+        (camera.right - camera.left) / viewportWidth,
+        (camera.top - camera.bottom) / viewportHeight,
+      ) / camera.zoom
+
+    overview(
+      camera.zoom < 0.8,
+      interiors.building?.group ?? selected?.group,
+      lightingTick,
+    )
+
+    const wholeCampus = camera.zoom < 0.35
+
+    distantActors.hideBatchedWalkers(wholeCampus)
+    try {
+      frameTransforms.update(cut)
+      distantActors.update(wholeCampus, selected)
+      frameTransforms.cull(frustum, 2 * pixel, cut?.parent)
+      renderer.render(scene, camera)
+    } finally {
+      distantActors.restoreWalkers()
+      frameTransforms.restore()
+      fading.restore()
+    }
   }
 
   // Measure moving models before framing them. Visibility is decided later
@@ -415,12 +452,15 @@ export function createWorld(
   }
 
   function hit(px: number, py: number, width: number, height: number) {
+    distantActors.refreshPicks()
     ray.setFromCamera(
       ndc.set((2 * px) / width - 1, 1 - (2 * py) / height),
       camera,
     )
 
-    return visibleHit(ray, scene.children, pickables, boundary.inside)
+    const roots = frameTransforms.pickRoots(ray.ray, interiors.building?.group)
+
+    return visibleHit(ray, roots, pickables, boundary.inside)
   }
 
   return {
@@ -439,6 +479,8 @@ export function createWorld(
       applyTheme()
     },
     resize(w: number, h: number, dpr: number) {
+      viewportWidth = Math.max(1, w)
+      viewportHeight = Math.max(1, h)
       renderer.setPixelRatio(dpr)
       renderer.setSize(w, h, false)
       for (const line of allLines()) line.resolution.set(w, h)
@@ -446,6 +488,7 @@ export function createWorld(
     dispose() {
       const materials = disposeSceneAssets(scene)
 
+      distantActors.dispose()
       crowd.dispose()
       fading.dispose()
       boundary.dispose(materials)

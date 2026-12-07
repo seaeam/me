@@ -1,7 +1,7 @@
 import { noise } from './height'
 
 export function revealedPainter(
-  ctx: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   width: number,
   height: number,
   draw: (time: number, panX: number, panY: number, arrival: number) => void,

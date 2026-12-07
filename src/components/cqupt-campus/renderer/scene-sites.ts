@@ -58,8 +58,9 @@ export function sceneSites(
   const garden =
     model.courtyard && libraryGarden(model.courtyard, model.elevation, boundary)
 
-  scene.add(ground, ...trees, lamps.group, pools)
-  if (garden) scene.add(garden.group)
+  const fixedRoots: Object3D[] = [ground, ...trees, lamps.group, pools]
+
+  if (garden) fixedRoots.push(garden.group)
 
   const buildings: BuildingItem[] = model.buildings.map((place) => {
     const o = makeBuilding(place, model.elevation, visits.get(place.id))
@@ -181,9 +182,11 @@ export function sceneSites(
   })
 
   for (const place of places) {
-    scene.add(place.group)
+    fixedRoots.push(place.group)
     pickables.set(place.group, place)
   }
+
+  scene.add(...fixedRoots)
 
   const destinations = new Map(
     buildings.filter((b) => b.entrance).map((b) => [b.place.id, b]),
@@ -191,6 +194,7 @@ export function sceneSites(
 
   return {
     places,
+    fixedRoots,
     ground,
     windows,
     facadeDetails,

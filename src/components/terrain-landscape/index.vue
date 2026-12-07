@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 import { landscapeCamera } from './camera'
 import { buildTerrain, isWater, type Scene } from './scene'
-import { factoryPainter } from './factory'
+import { factoryRenderer } from './factory-renderer'
 import { terrainMotion } from './motion'
 import { terrainPainter } from './paint'
 
@@ -29,6 +29,7 @@ onMounted(() => {
   let lastReveal = -1
   let focal = 1
   let compactRiver = false
+  let factory: ReturnType<typeof factoryRenderer> | undefined
   let geometryKey = ''
   let paint: ReturnType<typeof terrainPainter> | undefined
 
@@ -96,12 +97,15 @@ onMounted(() => {
     const key = [props.scene, width, height, ratio].join('/')
 
     if (key !== geometryKey) {
+      factory?.dispose()
+      factory = undefined
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
       ctx!.setTransform(ratio, 0, 0, ratio, 0, 0)
 
       if (props.scene === 'factory') {
-        paint = factoryPainter(ctx!, width, height, ratio)
+        factory = factoryRenderer(ctx!, width, height, ratio)
+        paint = factory.paint
         compactRiver = false
       } else {
         const terrain = buildTerrain(
@@ -177,6 +181,7 @@ onMounted(() => {
   document.addEventListener('visibilitychange', refresh)
   dispose = () => {
     stop()
+    factory?.dispose()
     cancelAnimationFrame(frame)
     size.disconnect()
     intersection.disconnect()
@@ -226,9 +231,6 @@ onUnmounted(() => dispose?.())
   }
 }
 @media (max-width: 640px) {
-  .blog-post .post-header:has([data-scene='factory']) {
-    padding-bottom: clamp(4.5rem, 21vw, 7.5rem);
-  }
   .post-header .terrain-landscape {
     inset: auto 0 0;
     height: clamp(7rem, 31vw, 11rem);

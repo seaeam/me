@@ -67,23 +67,22 @@ function walkingRank(actor: ScheduledActor, civil: number, rank: number) {
   return rank + Math.min(rank, 1 - rank) * (shift.scale - 1)
 }
 
-function walkingDemand(actor: ScheduledActor, civil: number, baseRank: number) {
+function walkingPool(civil: number) {
   const hour = hourOfDay(civil)
 
-  if (hour >= 2 && hour < startOfMorningWalks) return baseRank < 0.008
+  if (hour >= 2 && hour < startOfMorningWalks)
+    return { civil, evening: null, share: 0.008 }
 
-  // The return journey belongs to the evening it started on, including the
-  // hours after midnight on the next calendar date.
+  // After-midnight homeward journeys belong to the preceding evening.
   const evening = hour < 2 ? civil - 24 : civil
   const type = campusDayType(evening)
   const peak = type === 'workday' ? 0.82 : type === 'weekend' ? 0.74 : 0.66
-  const rank = walkingRank(actor, evening, baseRank)
 
   if (hour >= 18.5 || hour < 2) {
     const since = Math.max(0, (hour < 2 ? 24 + hour : hour) - 23)
     const share = 0.008 + (peak - 0.008) * (1 - since / 3) ** 1.35
 
-    return rank < share
+    return { civil, evening, share }
   }
 
   const morning = Math.min(1, (hour - startOfMorningWalks) / 1.25)
@@ -93,7 +92,18 @@ function walkingDemand(actor: ScheduledActor, civil: number, baseRank: number) {
 
   const afterClass = peak * Math.max(0, (hour - 17) / 1.5)
 
-  return rank < Math.max(scheduled, afterClass)
+  return { civil, evening, share: Math.max(scheduled, afterClass) }
+}
+
+let pool: ReturnType<typeof walkingPool> | undefined
+
+function walkingDemand(actor: ScheduledActor, civil: number, baseRank: number) {
+  if (pool?.civil !== civil) pool = walkingPool(civil)
+
+  const rank =
+    pool.evening == null ? baseRank : walkingRank(actor, pool.evening, baseRank)
+
+  return rank < pool.share
 }
 
 export function admits(
@@ -101,13 +111,9 @@ export function admits(
   civil: number,
   secondsToSeat = 0,
 ) {
-  const hour = hourOfDay(civil)
-  const dayType = campusDayType(civil)
-  const dayOff = dayType !== 'workday'
-
   if (actor.visit) {
     if (
-      dayOff &&
+      campusDayType(civil) !== 'workday' &&
       venueKind(actor.visit.place) === 'class' &&
       actor.service != null &&
       actor.service.rank >= 0.5
@@ -122,6 +128,7 @@ export function admits(
     return walkingDemand(actor, civil, actor.service.rank)
 
   const { rank } = actor.service
+  const hour = hourOfDay(civil)
 
   if (actor.kind === 'shuttle')
     return hour >= shuttleOpens && hour < shuttleCloses
@@ -136,7 +143,8 @@ export function admits(
         ? (hour - startOfMorningWalks) / 1.25
         : 1
 
-  if (actor.kind === 'car') return rank < evening * (dayOff ? 0.15 : 0.25)
+  if (actor.kind === 'car')
+    return rank < evening * (campusDayType(civil) !== 'workday' ? 0.15 : 0.25)
 
   return rank < evening
 }

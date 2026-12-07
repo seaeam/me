@@ -112,14 +112,10 @@ export function sceneMovement(
           (passengers.get(pose.carrier) ?? 0) + (pose.partySize ?? 1),
         )
 
-      const approach =
-        pose.entranceDistance != null
-          ? destinations.get(pose.entrance ?? '')
-          : o.destination
+      const previous = o.pose
 
-      const base = approach
-        ? approach.walkHeight(x, y, pose.entranceDistance ?? pose.distance)
-        : (pose.surfaceHeight ?? model.elevation(x, y)) + (pose.altitude ?? 0)
+      const moved =
+        !previous || x !== previous.x || y !== previous.y || h !== previous.h
 
       const indoors =
         typeof pose.indoor === 'string' ? destinations.get(pose.indoor) : null
@@ -198,18 +194,29 @@ export function sceneMovement(
           doorOpening(pose.activity === 'boarding' ? pose.atStop : null),
         )
 
-      o.offPlate =
-        !pose.hidden && !boundary.touches(pose, o.halfLength, o.halfWidth)
+      if (moved || previous?.hidden !== pose.hidden)
+        o.offPlate =
+          !pose.hidden && !boundary.touches(pose, o.halfLength, o.halfWidth)
       if (selected() === o) openFor(o)
-      if (o.halfAxle)
-        placeRoadVehicle(
-          o.group,
-          pose,
-          model.elevation,
-          o.halfAxle,
-          o.halfTrack,
-        )
-      else {
+      if (o.halfAxle) {
+        if (moved)
+          placeRoadVehicle(
+            o.group,
+            pose,
+            model.elevation,
+            o.halfAxle,
+            o.halfTrack,
+          )
+      } else {
+        const approach =
+          pose.entranceDistance != null
+            ? destinations.get(pose.entrance ?? '')
+            : o.destination
+
+        const base = approach
+          ? approach.walkHeight(x, y, pose.entranceDistance ?? pose.distance)
+          : (pose.surfaceHeight ?? model.elevation(x, y)) + (pose.altitude ?? 0)
+
         const bend = pose.bend ?? Number(Boolean(pose.seated))
 
         const seated =

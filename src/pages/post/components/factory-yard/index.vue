@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { worldSeed } from '@/components/cqupt-campus/kernel/world-seed'
 
 const props = defineProps<{ locale: 'zh' | 'en' }>()
@@ -15,6 +15,12 @@ const mapUrl = computed(
 )
 
 const frameUrl = ref(mapUrl.value)
+const mounted = ref(false)
+
+// The prerendered frame reserves its space before the client loads the map.
+onMounted(() => {
+  mounted.value = true
+})
 
 function showCampus(show: boolean) {
   if (show && !seed.value) seed.value = worldSeed()
@@ -47,7 +53,7 @@ defineExpose({ showCampus })
       :key="frameUrl"
       ref="frame"
       loading="lazy"
-      :src="frameUrl"
+      :src="mounted ? frameUrl : undefined"
       @load="syncLocale"
       :title="
         campus

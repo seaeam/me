@@ -1,5 +1,5 @@
 import type { CampusPose } from '../traffic/actor-types'
-import type { TrafficPath } from '../traffic/traffic-types'
+import type { Heading, TrafficPath } from '../traffic/traffic-types'
 import { simulationStartHour } from '../teaching-day'
 
 function arrivingAtStop(
@@ -69,6 +69,14 @@ function shortAngle(angle: number) {
   return Math.atan2(Math.sin(angle), Math.cos(angle))
 }
 
+interface BendSamples {
+  path: TrafficPath
+  start: number
+  end: number
+  from: Heading
+  to: Heading
+}
+
 // Keep the controller's sideways movement while following the bend between
 // the two physics samples. The body and its guide then turn at the same point.
 function followBend(
@@ -77,11 +85,34 @@ function followBend(
   a: CampusPose,
   b: CampusPose,
   k: number,
+  bends: (BendSamples | undefined)[],
+  index: number,
 ) {
   if (a.distance == null || b.distance == null || p.distance == null) return
 
-  const from = path.at(a.distance)
-  const to = path.at(b.distance)
+  let samples = bends[index]
+
+  if (
+    samples?.path !== path ||
+    samples.start !== a.distance ||
+    samples.end !== b.distance
+  ) {
+    const from =
+      samples?.path === path && samples.end === a.distance
+        ? samples.to
+        : path.at(a.distance)
+
+    samples = {
+      path,
+      start: a.distance,
+      end: b.distance,
+      from,
+      to: path.at(b.distance),
+    }
+    bends[index] = samples
+  }
+
+  const { from, to } = samples
   const at = path.at(p.distance)
 
   p.x = at.x + (1 - k) * (a.x - from.x) + k * (b.x - to.x)
@@ -105,6 +136,7 @@ export function motionFrames(
   paths: (TrafficPath | null | undefined)[] = [],
 ) {
   const step = 0.05
+  const bends: (BendSamples | undefined)[] = []
 
   let index = -1,
     previous: CampusPose[] = [],
@@ -198,7 +230,7 @@ export function motionFrames(
 
             p.distance = at - laps * lap
             if (path?.at && travel && angle && a.returning === b.returning)
-              followBend(p, path, a, b, k)
+              followBend(p, path, a, b, k, bends, j)
             if (lap && a.lap != null) p.lap = a.lap + laps
             if (a.roadAlong != null)
               p.roadAlong = a.roadAlong + (p.distance - a.distance)

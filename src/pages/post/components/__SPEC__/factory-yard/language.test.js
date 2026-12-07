@@ -126,3 +126,32 @@ it('原地切换语言时保留暂停、跟随和选中详情，标注和操作�
     document.body.replaceChildren()
   }
 })
+
+it('启动时翻译地名和状态只匹配前缀相符的句式，同时保留带前置变量的翻译', () => {
+  const exec = RegExp.prototype.exec
+  const unrelated = []
+
+  const probe = vi
+    .spyOn(RegExp.prototype, 'exec')
+    .mockImplementation(function (text) {
+      if (
+        text === 'a visitor from Orchard 82' &&
+        this.source.startsWith('^back at the shop')
+      )
+        unrelated.push(this.source)
+
+      return exec.call(this, text)
+    })
+
+  let translated
+
+  try {
+    translated = yardText('a visitor from Orchard 82', 'zh')
+  } finally {
+    probe.mockRestore()
+  }
+
+  expect(translated).toContain('的访客')
+  expect(unrelated).toHaveLength(0)
+  expect(yardText('17/42 pallets', 'zh')).toContain('托盘')
+})
