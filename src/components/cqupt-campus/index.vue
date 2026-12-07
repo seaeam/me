@@ -22,19 +22,21 @@ const {
       </h1>
       <CampusCaption />
       <div id="stage" class="stage">
-        <canvas ref="land" aria-hidden="true" class="land" />
-        <canvas
-          id="view"
-          ref="canvas"
-          tabindex="0"
-          role="img"
-          aria-describedby="campus-readout"
-          :aria-label="
-            words(
-              '重邮校园轴测地图。方向键平移，回车查看画面中心的物件，加减号缩放，0 键总览，空格暂停，N 快进，方括号切换车辆，F 跟随，Esc 关闭详情，数字键定位地标。',
-              'Isometric campus map. Arrow keys pan, Enter inspects the centre, plus and minus zoom, and 0 resets. Space pauses, N skips six hours, brackets cycle vehicles, F follows, Escape closes details and numeric keys select landmarks.',
-            )
-          " />
+        <div class="campus-viewport">
+          <canvas ref="land" aria-hidden="true" class="land" />
+          <canvas
+            id="view"
+            ref="canvas"
+            tabindex="0"
+            role="img"
+            aria-describedby="campus-readout"
+            :aria-label="
+              words(
+                '重邮校园轴测地图。方向键平移，回车查看画面中心的物件，加减号缩放，0 键总览，空格暂停，N 快进，方括号切换车辆，F 跟随，Esc 关闭详情，数字键定位地标。',
+                'Isometric campus map. Arrow keys pan, Enter inspects the centre, plus and minus zoom, and 0 resets. Space pauses, N skips six hours, brackets cycle vehicles, F follows, Escape closes details and numeric keys select landmarks.',
+              )
+            " />
+        </div>
         <MapTools />
         <div class="tag hover" id="tagHover" hidden></div>
         <div class="tag" id="tagSel" hidden></div>

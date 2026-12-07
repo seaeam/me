@@ -8,7 +8,7 @@ import {
 } from './camera'
 import { noise } from './height'
 import { drawLocomotive, type YardPoint as Point } from './factory-locomotive'
-import { yardRangePainter, yardHorizonDepth } from './factory-range'
+import { prepareYardRange, yardHorizonDepth } from './factory-range'
 import { revealedPainter } from './reveal'
 import { randomSource } from './scene'
 
@@ -16,7 +16,7 @@ type Pixel = [number, number]
 
 // A low viewpoint beside the points. All track, sleepers, buildings and
 // rolling stock share the same perspective, including the stippled shadows.
-export function factoryPainter(
+export function* prepareFactory(
   canvas: YardContext,
   viewportWidth: number,
   viewportHeight: number,
@@ -603,7 +603,7 @@ export function factoryPainter(
 
   const wide = [-pad, -height * 0.08, width + pad * 2, height * 1.48]
 
-  const mountains = yardRangePainter(
+  const mountains = yield* prepareYardRange(
     canvas,
     width,
     height,
@@ -615,6 +615,8 @@ export function factoryPainter(
   )
 
   const trees = print(wide, 182, treeLine)
+
+  yield
 
   const lines = [-18, -12.6, -6.4, 8.8, 14.7]
 
@@ -634,6 +636,8 @@ export function factoryPainter(
     },
     true,
   )
+
+  yield
 
   const mill = building(millX - 5, millDepth - 1, 10, 2, 15, millTower)
 
@@ -712,4 +716,13 @@ export function factoryPainter(
   }
 
   return revealedPainter(canvas, viewportWidth, viewportHeight, draw)
+}
+
+export function factoryPainter(...args: Parameters<typeof prepareFactory>) {
+  const preparation = prepareFactory(...args)
+  let step = preparation.next()
+
+  while (!step.done) step = preparation.next()
+
+  return step.value
 }

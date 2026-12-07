@@ -5,7 +5,7 @@ import { groundHeight, smooth } from './height'
 // The yard's vanishing point meets the foot of the range at this camera depth.
 export const yardHorizonDepth = 4
 
-export function yardRangePainter(
+export function* prepareYardRange(
   canvas: YardContext,
   width: number,
   height: number,
@@ -22,7 +22,16 @@ export function yardRangePainter(
 
   const rowCount = 176
 
-  const rows = Array.from({ length: rowCount }, (_, i) => {
+  const rows: Array<{
+    field: Float32Array<ArrayBuffer>
+    sections: number
+    padding: number
+    depth: number
+    foot: number
+    alpha: number
+  }> = []
+
+  for (let i = 0; i < rowCount; i++) {
     const t = i / (rowCount - 1)
     const z = 1.68 + 6.25 * t
     const depth = yardHorizonDepth + 6.25 * t
@@ -43,8 +52,9 @@ export function yardRangePainter(
 
     const foot = horizon + height * (0.056 + ((0.2 - 0.11) * 0.61) / z)
 
-    return { field, sections, padding, depth, foot, alpha: 0.51 - 0.23 * t }
-  })
+    rows.push({ field, sections, padding, depth, foot, alpha: 0.51 - 0.23 * t })
+    yield
+  }
 
   const sheet = factorySheet(
     Math.ceil(visibleWidth * ratio),

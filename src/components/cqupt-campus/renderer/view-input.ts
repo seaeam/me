@@ -120,7 +120,7 @@ interface PointerActions {
 }
 
 export function viewPointer(
-  canvas: HTMLCanvasElement,
+  canvas: HTMLElement,
   { moved, drag, endDrag, pick, hover, pointerLeave }: PointerActions,
 ) {
   let down: [number, number, number] | null = null

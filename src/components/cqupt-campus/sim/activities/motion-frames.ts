@@ -143,34 +143,40 @@ export function motionFrames(
     current: CampusPose[] | undefined,
     phase = NaN
 
+  function advance(time: number, civil: number, restore?: boolean) {
+    const clockOffset = civil - time / 15
+    const i = Math.floor(time / step + 1e-8)
+
+    if (restore || !current || Math.abs(clockOffset - phase) > 0.002) {
+      current = sample(time, civil, restore)
+      previous = current
+      index = i
+    }
+
+    phase = clockOffset
+    while (index < i) {
+      previous = current
+      index++
+
+      const t = index * step
+
+      current = sample(t, civil + (t - time) / 15)
+    }
+
+    return current
+  }
+
   return {
+    advance,
     at(
       time: number,
       civil = simulationStartHour + time / 15,
       restore?: boolean,
     ) {
-      const clockOffset = civil - time / 15
-      const i = Math.floor(time / step + 1e-8)
-
-      if (restore || !current || Math.abs(clockOffset - phase) > 0.002) {
-        current = sample(time, civil, restore)
-        previous = current
-        index = i
-      }
-
-      phase = clockOffset
-      while (index < i) {
-        previous = current
-        index++
-
-        const t = index * step
-
-        current = sample(t, civil + (t - time) / 15)
-      }
-
+      const poses = advance(time, civil, restore)
       const k = Math.max(0, Math.min(1, time / step - index))
 
-      return current.map((b, j) => {
+      return poses.map((b, j) => {
         const a = previous[j]
 
         // A handoff, arrival or disappearance belongs to its displayed tick.

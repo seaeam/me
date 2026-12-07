@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import factoryOpening from '@/assets/terrain/factory-opening.webp'
 import { landscapeCamera } from './camera'
 import { buildTerrain, isWater, type Scene } from './scene'
 import { factoryRenderer } from './factory-renderer'
@@ -8,6 +9,9 @@ import { terrainPainter } from './paint'
 
 const props = defineProps<{ scene: Scene; footer?: boolean }>()
 const surface = useTemplateRef('surface')
+const opening = useTemplateRef('opening')
+// Opening print from factoryPainter at 390 × 170, DPR 2, with the camera at rest.
+const phone = '(max-width: 1024px) and (pointer: coarse)'
 let dispose: (() => void) | undefined
 
 onMounted(() => {
@@ -29,12 +33,20 @@ onMounted(() => {
   let lastReveal = -1
   let focal = 1
   let compactRiver = false
+  let phoneFactory = false
   let factory: ReturnType<typeof factoryRenderer> | undefined
   let geometryKey = ''
   let paint: ReturnType<typeof terrainPainter> | undefined
 
   function tick(now: number) {
     frame = requestAnimationFrame(tick)
+
+    if (factory && !factory.ready) {
+      factory.paint(0, 0, 0, 0)
+      last = undefined
+
+      return
+    }
 
     const delta = last === undefined ? 0 : now - last
 
@@ -45,7 +57,7 @@ onMounted(() => {
     seconds += delta / 1000
 
     const { panX, panY, phase, reveal, arrival } = camera.advance(
-      delta,
+      phoneFactory && lastReveal < 1 ? Math.min(delta, 50) : delta,
       props.scene,
     )
 
@@ -103,8 +115,15 @@ onMounted(() => {
       canvas.height = Math.round(height * ratio)
       ctx!.setTransform(ratio, 0, 0, ratio, 0, 0)
 
+      phoneFactory = props.scene === 'factory' && matchMedia(phone).matches
       if (props.scene === 'factory') {
-        factory = factoryRenderer(ctx!, width, height, ratio)
+        factory = factoryRenderer(
+          ctx!,
+          width,
+          height,
+          ratio,
+          phoneFactory ? (opening.value ?? undefined) : undefined,
+        )
         paint = factory.paint
         compactRiver = false
       } else {
@@ -174,9 +193,11 @@ onMounted(() => {
       seconds = 0
       resize()
     },
+    { flush: 'post' },
   )
 
   window.addEventListener('pointermove', move, { passive: true })
+
   motion.addEventListener('change', refresh)
   document.addEventListener('visibilitychange', refresh)
   dispose = () => {
@@ -198,7 +219,16 @@ onUnmounted(() => dispose?.())
     ref="surface"
     class="terrain-landscape"
     :data-scene="props.scene"
-    aria-hidden="true" />
+    aria-hidden="true">
+    <picture v-if="props.scene === 'factory'">
+      <source :media="phone" :srcset="factoryOpening" />
+      <img
+        ref="opening"
+        alt=""
+        fetchpriority="high"
+        src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" />
+    </picture>
+  </canvas>
 </template>
 
 <style>

@@ -92,6 +92,7 @@ async function setupScene(
     resize: vi.fn(),
     dispose() {},
     update() {},
+    advanceTraffic: vi.fn(),
     setSelected() {},
     showShuttleRoute: vi.fn(),
     hit: vi.fn(() => items[0]),
@@ -137,6 +138,7 @@ async function setupScene(
   return {
     view,
     canvas,
+    land,
     motionPreference,
     frame: (time) => draw(time),
     notifyResize: (element) =>
@@ -180,6 +182,59 @@ it('手机延后动画帧时，单指移动立即平移地面和建筑', async (
     touch('pointerup', 240)
     frame(performance.now() + 32)
     expect(canvas.style.transform).toBe('')
+  } finally {
+    view.dispose()
+    canvas.remove()
+  }
+})
+
+it('触屏缓存的建筑与地面使用原像素密度，复用画面时不重复准备场景', async () => {
+  vi.stubGlobal('devicePixelRatio', 2)
+  vi.stubGlobal('navigator', { maxTouchPoints: 5 })
+
+  const { canvas, land, frame, view } = await setupScene([])
+  const world = createWorld.mock.results.at(-1).value
+  const prepare = vi.spyOn(world, 'prepare')
+  const render = vi.spyOn(world, 'render')
+  const time = performance.now()
+
+  try {
+    frame(time)
+
+    const [width, height, ratio] = world.resize.mock.lastCall
+
+    expect(width).toBeGreaterThan(800)
+    expect(height).toBeGreaterThan(500)
+    expect(land.width).toBe(Math.round(width * ratio))
+    expect(parseFloat(canvas.style.width)).toBe(width)
+
+    const point = (type, x) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, {
+          pointerType: 'touch',
+          pointerId: 1,
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+          clientX: x,
+          clientY: 150,
+        }),
+      )
+
+    document.body.append(canvas)
+    point('pointerdown', 200)
+    point('pointermove', 210)
+    point('pointermove', 216)
+    frame(time + 16)
+    expect(world.advanceTraffic).toHaveBeenCalledOnce()
+    expect(prepare).toHaveBeenCalledTimes(1)
+    expect(render).toHaveBeenCalledTimes(1)
+    expect(canvas.style.transform).toContain('translate')
+    expect(canvas.style.transform).not.toContain('scale')
+    expect(land.style.transform).toBe(canvas.style.transform)
+    point('pointerup', 216)
+    frame(time + 32)
+    expect(render).toHaveBeenCalledTimes(2)
   } finally {
     view.dispose()
     canvas.remove()

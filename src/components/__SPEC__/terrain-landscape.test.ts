@@ -7,14 +7,14 @@ import { terrainMotion } from '../terrain-landscape/motion'
 import * as motion from '../terrain-landscape/motion'
 import { factoryPainter } from '../terrain-landscape/factory'
 import { factoryRenderer } from '../terrain-landscape/factory-renderer'
-import { yardRangePainter } from '../terrain-landscape/factory-range'
+import { prepareYardRange } from '../terrain-landscape/factory-range'
 import { harbourSkyline } from '../terrain-landscape/harbour'
 import { sampleRidge } from '../terrain-landscape/engraved'
 import { groundHeight, riverCenter } from '../terrain-landscape/height'
 import { terrainPainter } from '../terrain-landscape/paint'
 import { waterCamera, waterSurface } from '../terrain-landscape/water'
 
-function mountLandscape(scene?: Scene) {
+function mountLandscape(scene?: Scene, phone = false) {
   let intersect!: (visible: boolean) => void
   let width = 360
   let resize!: () => void
@@ -71,7 +71,9 @@ function mountLandscape(scene?: Scene) {
       disconnect() {}
     },
   )
-  vi.stubGlobal('matchMedia', () => motion)
+  vi.stubGlobal('matchMedia', (query: string) =>
+    query.includes('pointer: coarse') ? { matches: phone } : motion,
+  )
   vi.stubGlobal('requestAnimationFrame', frame)
 
   const cancel = vi.fn()
@@ -876,7 +878,12 @@ it('货场两侧的坡面有密集的可见等高线，中央谷口留白', () =
   })
 
   mockYardSheets(ctx)
-  yardRangePainter(yardContext(), 1360, 328, 184, 1360, 750, 1, 1)(0, 0)
+
+  const range = prepareYardRange(yardContext(), 1360, 328, 184, 1360, 750, 1, 1)
+  let row = range.next()
+
+  while (!row.done) row = range.next()
+  row.value(0, 0)
   expect(crossings[0].size).toBeGreaterThanOrEqual(24)
   expect(crossings[1].size).toBeGreaterThanOrEqual(20)
   expect(crossings[2].size).toBeLessThan(4)
@@ -1278,4 +1285,105 @@ it('后台画布不可用时在当前页头补画用户已请求的货场', () =
   expect(worker.terminate).toHaveBeenCalledOnce()
   expect(drawImage).toHaveBeenCalled()
   renderer.dispose()
+})
+
+it('手机等待线稿和后台时不消耗展开时间，长帧恢复后仍从左侧展开', () => {
+  const worker = mockFactoryWorker()
+  const view = mountLandscape('factory', true)
+
+  try {
+    view.intersect(true)
+    view.tick(0)
+    view.tick(2400)
+    worker.onmessage({ data: { close() {} } })
+    view.tick(2450)
+    view.tick(2467)
+    view.tick(4600)
+
+    const [edge, , span] = view.clear.mock.lastCall!
+
+    expect(edge).toBeGreaterThan(0)
+    expect(edge).toBeLessThan(90)
+    expect(edge + span).toBe(360)
+  } finally {
+    view.wrapper.unmount()
+  }
+})
+
+function factoryOpening() {
+  const opening = document.createElement('img')
+
+  Object.defineProperties(opening, {
+    naturalWidth: { value: 780 },
+    naturalHeight: { value: 340 },
+  })
+
+  return opening
+}
+
+it('手机在货场后台首帧到达前，按当前展开进度绘制开场线稿', () => {
+  const worker = mockFactoryWorker()
+  const drawImage = vi.fn()
+  const ctx = yardContext({ drawImage })
+  const opening = factoryOpening()
+
+  const renderer = factoryRenderer(ctx, 390, 121, 2, opening)
+
+  try {
+    renderer.paint(0.1, 0, 0, 0.15)
+    expect(drawImage).toHaveBeenCalledWith(opening, 0, 0, 390, 170)
+
+    const first = { width: 780, height: 242, close: vi.fn() }
+
+    worker.onmessage({ data: first })
+    drawImage.mockClear()
+    renderer.paint(0.15, 0, 0, 0.2)
+    expect(drawImage).toHaveBeenCalledWith(first, 0, 0, 390, 121)
+  } finally {
+    renderer.dispose()
+  }
+})
+
+it('手机没有后台画布时先展开开场线稿，再分帧准备实时场景', () => {
+  vi.stubGlobal('Worker', undefined)
+
+  const scheduled = vi.fn<typeof requestAnimationFrame>().mockReturnValue(1)
+
+  vi.stubGlobal('requestAnimationFrame', scheduled)
+
+  let clock = 0
+
+  vi.spyOn(performance, 'now').mockImplementation(() => clock++)
+
+  const sheets = vi.fn()
+
+  mockYardSheets(yardContext({ stroke: sheets }))
+
+  const drawImage = vi.fn()
+  const opening = factoryOpening()
+
+  const renderer = factoryRenderer(
+    yardContext({ drawImage }),
+    390,
+    121,
+    2,
+    opening,
+  )
+
+  try {
+    renderer.paint(0.1, 0, 0, 0.15)
+    expect(drawImage).toHaveBeenCalledWith(opening, 0, 0, 390, 170)
+    expect(sheets).not.toHaveBeenCalled()
+    // Each callback may enqueue the next slice. The last one presents live ink.
+    for (const [prepare] of scheduled.mock.calls) prepare(0)
+
+    expect(scheduled.mock.calls.length).toBeGreaterThan(1)
+    expect(
+      drawImage.mock.calls.some(
+        ([source]) => source instanceof HTMLCanvasElement,
+      ),
+    ).toBe(true)
+  } finally {
+    renderer.dispose()
+  }
 })

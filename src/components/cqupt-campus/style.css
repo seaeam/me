@@ -195,6 +195,11 @@ footer .readout {
   & .keyboard-hint {
     display: inline;
   }
+  & .campus-viewport {
+    outline: 2px solid var(--page-live);
+    outline-offset: -2px;
+    border-radius: 14px;
+  }
   & .stage::after {
     content: '';
     position: absolute;
@@ -250,6 +255,12 @@ summary {
       left: 54px;
     }
   }
+}
+
+.campus-viewport {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
 }
 
 canvas.land {

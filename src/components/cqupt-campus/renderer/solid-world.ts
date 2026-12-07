@@ -241,7 +241,7 @@ export function createWorld(
     routeGroup.add(route.line)
   }
 
-  const update = sceneMovement(
+  const { update, advanceTraffic } = sceneMovement(
     project,
     model,
     boundary,
@@ -470,6 +470,7 @@ export function createWorld(
     places,
     items,
     update,
+    advanceTraffic,
     prepare,
     render,
     setSignLocale,

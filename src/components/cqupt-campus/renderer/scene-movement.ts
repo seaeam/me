@@ -240,5 +240,5 @@ export function sceneMovement(
     for (const bus of shuttles) bus.riders = passengers.get(bus.place.id) ?? 0
   }
 
-  return update
+  return { update, advanceTraffic: trafficClock.advance }
 }

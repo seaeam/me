@@ -125,7 +125,8 @@ export function mountCampus(
     invalidate()
   }
 
-  const controls = new OrbitControls(camera, canvas)
+  const viewport = canvas.closest<HTMLElement>('.campus-viewport') ?? canvas
+  const controls = new OrbitControls(camera, viewport)
 
   controls.enableDamping = !reduced.matches
   controls.dampingFactor = 0.12
@@ -148,6 +149,7 @@ export function mountCampus(
   let width = 0,
     height = 0,
     drawRatio = 0,
+    margin = 0,
     fitZoom = 1,
     homeView = true,
     selected: WorldItem | null = null,
@@ -282,14 +284,21 @@ export function mountCampus(
 
     const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000))
 
+    const { x, y } = transform()
+    const reuse = pan.reusable(now, x, y)
+
     lastFrame = Math.max(lastFrame, now)
     if (visible && !document.hidden && (!day.paused || day.shifting)) {
       day.tick(dt)
-      updateSimulation()
+      // Keep fixed traffic ticks spread across the gesture. Only pose the
+      // models when their new positions will actually reach the screen.
+      if (reuse) world.advanceTraffic(day.elapsed, day.civilHours())
+      else updateSimulation()
+
       invalidate()
     }
 
-    nextStop = world.prepare(day, hover)
+    if (!reuse) nextStop = world.prepare(day, hover)
 
     if (
       (selected && 'offPlate' in selected && selected.offPlate) ||
@@ -379,34 +388,36 @@ export function mountCampus(
       }
     }
 
-    paint(now)
+    paint(now, reuse)
   }
 
-  function paint(now: number) {
+  function paint(now: number, reuse: boolean) {
     const { x, y } = transform()
     const zoom = camera.zoom
-    const ratio = land.width / width
+    const ratio = drawRatio
     const weather = day.weather()
 
     stationsView.positions(x, y, zoom)
-    pan.render(now, x, y, (scale) => {
-      const groundView = {
-        width,
-        height,
-        ratio,
-        x: width / 2 + (x - width / 2) / scale,
-        y: height / 2 + (y - height / 2) / scale,
-        zoom: zoom / scale,
-        ink,
-        dusk: weather.shade,
-      }
+    if (reuse) pan.shift(x, y)
+    else
+      pan.render(now, x, y, () => {
+        const groundView = {
+          width: width + 2 * margin,
+          height: height + 2 * margin,
+          ratio,
+          x: x + margin,
+          y: y + margin,
+          zoom,
+          ink,
+          dusk: weather.shade,
+        }
 
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-      ctx.clearRect(0, 0, width, height)
-      paper.draw(ctx, groundView)
-      drawGroundFog(ctx, grounds.outline, weather.fog, groundView)
-      world.render(day, hover, weather, controls.target)
-    })
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+        ctx.clearRect(0, 0, groundView.width, groundView.height)
+        paper.draw(ctx, groundView)
+        drawGroundFog(ctx, grounds.outline, weather.fog, groundView)
+        world.render(day, hover, weather, controls.target)
+      })
 
     const { status, stopName, atStop, destination } = publish()
 
@@ -510,19 +521,19 @@ export function mountCampus(
   }
 
   function freeStage() {
-    const card = canvas.parentElement
+    const card = viewport.parentElement
       ?.querySelector('#card:not([hidden])')
       ?.getBoundingClientRect()
 
     if (!card?.width || !card.height) return { width, height }
 
-    const stage = stageRect()
+    const rect = stageRect()
 
     // Narrow layouts dock the card below the map, wide layouts on its right.
-    if (card.top - stage.top > card.left - stage.left)
-      return { width, height: Math.max(1, card.top - stage.top - 8) }
+    if (card.top - rect.top > card.left - rect.left)
+      return { width, height: Math.max(1, card.top - rect.top - 8) }
 
-    return { width: Math.max(1, card.left - stage.left - 8), height }
+    return { width: Math.max(1, card.left - rect.left - 8), height }
   }
 
   function measureFollowSpace() {
@@ -550,7 +561,8 @@ export function mountCampus(
 
     if (!r.width || !r.height) return
 
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+    const screenRatio = window.devicePixelRatio || 1
+    const pixelRatio = Math.min(screenRatio, 2)
 
     if (width === r.width && height === r.height && drawRatio === pixelRatio)
       return
@@ -562,9 +574,18 @@ export function mountCampus(
     drawRatio = pixelRatio
     measureFollowSpace()
 
-    world.resize(width, height, pixelRatio)
-    land.width = Math.round(width * pixelRatio)
-    land.height = Math.round(height * pixelRatio)
+    margin =
+      navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches
+        ? Math.min(72, Math.ceil(width / 6))
+        : 0
+
+    const surfaceWidth = width + 2 * margin
+    const surfaceHeight = height + 2 * margin
+
+    pan.resize(width, height, screenRatio, margin)
+    world.resize(surfaceWidth, surfaceHeight, pixelRatio)
+    land.width = Math.round(surfaceWidth * pixelRatio)
+    land.height = Math.round(surfaceHeight * pixelRatio)
     Object.assign(camera, {
       left: -width / 2,
       right: width / 2,
@@ -587,11 +608,7 @@ export function mountCampus(
   }
 
   function stageRect() {
-    return (
-      canvas.style.transform && canvas.parentElement
-        ? canvas.parentElement
-        : canvas
-    ).getBoundingClientRect()
+    return viewport.getBoundingClientRect()
   }
 
   function hit(clientX: number, clientY: number) {
@@ -618,8 +635,11 @@ export function mountCampus(
 
   controls.addEventListener('change', () => {
     // Mobile Safari can deliver touch moves while holding animation frames.
-    if (pan.active && !updatingControls && width && height)
-      paint(performance.now())
+    if (pan.active && !updatingControls) {
+      const { x, y } = transform()
+
+      pan.shift(x, y)
+    }
 
     invalidate()
   })
@@ -665,7 +685,7 @@ export function mountCampus(
     locate,
   })
 
-  const removePointer = viewPointer(canvas, {
+  const removePointer = viewPointer(viewport, {
     moved,
     endDrag: () => {
       pan.end()
@@ -691,7 +711,7 @@ export function mountCampus(
 
   const observer = new ResizeObserver(resize)
   const cardObserver = new ResizeObserver(measureFollowSpace)
-  const card = canvas.parentElement?.querySelector('#card')
+  const card = viewport.parentElement?.querySelector('#card')
 
   if (card) cardObserver.observe(card)
 
@@ -705,11 +725,11 @@ export function mountCampus(
     invalidate()
   }
 
-  visibility.observe(canvas)
+  visibility.observe(viewport)
   canvas.addEventListener('webglcontextrestored', restoreCanvas)
   document.addEventListener('visibilitychange', resume)
   world.update(0)
-  observer.observe(canvas)
+  observer.observe(viewport)
   updateInk()
   resize()
 
