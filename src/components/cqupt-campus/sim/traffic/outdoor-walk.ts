@@ -7,10 +7,7 @@ import type {
 } from '../../kernel/model-types'
 import type { TrafficPath, TrafficPoint } from './traffic-types'
 
-type StopPlace =
-  | CampusBuilding
-  | CampusField
-  | { kind?: undefined; id?: undefined; name: string }
+type StopPlace = CampusBuilding | CampusField
 interface Frontage {
   point: Coordinate
   gap: number
@@ -58,6 +55,7 @@ type Outline = { sidewalk: TrafficPath; weight?: number } & (
     }
 )
 
+import { contains, nearbyFootprints } from '../../kernel/footprint'
 import { venueKind } from '../../data/venues'
 import { placeName } from '../../data/landmarks'
 import { illustratedEntrance } from '../../world/landmarks/illustrated-entrance'
@@ -104,7 +102,7 @@ function frontage(p: TrafficPoint, ring: Coordinate[]): Frontage | null {
 
 function walkingStops(
   sidewalk: TrafficPath,
-  places: (CampusBuilding | CampusField)[],
+  placesAt: (x: number, y: number) => readonly StopPlace[],
   clear: ClearWalk,
   side: number,
   crossesRoad: CrossesRoad,
@@ -116,12 +114,10 @@ function walkingStops(
     const along = (sidewalk.length * i) / count
     const p = sidewalk.at(along)
 
-    for (const place of places) {
+    for (const place of placesAt(p.x, p.y)) {
       const box = place.box
 
       if (
-        !box ||
-        !place.name ||
         p.x < box.minX - 45 ||
         p.x > box.maxX + 45 ||
         p.y < box.minY - 45 ||
@@ -272,19 +268,6 @@ function betweenStops(
   }
 }
 
-function streetEnd(sidewalk: TrafficPath, atEnd: boolean): Stop {
-  const along = atEnd ? sidewalk.length : 0
-  const p = sidewalk.at(along)
-  const other = sidewalk.at(atEnd ? 0 : sidewalk.length)
-  const dx = p.x - other.x
-  const dy = p.y - other.y
-
-  const side =
-    Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '东' : '西') : dy > 0 ? '南' : '北'
-
-  return { along, place: { name: '步道' + side + '端' } }
-}
-
 function visitTrip(
   sidewalk: TrafficPath,
   stops: Stop[],
@@ -298,10 +281,29 @@ function visitTrip(
     (s) => s.place !== visit.place && s.approach,
   )
 
-  const nearest =
-    alternatives.sort(
-      (a, b) => Math.abs(a.along - from) - Math.abs(b.along - from),
-    )[0] ?? streetEnd(sidewalk, false)
+  visit.destination = placeName(visit.place, 'zh')
+  visit.destinationEnglish = placeName(visit.place, 'en')
+
+  const nearest = alternatives.sort(
+    (a, b) => Math.abs(a.along - from) - Math.abs(b.along - from),
+  )[0]
+
+  if (!nearest) {
+    const start = Math.max(0, visit.gate - visit.run - 6)
+    const path = walkSection(visit.path, start, visit.path.length)
+
+    visit.gate -= start
+    visit.path = path
+    visit.origin = visit.destination + '门前'
+    visit.originEnglish = visit.destinationEnglish + ' forecourt'
+
+    return {
+      visit,
+      walk: path,
+      approach: visit.gate - visit.run,
+      originPlace: visit.place,
+    }
+  }
 
   const origin = meetingPoint(nearest)
   const approach = betweenStops(sidewalk, origin, { along: to })
@@ -315,8 +317,7 @@ function visitTrip(
       d <= approach.length ? approach.at(d) : door.at(d - approach.length),
   }
   visit.origin = origin.place.name
-  visit.destination = placeName(visit.place, 'zh')
-  visit.destinationEnglish = placeName(visit.place, 'en')
+  visit.originEnglish = placeName(origin.place, 'en')
 
   return {
     visit,
@@ -335,7 +336,11 @@ export function campusWalks(
   sample: number | undefined,
   crossesRoad: CrossesRoad,
 ) {
-  const places = [...buildings, ...fields]
+  const placesAt = nearbyFootprints(
+    [...buildings, ...fields].filter((place) => place.name),
+    45,
+  )
+
   const assigned = new Set<string>()
   const trips: Outline[] = []
 
@@ -354,16 +359,11 @@ export function campusWalks(
 
       const stops = walkingStops(
         sidewalk,
-        places,
+        placesAt,
         clear,
         roadside ? Math.sign(offset) : 0,
         crossesRoad,
       )
-
-      if (!sample && stops.length < 2) {
-        stops.unshift(streetEnd(sidewalk, false))
-        stops.push(streetEnd(sidewalk, true))
-      }
 
       return { sidewalk, stops }
     })
@@ -414,7 +414,7 @@ export function campusWalks(
 
         const origins = stops.some((s) => s.approach && s.place !== visit.place)
           ? stops
-          : walkingStops(sidewalk, places, clear, 0, crossesRoad)
+          : walkingStops(sidewalk, placesAt, clear, 0, crossesRoad)
 
         trips.push({ sidewalk, origins, from, to, street, visit })
         continue
@@ -453,7 +453,38 @@ export function campusWalks(
   }
 
   function meetingPoint(stop: Stop): Stop {
-    if (!stop.paths || stop.place.kind !== 'building') return stop
+    if (!stop.paths) return stop
+    if (
+      stop.place.kind === 'sport' &&
+      stop.place.use !== 'swimming' &&
+      stop.tangent
+    ) {
+      const [kerb, edge] = stop.paths
+      const [tx, ty] = stop.tangent
+
+      // Walk onto the field at the sideline. Pools keep their dry-side approach.
+      for (const side of [-1, 1]) {
+        const point: Coordinate = [
+          edge[0] - 2 * side * ty,
+          edge[1] + 2 * side * tx,
+        ]
+
+        if (!contains(point, stop.place.rings[0]) || crossesRoad(kerb, point))
+          continue
+
+        const approach = new Path([kerb, point])
+        let free = true
+
+        for (let d = 0; free && d < approach.length + 0.5; d += 0.5) {
+          const p = approach.at(Math.min(d, approach.length))
+
+          free = clear(p.x, p.y)
+        }
+
+        if (free) return { ...stop, point, paths: [kerb, point], approach }
+      }
+    }
+    if (stop.place.kind !== 'building') return stop
 
     const { place } = stop
 
@@ -556,17 +587,22 @@ export function campusWalks(
   return { walks, entrances }
 }
 
-export function pedestrianApproaches(
+export function trafficApproaches(
   actors: readonly {
     path?: { approaches?: Coordinate[][] } | null
     visit?: Visit
+    returnApproaches?: Coordinate[][]
   }[],
 ) {
-  return actors
-    .flatMap(({ path, visit }) => [
-      ...(visit ? [visit.approach] : []),
-      ...(path?.approaches ?? []),
-    ])
-    .filter(Boolean)
-    .map((approach) => ({ approach }))
+  const paths = new Set<Coordinate[]>()
+
+  for (const { visit, path, returnApproaches } of actors) {
+    if (visit?.approach) paths.add(visit.approach)
+
+    for (const points of path?.approaches ?? []) paths.add(points)
+
+    for (const points of returnApproaches ?? []) paths.add(points)
+  }
+
+  return Array.from(paths, (approach) => ({ approach }))
 }

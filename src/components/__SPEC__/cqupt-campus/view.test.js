@@ -148,6 +148,60 @@ async function setupScene(
   }
 }
 
+it('手机延后动画帧时，单指移动立即平移地面和建筑', async () => {
+  const { canvas, frame, view } = await setupScene([])
+
+  document.body.append(canvas)
+  try {
+    frame(performance.now() + 16)
+
+    function touch(type, x) {
+      canvas.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerType: 'touch',
+          isPrimary: true,
+          pointerId: 6,
+          button: 0,
+          buttons: 1,
+          clientX: x,
+          clientY: 100,
+        }),
+      )
+    }
+
+    touch('pointerdown', 200)
+    touch('pointermove', 215)
+
+    const initial = canvas.style.transform
+
+    touch('pointermove', 240)
+    expect(canvas.style.transform).not.toBe(initial)
+    touch('pointerup', 240)
+    frame(performance.now() + 32)
+    expect(canvas.style.transform).toBe('')
+  } finally {
+    view.dispose()
+    canvas.remove()
+  }
+})
+
+it('暂停中的地图在绘图上下文恢复时重绘', async () => {
+  const { view, frame, canvas } = await setupScene([])
+
+  try {
+    view.togglePause()
+    frame(performance.now() + 100)
+
+    const raf = vi.spyOn(window, 'requestAnimationFrame')
+
+    canvas.dispatchEvent(new Event('webglcontextrestored'))
+    expect(raf).toHaveBeenCalledOnce()
+  } finally {
+    view.dispose()
+  }
+})
+
 it('减弱动态效果时直接跳到六小时后，地图和页头同步进入夜间', async () => {
   const item = { place: { kind: 'car' }, pose: {}, anchor: [0, 0] }
   const now = vi.spyOn(performance, 'now').mockReturnValue(1000)

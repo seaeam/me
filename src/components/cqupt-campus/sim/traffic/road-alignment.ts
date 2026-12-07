@@ -3,6 +3,7 @@ import type { CampusBuilding } from '../../kernel/model-types'
 import { CampusPath as Path } from './campus-path'
 import { BUS_LEN } from '@/pages/post/components/factory-yard/vendor/yard/models/vehicle-spec'
 import { trafficLane } from '../../kernel/road-side'
+import { nearbyFootprints } from '../../kernel/footprint'
 import { occupies } from '../../kernel/clearance'
 
 // A stop snapped onto a straight road can sit just after a junction. Keep its
@@ -40,10 +41,12 @@ export function roadAlignment(
   overrun: number,
   shuttleWalls?: readonly CampusBuilding[],
 ) {
+  const wallsAt = shuttleWalls && nearbyFootprints(shuttleWalls, BUS_LEN)
+
   // Keep the driven radius on ordinary corners. Near a wall, a longer arc
   // brings the overhanging nose and tail around without clipping its facade.
   const turningRadius = (point: number[]) =>
-    shuttleWalls?.some((wall) => occupies(point, wall, BUS_LEN))
+    wallsAt?.(point[0], point[1]).some((wall) => occupies(point, wall, BUS_LEN))
       ? BUS_LEN * 0.75
       : 5
 
@@ -63,7 +66,7 @@ export function roadAlignment(
     const dx = Math.cos(heading),
       dy = Math.sin(heading)
 
-    return !shuttleWalls?.some((b) => {
+    return !wallsAt?.(x, y).some((b) => {
       if (
         x < b.box.minX - reach ||
         x > b.box.maxX + reach ||

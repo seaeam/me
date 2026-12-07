@@ -237,6 +237,9 @@ it('来自相反方向的两名学生可依次汇入同一入门台阶，不在�
       15,
     )
 
+    expect(trip.pose.destination).toBe('宁静苑3舍')
+    expect(trip.pose.destinationEnglish).toBe('Ningjing Hall 3')
+
     return { trip, pose: trip.pose }
   })
 

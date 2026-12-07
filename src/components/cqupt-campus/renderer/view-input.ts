@@ -112,7 +112,8 @@ export function viewKeyboard({
 
 interface PointerActions {
   moved: () => void
-  drag: () => void
+  drag: (touch: boolean) => void
+  endDrag: () => void
   pick: (x: number, y: number) => void
   hover: (x: number, y: number) => void
   pointerLeave: () => void
@@ -120,12 +121,16 @@ interface PointerActions {
 
 export function viewPointer(
   canvas: HTMLCanvasElement,
-  { moved, drag, pick, hover, pointerLeave }: PointerActions,
+  { moved, drag, endDrag, pick, hover, pointerLeave }: PointerActions,
 ) {
   let down: [number, number, number] | null = null
 
+  let dragged = false
+
   function pointerDown(e: PointerEvent) {
+    dragged = false
     if (!e.isPrimary) {
+      endDrag()
       down = null
       moved()
 
@@ -136,8 +141,10 @@ export function viewPointer(
   }
 
   function pointerUp(e: PointerEvent) {
+    endDrag()
     if (
       !down ||
+      dragged ||
       e.button !== 0 ||
       !e.isPrimary ||
       performance.now() - down[2] > 700 ||
@@ -154,8 +161,13 @@ export function viewPointer(
   }
 
   function pointerMove(e: PointerEvent) {
-    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) >= 6) {
-      drag()
+    if (
+      !dragged &&
+      down &&
+      Math.hypot(e.clientX - down[0], e.clientY - down[1]) >= 6
+    ) {
+      dragged = true
+      drag(e.pointerType === 'touch')
     }
     if (e.pointerType === 'touch' || e.buttons) return
 
@@ -163,6 +175,7 @@ export function viewPointer(
   }
 
   const cancelPointer = () => {
+    endDrag()
     down = null
   }
 

@@ -1,3 +1,5 @@
+import type { Coordinate } from '../../kernel/geo-types'
+
 export interface TrafficPoint {
   x: number
   y: number
@@ -43,6 +45,7 @@ export interface TimedStop extends ServiceStop {
 }
 
 export interface Road extends TrafficPath {
+  approaches?: Coordinate[][]
   streets?: readonly { from: number; to: number; name: string }[]
   junctions?: readonly Junction[]
   conflicts?: readonly Junction[]

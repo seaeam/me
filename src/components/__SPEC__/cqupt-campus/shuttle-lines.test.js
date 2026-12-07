@@ -725,7 +725,10 @@ it.each(['car', 'van', 'cycle'])(
         ![0, 1, 2].every((dt) => {
           const p = vehicle.pose(start + dt)
 
-          return p.secondsToExit < 105 && Math.abs(p.speed - cruise) < 1e-6
+          return (
+            (p.secondsToExit ?? p.secondsToDestination) < 105 &&
+            Math.abs(p.speed - cruise) < 1e-6
+          )
         })
       )
         start++

@@ -127,6 +127,8 @@ export function selectedRoute(
 
   const noTravelRoute = new Set([
     'resting',
+    'parkedCycle',
+    'parkedCar',
     'arrived',
     'closed',
     'offDuty',
@@ -279,8 +281,12 @@ export function selectedRoute(
           station && !pose.terminal ? (pose.road ? target : lane.length) : null
 
         intent = vehicleIntent(lane, nose, stopAt)
-        if (kind === 'cycle' && pose.destinationAlong != null) {
-          const end = pose.destinationAlong
+        if (pose.destinationAlong != null && stopAt == null) {
+          const end =
+            lane.closed && pose.destinationAlong < centre
+              ? lane.length + pose.destinationAlong
+              : pose.destinationAlong
+
           const leg = { length: end, at: (d: number) => lane.at(d) }
 
           if (nose >= end) {

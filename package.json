@@ -20,6 +20,7 @@
     "@unhead/vue": "^2.0.0",
     "front-matter": "^4.0.2",
     "markdown-it": "^14.1.0",
+    "navcat": "0.4.1",
     "nprogress": "^0.2.0",
     "simplex-noise": "^4.0.3",
     "three": "0.186.1",

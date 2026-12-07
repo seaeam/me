@@ -5,7 +5,7 @@ import type { Coordinate } from '../kernel/geo-types'
 import { bounds } from '../kernel/model'
 import type { CampusField, CampusModel } from '../kernel/model-types'
 import type { CampusActor } from '../sim/traffic/actor-types'
-import { pedestrianApproaches } from '../sim/traffic/outdoor-walk'
+import { trafficApproaches } from '../sim/traffic/outdoor-walk'
 import { makeBuilding } from '../world/buildings/architecture'
 import { facadeLights, lightPools } from '../world/campus-lighting'
 import {
@@ -50,7 +50,7 @@ export function sceneSites(
     ),
   )
 
-  const approaches = pedestrianApproaches(actors)
+  const approaches = trafficApproaches(actors)
   const trees = forest(model, cover, approaches)
   const lamps = streetLights(model, approaches)
   const pools = lightPools(lamps.posts, model.elevation, boundary)

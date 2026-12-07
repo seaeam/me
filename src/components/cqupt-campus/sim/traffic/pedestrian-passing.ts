@@ -1,179 +1,286 @@
-import type { RoadPose, TrafficPoint } from './traffic-types'
+import { obstacleAvoidance } from 'navcat/blocks'
+import type {
+  CampusActor,
+  CampusPose,
+  Traveller,
+  WalkingBody,
+} from './actor-types'
+import type { TrafficPath, TrafficPoint } from './traffic-types'
 
-type WalkerPose = RoadPose & { ramp?: number }
+type Vector = [number, number, number]
+type Nearby = (p: TrafficPoint) => Iterable<WalkingBody>
 
-interface Walker {
-  actor: {
-    id: string
-    kind: string
-    clearSidewalk?(x: number, y: number): boolean
-  }
-  pose: WalkerPose
-}
-interface Encounter {
-  other: Walker
-  side: number
-  time: number
-}
-interface WalkingBody extends Walker {
-  offset: readonly [number, number]
-  encounter?: Encounter | null
-}
+const horizon = 3
+const shoulder = 0.48
+const passingWidth = 1.5
 
-// Estimate the closest approach of two walking bodies over the next three
-// seconds. Uphill steps and reserved indoor seats keep their own choreography.
-function encounter(
-  t: Walker,
-  next: WalkerPose,
-  other: Walker,
-  c: number,
-  s: number,
-) {
-  const p = other.pose
+export function walkingVelocity(studentsNear: Nearby, peopleNear: Nearby) {
+  const query = obstacleAvoidance.createObstacleAvoidanceQuery(8, 0)
+  const params = { ...query.params, horizTime: horizon, adaptiveDepth: 3 }
+  // The controller advances one walker at a time. Reuse the query and its
+  // obstacle storage across all walkers, including when replaying missed ticks.
+  const velocity: Vector = [0, 0, 0]
+  const desired: Vector = [0, 0, 0]
+  const obstacles: WalkingBody[] = []
 
-  if (!p || p.hidden || p.indoor || other === t) return null
+  const encounters = new WeakMap<
+    CampusActor,
+    { neighbours: WalkingBody[]; remaining: number }
+  >()
 
-  const dx = p.x - t.pose.x,
-    dy = p.y - t.pose.y
+  function sample(pose: CampusPose, speed: number) {
+    const { x, y } = pose
 
-  if (Math.abs(dx) > 10 || Math.abs(dy) > 10) return null
+    obstacleAvoidance.resetObstacleAvoidanceQuery(query)
 
-  const oc = Math.cos(p.h),
-    os = Math.sin(p.h)
+    const squaredDistance = ({ pose }: WalkingBody) =>
+      (pose.x - x) ** 2 + (pose.y - y) ** 2
 
-  const same = c * oc + s * os
-  const moving = p.speed > 0.05
+    if (obstacles.length > query.maxCircles)
+      obstacles.sort((a, b) => squaredDistance(a) - squaredDistance(b))
 
-  // At a crossing only one student needs to adjust. An opposing stream
-  // keeps right, and a walker overtaking someone slower can also pass.
-  if (
-    moving &&
-    same > -0.65 &&
-    same < 0.8 &&
-    other.actor.kind === 'student' &&
-    !p.ramp &&
-    t.actor.id < other.actor.id
-  )
-    return null
+    let radius = shoulder
 
-  const vx = next.speed * c - p.speed * oc
-  const vy = next.speed * s - p.speed * os
-  const time = (dx * vx + dy * vy) / (vx * vx + vy * vy)
+    for (const body of obstacles) {
+      const p = body.pose
+      const v: Vector = [p.speed * Math.cos(p.h), 0, p.speed * Math.sin(p.h)]
 
-  if (!(time > 0 && time < 3)) return null
+      // At a blind corner the initial shoulders can already be inside the
+      // preferred clearance. Start the sweep with disjoint circles there.
+      const clearance = Math.min(
+        shoulder,
+        Math.sqrt(squaredDistance(body)) * 0.43,
+      )
 
-  const lateral = (dy - time * vy) * c - (dx - time * vx) * s
+      radius = Math.min(radius, clearance)
+      obstacleAvoidance.addCircleObstacle(query, [p.x, 0, p.y], clearance, v, v)
+      if (query.circleCount === query.maxCircles) break
+    }
 
-  if (Math.hypot(dx - time * vx, dy - time * vy) > 1.05) return null
+    // Campus (x, y) is navcat's horizontal (x, z) plane.
+    const current: Vector = [
+      pose.speed * Math.cos(pose.h),
+      0,
+      pose.speed * Math.sin(pose.h),
+    ]
 
-  const crossing = moving && Math.abs(same) < 0.8
-
-  const side =
-    moving && same < -0.65
-      ? 1
-      : crossing
-        ? -Math.sign(os * c - oc * s)
-        : Math.abs(lateral) > 0.25
-          ? -Math.sign(lateral)
-          : 1
-
-  return { other, side, time }
-}
-
-export function anticipateWalker<T extends WalkingBody, P extends WalkerPose>(
-  t: T,
-  next: P,
-  dt: number,
-  studentsNear: (p: TrafficPoint) => Iterable<Walker>,
-  peopleNear: (p: TrafficPoint) => Iterable<Walker>,
-  safe: (t: T, p: P) => boolean,
-) {
-  if (
-    t.actor.kind !== 'student' ||
-    next.indoor ||
-    (next.ramp ?? 0) > 0 ||
-    !next.speed
-  ) {
-    t.encounter = null
-
-    return null
-  }
-
-  const c = Math.cos(next.h),
-    s = Math.sin(next.h)
-
-  let conflict = t.encounter
-
-  if (conflict) {
-    const p = conflict.other.pose
-    const along = (p.x - t.pose.x) * c + (p.y - t.pose.y) * s
-
-    if (
-      p.hidden ||
-      along < -1.2 ||
-      Math.hypot(p.x - t.pose.x, p.y - t.pose.y) > 10
+    obstacleAvoidance.sampleVelocityAdaptive(
+      query,
+      [x, 0, y],
+      radius,
+      speed,
+      current,
+      desired,
+      params,
+      velocity,
     )
-      conflict = null
   }
 
-  if (!conflict) {
-    for (const other of studentsNear(t.pose)) {
-      if (other.actor.kind !== 'student') continue
+  return function steer(
+    actor: CampusActor,
+    pose: CampusPose,
+    next: CampusPose,
+    dt: number,
+    offset: boolean,
+  ) {
+    if (
+      pose.hidden ||
+      !dt ||
+      next.hidden ||
+      next.indoor ||
+      next.entrance ||
+      next.ramp ||
+      !next.speed
+    ) {
+      encounters.delete(actor)
 
-      const candidate = encounter(t, next, other, c, s)
-
-      if (candidate && (!conflict || candidate.time < conflict.time))
-        conflict = candidate
+      return null
     }
 
-    for (const other of peopleNear(t.pose)) {
-      const candidate = encounter(t, next, other, c, s)
+    const { x, y } = pose
 
-      if (candidate && (!conflict || candidate.time < conflict.time))
-        conflict = candidate
+    const c = Math.cos(next.h),
+      s = Math.sin(next.h)
+
+    desired[0] = next.speed * c
+    desired[2] = next.speed * s
+    obstacles.length = 0
+
+    let conflict = false
+    let abeam = false
+
+    function consider(other: WalkingBody) {
+      const p = other.pose
+
+      if (other.actor === actor || p.hidden || p.indoor) return
+
+      const dx = p.x - x,
+        dy = p.y - y
+
+      const distance = dx * dx + dy * dy
+
+      if (distance > 100) return
+
+      const along = dx * c + dy * s
+
+      const cos = Math.cos(p.h),
+        sin = Math.sin(p.h)
+
+      const same = c * cos + s * sin
+
+      if (
+        same < 0.8 &&
+        distance < passingWidth ** 2 &&
+        along >= -0.95 &&
+        along <= 0.25
+      )
+        abeam = true
+
+      // One walker keeps their course at pedestrian crossings. A visitor
+      // on the steps and a passenger following a bus keep their own paths.
+      if (
+        p.speed > 0.05 &&
+        same > -0.65 &&
+        same < 0.8 &&
+        other.actor.kind === 'student' &&
+        !p.ramp &&
+        actor.id < other.actor.id
+      )
+        return
+
+      obstacles.push(other)
+
+      const vx = desired[0] - p.speed * cos,
+        vy = desired[2] - p.speed * sin
+
+      const closest = (dx * vx + dy * vy) / (vx * vx + vy * vy)
+
+      if (
+        along > 0.25 &&
+        closest > 0 &&
+        closest < horizon &&
+        (dx - closest * vx) ** 2 + (dy - closest * vy) ** 2 < passingWidth ** 2
+      )
+        conflict = true
+    }
+
+    const previous = encounters.get(actor)
+
+    if (previous) previous.remaining -= dt
+    if (previous && previous.remaining > 0) {
+      for (const other of previous.neighbours) consider(other)
+    } else {
+      for (const other of studentsNear(pose)) consider(other)
+
+      for (const other of peopleNear(pose)) consider(other)
+
+      if (conflict)
+        encounters.set(actor, {
+          neighbours: obstacles.slice(),
+          remaining: 0.25,
+        })
+    }
+
+    if (!conflict) {
+      if (previous) encounters.delete(actor)
+
+      // Hold the clearance until both shoulders have passed before rejoining.
+      return abeam && offset ? { forward: next.speed, across: 0 } : null
+    }
+
+    sample(pose, next.speed)
+
+    return {
+      forward: c * velocity[0] + s * velocity[2],
+      across: c * velocity[2] - s * velocity[0],
     }
   }
+}
 
-  t.encounter = conflict
-  if (!conflict) return null
+export function pedestrianPassing(
+  steer: ReturnType<typeof walkingVelocity>,
+  safe: (t: Traveller, p: CampusPose) => boolean,
+) {
+  return function anticipateWalker(t: Traveller, next: CampusPose, dt: number) {
+    const suggestion = steer(
+      t.actor,
+      t.pose,
+      next,
+      dt,
+      Boolean(t.offset[0] || t.offset[1]),
+    )
 
-  const [ox, oy] = t.offset
+    if (!suggestion) return null
 
-  const sharing =
-    conflict.other.actor.kind === 'student' &&
-    !conflict.other.pose.ramp &&
-    Math.cos(next.h - conflict.other.pose.h) < -0.65
+    const { x, y } = t.pose
 
-  // A wall can leave just one walker room for a full-width sidestep.
-  // The other keeps the small clearance available on their own side.
-  const widths = sharing ? [1.3, 0.8, 0.4, 0.2, 0, -1.3] : [1.3, -1.3]
+    const c = Math.cos(next.h),
+      s = Math.sin(next.h)
 
-  for (const width of widths) {
-    const target = width * conflict.side
+    // Only forward travel earns time on the original route. Sideways steps
+    // and a retreat remain offsets from the same journey and doorway.
+    const { forward, across } = suggestion
+    const fraction = Math.max(0, Math.min(1, forward / next.speed))
+    const retreat = dt * Math.min(0, forward)
+    const step = dt * fraction
+    const nominal = fraction === 1 ? next : t.actor.pose(t.clock + step)
+    const side = across * dt
+    const dx = nominal.x + t.offset[0] - x - side * s + retreat * c
+    const dy = nominal.y + t.offset[1] - y + side * c + retreat * s
 
-    const sx = -target * s - ox,
-      sy = target * c - oy
-
-    const f = Math.min(1, dt / (Math.hypot(sx, sy) || 1))
-
-    const p = {
-      ...next,
-      x: next.x + ox + sx * f,
-      y: next.y + oy + sy * f,
+    const pose = {
+      ...nominal,
+      x: x + dx,
+      y: y + dy,
+      speed: Math.hypot(dx, dy) / dt,
+      h: Math.atan2(dy, dx),
       activity: 'yielding',
     }
 
-    if (
-      t.actor.clearSidewalk &&
-      !t.actor.clearSidewalk(next.x - target * s, next.y + target * c)
-    )
-      continue
-    if (!safe(t, p)) continue
-
-    if (width < 0) conflict.side *= -1
-
-    return p
+    return safe(t, pose) ? { pose, nominal, step } : null
   }
+}
 
-  return null
+export interface PassingStep {
+  distance: number
+  lateral: number
+}
+
+export function routePassing(steer: ReturnType<typeof walkingVelocity>) {
+  return (
+    actor: CampusActor,
+    pose: CampusPose,
+    route: TrafficPath,
+    from: number,
+    to: number,
+    lateral: number,
+    dt: number,
+  ): PassingStep | null => {
+    if (from === to || !dt) return null
+
+    const direction = Math.sign(to - from)
+    const next = route.at(to)
+
+    const step = steer(
+      actor,
+      pose,
+      {
+        ...next,
+        speed: Math.abs(to - from) / dt,
+        h: next.h + (direction < 0 ? Math.PI : 0),
+      },
+      dt,
+      Boolean(lateral),
+    )
+
+    return (
+      step && {
+        distance: Math.max(
+          0,
+          Math.min(route.length, from + direction * step.forward * dt),
+        ),
+        lateral: lateral + direction * step.across * dt,
+      }
+    )
+  }
 }

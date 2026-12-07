@@ -102,7 +102,10 @@ export function viewReadout(
       ...(vehicle && vehicleLocation(p, vehicle.place.path, stops, language())),
       direction: p && Number.isFinite(p.h) && vehicle ? compass(p.h) : null,
       speed: p && Number.isFinite(p.speed) ? kmh(p.speed) : null,
-      venue: p?.venue ? placeName({ name: p.venue }, language()) : undefined,
+      venue: p?.venue
+        ? (language() === 'en' && p.venueEnglish) ||
+          placeName({ name: p.venue }, language())
+        : undefined,
       destination:
         language() === 'en'
           ? (p?.destinationEnglish ?? p?.destination)

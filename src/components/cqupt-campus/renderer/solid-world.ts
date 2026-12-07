@@ -391,6 +391,9 @@ export function createWorld(
       distantActors.update(wholeCampus, selected)
       frameTransforms.cull(frustum, 2 * pixel, cut?.parent)
       renderer.render(scene, camera)
+    } catch (error) {
+      // Safari can lose the context mid-draw, before Three receives the event.
+      if (!renderer.getContext().isContextLost()) throw error
     } finally {
       distantActors.restoreWalkers()
       frameTransforms.restore()

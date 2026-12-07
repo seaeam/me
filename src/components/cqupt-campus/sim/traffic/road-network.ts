@@ -232,5 +232,5 @@ export function campusDrives(
     }
   }
 
-  return { paths, metres, lane }
+  return { paths, metres, lane, accessPoints: terminals.map((n) => n.point) }
 }

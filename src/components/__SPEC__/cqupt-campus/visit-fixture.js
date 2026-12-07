@@ -1,5 +1,25 @@
 import { makeTraffic } from '@/components/cqupt-campus/sim/simulation'
 
+// Named forecourts give the traffic-only map real origins and destinations.
+export function roadsideGround(name, x, y) {
+  return {
+    kind: 'sport',
+    id: name,
+    name,
+    center: [x, y],
+    box: { minX: x - 2, minY: y - 1, maxX: x + 2, maxY: y + 1 },
+    rings: [
+      [
+        [x - 2, y - 1],
+        [x + 2, y - 1],
+        [x + 2, y + 1],
+        [x - 2, y + 1],
+        [x - 2, y - 1],
+      ],
+    ],
+  }
+}
+
 export function visitFixture(properties = {}, elevation = () => 0) {
   const place = {
     name: '第二教学楼',
@@ -31,7 +51,7 @@ export function visitFixture(properties = {}, elevation = () => 0) {
         ],
       },
     ],
-    fields: [],
+    fields: [roadsideGround('活动场地', 0, 6)],
     buildings: [place],
     elevation,
   })

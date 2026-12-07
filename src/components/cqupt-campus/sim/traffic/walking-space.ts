@@ -7,6 +7,7 @@ import type {
 import type { TrafficPoint, Footprint, Heading } from './traffic-types'
 import type { bodiesMeet } from './traffic-bodies'
 import type { Rider } from './shuttle-passengers'
+import { routePassing, walkingVelocity } from './pedestrian-passing'
 import { TrafficGrid } from './traffic-grid'
 import { pedestrianPriority } from './crossing-priority'
 import { movePassenger } from './shuttle-passengers'
@@ -22,10 +23,14 @@ export function walkingSpace(
   byId: Map<string, RosterTraveller>,
   meet: typeof bodiesMeet,
   near: (p: TrafficPoint) => readonly Traveller[] = () => road,
+  studentsNear: (p: TrafficPoint) => readonly Traveller[] = (p) =>
+    near(p).filter((t) => t.actor.kind === 'student'),
 ) {
   const people = new Map<RosterTraveller, WalkingBody>()
   const local = new TrafficGrid<WalkingBody>(12)
   const crossings = new TrafficGrid<WalkingBody>(32)
+  const steer = walkingVelocity(studentsNear, (p) => local.near(p))
+  const passing = routePassing(steer)
   const passengers = travellers.filter((t) => t.actor.kind === 'rider')
   const byVehicle = new Map<string, RosterTraveller[]>()
 
@@ -288,6 +293,8 @@ export function walkingSpace(
 
         const next = movePassenger(t, bus, dt, civil, {
           clear: (p) => free(t, p),
+          pass: (p, to, dt) =>
+            passing(t.actor, p, p.route, p.distance, to, p.lateral ?? 0, dt),
           canBoard: () => !unloading(bus),
           approaching: (p) => approaching(t, p),
           besideStoppedVehicle,
@@ -345,6 +352,8 @@ export function walkingSpace(
   }
 
   return {
+    steer,
+    passing,
     people: (p?: TrafficPoint) => (p ? local.near(p) : people.values()),
     board,
     holds(bus: Traveller) {

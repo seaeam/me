@@ -193,44 +193,61 @@ it('行人与车的预测走廊没有交集时，两方都无需逐姿态比较�
   expect(contacts).toBe(0)
 })
 
-it('暂停走动或已有侧身对象时不重查两批近邻，恢复直行时再查', async () => {
-  const { anticipateWalker } =
-    await import('@/components/cqupt-campus/sim/traffic/pedestrian-passing')
-
-  const walker = {
-    actor: { id: 'walker', kind: 'student' },
-    pose: { x: 0, y: 0, h: 0, speed: 0 },
-    offset: [0, 0],
+it('赴站与离站乘客提前错身，都继续走自己的步道', () => {
+  const bus = {
+    actor: { id: 'coach', kind: 'shuttle' },
+    clock: 0,
+    pose: { hidden: true },
   }
 
-  const other = {
-    actor: { id: 'other', kind: 'student' },
-    pose: { x: 2, y: 0, h: Math.PI, speed: 1 },
+  const people = [1, -1].map((direction, i) => {
+    const route = {
+      length: 20,
+      at: (d) => ({
+        x: direction * (d - 5),
+        y: 0,
+        h: direction > 0 ? 0 : Math.PI,
+      }),
+    }
+
+    const pose = () => ({
+      ...route.at(1),
+      route,
+      distance: 1,
+      speed: 1.3,
+      activity: i ? 'toShuttle' : 'fromShuttle',
+    })
+
+    return {
+      actor: {
+        id: 'rider-' + i,
+        kind: 'rider',
+        vehicleId: 'coach',
+        shuttleTrip: {},
+        pose,
+      },
+      pose: pose(),
+    }
+  })
+
+  const space = walkingSpace(people, [], new Map([['coach', bus]]), bodiesMeet)
+
+  space.board(0, true, 10)
+
+  let early = false
+
+  for (let tick = 1; tick <= 180; tick++) {
+    space.board(0.05, false, 10)
+
+    const [a, b] = people.map((p) => p.pose)
+
+    if (b.x - a.x > 2 && Math.max(Math.abs(a.y), Math.abs(b.y)) > 0.1)
+      early = true
+
+    expect(bodiesMeet(a, [0.31, 0.31], b, [0.31, 0.31])).toBe(false)
   }
 
-  let queries = 0
-
-  const near = () => {
-    queries++
-
-    return []
-  }
-
-  const step = (speed) =>
-    anticipateWalker(
-      walker,
-      { ...walker.pose, speed },
-      0.1,
-      near,
-      near,
-      () => true,
-    )
-
-  step(0)
-  expect(queries).toBe(0)
-  step(1)
-  expect(queries).toBe(2)
-  walker.encounter = { other, side: 1, time: 1 }
-  step(1)
-  expect(queries).toBe(2)
+  expect(early).toBe(true)
+  expect(people[0].pose.x).toBeGreaterThan(5)
+  expect(people[1].pose.x).toBeLessThan(-5)
 })

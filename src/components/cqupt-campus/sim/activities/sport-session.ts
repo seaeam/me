@@ -1,5 +1,6 @@
 import type { CampusActor, CampusPose } from '../traffic/actor-types'
 import type { Doorway } from '../traffic/visit-types'
+import type { routePassing } from '../traffic/pedestrian-passing'
 import type { ShelterRoute } from './sports-types'
 import { hourOfDay } from '../teaching-day'
 import { practiceEnd } from '../sport-hours'
@@ -28,6 +29,7 @@ interface Session {
 interface CourtSpace {
   place(i: number, pose: CampusPose): void
   canWalk(i: number, pose: CampusPose): boolean
+  passing?: ReturnType<typeof routePassing>
 }
 
 export { showerWindow }
@@ -279,10 +281,31 @@ export function sportSessions(actors: CampusActor[]) {
 
         let p = before
 
-        // Take a half-step to pass a walker. On the return trip move back
-        // onto the court at the same point where this player stopped.
-        for (const distance of [along, previous]) {
-          const at = distance === along ? next : path.at(previous)
+        // The shared crowd follows the outdoor approach. The final merge,
+        // stair lanes and the first step back onto the court stay choreographed.
+        const openWalk =
+          !resuming &&
+          Math.min(previous, along) > 2 &&
+          Math.max(previous, along) <
+            (path.entrance ? queueAt : path.length - 2)
+
+        const sampled =
+          openWalk &&
+          space.passing?.(actor, before, path, previous, along, person.side, dt)
+
+        const steps = [
+          { distance: along, sides },
+          { distance: previous, sides },
+        ]
+
+        if (sampled)
+          steps.unshift({
+            distance: sampled.distance,
+            sides: [sampled.lateral],
+          })
+
+        for (const { distance, sides: options } of steps) {
+          const at = distance === along ? next : path.at(distance)
 
           const passingSpace = Math.max(
             0,
@@ -296,7 +319,7 @@ export function sportSessions(actors: CampusActor[]) {
 
           let accepted = false
 
-          for (const side of sides) {
+          for (const side of options) {
             if (
               distance === previous &&
               !wait &&

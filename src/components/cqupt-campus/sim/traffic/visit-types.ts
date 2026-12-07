@@ -30,6 +30,7 @@ export interface Visit extends Doorway {
   path: TrafficPath & { approaches?: Coordinate[][] }
   flight: { count: number; going: number; riser: number } | null
   origin?: string
+  originEnglish?: string
   destination?: string
   destinationEnglish?: string
 }

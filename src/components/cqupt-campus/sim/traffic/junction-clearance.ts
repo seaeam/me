@@ -294,7 +294,12 @@ export function junctionReservations<B, T extends B & CrossingBody>(
     })
   }
 
-  function junctionBlocker(t: T, next: RoadPose, pace?: Pace<B>) {
+  function junctionBlocker(
+    t: T,
+    next: RoadPose,
+    pace?: Pace<B>,
+    restoring = false,
+  ) {
     const path = next.road ?? t.actor.path
     const gates = path?.conflicts ?? path?.junctions
 
@@ -323,6 +328,7 @@ export function junctionReservations<B, T extends B & CrossingBody>(
       const gap = gate.distance - along
 
       if (
+        (restoring && Math.abs(gap) > exitDistance(t.size[0])) ||
         along + look < area.start ||
         along > gate.distance + exitDistance(t.size[0])
       )
@@ -360,6 +366,17 @@ export function junctionReservations<B, T extends B & CrossingBody>(
         // A convoy using the same directed road edges is already separated by
         // its bumper gaps. Crossing and merging movements still need the box.
         if (sharesMovement(path, gate, held)) continue
+        // A snapshot can start mid-merge. Once the leading vehicle has
+        // joined the shared exit, both cars form one queue. Keep their
+        // crossing clear of other turns while normal following sets the gap.
+        if (
+          gate.movement &&
+          held.gate.movement &&
+          gate.movement.split('>')[1] === held.gate.movement.split('>')[1] &&
+          ((along > gate.distance && followingSpeed(other, t) != null) ||
+            (position > held.gate.distance && followingSpeed(t, other) != null))
+        )
+          continue
         if (movementsOverlap(box, t.size, held.box, other.size)) {
           conflict = other
           break
@@ -405,7 +422,7 @@ export function junctionReservations<B, T extends B & CrossingBody>(
       if (!gate.bend && conflict && atLine && !owners.has(t))
         waiting.set(t, { box, gate, path, area })
 
-      if (!gate.bend && !conflict && gap > 4)
+      if (!restoring && !gate.bend && !conflict && gap > 4)
         conflict = clearanceBlocker(t, box, gate)
 
       if (conflict) {
@@ -430,6 +447,37 @@ export function junctionReservations<B, T extends B & CrossingBody>(
     return null
   }
 
+  // A restored scene can begin mid-turn. Give vehicles whose bodies are
+  // already in the crossing their right of way before approaching traffic
+  // requests it in the first simulation tick.
+  function restore(vehicles: readonly T[]) {
+    const crossing: { vehicle: T; progress: number }[] = []
+
+    for (const vehicle of vehicles) {
+      const { pose } = vehicle
+      const path = pose.road ?? vehicle.actor.path
+      const along = pose.roadAlong ?? pose.distance
+      const gates = path?.conflicts ?? path?.junctions
+
+      if (pose.hidden || !gates || along == null) continue
+
+      let progress = -Infinity
+
+      for (const gate of gates) {
+        const offset = along - gate.distance
+        const edge = exitDistance(vehicle.size[0])
+
+        if (Math.abs(offset) <= edge) progress = Math.max(progress, offset)
+      }
+
+      if (Number.isFinite(progress)) crossing.push({ vehicle, progress })
+    }
+
+    crossing.sort((a, b) => b.progress - a.progress)
+    for (const { vehicle } of crossing)
+      junctionBlocker(vehicle, vehicle.pose, undefined, true)
+  }
+
   function intersects(
     path: Road,
     gate: Junction,
@@ -446,5 +494,5 @@ export function junctionReservations<B, T extends B & CrossingBody>(
     )
   }
 
-  return Object.assign(junctionBlocker, { intersects })
+  return Object.assign(junctionBlocker, { intersects, restore })
 }

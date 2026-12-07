@@ -7,6 +7,41 @@ export interface Bounds {
   maxY: number
 }
 
+// Query the cells touched by the padded footprint. Bucket insertion keeps
+// source order for equally near stops; callers check their exact geometry.
+export function nearbyFootprints<T extends { box: Bounds }>(
+  places: readonly T[],
+  padding: number,
+) {
+  const columns = new Map<number, Map<number, T[]>>()
+  const cell = (v: number) => Math.floor(v / 32)
+  const empty: readonly T[] = []
+
+  for (const place of places) {
+    const box = place.box
+
+    if (!box) continue
+
+    for (let x = cell(box.minX - padding); x <= cell(box.maxX + padding); x++) {
+      if (!columns.has(x)) columns.set(x, new Map())
+
+      const column = columns.get(x)!
+
+      for (
+        let y = cell(box.minY - padding);
+        y <= cell(box.maxY + padding);
+        y++
+      ) {
+        if (!column.has(y)) column.set(y, [])
+
+        column.get(y)!.push(place)
+      }
+    }
+  }
+
+  return (x: number, y: number) => columns.get(cell(x))?.get(cell(y)) ?? empty
+}
+
 export function bounds(points: Ring): Bounds {
   const xs = points.map((p) => p[0])
   const ys = points.map((p) => p[1])

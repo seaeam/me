@@ -563,3 +563,30 @@ it('末班校车以最后一个公布站点的关门时刻判断能否发车，�
     expect(canDepart(bus, latest + 0.01, pose)).toBe(false)
   }
 })
+
+it('两趟车走同一停车车道时只测量一次弯道，分别保留班次时钟', () => {
+  let samples = 0
+
+  const lane = {
+    length: 100,
+    stations: [{ along: 50, number: 1 }],
+    at(x) {
+      samples++
+
+      return { x, y: 0, h: x / 100 }
+    },
+  }
+
+  const trip = throughService(lane, lane, 4, 18)
+
+  expect(samples).toBeLessThanOrEqual(255)
+
+  const [out, back] = trip.runs
+
+  expect(back.start).toBeGreaterThan(out.end)
+  expect(back.timeAt(70)).toBeCloseTo(out.timeAt(70), 8)
+  expect(trip(back.start + 3).roadAlong).toBeCloseTo(
+    trip(out.start + 3).roadAlong,
+    8,
+  )
+})

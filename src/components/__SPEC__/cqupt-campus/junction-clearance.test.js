@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { makeCampus } from '@/components/cqupt-campus/kernel/model'
+import { makeTraffic } from '@/components/cqupt-campus/sim/simulation'
 import { expect, it } from 'vitest'
 import { junctionReservations } from '@/components/cqupt-campus/sim/traffic/junction-clearance'
 import {
@@ -425,4 +428,108 @@ it('另一条支路转来的校车即将在出口停站，后车须在路口外�
   expect(reserve(waiting, waiting.pose)).toBe(arriving)
   arriving.pose = { ...turning.at(81), road: turning, distance: 81, speed: 5.5 }
   expect(reserve(waiting, waiting.pose)).toBeNull()
+})
+
+function campusFleet(seed) {
+  const geo = (name) =>
+    JSON.parse(
+      readFileSync('public/media/cqupt-campus/' + name + '.geojson', 'utf8'),
+    )
+
+  const campus = makeCampus(
+    geo('campus'),
+    readFileSync('src/components/cqupt-campus/data/terrain.csv', 'utf8'),
+    geo('atlas'),
+    seed,
+  )
+
+  return makeTraffic(campus)
+}
+
+it.each([
+  [
+    'winter',
+    [
+      ['car-30', 110.14, 4.85],
+      ['car-77', 460.18, 2.72],
+      ['shuttle-5', 106.67, 5.5],
+    ],
+  ],
+  [
+    'spring',
+    [
+      ['car-19', 153.5, 5.2],
+      ['car-40', 305.44, 3.41],
+    ],
+  ],
+])('%s 路口恢复后已进弯的车先清空，交汇车辆相继通过', (seed, seeds) => {
+  // Measured chainages and speeds at the start of the 09:30 campus replay.
+  const fleet = campusFleet(seed)
+
+  const actors = seeds.map(([id, start, speed]) => {
+    const { kind, path } = fleet.find((a) => a.id === id)
+
+    return {
+      id,
+      kind,
+      path,
+      pose(t) {
+        const distance = start + t * speed
+
+        return { ...path.at(distance), distance, speed, activity: 'driving' }
+      },
+    }
+  })
+
+  const sizes = actors.map((a) =>
+    a.kind === 'shuttle' ? [5.75, 1.38] : [2.2, 1.02],
+  )
+
+  const sim = trafficController(actors)
+  const start = sim.at(0, 9.5)
+  const travelled = actors.map(() => 0)
+
+  for (let tick = 1; tick <= 300; tick++) {
+    const time = tick / 20
+    const poses = sim.at(time, 9.5 + time / 15)
+
+    for (const [j, p] of poses.entries()) {
+      for (let k = 0; k < j; k++)
+        expect(bodiesMeet(p, sizes[j], poses[k], sizes[k])).toBe(false)
+
+      travelled[j] = Math.max(
+        travelled[j],
+        Math.hypot(p.x - start[j].x, p.y - start[j].y),
+      )
+    }
+  }
+
+  for (const metres of travelled) expect(metres).toBeGreaterThan(10)
+})
+
+it('相邻路口开场时，小车先让已进入下一路口的校车通过', () => {
+  const fleet = campusFleet('winter-1')
+
+  const indices = ['car-60', 'shuttle-3'].map((id) =>
+    fleet.findIndex((a) => a.id === id),
+  )
+
+  const sim = trafficController(fleet)
+  const start = sim.at(0, 9.5)
+  const moved = [0, 0]
+
+  for (let tick = 1; tick <= 100; tick++) {
+    const time = tick / 5
+    const poses = sim.at(time, 9.5 + time / 15)
+    const [car, bus] = indices.map((i) => poses[i])
+
+    expect(bodiesMeet(car, [2.2, 1.02], bus, [5.75, 1.38])).toBe(false)
+    for (const [j, i] of indices.entries())
+      moved[j] = Math.max(
+        moved[j],
+        Math.hypot(poses[i].x - start[i].x, poses[i].y - start[i].y),
+      )
+  }
+
+  for (const distance of moved) expect(distance).toBeGreaterThan(10)
 })

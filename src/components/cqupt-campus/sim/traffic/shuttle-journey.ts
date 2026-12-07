@@ -24,12 +24,14 @@ class PlatformRamp extends Path {
   }
 }
 
+interface JourneyTarget {
+  destination: string
+  destinationEnglish?: string
+  destinationAlong?: number
+}
+
 export interface Footway extends TrafficPath {
-  target?: {
-    destination: string
-    destinationEnglish?: string
-    destinationAlong?: number
-  }
+  target?: JourneyTarget
 }
 
 type WalkActivity =
@@ -78,13 +80,14 @@ export interface Trip {
   approach?: Footway
   exitWalk?: Footway
   optional?: boolean
+  rideTarget: JourneyTarget
   pose(time: number): ScheduledPose
 }
 
 interface Platform {
   footway: Footway
   gateWalk: Footway
-  route: TrafficPath
+  route: Footway
   second: boolean
   arrival: number
   number: number
@@ -145,22 +148,22 @@ function platform(
 
   const footway = front ? section(pavement, gate, along) : gateWalk
 
-  if (front) {
-    footway.target = {
-      destination: serviceStopName('shuttle', stop.number, 'zh', stop.station),
-      destinationEnglish: serviceStopName(
-        'shuttle',
-        stop.number,
-        'en',
-        stop.station,
-      ),
-    }
+  const stopTarget = {
+    destination: serviceStopName('shuttle', stop.number, 'zh', stop.station),
+    destinationEnglish: serviceStopName(
+      'shuttle',
+      stop.number,
+      'en',
+      stop.station,
+    ),
   }
+
+  if (front) footway.target = stopTarget
 
   return {
     footway,
     gateWalk,
-    route,
+    route: Object.assign(route, { target: stopTarget }),
     second,
     arrival: stop.arrival,
     number: stop.number,
@@ -190,6 +193,7 @@ function passenger(
   period: number,
   bus: BusActor,
   shift: number,
+  roadExit: JourneyTarget,
 ): Trip {
   const legs: { start: number; end: number; at(time: number): RiderPose }[] = []
 
@@ -201,6 +205,7 @@ function passenger(
     activity: 'offDuty',
   }
 
+  const rideTarget = destination?.route.target ?? roadExit
   const approach = origin?.footway
   const exitWalk = destination?.footway
 
@@ -228,6 +233,7 @@ function passenger(
 
     const waiting: RestPose = {
       ...origin.route.at(0),
+      ...rideTarget,
       speed: 0,
       route: null,
       activity: 'waiting',
@@ -246,6 +252,7 @@ function passenger(
     at(t) {
       return {
         ...bus.pose(t - shift),
+        ...rideTarget,
         hidden: true,
         carrier: bus.id,
         route: null,
@@ -284,7 +291,15 @@ function passenger(
     }
   }
 
-  return { pose, road: run.road, origin, destination, approach, exitWalk }
+  return {
+    pose,
+    road: run.road,
+    origin,
+    destination,
+    approach,
+    exitWalk,
+    rideTarget,
+  }
 }
 
 // Each traveller walks in or out through a real end of the mapped road.
@@ -306,6 +321,7 @@ export function shuttlePassengers(
 
     // Riders at successive stops have overlapping trips on the same coach.
     const span = run.stops.length > 2 ? 2 : 1
+    const roadExit = campusExit(run.road, boundary, monuments)
 
     function add(
       on: TimedStop | undefined,
@@ -325,6 +341,7 @@ export function shuttlePassengers(
         service.period,
         bus,
         shift,
+        roadExit,
       )
 
       people.push(trip)

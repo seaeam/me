@@ -10,6 +10,9 @@ vi.mock('three', async (original) => ({
   WebGLRenderer: class {
     setClearColor() {}
     render() {}
+    getContext() {
+      return { isContextLost: () => false }
+    }
     dispose() {}
   },
 }))
@@ -66,6 +69,38 @@ async function makeWorld(actors, buildings = [], cover = [], terrain = {}) {
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+it('Safari 在编译中丢失绘图上下文后可以重绘，并保留其他渲染异常', async () => {
+  const { world } = await makeWorld([])
+  const clock = campusDay()
+  const { WebGLRenderer } = await import('three')
+  const render = vi.spyOn(WebGLRenderer.prototype, 'render')
+
+  const isContextLost = vi
+    .fn()
+    .mockReturnValueOnce(true)
+    .mockReturnValueOnce(false)
+
+  vi.spyOn(WebGLRenderer.prototype, 'getContext').mockReturnValue({
+    isContextLost,
+  })
+
+  const failure = new TypeError('shaderSource requires a WebGLShader')
+
+  const fail = () => {
+    throw failure
+  }
+
+  try {
+    render.mockImplementationOnce(fail)
+    expect(() => world.render(clock)).not.toThrow()
+    expect(() => world.render(clock)).not.toThrow()
+    render.mockImplementationOnce(fail)
+    expect(() => world.render(clock)).toThrow(failure)
+  } finally {
+    world.dispose()
+  }
 })
 
 it('远景使用简模，近看和首次选中时才挂载同一人的可动关节', async () => {

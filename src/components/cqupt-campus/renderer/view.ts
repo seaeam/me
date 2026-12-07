@@ -14,6 +14,7 @@ import { displayFloor } from '../world/buildings/architecture'
 import { makeGrounds } from '../world/grounds'
 import { landmarkFrame, nearestGround, siteAt } from './navigation'
 import { paperLayer } from './plate'
+import { touchPan } from './touch-pan'
 import { createWorld } from './solid-world'
 import type { Bounds } from '../kernel/footprint'
 import type { Coordinate } from '../kernel/geo-types'
@@ -27,7 +28,7 @@ import type {
 import type { CampusActor } from '../sim/traffic/actor-types'
 import type { SiteItem, WorldItem } from './scene-types'
 import { viewKeyboard, viewPointer } from './view-input'
-import { drawViewOverlay } from './view-overlay'
+import { drawGroundFog, drawViewOverlay } from './view-overlay'
 import { viewReadout } from './view-readout'
 import { inspectBounds, roomFrame } from './view-room'
 import { viewStations } from './view-stations'
@@ -66,6 +67,7 @@ export function mountCampus(
   const projection = makeProjection()
   const { direction, camera, right, up } = projection
   const grounds = makeGrounds(model, cover, projection)
+  const pan = touchPan(canvas, land, camera)
   const world = createWorld(canvas, model, cover, actors, projection)
   const { places } = world
 
@@ -264,6 +266,9 @@ export function mountCampus(
     resume()
   }
 
+  let nextStop: ReturnType<typeof world.prepare> = null
+  let updatingControls = false
+
   function draw(now: number) {
     ticket = 0
     if (!width || !height) return
@@ -284,7 +289,7 @@ export function mountCampus(
       invalidate()
     }
 
-    let nextStop = world.prepare(day, hover)
+    nextStop = world.prepare(day, hover)
 
     if (
       (selected && 'offPlate' in selected && selected.offPlate) ||
@@ -333,7 +338,9 @@ export function mountCampus(
       if (goal || (following && !centered && !reduced.matches)) invalidate()
     }
 
+    updatingControls = true
     controls.update(dt)
+    updatingControls = false
 
     if (manual) {
       const x = controls.target.dot(right),
@@ -372,29 +379,34 @@ export function mountCampus(
       }
     }
 
+    paint(now)
+  }
+
+  function paint(now: number) {
     const { x, y } = transform()
-
-    stationsView.positions(x, y, zoom)
-
+    const zoom = camera.zoom
     const ratio = land.width / width
-
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-    ctx.clearRect(0, 0, width, height)
-
     const weather = day.weather()
 
-    paper.draw(ctx, {
-      width,
-      height,
-      ratio,
-      x,
-      y,
-      zoom,
-      ink,
-      dusk: weather.shade,
-    })
+    stationsView.positions(x, y, zoom)
+    pan.render(now, x, y, (scale) => {
+      const groundView = {
+        width,
+        height,
+        ratio,
+        x: width / 2 + (x - width / 2) / scale,
+        y: height / 2 + (y - height / 2) / scale,
+        zoom: zoom / scale,
+        ink,
+        dusk: weather.shade,
+      }
 
-    world.render(day, hover, weather, controls.target)
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+      ctx.clearRect(0, 0, width, height)
+      paper.draw(ctx, groundView)
+      drawGroundFog(ctx, grounds.outline, weather.fog, groundView)
+      world.render(day, hover, weather, controls.target)
+    })
 
     const { status, stopName, atStop, destination } = publish()
 
@@ -404,13 +416,9 @@ export function mountCampus(
       zoom,
       width,
       height,
-      ratio,
       selected,
       hover,
       lang: language(),
-      ctx,
-      outline: grounds.outline,
-      fog: weather.fog,
       status,
       stopName,
       atStop,
@@ -424,6 +432,7 @@ export function mountCampus(
   }
 
   function aim(x: number, y: number, zoom: number) {
+    pan.end()
     manual = false
     goal = {
       x,
@@ -507,7 +516,7 @@ export function mountCampus(
 
     if (!card?.width || !card.height) return { width, height }
 
-    const stage = canvas.getBoundingClientRect()
+    const stage = stageRect()
 
     // Narrow layouts dock the card below the map, wide layouts on its right.
     if (card.top - stage.top > card.left - stage.left)
@@ -537,7 +546,7 @@ export function mountCampus(
   }
 
   function resize() {
-    const r = canvas.getBoundingClientRect()
+    const r = stageRect()
 
     if (!r.width || !r.height) return
 
@@ -577,8 +586,16 @@ export function mountCampus(
     else invalidate()
   }
 
+  function stageRect() {
+    return (
+      canvas.style.transform && canvas.parentElement
+        ? canvas.parentElement
+        : canvas
+    ).getBoundingClientRect()
+  }
+
   function hit(clientX: number, clientY: number) {
-    const rect = canvas.getBoundingClientRect()
+    const rect = stageRect()
 
     const px = clientX - rect.left,
       py = clientY - rect.top
@@ -599,7 +616,13 @@ export function mountCampus(
     goal = null
   }
 
-  controls.addEventListener('change', invalidate)
+  controls.addEventListener('change', () => {
+    // Mobile Safari can deliver touch moves while holding animation frames.
+    if (pan.active && !updatingControls && width && height)
+      paint(performance.now())
+
+    invalidate()
+  })
 
   const stationsView = viewStations({
     world,
@@ -644,7 +667,13 @@ export function mountCampus(
 
   const removePointer = viewPointer(canvas, {
     moved,
-    drag: () => {
+    endDrag: () => {
+      pan.end()
+      invalidate()
+    },
+    drag: (touch) => {
+      if (touch) pan.start()
+
       following = false
       moved()
       publish()
@@ -671,7 +700,13 @@ export function mountCampus(
     resume()
   })
 
+  function restoreCanvas() {
+    pan.end()
+    invalidate()
+  }
+
   visibility.observe(canvas)
+  canvas.addEventListener('webglcontextrestored', restoreCanvas)
   document.addEventListener('visibilitychange', resume)
   world.update(0)
   observer.observe(canvas)
@@ -706,6 +741,7 @@ export function mountCampus(
     },
     invalidate,
     dispose() {
+      canvas.removeEventListener('webglcontextrestored', restoreCanvas)
       world.dispose()
       observer.disconnect()
       cardObserver.disconnect()

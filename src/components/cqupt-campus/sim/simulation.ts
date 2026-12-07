@@ -36,9 +36,14 @@ import { pedestrianCrossings } from './traffic/pedestrian-crossings'
 import { squareObstacles } from '../world/landmarks/spring-square-layout'
 import { entranceJourney } from './traffic/entrance-walk'
 import { clearRuns, walkingClearance } from '../kernel/clearance'
+import { campusAccessPoints } from './traffic/campus-exit'
 import { campusDrives, campusExit } from './traffic/road-network'
 import { roadCars, roadCircuit, throughService } from './traffic/motor-traffic'
 import { roundTrip } from './traffic/round-trip'
+import { campusParking } from './traffic/car-parking'
+import { roadBodySizes } from './traffic/traffic-bodies'
+import { frontageLane } from './traffic/roadside-stops'
+import { localCycling } from './traffic/local-cycling'
 import { drivingProfile } from './traffic/driving-profile'
 import { shuttlePassengers } from './traffic/shuttle-passengers'
 import { shuttleRoads } from './traffic/shuttle-lines'
@@ -295,6 +300,8 @@ const activityNames: Record<string, readonly string[]> = {
   delivering: ['卸货交接', 'Unloading'],
   loading: ['装车', 'Loading'],
   cycling: ['骑行', 'Cycling'],
+  parkedCycle: ['已停放自行车', 'Bicycle parked'],
+  parkedCar: ['已停车', 'Parked'],
   resting: ['休息', 'Resting'],
   arrived: ['短暂停留', 'Brief stop'],
   checkingPhone: ['看手机', 'Checking phone'],
@@ -520,6 +527,20 @@ export function makeTraffic({
 
   const network = campusDrives(roads, buildings, boundary)
 
+  const exits = campusAccessPoints(
+    boundary?.length
+      ? [
+          ...network.accessPoints,
+          ...shuttleSections.flatMap((s) => [
+            s.points[0],
+            s.points[s.points.length - 1],
+          ]),
+        ]
+      : [],
+    monuments,
+    [...monuments, ...shuttleSections.flatMap((s) => s.stations), ...buildings],
+  )
+
   const pairs = network.paths
     .flatMap((path, i) =>
       i % 2 ? [] : [[path, network.paths[i + 1]] as const],
@@ -595,6 +616,9 @@ export function makeTraffic({
     nextDeparture.set(gate, run.departure + shuttleDwell + 3)
   }
 
+  const parking = campusParking(buildings, clearSidewalk)
+  const deliveryRoutes = new Map<Road, Road>()
+
   services.forEach((run, i) => {
     const { path, shuttle, section, lanes, startsInbound = false } = run
     const speed = shuttle ? 5.5 : 4
@@ -607,8 +631,43 @@ export function makeTraffic({
 
     const time = (t: number) => t + shift
 
-    const pair =
+    let pair: readonly [Road, Road] | null =
       lanes ?? (boundary && pairs.length ? pairs[(i * 2) % pairs.length] : null)
+
+    if (!shuttle && pair && buildings.some((b) => b.name)) {
+      let mostStops = -1
+
+      for (let j = 0; j < pairs.length; j++) {
+        const lanes = pairs[(i * 2 + j) % pairs.length]
+
+        const delivery = lanes.map((road) => {
+          if (!deliveryRoutes.has(road))
+            deliveryRoutes.set(
+              road,
+              frontageLane(road, buildings, clearSidewalk, 'delivery'),
+            )
+
+          return deliveryRoutes.get(road)!
+        })
+
+        const stops = new Set(
+          delivery.flatMap(
+            (road) => road.stations?.map((s) => s.station!.name) ?? [],
+          ),
+        ).size
+
+        if (stops > mostStops) {
+          pair = [delivery[0], delivery[1]]
+          mostStops = stops
+        }
+        if (stops >= 2) break
+      }
+    }
+
+    for (const road of pair ?? [])
+      parking.reserve(road, shuttle ? roadBodySizes.shuttle : roadBodySizes.van)
+
+    const laneExits = pair?.map((road) => campusExit(road, boundary, exits))
 
     const service = pair
       ? throughService(pair[0], pair[1], speed, dwell, startsInbound)
@@ -635,12 +694,42 @@ export function makeTraffic({
 
       if (p.hidden) return { ...p, activity: 'offCampus' }
 
+      const kind = shuttle ? 'shuttle' : 'van'
+
+      const current = service
+        ? p.atStopNumber
+        : p.waiting
+          ? p.returning
+            ? 2
+            : 1
+          : null
+
+      const next = service ? p.nextStopNumber : p.returning ? 1 : 2
+      const exit = laneExits?.[Number(Boolean(p.inbound))]
+
+      const named = (
+        number: number,
+        lang: CampusLocaleCode,
+        station?: typeof p.atStation,
+      ) => serviceStopName(kind, number, lang, station ?? undefined)
+
       return {
         ...p,
+        destination: next
+          ? named(next, 'zh', p.nextStation)
+          : exit?.destination,
+        destinationEnglish: next
+          ? named(next, 'en', p.nextStation)
+          : exit?.destinationEnglish,
+        destinationAlong: next ? undefined : exit?.destinationAlong,
+        venue: current ? named(current, 'zh', p.atStation) : null,
+        venueEnglish: current ? named(current, 'en', p.atStation) : undefined,
         activity: p.waiting
           ? shuttle
             ? 'boarding'
-            : p.atStopNumber === 2 || p.returning
+            : p.atStopNumber === 2 ||
+                p.returning ||
+                (p.inbound && p.road?.stations?.length === 1)
               ? 'delivering'
               : 'loading'
           : 'driving',
@@ -651,7 +740,11 @@ export function makeTraffic({
       bus.cruise = speed
       bus.entryClock = -shift
     }
-    if (!shuttle) return
+    if (!shuttle) {
+      bus.returnApproaches = pair?.[startsInbound ? 0 : 1].approaches
+
+      return
+    }
     if (section) {
       bus.lineNumber = section.lineNumber
       bus.stations = section.stations
@@ -668,7 +761,7 @@ export function makeTraffic({
         time(0),
         wallClearance,
         boundary,
-        monuments,
+        exits,
       )) {
         if (section && trip.origin && !trip.origin.second) {
           const station = trip.road.stations?.[trip.origin.number - 1].station
@@ -718,44 +811,53 @@ export function makeTraffic({
   drives.slice(5, 11).forEach(({ path }, i) => {
     const pair = boundary && pairs.length ? pairs[i % pairs.length] : null
 
+    if (!pair || i % 2 === 1) {
+      const parkingLane = frontageLane(
+        roadCircuit(path),
+        [...buildings, ...fields],
+        clearSidewalk,
+        'cycle',
+      )
+
+      const trip = localCycling(parkingLane)
+
+      if (trip) {
+        parking.reserve(parkingLane, roadBodySizes.cycle)
+
+        const cyclist = add('cycle', parkingLane, trip)
+
+        cyclist.cruise = 3.8
+        cyclist.entryClock = 0
+
+        return
+      }
+    }
     if (pair) {
       const cycle = throughService(pair[0], pair[1], 3.8, 0)
-      const exits = pair.map((lane) => campusExit(lane, boundary, monuments))
+      const laneExits = pair.map((lane) => campusExit(lane, boundary, exits))
 
       const cyclist = add('cycle', pair[0], (t) => {
         const p = cycle(t + i * 8)
 
         return {
           ...p,
-          ...(p.hidden ? null : exits[Number(p.inbound)]),
+          ...(p.hidden ? null : laneExits[Number(p.inbound)]),
           activity: p.hidden ? 'offCampus' : 'cycling',
         }
       })
 
       cyclist.cruise = 3.8
       cyclist.entryClock = -i * 8
-    } else {
-      const circuit = roadCircuit(path)
-
-      const profile = drivingProfile(circuit, 3.8)
-
-      add('cycle', circuit, (t) => {
-        const { distance, speed } = profile.at(
-          (t + (i * 26) / 3.8) % profile.duration,
-        )
-
-        return {
-          ...circuit.at(distance),
-          route: circuit,
-          distance,
-          speed,
-          activity: 'cycling',
-        }
-      })
     }
   })
 
-  roadCars(network, add, worldSeed)
+  roadCars(
+    network,
+    add,
+    worldSeed,
+    (path) => campusExit(path, boundary, exits),
+    buildings.length ? parking.assign : undefined,
+  )
 
   const walkways = lines
     .filter((r) => !['secondary', 'steps'].includes(r.use ?? ''))

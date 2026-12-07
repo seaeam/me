@@ -38,6 +38,7 @@ export interface CampusPose extends RoadPose {
   destination?: string | null
   destinationEnglish?: string
   venue?: string | null
+  venueEnglish?: string
   opacity?: number
   gestureTime?: number
   detail?: string | null
@@ -82,7 +83,8 @@ export interface CampusActor {
   english: string
   kind: string
   mobile: boolean
-  path?: (Road & { approaches?: Coordinate[][] }) | null
+  path?: Road | null
+  returnApproaches?: Coordinate[][]
   pose(time: number, civil?: number): CampusPose
   worldSeed?: string
   clearSidewalk?: ClearWalk

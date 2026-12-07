@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { Mesh, Raycaster, Vector3 } from 'three'
-import { pedestrianApproaches } from '@/components/cqupt-campus/sim/traffic/outdoor-walk'
+import { trafficApproaches } from '@/components/cqupt-campus/sim/traffic/outdoor-walk'
 import { expect, it } from 'vitest'
 import { configure } from '@/pages/post/components/factory-yard/platform'
 import { makeCampus } from '@/components/cqupt-campus/kernel/model'
@@ -80,7 +80,7 @@ it('灯杆为校内人行、进楼转弯、骑行和机动车路线留出净距'
   )
 
   const actors = makeTraffic(model)
-  const { posts } = streetLights(model, pedestrianApproaches(actors))
+  const { posts } = streetLights(model, trafficApproaches(actors))
   const routes = new Map()
 
   function checkRoute(path, clearance) {
@@ -126,7 +126,10 @@ it('灯杆为校内人行、进楼转弯、骑行和机动车路线留出净距'
       }
     }
 
-    expect(nearest).toBeGreaterThan(clearance)
+    expect(
+      nearest,
+      actors.find((actor) => actor.path === path)?.id ?? 'shuttle walk',
+    ).toBeGreaterThan(clearance)
   }
 })
 

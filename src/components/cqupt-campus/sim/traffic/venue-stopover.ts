@@ -3,6 +3,7 @@ import type { ClearWalk, CrossesRoad, Doorway, Footstep } from './visit-types'
 import type { CampusPose, Stopover } from './actor-types'
 import { startOfMorningWalks } from '../attendance'
 import { hourOfDay } from '../teaching-day'
+import { placeName } from '../../data/landmarks'
 import { acceptsVisits, venueKind, venueOpen } from '../../data/venues'
 import { doorwayPath } from './doorway-path'
 import { forecourtDetour } from './forecourt-detour'
@@ -52,6 +53,19 @@ export function venueStopover(
   )
     return null
 
+  const destination = placeName(entry.place, 'zh')
+  const destinationEnglish = placeName(entry.place, 'en')
+  const inward = { destination, destinationEnglish }
+
+  const outward = {
+    destination: arrival.venue ?? destination + '门前',
+    destinationEnglish:
+      arrival.venueEnglish ??
+      (arrival.venue
+        ? placeName({ name: arrival.venue }, 'en')
+        : destinationEnglish + ' forecourt'),
+  }
+
   let distance = 0
   let exiting = false
   let detour: ReturnType<typeof forecourtDetour> = null
@@ -68,6 +82,7 @@ export function venueStopover(
 
     return {
       ...p,
+      ...(home ? null : leaving ? outward : inward),
       h: p.h + (leaving ? Math.PI : 0),
       route,
       distance: at,
@@ -79,8 +94,12 @@ export function venueStopover(
       entranceDistance: onApproach ? entry.gate + forward : undefined,
       activity: home ? 'arrived' : leaving ? 'leave' : 'enter',
       venue: entry.place.name,
+      venueEnglish: destinationEnglish,
     }
   }
+
+  let previousDetour: ReturnType<typeof forecourtDetour> = null
+  let detourRoute: CampusPose['route']
 
   function bypass(dt: number, canStep: Footstep): CampusPose | null {
     if (!detour) return null
@@ -88,13 +107,29 @@ export function venueStopover(
     const { path, along, rejoin } = detour
     const next = Math.min(path.length, along + dt * 1.3)
 
+    if (previousDetour !== detour) {
+      previousDetour = detour
+
+      const direction = exiting ? -1 : 1
+
+      detourRoute = {
+        length: path.length + (exiting ? rejoin : route.length - rejoin),
+        at: (d) =>
+          d <= path.length
+            ? path.at(d)
+            : route.at(rejoin + direction * (d - path.length)),
+      }
+    }
+
     const p = {
       ...path.at(next),
-      route: path,
+      ...(exiting ? outward : inward),
+      route: detourRoute,
       distance: next,
       speed: (next - along) / dt,
       activity: exiting ? 'leave' : 'enter',
       venue: entry.place.name,
+      venueEnglish: destinationEnglish,
     }
 
     if (!canStep(p, next !== along)) {

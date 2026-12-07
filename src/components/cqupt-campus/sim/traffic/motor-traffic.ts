@@ -1,3 +1,5 @@
+import { parkingDwell } from './car-parking'
+import { campusExit } from './campus-exit'
 import { drivingProfile } from './driving-profile'
 import { dailySample } from '../../kernel/daily-variation'
 import type {
@@ -72,6 +74,8 @@ export function roadCars(
     pose: (time: number) => MovingCar,
   ) => { entryClock?: number; cruise?: number },
   worldSeed?: string | null,
+  exitFor = (road: Road) => campusExit(road),
+  parkingFor?: (road: Road, driving: number) => Road | undefined,
 ) {
   if (!paths.length) return
 
@@ -83,6 +87,7 @@ export function roadCars(
 
     const speed = 4.5 + (index % 3) * 0.35
 
+    const arrival = exitFor(path)
     const profile = drivingProfile(path, speed)
 
     const driving = profile.duration,
@@ -96,8 +101,43 @@ export function roadCars(
         ? 0.28 + (index % 5) * 0.08
         : 0.12 + 0.72 * dailySample(0, index, 'first cars', worldSeed)
 
+    const parkedRuns = new Map<Road, ReturnType<typeof throughService>>()
+
     for (let i = 0; i < count; i++) {
       const phase = ((i + offset) * driving) / count
+      const park = i % 4 !== 3 ? parkingFor?.(path, driving) : undefined
+
+      if (park) {
+        let trip = parkedRuns.get(park)
+
+        if (!trip) {
+          trip = throughService(park, park, speed, parkingDwell)
+          parkedRuns.set(park, trip)
+        }
+
+        const actor = add('car', park, (t) => {
+          const p = trip(t + phase)
+          const next = p.nextStation
+
+          return {
+            ...p,
+            activity: p.hidden
+              ? 'offCampus'
+              : p.waiting
+                ? 'parkedCar'
+                : 'driving',
+            destination: next?.name ?? arrival.destination,
+            destinationEnglish: next?.english ?? arrival.destinationEnglish,
+            destinationAlong: p.nextStopAlong ?? arrival.destinationAlong,
+            venue: p.atStation?.name,
+            venueEnglish: p.atStation?.english,
+          }
+        })
+
+        actor.entryClock = trip.period - phase
+        actor.cruise = speed
+        continue
+      }
 
       const actor = add('car', path, (t) => {
         const clock = (t + phase) % period
@@ -106,6 +146,7 @@ export function roadCars(
 
         return {
           ...path.at(distance),
+          ...arrival,
           distance,
           speed: hidden ? 0 : velocity,
           secondsToExit: hidden ? driving : driving - clock,
@@ -210,6 +251,11 @@ export function throughService(
 
   const directions = startsInbound ? [inbound, outbound] : [outbound, inbound]
 
+  // Successive parking trips can traverse the identical lane twice. Their
+  // run clocks differ, but their geometry, stops and speed limits agree.
+  const sharedProfiles: ReturnType<typeof drivingProfile>[] | undefined =
+    outbound === inbound ? [] : undefined
+
   for (const [direction, road] of directions.entries()) {
     const stops: ServiceStop[] = dwell
       ? serviceStops(road)
@@ -248,12 +294,16 @@ export function throughService(
         at: (d: number) => road.at(start + d),
       }
 
-      const leg = drivingProfile(
-        route,
-        speed,
-        Boolean(stops[i - 1].number),
-        Boolean(stops[i].number),
-      )
+      const leg =
+        sharedProfiles?.[i - 1] ??
+        drivingProfile(
+          route,
+          speed,
+          Boolean(stops[i - 1].number),
+          Boolean(stops[i].number),
+        )
+
+      if (direction === 0) sharedProfiles?.push(leg)
 
       const began = period
 

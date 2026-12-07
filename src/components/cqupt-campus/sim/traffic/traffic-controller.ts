@@ -11,7 +11,7 @@ import { admits, canDepart, firstDepartureClock } from '../attendance'
 import { followingSpeed, limitPace } from './car-following'
 import { yieldsAtCrossing } from './crossing-priority'
 import { gateAdmission } from './gate-admission'
-import { anticipateWalker } from './pedestrian-passing'
+import { pedestrianPassing } from './pedestrian-passing'
 import { trafficNeighbours } from './traffic-neighbours'
 import { walkingSpace } from './walking-space'
 import { sportSessions } from '../activities/sport-session'
@@ -77,6 +77,7 @@ export function trafficController(actors: CampusActor[]) {
     byId,
     bodiesMeet,
     neighbours.contacts,
+    neighbours.walkers,
   )
 
   function occupied(t: Traveller, p: CampusPose) {
@@ -249,6 +250,8 @@ export function trafficController(actors: CampusActor[]) {
     (a, b) => Boolean(waitChain(a, b)),
   )
 
+  junctionBlocker.restore(road)
+
   const gateMeter = new Map<string, number>()
 
   const canEnter = gateAdmission(
@@ -320,6 +323,8 @@ export function trafficController(actors: CampusActor[]) {
       })
     )
   }
+
+  const anticipateWalker = pedestrianPassing(space.steer, safeStep)
 
   function stepAside(t: Traveller, blocker: WalkingBody, dt: number) {
     const nominal = t.actor.pose(t.clock)
@@ -929,13 +934,13 @@ export function trafficController(actors: CampusActor[]) {
               t.clock += t.actor.returnDelay?.(t.pose) ?? 0
           }
 
-          const nominal = t.actor.pose(t.clock + dt)
+          const proposed = t.actor.pose(t.clock + dt)
 
           if (
             t.actor.service &&
             t.actor.kind === 'car' &&
             t.pose.hidden &&
-            !nominal.hidden
+            !proposed.hidden
           ) {
             // Count each physical entry, including a return after a layover
             // outside the map. A vehicle waiting outside holds no gate slot.
@@ -943,30 +948,25 @@ export function trafficController(actors: CampusActor[]) {
             const key = Math.round(p.x / 6) + ',' + Math.round(p.y / 6)
 
             t.queuedAt ??= elapsed
-            gateRequests.push({ t, nominal, key })
+            gateRequests.push({ t, nominal: proposed, key })
             continue
           }
 
           if (
             t.pose.atStopNumber &&
-            (!nominal.atStopNumber ||
-              (nominal.atStop ?? 0) > shuttleDwell - doorTravel) &&
+            (!proposed.atStopNumber ||
+              (proposed.atStop ?? 0) > shuttleDwell - doorTravel) &&
             space.holds(t)
           )
             continue
 
           const detour =
-            t.actor.kind === 'student' &&
-            anticipateWalker(
-              t,
-              nominal,
-              dt,
-              neighbours.walkers,
-              space.people,
-              safeStep,
-            )
+            t.actor.kind === 'student' && anticipateWalker(t, proposed, dt)
 
-          const next = detour || resumeLane(t, nominal, dt)
+          const nominal = detour ? detour.nominal : proposed
+          const advance = detour ? detour.step : dt
+
+          const next = detour ? detour.pose : resumeLane(t, nominal, dt)
 
           const moved =
             next.x !== t.pose.x || next.y !== t.pose.y || next.h !== t.pose.h
@@ -1008,7 +1008,7 @@ export function trafficController(actors: CampusActor[]) {
             ) {
               const rest = nominal.waiting
                 ? nominal
-                : t.actor.pose(t.clock + dt + remaining + 0.00001)
+                : t.actor.pose(t.clock + advance + remaining + 0.00001)
 
               if (
                 rest.activity === 'arrived' &&
@@ -1017,7 +1017,7 @@ export function trafficController(actors: CampusActor[]) {
               ) {
                 t.offset = [t.pose.x - rest.x, t.pose.y - rest.y]
                 t.pose = { ...rest, x: t.pose.x, y: t.pose.y, h: t.pose.h }
-                t.clock += dt + (nominal.waiting ? 0 : remaining + 0.00001)
+                t.clock += advance + (nominal.waiting ? 0 : remaining + 0.00001)
                 t.waited = 0
                 continue
               }
@@ -1121,7 +1121,7 @@ export function trafficController(actors: CampusActor[]) {
           }
 
           t.waited = 0
-          t.clock += dt
+          t.clock += advance
           t.pose =
             t.classVisit && next.seated ? { ...next, activity: lesson } : next
         }

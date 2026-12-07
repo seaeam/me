@@ -3,7 +3,7 @@ import {
   campusDay,
   makeTraffic,
 } from '@/components/cqupt-campus/sim/simulation'
-import { visitFixture } from './visit-fixture'
+import { roadsideGround, visitFixture } from './visit-fixture'
 
 it('模拟一天经过六分钟，暂停冻结人物，快进只拨动六小时', () => {
   const day = campusDay()
@@ -462,7 +462,19 @@ it('长路段的人车按长度分布，两股车流会车时留有车宽', () =
     ],
   }))
 
-  const actors = makeTraffic({ roads, fields: [], buildings: [] })
+  const fields = roads.flatMap(({ points: [start, end] }, i) =>
+    [6, -6].flatMap((offset) =>
+      [start[0] + 10, end[0] - 10].map((x) =>
+        roadsideGround(
+          '场地 ' + [i, offset, x].join('/'),
+          x,
+          start[1] + offset,
+        ),
+      ),
+    ),
+  )
+
+  const actors = makeTraffic({ roads, fields, buildings: [] })
   const onLastStreet = actors.filter((a) => Math.abs(a.pose(0).y - 245) < 8)
 
   expect(
@@ -985,7 +997,19 @@ it('凌晨室外人车稀少，上下课换场比课中有更多学生步行', a
     ],
   }))
 
-  const actors = makeTraffic({ roads, fields: [], buildings: [] })
+  const fields = roads.flatMap(({ points: [start, end] }, i) =>
+    [6, -6].flatMap((offset) =>
+      [start[0] + 10, end[0] - 10].map((x) =>
+        roadsideGround(
+          '场地 ' + [i, offset, x].join('/'),
+          x,
+          start[1] + offset,
+        ),
+      ),
+    ),
+  )
+
+  const actors = makeTraffic({ roads, fields, buildings: [] })
 
   const at = (hour) => {
     const s = trafficController(actors).at(0, hour)
@@ -1081,9 +1105,11 @@ it('完整跑过黄昏和夜晚，长路上的学生随后确实抵达目的地'
         ],
       },
     ],
-    fields: [],
+    fields: [roadsideGround('西球场', 5, 8), roadsideGround('东球场', 795, 8)],
     buildings: [],
   })
+
+  expect(actors.length).toBeGreaterThan(0)
 
   const sim = trafficController(actors)
 
@@ -1589,7 +1615,10 @@ it.each(['shuttle', 'van', 'cycle'])(
         ],
       })),
       buildings: [],
-      fields: [],
+      fields: [
+        roadsideGround('东球场', 525, 8),
+        roadsideGround('西球场', 548, 27),
+      ],
     })
 
     const actor = traffic.find((a) => a.kind === kind)
@@ -1626,8 +1655,8 @@ it.each(['runner', 'cycle'])(
     const roads = Array.from({ length: 6 }, (_, i) => ({
       use: 'service',
       points: [
-        [0, i * 15],
-        [120, i * 15],
+        [0, 200 + i * 15],
+        [120, 200 + i * 15],
       ],
     }))
 
@@ -1642,7 +1671,13 @@ it.each(['runner', 'cycle'])(
       ],
     }
 
-    const actor = makeTraffic({ roads, fields: [field], buildings: [] }).find(
+    const grounds = [
+      field,
+      roadsideGround('东球场', 32, 283),
+      roadsideGround('西球场', 85, 283),
+    ]
+
+    const actor = makeTraffic({ roads, fields: grounds, buildings: [] }).find(
       (a) => a.kind === kind,
     )
 

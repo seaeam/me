@@ -285,8 +285,16 @@ export function visitPose(
       : p.returning
         ? visit.origin
         : (visit.destination ?? visit.place.name),
-    destinationEnglish:
-      !p.waiting && !p.returning ? visit.destinationEnglish : undefined,
+    destinationEnglish: p.waiting
+      ? undefined
+      : p.returning
+        ? visit.originEnglish
+        : visit.destinationEnglish,
+    venueEnglish: indoors
+      ? visit.destinationEnglish
+      : p.waiting
+        ? visit.originEnglish
+        : undefined,
     venue: indoors ? visit.place.name : p.waiting ? visit.origin : null,
   }
 }

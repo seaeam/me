@@ -17,6 +17,7 @@ import {
   type RestPose,
   type WalkPose,
 } from './shuttle-journey'
+import type { PassingStep } from './pedestrian-passing'
 import type { Heading, RoadPose } from './traffic-types'
 
 export { shuttlePassengers } from './shuttle-journey'
@@ -48,6 +49,7 @@ interface Bus {
 }
 
 interface PlatformTraffic {
+  pass?(p: WalkPose, to: number, dt: number): PassingStep | null
   clear(p: WalkPose): boolean
   canBoard(): boolean
   besideStoppedVehicle(p: WalkPose): boolean
@@ -59,6 +61,7 @@ function walkStep(
   dt: number,
   clear: PlatformTraffic['clear'],
   besideVehicle: PlatformTraffic['besideStoppedVehicle'],
+  pass: PlatformTraffic['pass'],
 ): WalkPose {
   const { route, activity } = p
   const along = Math.min(route.length, p.distance + dt * pace)
@@ -83,40 +86,72 @@ function walkStep(
       ]
     : [0]
 
+  function tryStep(step: WalkPose, lateral: number, navigate = false) {
+    const d = step.distance
+
+    if (d === p.distance && lateral === side) return null
+
+    const margin =
+      activity === 'boardingShuttle' || activity === 'fromShuttle'
+        ? route.length - d
+        : Math.min(d, route.length - d)
+
+    if (Math.abs(lateral) > margin) return null
+
+    const x = step.x - lateral * Math.sin(step.h)
+    const y = step.y + lateral * Math.cos(step.h)
+
+    const dx = x - p.x,
+      dy = y - p.y
+
+    const candidate = {
+      ...step,
+      x,
+      y,
+      lateral,
+      h: navigate && (dx || dy) ? Math.atan2(dy, dx) : step.h,
+    }
+
+    // A shoulder-width sidestep clears a person. A stopped bus needs more room.
+    if (
+      Math.abs(lateral) > Math.max(1.4, Math.abs(side)) &&
+      !besideVehicle(candidate)
+    )
+      return null
+    if (!clear(candidate)) return null
+
+    return {
+      ...candidate,
+      passingSide: d === p.distance ? Math.sign(lateral - side) : undefined,
+      speed: dt ? Math.hypot(dx, dy) / dt : 0,
+    }
+  }
+
+  // Door ramps keep their boarding order and exact threshold. On public
+  // pavement, try the shared crowd velocity before contact recovery.
+  const sampled =
+    (activity === 'toShuttle' || activity === 'fromShuttle') &&
+    pass?.(p, along, dt)
+
+  if (sampled) {
+    const next = tryStep(
+      stride(route, sampled.distance, activity),
+      sampled.lateral,
+      true,
+    )
+
+    if (next) return next
+  }
+
   for (const d of [along, p.distance]) {
     const step = stride(route, d, activity)
 
-    // If both the forward step and the current flank are blocked, keep
-    // sidestepping in the free direction, including back across the centre.
-    const inPlace = d === p.distance
+    for (const lateral of d === p.distance && passing
+      ? toEitherSide
+      : offsets) {
+      const next = tryStep(step, lateral)
 
-    for (const lateral of inPlace && passing ? toEitherSide : offsets) {
-      if (inPlace && lateral === side) continue
-
-      const margin =
-        activity === 'boardingShuttle' || activity === 'fromShuttle'
-          ? route.length - d
-          : Math.min(d, route.length - d)
-
-      if (Math.abs(lateral) > margin) continue
-
-      const x = step.x - lateral * Math.sin(step.h)
-      const y = step.y + lateral * Math.cos(step.h)
-      const candidate = { ...step, x, y, lateral }
-
-      // A shoulder-width sidestep clears a person. Along a stopped vehicle
-      // keep walking around its actual body until the forward step is free.
-      if (
-        Math.abs(lateral) > Math.max(1.4, Math.abs(side)) &&
-        !besideVehicle(candidate)
-      )
-        continue
-      if (clear(candidate))
-        return {
-          ...candidate,
-          passingSide: inPlace ? Math.sign(lateral - side) : undefined,
-          speed: dt ? Math.hypot(x - p.x, y - p.y) / dt : 0,
-        }
+      if (next) return next
     }
   }
 
@@ -161,7 +196,7 @@ export function movePassenger(
   bus: Bus,
   dt: number,
   civil: number | undefined,
-  { clear, canBoard, besideStoppedVehicle, approaching }: PlatformTraffic,
+  { clear, canBoard, besideStoppedVehicle, approaching, pass }: PlatformTraffic,
 ): RiderPose {
   const trip = t.actor.shuttleTrip
 
@@ -197,6 +232,7 @@ export function movePassenger(
 
   const riding = (): RestPose => ({
     ...bus.pose,
+    ...trip.rideTarget,
     activity: 'riding',
     route: null,
     hidden: true,
@@ -359,12 +395,13 @@ export function movePassenger(
 
   if (!p.route) return gone()
 
-  const next = walkStep(p, dt, clear, besideStoppedVehicle)
+  const next = walkStep(p, dt, clear, besideStoppedVehicle, pass)
 
   if (next.distance < p.route.length) return next
   if (p.activity === 'toShuttle' && trip.origin)
     return {
       ...trip.origin.route.at(0),
+      ...trip.rideTarget,
       activity: 'waiting',
       speed: 0,
       route: null,

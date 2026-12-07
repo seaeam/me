@@ -20,13 +20,9 @@ type Overlay = Pick<
   zoom: number
   width: number
   height: number
-  ratio: number
   selected: WorldItem | null
   hover: WorldItem | null
   lang: Locale
-  ctx: CanvasRenderingContext2D
-  outline: Path2D
-  fog: number
   nextStop: readonly number[] | null
 }
 
@@ -44,6 +40,34 @@ function deckColor() {
   throw new TypeError('Missing deck color')
 }
 
+export function drawGroundFog(
+  ctx: CanvasRenderingContext2D,
+  outline: Path2D,
+  fog: number,
+  view: Pick<Overlay, 'width' | 'height' | 'x' | 'y' | 'zoom'> & {
+    ratio: number
+  },
+) {
+  const { width, height, x, y, zoom, ratio } = view
+
+  if (fog <= 0) return
+
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(zoom, zoom)
+  ctx.clip(outline)
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+
+  const veil = ctx.createLinearGradient(0, 0, 0, height)
+
+  veil.addColorStop(0, '#' + deckColor())
+  veil.addColorStop(1, 'transparent')
+  ctx.globalAlpha = fog * 0.62
+  ctx.fillStyle = veil
+  ctx.fillRect(0, 0, width, height)
+  ctx.restore()
+}
+
 export function drawViewOverlay(view: Overlay) {
   const {
     x,
@@ -51,13 +75,9 @@ export function drawViewOverlay(view: Overlay) {
     zoom,
     width,
     height,
-    ratio,
     selected,
     hover,
     lang,
-    ctx,
-    outline,
-    fog,
     status,
     stopName,
     atStop,
@@ -65,23 +85,6 @@ export function drawViewOverlay(view: Overlay) {
   } = view
 
   let { nextStop } = view
-
-  if (fog > 0) {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(zoom, zoom)
-    ctx.clip(outline)
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-
-    const veil = ctx.createLinearGradient(0, 0, 0, height)
-
-    veil.addColorStop(0, '#' + deckColor())
-    veil.addColorStop(1, 'transparent')
-    ctx.globalAlpha = fog * 0.62
-    ctx.fillStyle = veil
-    ctx.fillRect(0, 0, width, height)
-    ctx.restore()
-  }
 
   const cn = lang === 'zh'
 

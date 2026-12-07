@@ -307,7 +307,7 @@ export function serviceStopName(
   station?: { name: string; english: string },
 ) {
   if (!number) return ''
-  if (kind === 'shuttle' && station)
+  if ((kind === 'shuttle' || kind === 'van') && station)
     return lang === 'zh' ? station.name : station.english
   if (kind === 'shuttle')
     return (lang === 'zh' ? '校车站 ' : 'Shuttle stop ') + number

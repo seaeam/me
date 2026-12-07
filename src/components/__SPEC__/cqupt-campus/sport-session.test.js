@@ -156,3 +156,56 @@ it('离闭场还够跑一段时，跑步者可以返场，不必额外预留一�
 
   expect(sessions.positions.get(0).activity).toBe('running')
 })
+
+it('运动员在回宿舍的公共步道上提前绕过等候者，继续抵达宿舍', async () => {
+  const { walkingSpace } =
+    await import('@/components/cqupt-campus/sim/traffic/walking-space')
+
+  const { bodiesMeet } =
+    await import('@/components/cqupt-campus/sim/traffic/traffic-bodies')
+
+  const route = {
+    length: 12,
+    at: (x) => ({ x, y: 0, h: 0 }),
+    destination: '宿舍',
+  }
+
+  const runner = {
+    id: 'runner',
+    kind: 'runner',
+    sport: { walk: () => route },
+    pose: () => ({ x: 0, y: 0, h: 0, speed: 0 }),
+  }
+
+  const waiting = {
+    actor: { id: 'waiting', kind: 'student' },
+    pose: { x: 6, y: 0, h: 0, speed: 0 },
+    size: [0.31, 0.31],
+  }
+
+  const sessions = sportSessions([runner])
+
+  const space = walkingSpace(
+    [{ actor: runner }],
+    [waiting],
+    new Map(),
+    bodiesMeet,
+  )
+
+  sessions.step(0, 0, 21, space)
+
+  let early = false
+
+  for (let tick = 1; tick <= 220; tick++) {
+    sessions.step(tick * 0.05, 0.05, 21, space)
+
+    const p = sessions.positions.get(0)
+
+    if (p.x < 4.5 && Math.abs(p.y) > 0.1) early = true
+
+    expect(bodiesMeet(p, [0.31, 0.31], waiting.pose, waiting.size)).toBe(false)
+  }
+
+  expect(early).toBe(true)
+  expect(sessions.positions.get(0).activity).toBe('sheltering')
+})
