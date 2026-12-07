@@ -6,6 +6,7 @@ import { expect, it } from 'vitest'
 import { configure } from '@/pages/post/components/factory-yard/platform'
 import { makeCampus } from '@/components/cqupt-campus/kernel/model'
 import { makeTraffic } from '@/components/cqupt-campus/sim/simulation'
+import { nearbyFootprints } from '@/components/cqupt-campus/kernel/footprint'
 import { plateBoundary } from '@/components/cqupt-campus/kernel/plate-boundary'
 
 configure({ colors: {}, locale: 'zh', present() {} })
@@ -106,18 +107,22 @@ it('灯杆为校内人行、进楼转弯、骑行和机动车路线留出净距'
       checkRoute(leg, 0.5)
   }
 
-  for (const [path, clearance] of routes) {
-    const start = path.at(0)
-    let nearest = Infinity
+  const nearbyPosts = nearbyFootprints(
+    posts.map(([x, y]) => ({
+      x,
+      y,
+      box: { minX: x, maxX: x, minY: y, maxY: y },
+    })),
+    Math.max(...routes.values()),
+  )
 
-    const nearby = posts.filter(([x, y]) => {
-      return Math.hypot(x - start.x, y - start.y) < path.length + clearance
-    })
+  for (const [path, clearance] of routes) {
+    let nearest = Infinity
 
     for (let at = 0; at < path.length; at += 0.4) {
       const p = path.at(at)
 
-      for (const [x, y] of nearby) {
+      for (const { x, y } of nearbyPosts(p.x, p.y)) {
         const dx = x - p.x
         const dy = y - p.y
 
