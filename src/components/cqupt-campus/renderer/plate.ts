@@ -1,3 +1,5 @@
+import { drawingCanvas, type GroundContext } from './drawing-canvas'
+
 type GroundInk = Record<string, string>
 interface TerrainView {
   width: number
@@ -10,13 +12,13 @@ interface TerrainView {
   dusk: number
 }
 interface TerrainPainter {
-  draw(ctx: CanvasRenderingContext2D, zoom: number, ink: GroundInk): void
+  draw(ctx: GroundContext, zoom: number, ink: GroundInk): void
 }
 
 // The animated WebGL layer shares the camera with this cached terrain drawing.
 // Keep a margin around the visible area so following a walker can reuse it too.
 function groundRaster(grounds: TerrainPainter) {
-  const paper = document.createElement('canvas')
+  const paper = drawingCanvas()
   const ctx = paper.getContext('2d')
 
   if (!ctx) throw new Error('Canvas unavailable')
@@ -27,7 +29,7 @@ function groundRaster(grounds: TerrainPainter) {
     Pick<TerrainView, 'x' | 'y' | 'zoom' | 'ink' | 'ratio'> | undefined
 
   return (
-    target: CanvasRenderingContext2D,
+    target: GroundContext,
     { width, height, ratio, x, y, zoom }: TerrainView,
     ink: GroundInk,
   ) => {
@@ -73,7 +75,7 @@ export function paperLayer(grounds: TerrainPainter, nightInk: GroundInk) {
   const night = groundRaster(grounds)
 
   return {
-    draw(target: CanvasRenderingContext2D, view: TerrainView) {
+    draw(target: GroundContext, view: TerrainView) {
       if (view.dusk < 1) daylight(target, view, view.ink)
       if (view.dusk <= 0) return
 

@@ -1,3 +1,4 @@
+import type { GroundContext } from '../renderer/drawing-canvas'
 import type { Coordinate } from '../kernel/geo-types'
 import type {
   CampusModel,
@@ -8,6 +9,7 @@ import type { makeProjection } from '../kernel/projection'
 import { markStadium } from './sports/athletics'
 import { courtAxes } from './sports/court'
 import { grid } from '../kernel/terrain'
+import { terrainPatches } from './terrain-patches'
 import { roadWidth } from '../kernel/footprint'
 import { roadMarkings } from './road-markings'
 import { path, subdivide } from '../kernel/projection'
@@ -17,7 +19,7 @@ type Project = (p: Coordinate, height: number) => Coordinate
 type Ink = Record<string, string>
 
 function trace(
-  ctx: CanvasRenderingContext2D,
+  ctx: GroundContext,
   shape: Path2D,
   color: string,
   width: number,
@@ -162,7 +164,7 @@ function makeField(field: CampusField, ground: Ground, elevated: Project) {
       }
   }
 
-  return (ctx: CanvasRenderingContext2D, zoom: number, ink: Ink) => {
+  return (ctx: GroundContext, zoom: number, ink: Ink) => {
     ctx.save()
     ctx.clip(outline)
     for (const { shape, color, stroke } of commands) {
@@ -204,16 +206,10 @@ export function makeGrounds(
   )
 
   const bottom = path([baseRim])
-  const patches = new Map<string, Path2D>()
+  const terrain = terrainPatches()
   const contour = new Path2D()
 
-  function paintTriangle(vertices: TerrainVertex[], color: string) {
-    if (!patches.has(color)) patches.set(color, new Path2D())
-
-    const xy = vertices.map(([x, y, z]) => project([x, y], z))
-
-    patches.get(color)!.addPath(path([xy]))
-
+  function traceContour(vertices: TerrainVertex[]) {
     const zs = vertices.map((p) => p[2])
 
     for (
@@ -252,9 +248,17 @@ export function makeGrounds(
     const color =
       type === 'W' ? 'sea' : type === 'T' || type === 'G' ? 'grass' : 'ground'
 
-    paintTriangle([a, b, c], color)
-    paintTriangle([a, c, d], color)
+    terrain.add(color, [a, b, c, d])
+    traceContour([a, b, c])
+    traceContour([a, c, d])
   }
+
+  const patches = Array.from(terrain.finish(), ([color, rings]) => ({
+    color,
+    shape: path(
+      rings.map((ring) => ring.map(([x, y, z]) => project([x, y], z))),
+    ),
+  }))
 
   const roads = model.roads.map((r) => {
     const width = roadWidth(r.use)
@@ -283,7 +287,7 @@ export function makeGrounds(
     baseRim,
     outline,
     ground,
-    draw(ctx: CanvasRenderingContext2D, zoom: number, ink: Ink) {
+    draw(ctx: GroundContext, zoom: number, ink: Ink) {
       ctx.fillStyle = ink.body
       trace(ctx, bottom, ink.line, 0.9 / zoom)
       ctx.fill(slopeWall)
@@ -291,7 +295,7 @@ export function makeGrounds(
       ctx.clip(outline)
       ctx.fillStyle = ink.ground
       ctx.fill(outline)
-      for (const [color, shape] of patches) {
+      for (const { color, shape } of patches) {
         ctx.fillStyle = ink[color]
         ctx.fill(shape)
         trace(ctx, shape, ink[color], 0.5 / zoom)

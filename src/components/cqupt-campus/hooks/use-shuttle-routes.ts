@@ -79,7 +79,11 @@ export function useShuttleRoutes(
     routeInbound.value = inbound
     routeSection.value = Math.max(
       0,
-      sectionsOnLine.value.findIndex((s) => s.stations === stations),
+      sectionsOnLine.value.findIndex(
+        (s) =>
+          s.stations.length === stations?.length &&
+          s.stations.every((stop, i) => stop.id === stations[i].id),
+      ),
     )
     showStop('')
   }

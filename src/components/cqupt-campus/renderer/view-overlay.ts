@@ -1,4 +1,5 @@
-import { present } from '@/pages/post/components/factory-yard/presentation'
+import type { GroundContext } from './drawing-canvas'
+import { present as documentPresent } from '@/pages/post/components/factory-yard/presentation'
 import {
   nextTagVisible,
   selectionText,
@@ -41,7 +42,7 @@ function deckColor() {
 }
 
 export function drawGroundFog(
-  ctx: CanvasRenderingContext2D,
+  ctx: GroundContext,
   outline: Path2D,
   fog: number,
   view: Pick<Overlay, 'width' | 'height' | 'x' | 'y' | 'zoom'> & {
@@ -68,7 +69,7 @@ export function drawGroundFog(
   ctx.restore()
 }
 
-export function drawViewOverlay(view: Overlay) {
+export function drawViewOverlay(view: Overlay, present = documentPresent) {
   const {
     x,
     y,

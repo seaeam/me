@@ -1,4 +1,5 @@
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import type { CampusKey, ViewHost } from './view-host'
 import { landmarkKeys } from '../data/landmarks'
 import type { CampusFigure } from '../page-types'
 import type { SiteItem } from './scene-types'
@@ -13,7 +14,7 @@ interface Keys extends Pick<
   | 'skip'
   | 'locate'
 > {
-  canvas: HTMLCanvasElement
+  keys: ViewHost['keys']
   controls: OrbitControls
   markers: SiteItem[]
   chooseCenter: () => void
@@ -24,7 +25,7 @@ interface Keys extends Pick<
 }
 
 export function viewKeyboard({
-  canvas,
+  keys,
   controls,
   markers,
   chooseCenter,
@@ -40,25 +41,14 @@ export function viewKeyboard({
   home,
   locate,
 }: Keys) {
-  function key(e: KeyboardEvent) {
-    const target = e.target instanceof Element ? e.target : undefined
-
-    if (
-      e.ctrlKey ||
-      e.altKey ||
-      e.metaKey ||
-      target?.closest('select, input, textarea, details') ||
-      ([' ', 'Enter'].includes(e.key) && target?.closest('button'))
-    )
-      return
-    if (e.key === 'Enter' && e.target === canvas) {
-      e.preventDefault()
+  return keys((e: CampusKey) => {
+    if (e.key === 'Enter' && e.focused) {
       if (!e.repeat) chooseCenter()
 
-      return
+      return true
     }
     if (e.key.startsWith('Arrow')) {
-      if (e.shiftKey) return
+      if (e.shiftKey) return false
 
       startPan()
 
@@ -70,10 +60,9 @@ export function viewKeyboard({
       const dy = e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0
 
       controls.pan(dx, dy)
-      e.preventDefault()
       onPan()
 
-      return
+      return true
     }
 
     const shortcuts: Partial<Record<string, () => void>> = {
@@ -99,15 +88,12 @@ export function viewKeyboard({
       shortcuts[e.key.toLowerCase()] ??
       (place ? () => locate(place.place.id, false) : null)
 
-    if (!act) return
+    if (!act) return false
 
-    e.preventDefault()
     if (!e.repeat || ['+', '=', '-', '_'].includes(e.key)) act()
-  }
 
-  window.addEventListener('keydown', key)
-
-  return () => window.removeEventListener('keydown', key)
+    return true
+  })
 }
 
 interface PointerActions {

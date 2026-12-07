@@ -1,3 +1,4 @@
+import type { CampusCanvas } from './drawing-canvas'
 import { platform } from '@/pages/post/components/factory-yard/platform'
 import { setSignLocale } from '@/pages/post/components/factory-yard/vendor/yard/kernel/part'
 import { topCenter } from '@/pages/post/components/factory-yard/vendor/yard/kernel/selection'
@@ -55,7 +56,7 @@ import { selectionOutline, setOutline } from './selection-outline'
 import { shuttleRouteLayer } from './shuttle-route-layer'
 
 export function createWorld(
-  canvas: HTMLCanvasElement,
+  canvas: CampusCanvas,
   model: CampusModel,
   cover: readonly string[],
   actors: CampusActor[],

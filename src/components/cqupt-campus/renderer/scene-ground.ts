@@ -1,3 +1,4 @@
+import { drawingCanvas } from './drawing-canvas'
 import { Part } from '@/pages/post/components/factory-yard/vendor/yard/kernel/part'
 import {
   pine,
@@ -104,7 +105,7 @@ export function forest(
     for (const p of points.slice(1)) roads.lineTo(...p)
   }
 
-  const mask = document.createElement('canvas').getContext('2d')
+  const mask = drawingCanvas().getContext('2d')
 
   if (!mask) throw new Error('Canvas unavailable')
 

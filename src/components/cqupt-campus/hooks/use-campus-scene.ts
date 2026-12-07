@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type {
   CampusPlace,
   CampusSnapshot,
@@ -8,17 +8,15 @@ import type {
 } from '../page-types'
 import type { CampusLocale } from './use-campus-locale'
 import { useShuttleRoutes } from './use-shuttle-routes'
-import { labels } from '../data/landmarks'
+import type { MapIndex } from '../renderer/scene-data'
+import { startCampusWorker } from '../renderer/worker-client'
 import { worldSeed } from '../kernel/world-seed'
-import { makeCampus } from '../kernel/model'
 import { parseCampusCollection } from '../kernel/geo-types'
-import { makeTraffic } from '../sim/simulation'
 import { configure } from '@/pages/post/components/factory-yard/platform'
 import {
   palette,
   present,
 } from '@/pages/post/components/factory-yard/presentation'
-import terrain from '../data/terrain.csv?raw'
 import canopy from '../data/cover.txt?raw'
 
 export function useCampusScene(
@@ -36,6 +34,9 @@ export function useCampusScene(
 
   const canvas = ref<HTMLCanvasElement | null>(null)
   const land = ref<HTMLCanvasElement | null>(null)
+  const surfaceVersion = ref(0)
+  let transferred = false
+
   const status = ref<MapStatus>('loading')
   const active = shallowRef<CampusPlace | null>(null)
   const featured = shallowRef<CampusPlace[]>([])
@@ -69,13 +70,15 @@ export function useCampusScene(
     return parseCampusCollection(data)
   }
 
+  async function freshSurfaces() {
+    surfaceVersion.value++
+    await nextTick()
+    transferred = false
+  }
+
   async function load() {
     status.value = 'loading'
-
-    const surface = canvas.value,
-      landscape = land.value
-
-    if (!surface?.parentElement || !landscape) return
+    if (transferred) await freshSurfaces()
 
     try {
       const [osm, atlas] = await Promise.all([
@@ -83,40 +86,86 @@ export function useCampusScene(
         readGeometry('atlas'),
       ])
 
-      if (loading.signal.aborted) return
+      if (loading.signal.aborted || !canvas.value || !land.value) return
+
+      const source = { osm, atlas, seed }
+
+      const events = {
+        language: () => lang.value,
+        onStopPositions: (pins: StationPin[]) => {
+          stationPins.value = pins
+        },
+        onCloseStops: () => {
+          routeNumber.value = 0
+        },
+        onState: (value: CampusSnapshot) => {
+          state.value = value
+        },
+        onSelect: (place: CampusPlace | null) => {
+          active.value = place
+        },
+        onIndex: (index: MapIndex) => {
+          featured.value = index.featured
+          routes.setServices(index.lines, index.services)
+        },
+        onError: () => {
+          figure.value = null
+          status.value = 'failed'
+        },
+      }
+
       if (!osm.features.length && !atlas.features.length) {
         status.value = 'empty'
 
         return
       }
 
-      const model = makeCampus(osm, terrain, atlas, seed)
+      if (
+        typeof Worker !== 'undefined' &&
+        typeof canvas.value.transferControlToOffscreen === 'function' &&
+        (navigator.maxTouchPoints > 0 ||
+          matchMedia('(pointer: coarse)').matches)
+      ) {
+        transferred = true
+        try {
+          figure.value = await startCampusWorker(
+            canvas.value,
+            land.value,
+            source,
+            events,
+            loading.signal,
+          )
+          status.value = figure.value ? 'ready' : 'empty'
 
-      const plazas: CampusPlace[] = model.plazas
+          return
+        } catch {
+          if (loading.signal.aborted) return
 
-      const places: CampusPlace[] = [
-        ...model.buildings,
-        ...model.fields,
-        ...model.monuments,
-        ...plazas.filter((p) => p.name),
-      ]
+          // Some touch browsers support offscreen 2D but lack worker WebGL.
+          // A transferred canvas cannot be reclaimed by the document.
+          await freshSurfaces()
+        }
+      }
 
-      if (!places.length) {
+      const surface = canvas.value,
+        landscape = land.value
+
+      if (loading.signal.aborted || !surface?.parentElement || !landscape)
+        return
+
+      const { sceneData } = await import('../renderer/scene-data')
+
+      if (loading.signal.aborted) return
+
+      const scene = sceneData(source)
+
+      if (!scene) {
         status.value = 'empty'
 
         return
       }
 
-      featured.value = labels.flatMap((name) => {
-        const place = places.find((p) => p.name === name)
-
-        return place ? [place] : []
-      })
-
-      const actors = makeTraffic(model)
-
-      routes.setServices(model.shuttleLines, actors)
-
+      events.onIndex(scene.index)
       configure({
         stage: surface.parentElement,
         canvas: surface,
@@ -134,23 +183,11 @@ export function useCampusScene(
       figure.value = mountCampus(
         surface,
         landscape,
-        model,
+        scene.model,
         canopy.trim().split('\n'),
         {
-          language: () => lang.value,
-          actors,
-          onStopPositions: (pins: StationPin[]) => {
-            stationPins.value = pins
-          },
-          onCloseStops: () => {
-            routeNumber.value = 0
-          },
-          onState: (value: CampusSnapshot) => {
-            state.value = value
-          },
-          onSelect: (place: CampusPlace | null) => {
-            active.value = place
-          },
+          ...events,
+          actors: scene.actors,
         },
       )
       status.value = 'ready'
@@ -174,6 +211,7 @@ export function useCampusScene(
   return {
     canvas,
     land,
+    surfaceVersion,
     status,
     active,
     state,

@@ -9,7 +9,7 @@ import { provideCampusPage } from './hooks/use-campus-page'
 
 const {
   locale: { words, control },
-  scene: { canvas, land },
+  scene: { canvas, land, surfaceVersion },
   selection: { readout },
 } = provideCampusPage()
 </script>
@@ -22,7 +22,7 @@ const {
       </h1>
       <CampusCaption />
       <div id="stage" class="stage">
-        <div class="campus-viewport">
+        <div :key="surfaceVersion" class="campus-viewport">
           <canvas ref="land" aria-hidden="true" class="land" />
           <canvas
             id="view"
