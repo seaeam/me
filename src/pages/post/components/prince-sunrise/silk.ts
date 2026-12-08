@@ -1,5 +1,6 @@
 import type { YardContext as InkContext } from '@/components/terrain-landscape/factory-surface'
 import { randomSource } from '@/components/terrain-landscape/scene'
+import { palettes } from './layers'
 
 const tau = 2 * Math.PI
 
@@ -202,4 +203,31 @@ export function silkRibbon(r: number, width: number) {
     ctx.stroke(lustre)
     ctx.restore()
   }
+}
+
+// The ribbon geometry is fixed. These textures were drawn with silkRibbon
+// at the original 1.5x density for both palettes and both depth planes.
+export function loadRingTextures(signal?: AbortSignal) {
+  return Promise.all(
+    (['ring-back', 'ring-front'] as const).flatMap((layer) =>
+      palettes.map(async (palette) => {
+        const url = new URL(
+          `../../../../assets/prince/${layer}-${palette}.webp`,
+          import.meta.url,
+        )
+
+        try {
+          const response = await fetch(url, { signal })
+
+          if (!response.ok) throw new Error('Ring texture unavailable')
+
+          const bitmap = await createImageBitmap(await response.blob())
+
+          return { layer, palette, bitmap }
+        } catch {
+          return { layer, palette, bitmap: undefined }
+        }
+      }),
+    ),
+  )
 }

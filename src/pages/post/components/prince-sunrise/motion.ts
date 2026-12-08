@@ -1,3 +1,5 @@
+import type { Palette } from './layers'
+
 // Mouse events only set a destination. The compositor eases each depth plane
 // from its current position, including when the pointer leaves mid-flight.
 export function followPointer(art: HTMLElement) {
@@ -64,5 +66,45 @@ export function followPointer(art: HTMLElement) {
     reduced.removeEventListener('change', availability)
     document.removeEventListener('visibilitychange', availability)
     center()
+  }
+}
+
+export function observeClouds(
+  art: HTMLElement,
+  select: (palette: Palette | null) => void,
+) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+
+  function sync() {
+    if (reduced.matches || document.hidden || art.hasAttribute('data-paused')) {
+      select(null)
+
+      return
+    }
+
+    const dark =
+      getComputedStyle(art).getPropertyValue('--night-opacity').trim() === '1'
+
+    select(dark ? 'dark' : 'light')
+  }
+
+  const observer = new MutationObserver(sync)
+
+  observer.observe(art, { attributes: true, attributeFilter: ['data-paused'] })
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+  systemTheme.addEventListener('change', sync)
+  reduced.addEventListener('change', sync)
+  document.addEventListener('visibilitychange', sync)
+  sync()
+
+  return () => {
+    observer.disconnect()
+    systemTheme.removeEventListener('change', sync)
+    reduced.removeEventListener('change', sync)
+    document.removeEventListener('visibilitychange', sync)
   }
 }

@@ -5,7 +5,16 @@ export function checkDiffuseSunlight() {
       '[data-layer="sunbeams"]',
     )!
 
-    const ctx = sheet.getContext('2d')!
+    // A worker-owned canvas can be sampled through a local copy.
+    const sample = document.createElement('canvas')
+
+    sample.width = sheet.width
+    sample.height = sheet.height
+
+    const ctx = sample.getContext('2d')!
+
+    ctx.drawImage(sheet, 0, 0)
+
     const { data } = ctx.getImageData(0, 0, sheet.width, sheet.height)
 
     const arc = Array.from({ length: 141 }, (_, i) => {

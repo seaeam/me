@@ -9,12 +9,13 @@ import {
   flightFrames,
   type Layer,
   type Palette,
+  type PaintStage,
   palettes,
   scarfWindow,
 } from './layers'
 import { meadow } from './meadow'
 import { scarfStrip } from './scarf'
-import { silkRibbon } from './silk'
+import { loadRingTextures, silkRibbon } from './silk'
 import { birds, starfield, sunrise, sunRays } from './sky'
 
 type Canvas = HTMLCanvasElement | OffscreenCanvas
@@ -22,10 +23,19 @@ type Brush = (ctx: InkContext, dark: boolean) => void
 
 // Each sheet has its own coordinate system. The world and the sun scale
 // uniformly. The ring projects horizontally across the entire viewport.
-export function paintSunrise(
+export async function paintSunrise(
   ratio: number,
   canvasFor: (layer: Layer, palette: Palette) => Canvas,
+  present: (stage: PaintStage) => void,
+  signal?: AbortSignal,
 ) {
+  // Posting a stage and returning to the event loop lets its canvases reach
+  // the compositor before the next batch of drawing commands.
+  async function publish(stage: PaintStage) {
+    present(stage)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+
   function surface(
     layer: Layer,
     palette: Palette,
@@ -61,14 +71,7 @@ export function paintSunrise(
 
   const w = 1280
   const r = 120
-  const ribbon = silkRibbon(r, w)
-
-  const ring =
-    (front: boolean): Brush =>
-    (ctx, dark) => {
-      ctx.translate(w * 0.7, r * (front ? 0.32 : 1.2))
-      ribbon(ctx, front, dark)
-    }
+  const rings = loadRingTextures(signal)
 
   for (const palette of palettes) {
     const stars = surface('stars', palette, w, 760, 1.25)
@@ -80,6 +83,13 @@ export function paintSunrise(
   sheet('sun', 420, 420, (ctx, dark) => sunrise(ctx, 210, 210, 42, dark))
 
   sheet('rays', 420, 420, (ctx, dark) => sunRays(ctx, 42, dark))
+
+  await publish('sky')
+  if (signal?.aborted) {
+    for (const { bitmap } of await rings) bitmap?.close()
+
+    return
+  }
 
   // A single field, from the grazing horizon to the closest bank.
   const worldY = 180
@@ -106,8 +116,6 @@ export function paintSunrise(
 
   sheet('plane', 92, planeHeight, airframe)
   sheet('propeller', 92, planeHeight, propeller)
-  sheet('ring-back', w * 1.22, r * 1.56, ring(false), Math.min(ratio, 1.5))
-  sheet('ring-front', w * 1.22, r * 3.54, ring(true), Math.min(ratio, 1.5))
   sheet('world', r * 2.4, r * 2.9, (ctx, dark) => {
     ctx.translate(r * 1.2, r * 1.76)
     paintGlobe(
@@ -153,4 +161,35 @@ export function paintSunrise(
     if (ground && flowers && fox && ears)
       meadow(ground, flowers, fox, ears, 520, 210, palette === 'dark')
   }
+
+  await publish('landscape')
+
+  let ribbon: ReturnType<typeof silkRibbon> | undefined
+
+  const textures = await rings
+
+  if (signal?.aborted) {
+    for (const { bitmap } of textures) bitmap?.close()
+
+    return
+  }
+
+  for (const { layer, palette, bitmap } of textures) {
+    const front = layer === 'ring-front'
+    const width = w * 1.22
+    const height = r * (front ? 3.54 : 1.56)
+    const ctx = surface(layer, palette, width, height, 1.5)
+
+    if (bitmap) {
+      ctx?.drawImage(bitmap, 0, 0, width, height)
+      bitmap.close()
+    } else if (ctx) {
+      // The original procedural engraving also works without image decoding.
+      ribbon ??= silkRibbon(r, w)
+      ctx.translate(w * 0.7, r * (front ? 0.32 : 1.2))
+      ribbon(ctx, front, palette === 'dark')
+    }
+  }
+
+  present('rings')
 }

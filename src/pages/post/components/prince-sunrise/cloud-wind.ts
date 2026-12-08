@@ -1,3 +1,5 @@
+import type { Palette } from './layers'
+
 // The painted light and grain travel with each crest. Two wind scales turn at
 // different rates; perspective keeps distant banks fine and almost still.
 const vertex = `
@@ -33,15 +35,19 @@ void main() {
   gl_FragColor = vec4(wash.rgb * wash.a, wash.a);
 }`
 
-function movingSurface(source: HTMLCanvasElement) {
-  const canvas = document.createElement('canvas')
+type CloudCanvas = HTMLCanvasElement | OffscreenCanvas
 
+function movingSurface(
+  source: CloudCanvas,
+  canvas: CloudCanvas,
+  lost: () => void,
+) {
   const gl = canvas.getContext('webgl', {
     alpha: true,
     antialias: false,
     depth: false,
     stencil: false,
-  })
+  }) as WebGLRenderingContext | null
 
   if (!gl) return
 
@@ -97,28 +103,18 @@ function movingSurface(source: HTMLCanvasElement) {
 
   const clock = gl.getUniformLocation(program, 'time')
 
-  canvas.className = 'prince-cloud-wind'
-
   function draw(seconds: number) {
     gl!.uniform1f(clock, seconds * 0.37)
     gl!.drawArrays(gl!.TRIANGLES, 0, 3)
   }
 
-  function fallback() {
-    canvas.remove()
-    source.hidden = false
-  }
-
-  canvas.addEventListener('webglcontextlost', fallback)
+  canvas.addEventListener('webglcontextlost', lost)
   draw(0)
-  source.after(canvas)
-  source.hidden = true
 
   return {
     draw,
     dispose() {
-      fallback()
-      canvas.removeEventListener('webglcontextlost', fallback)
+      canvas.removeEventListener('webglcontextlost', lost)
       gl.deleteTexture(texture)
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)
@@ -126,78 +122,61 @@ function movingSurface(source: HTMLCanvasElement) {
   }
 }
 
-export function stirClouds(art: HTMLElement) {
-  const sources = art.querySelectorAll<HTMLCanvasElement>(
-    '[data-layer="cloud-sea"]',
-  )
-
-  if (!sources.length) return
-
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const systemTheme = matchMedia('(prefers-color-scheme: dark)')
-
-  const surfaces = new Map<
-    HTMLCanvasElement,
-    ReturnType<typeof movingSurface>
-  >()
-
-  let active: ReturnType<typeof movingSurface>
-  let frame = 0
-  let previous = 0
+export function animateClouds(
+  canvasFor: (
+    layer: 'cloud-sea' | 'cloud-wind',
+    palette: Palette,
+  ) => CloudCanvas,
+  showWind: (palette: Palette, visible: boolean) => void,
+) {
+  const surfaces = new Map<Palette, ReturnType<typeof movingSurface>>()
+  let timer: ReturnType<typeof setInterval> | undefined
   let seconds = 0
 
-  function tick(now: number) {
-    if (!previous || now - previous >= 1000 / 24) {
-      seconds += previous ? Math.min(now - previous, 120) / 1000 : 0
+  function select(palette: Palette | null) {
+    clearInterval(timer)
+    if (!palette) return
+
+    if (!surfaces.has(palette)) {
+      surfaces.set(
+        palette,
+        movingSurface(
+          canvasFor('cloud-sea', palette),
+          canvasFor('cloud-wind', palette),
+          () => {
+            surfaces.get(palette)?.dispose()
+            surfaces.set(palette, undefined)
+            showWind(palette, false)
+          },
+        ),
+      )
+    }
+
+    const surface = surfaces.get(palette)
+
+    if (!surface) return
+
+    let previous = performance.now()
+
+    surface.draw(seconds)
+    showWind(palette, true)
+    timer = setInterval(() => {
+      const now = performance.now()
+
+      seconds += Math.min(now - previous, 120) / 1000
       previous = now
-      active?.draw(seconds)
-    }
-
-    frame = requestAnimationFrame(tick)
+      surface.draw(seconds)
+    }, 1000 / 24)
   }
 
-  function sync() {
-    cancelAnimationFrame(frame)
-    previous = 0
-    if (reduced.matches || document.hidden || art.hasAttribute('data-paused'))
-      return
-
-    const dark =
-      getComputedStyle(art).getPropertyValue('--night-opacity').trim() === '1'
-
-    const source = art.querySelector<HTMLCanvasElement>(
-      '[data-palette="' +
-        (dark ? 'dark' : 'light') +
-        '"] [data-layer="cloud-sea"]',
-    )!
-
-    if (!surfaces.has(source)) surfaces.set(source, movingSurface(source))
-
-    active = surfaces.get(source)
-    if (active) {
-      active.draw(seconds)
-      frame = requestAnimationFrame(tick)
-    }
-  }
-
-  const observer = new MutationObserver(sync)
-
-  observer.observe(art, { attributes: true, attributeFilter: ['data-paused'] })
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme'],
-  })
-  systemTheme.addEventListener('change', sync)
-  reduced.addEventListener('change', sync)
-  document.addEventListener('visibilitychange', sync)
-  sync()
-
-  return () => {
-    cancelAnimationFrame(frame)
-    observer.disconnect()
-    systemTheme.removeEventListener('change', sync)
-    reduced.removeEventListener('change', sync)
-    document.removeEventListener('visibilitychange', sync)
-    for (const surface of surfaces.values()) surface?.dispose()
+  return {
+    select,
+    dispose() {
+      clearInterval(timer)
+      for (const [palette, surface] of surfaces) {
+        surface?.dispose()
+        showWind(palette, false)
+      }
+    },
   }
 }

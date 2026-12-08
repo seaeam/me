@@ -118,6 +118,11 @@ onUnmounted(() => {
                   <canvas data-scene="b612" data-layer="birds"></canvas>
                 </div>
                 <canvas v-else data-scene="b612" :data-layer="layer"></canvas>
+                <canvas
+                  v-if="layer === 'cloud-sea'"
+                  class="prince-cloud-wind"
+                  data-layer="cloud-wind"
+                  hidden></canvas>
               </template>
             </div>
           </div>

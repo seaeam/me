@@ -150,7 +150,7 @@
   );
 }
 
-.prince-art [data-layer='cloud-sea'][hidden] {
+.prince-art canvas[hidden] {
   display: none;
 }
 .prince-palette [data-layer='world'] {

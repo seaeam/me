@@ -1,23 +1,31 @@
-import type { Layer, PaintedLayer, Palette } from './layers'
+import { animateClouds } from './cloud-wind'
+import type { Palette, SceneLayer, SunriseJob } from './layers'
 import { paintSunrise } from './paint'
 
-self.onmessage = ({ data: ratio }: MessageEvent<number>) => {
-  const sheets: { layer: Layer; palette: Palette; canvas: OffscreenCanvas }[] =
-    []
+let wind: ReturnType<typeof animateClouds> | undefined
 
-  paintSunrise(ratio, (layer, palette) => {
-    const canvas = new OffscreenCanvas(1, 1)
+self.onmessage = async ({
+  data,
+}: MessageEvent<SunriseJob | { palette: Palette | null }>) => {
+  if ('palette' in data) {
+    wind?.select(data.palette)
 
-    sheets.push({ layer, palette, canvas })
+    return
+  }
 
-    return canvas
-  })
+  const { ratio, sheets } = data
 
-  const painted: PaintedLayer[] = sheets.map(({ layer, palette, canvas }) => ({
-    layer,
-    palette,
-    bitmap: canvas.transferToImageBitmap(),
-  }))
+  const canvasFor = (layer: SceneLayer, palette: Palette) =>
+    sheets.find((sheet) => sheet.layer === layer && sheet.palette === palette)!
+      .canvas
 
-  self.postMessage(painted, { transfer: painted.map(({ bitmap }) => bitmap) })
+  wind = animateClouds(canvasFor, (palette, wind) =>
+    self.postMessage({ palette, wind }),
+  )
+
+  try {
+    await paintSunrise(ratio, canvasFor, (stage) => self.postMessage(stage))
+  } catch {
+    self.postMessage('failed')
+  }
 }

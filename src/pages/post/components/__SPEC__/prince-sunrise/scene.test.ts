@@ -2,7 +2,7 @@
 import { expect, it, vi } from 'vitest'
 import { mountSunrise } from '../../prince-sunrise/scene'
 
-it('两种配色的笔触只绘制一次，连续改宽、旋转和切换主题复用原图层', () => {
+it('两种配色的笔触只绘制一次，连续改宽、旋转和切换主题复用原图层', async () => {
   const post = vi.fn()
   const terminate = vi.fn()
   let deliver: (data: unknown) => void = () => {}
@@ -17,11 +17,8 @@ it('两种配色的笔触只绘制一次，连续改宽、旋转和切换主题�
       }
     },
   )
-  vi.stubGlobal(
-    'OffscreenCanvas',
-    class {
-      transferToImageBitmap() {}
-    },
+  vi.stubGlobal('matchMedia', () =>
+    Object.assign(new EventTarget(), { matches: false }),
   )
 
   const art = document.createElement('div')
@@ -33,21 +30,19 @@ it('两种配色的笔触只绘制一次，连续改宽、旋转和切换主题�
     )
     .join('')
 
-  const draws = Array.from(art.querySelectorAll('canvas'), (canvas) => {
-    const drawImage = vi.fn()
+  const canvases = Array.from(art.querySelectorAll('canvas'))
 
-    vi.spyOn(canvas, 'getContext').mockReturnValue({
-      drawImage,
-    } as unknown as CanvasRenderingContext2D)
+  const sheets = canvases.map((canvas, index) => {
+    const sheet = { width: 300, height: 150 }
 
-    return drawImage
+    Object.assign(canvas, { transferControlToOffscreen: () => sheet })
+
+    return {
+      layer: 'world',
+      palette: index === 0 ? 'light' : 'dark',
+      canvas: sheet,
+    }
   })
-
-  const layers = ['light', 'dark'].map((palette) => ({
-    layer: 'world',
-    palette,
-    bitmap: { width: 500, height: 600, close: vi.fn() },
-  }))
 
   const stop = mountSunrise(art)
 
@@ -56,7 +51,13 @@ it('两种配色的笔触只绘制一次，连续改宽、旋转和切换主题�
     art.style.width = '640px'
     window.dispatchEvent(new Event('resize'))
     expect(art.hasAttribute('data-ready')).toBe(false)
-    deliver(layers)
+    deliver('sky')
+    expect(art.hasAttribute('data-sky-ready')).toBe(true)
+    expect(art.hasAttribute('data-ready')).toBe(false)
+    expect(terminate).not.toHaveBeenCalled()
+    deliver('landscape')
+    expect(art.hasAttribute('data-landscape-ready')).toBe(true)
+    deliver('rings')
     expect(art.hasAttribute('data-ready')).toBe(true)
 
     for (const width of [599, 390, 320, 844, 1200]) {
@@ -64,14 +65,20 @@ it('两种配色的笔触只绘制一次，连续改宽、旋转和切换主题�
       window.dispatchEvent(new Event('resize'))
     }
 
+    expect(post).toHaveBeenLastCalledWith({ palette: 'light' })
+    art.style.setProperty('--night-opacity', '1')
     document.documentElement.dataset.theme = 'dark'
+    await Promise.resolve()
+    expect(post).toHaveBeenLastCalledWith({ palette: 'dark' })
     window.dispatchEvent(new Event('pointermove'))
     window.dispatchEvent(new Event('scroll'))
-    expect(post).toHaveBeenCalledOnce()
-    for (const [i, { bitmap }] of layers.entries()) {
-      expect(draws[i]).toHaveBeenCalledExactlyOnceWith(bitmap, 0, 0)
-      expect(bitmap.close).toHaveBeenCalledOnce()
-    }
+    expect(
+      post.mock.calls.filter(([message]) => 'sheets' in message),
+    ).toHaveLength(1)
+    expect(post).toHaveBeenCalledWith(
+      { ratio: 1.5, sheets },
+      sheets.map((sheet) => sheet.canvas),
+    )
   } finally {
     stop()
     delete document.documentElement.dataset.theme
@@ -79,4 +86,44 @@ it('两种配色的笔触只绘制一次，连续改宽、旋转和切换主题�
   }
 
   expect(terminate).toHaveBeenCalledOnce()
+})
+
+it('浏览器拒绝传递画布后，在可用的本地画布上继续绘制', async () => {
+  const paint = await import('../../prince-sunrise/paint')
+  const art = document.createElement('div')
+
+  art.innerHTML =
+    '<div data-palette="light"><canvas data-layer="world"></canvas></div>'
+
+  const original = art.querySelector('canvas')!
+
+  Object.assign(original, { transferControlToOffscreen: vi.fn() })
+  vi.stubGlobal(
+    'Worker',
+    class {
+      postMessage() {
+        throw new Error('Canvas transfer unavailable')
+      }
+      terminate() {}
+    },
+  )
+
+  const render = vi
+    .spyOn(paint, 'paintSunrise')
+    .mockImplementation(async (_, canvasFor, present) => {
+      const canvas = canvasFor('world', 'light')
+
+      expect(canvas).toBe(art.querySelector('canvas'))
+      expect(canvas).not.toBe(original)
+      present('rings')
+    })
+
+  const stop = mountSunrise(art)
+
+  try {
+    await vi.waitFor(() => expect(art.hasAttribute('data-ready')).toBe(true))
+    expect(render).toHaveBeenCalledOnce()
+  } finally {
+    stop()
+  }
 })

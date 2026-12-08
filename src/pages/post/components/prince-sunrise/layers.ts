@@ -18,11 +18,17 @@ export const palettes = ['light', 'dark'] as const
 
 export type Palette = (typeof palettes)[number]
 
-export type PaintedLayer = {
-  layer: Layer
-  palette: Palette
-  bitmap: ImageBitmap
+export type PaintStage = 'sky' | 'landscape' | 'rings'
+
+export type SceneLayer = Layer | 'cloud-wind'
+
+export type SunriseJob = {
+  ratio: number
+  sheets: { layer: SceneLayer; palette: Palette; canvas: OffscreenCanvas }[]
 }
+
+export type SunriseUpdate =
+  PaintStage | 'failed' | { palette: Palette; wind: boolean }
 
 // Coordinates within the 288 × 348 world sheet; the loose hem needs headroom.
 export const scarfWindow = {

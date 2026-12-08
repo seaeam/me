@@ -24,7 +24,13 @@
       calc(var(--look-y, 0px) * var(--depth, 0.2));
     transition: translate 420ms cubic-bezier(0.2, 0.68, 0.2, 1);
   }
-  .prince-art[data-ready] .prince-air {
+  .prince-art[data-sky-ready]
+    :where([data-group='stars'], [data-group='sun'])
+    .prince-air,
+  .prince-art[data-landscape-ready]
+    :where([data-group]:not([data-group^='ring-']))
+    .prince-air,
+  .prince-art[data-ready] :where([data-group^='ring-']) .prince-air {
     animation:
       var(--reveal, prince-arrival) var(--reveal-time, 1.65s)
         cubic-bezier(0.17, 0.68, 0.22, 1) var(--arrival, 0s) backwards,
@@ -47,10 +53,14 @@
     width: auto;
     height: auto;
   }
-  .prince-art:not([data-ready]) [data-group='cloud-sea'] .prince-air {
-    opacity: 0;
+  .prince-art:not([data-sky-ready])
+    :is([data-group='stars'], [data-group='sun']),
+  .prince-art:not([data-landscape-ready])
+    [data-group]:not([data-group='stars'], [data-group='sun']),
+  .prince-art:not([data-ready]) [data-group^='ring-'] {
+    visibility: hidden;
   }
-  .prince-art[data-ready] [data-group='cloud-sea'] .prince-air {
+  .prince-art[data-landscape-ready] [data-group='cloud-sea'] .prince-air {
     animation-timing-function: cubic-bezier(0.38, 0.06, 0.35, 1), linear;
   }
   .prince-art [data-group='birds'] {
@@ -94,21 +104,21 @@
     --rise: 10px;
     --arrival: 1350ms;
   }
-  .prince-art[data-ready] [data-layer='rays'] {
+  .prince-art[data-sky-ready] [data-layer='rays'] {
     animation: prince-rays 6.6s ease-in-out infinite alternate;
   }
-  .prince-art[data-ready] [data-layer='propeller'] {
+  .prince-art[data-landscape-ready] [data-layer='propeller'] {
     animation: prince-spin 480ms linear infinite;
   }
-  .prince-art[data-ready] [data-layer='flowers'] {
+  .prince-art[data-landscape-ready] [data-layer='flowers'] {
     transform-origin: 57% 82%;
     animation: prince-meadow 5.8s ease-in-out infinite;
   }
-  .prince-art[data-ready] [data-layer='ears'] {
+  .prince-art[data-landscape-ready] [data-layer='ears'] {
     transform-origin: 55% 64%;
     animation: prince-listen 6.7s ease-in-out infinite;
   }
-  .prince-art[data-ready] [data-layer='scarf'] {
+  .prince-art[data-landscape-ready] [data-layer='scarf'] {
     animation: prince-scarf 3.2s steps(var(--frames), end) infinite;
   }
   .prince-art [data-group='sunbeams'] {
@@ -134,13 +144,13 @@
   .prince-art [data-layer='sunbeams'] {
     transform-origin: 65% 0;
   }
-  .prince-art[data-ready] [data-layer='sunbeams'] {
+  .prince-art[data-landscape-ready] [data-layer='sunbeams'] {
     animation: prince-shafts 5.7s ease-in-out infinite alternate;
   }
-  .prince-art[data-ready] [data-layer='river'] {
+  .prince-art[data-sky-ready] [data-layer='river'] {
     animation: prince-star-current 12s ease-in-out infinite alternate;
   }
-  .prince-art[data-ready] .prince-glint {
+  .prince-art[data-sky-ready] .prince-glint {
     display: block;
     position: absolute;
     width: var(--glint-size);
@@ -159,13 +169,13 @@
     animation: prince-glint 4.8s ease-in-out var(--phase) infinite both;
   }
 
-  .prince-art[data-ready]:not([data-skip-intro]) .prince-starband {
+  .prince-art[data-sky-ready]:not([data-skip-intro]) .prince-starband {
     animation: prince-stardust 2.65s ease-in-out backwards;
   }
-  .prince-art[data-ready] [data-layer='birds'] {
+  .prince-art[data-landscape-ready] [data-layer='birds'] {
     animation: prince-scarf 1.85s steps(var(--frames), end) infinite;
   }
-  .prince-art[data-ready] .prince-flight-strip {
+  .prince-art[data-landscape-ready] .prince-flight-strip {
     animation: prince-migration 37s linear -20.7s infinite;
   }
   .prince-art[data-skip-intro] .prince-air {
@@ -174,7 +184,7 @@
   .prince-art[data-skip-intro] ~ .prince-title :is(path, .post-meta) {
     animation: none;
   }
-  .prince-art[data-paused][data-ready]
+  .prince-art[data-paused]
     :is(
       .prince-air,
       canvas,
