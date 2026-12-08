@@ -21,7 +21,7 @@ it('开发服务器通过独立地图地址提供画布和启动模块', async (
     expect(response.status).toBe(200)
     expect(html).toContain('id="view"')
 
-    const source = html.match(/<script[^>]+src="([^"]*main\.js)"/)?.[1]
+    const source = html.match(/<script[^>]+src="([^"]*main\.ts)"/)?.[1]
 
     expect(source).toBeTruthy()
 

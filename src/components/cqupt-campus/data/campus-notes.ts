@@ -41,7 +41,7 @@ export function heightNote(p: CampusPlace | null, words: Words) {
     )
   if (p.poolOutlines)
     return words(
-      '两座长池各约 50 米 × 25 米，每池按影像中可辨的十条泳道标线绘制。西池比东池略靠北，东池北端另有一处弧形小池。树冠遮挡处的岸线和池岸标高为估算，小池用途待核实。西池南端的双层跳台、训练区浮绳和两个长池北端的出发台均为模拟布置。',
+      '两座长池各约 50 米 × 25 米，每池按影像中可辨的十条泳道标线绘制。西池比东池略靠北，东池北端另有一处弧形小池。树冠遮挡处的岸线和池岸标高为估算，小池用途待核实。西池南端的双层跳台、训练区浮绳和两个长池北端的出发台均为布置。',
       'The two long pools measure roughly 50 × 25 m in the imagery, with ten visible lane markings apiece. The west pool sits slightly farther north. A separate curved pool lies north of the east pool. Its use is unverified. Deck elevation and edges obscured by trees are estimated. The diving tower and cordoned training area at the south end of the west pool, and the starting blocks at the north ends of both pools, are illustrative additions.',
     )
   if (p.basins)

@@ -36,7 +36,7 @@ const {
   <p>
     {{
       words(
-        '校园轮廓和道路采用 2026 年 12 月 4 日下载的公开地图，模拟也从当天开始。晨昏按南山校区经纬度和北京时间推算，采用水平地平线。建筑、林地与运动场按米制坐标绘制，外立面、树木、场地标线、路灯位置与照明范围为示意。人物、班次、活动出入口、楼梯、室内陈设和校园活动为虚构模拟。',
+        '校园轮廓和道路采用 2026 年 12 月 4 日下载的公开地图，也从当天开始。晨昏按南山校区经纬度和北京时间推算，采用水平地平线。建筑、林地与运动场按米制坐标绘制，外立面、树木、场地标线、路灯位置与照明范围为示意。人物、班次、活动出入口、楼梯、室内陈设和校园活动为虚构。',
         'Campus outlines and roads come from the map retrieved on 4 December 2026, the opening date of the simulation. Dawn and dusk use the coordinates of the Nanshan campus, China Standard Time and a level horizon. Buildings, woodland and playing fields are mapped in metres. Façades, trees, court markings, lamp positions and the areas they light are illustrative. People, services, entrances used by simulated visitors, stairs, room furnishings and daily activities are fictional.',
       )
     }}
@@ -44,7 +44,7 @@ const {
   <p>
     {{
       words(
-        '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线都有往返班次。1 号线、2 号线分别增设经过留学生楼、国际学院的模拟区段，校车由北校门进出。3 号线在后勤处路口和南部校区十字路口双向停靠。全线图的往返虚线按公开道路推算，沿各自的行车方向靠右绘制。“模拟停靠”区段共覆盖九个站点。切换区段和方向，可以查看乘客等车的那一侧。其余站标采用掌上重邮公布的坐标。出入校路线、班次和客流为模拟。工作日上午、午间和傍晚的班车通常更满，休息日客流较少。车上人数包含在这一段上下车的乘客和从上一段坐过来的乘客。发班时为末站上下客预留时间，收班后校车会继续驶出地图。',
+        '四条校车线路的站名、站序和运营时段（07:30 至 22:00）取自掌上重邮。四条线都有往返班次。1 号线、2 号线分别增设经过留学生楼、国际学院的区段，校车由北校门进出。3 号线在后勤处路口和南部校区十字路口双向停靠。全线图的往返虚线按公开道路推算，沿各自的行车方向靠右绘制。“停靠”区段共覆盖九个站点。切换区段和方向，可以查看乘客等车的那一侧。其余站标采用掌上重邮公布的坐标。出入校路线、班次和客流为。工作日上午、午间和傍晚的班车通常更满，休息日客流较少。车上人数包含在这一段上下车的乘客和从上一段坐过来的乘客。发班时为末站上下客预留时间，收班后校车会继续驶出地图。',
         'Stop names, order and service hours (07:30–22:00) come from Handheld CQUPT. All four routes run in both directions. Additional sections of lines 1 and 2 serve the International Student Residence and International College respectively, entering and leaving through the North Gate. In the south, line 3 serves Logistics Office Junction and South Campus Junction in both directions. On the route map, dashes follow the estimated right-hand lane in each direction. The sections listed under “Simulated stops” serve nine distinct stops. Choose a section and direction to locate its boarding kerb. Other markers use the coordinates published by Handheld CQUPT. Gate approaches, departures and passenger numbers are simulated. Shuttles are usually busier on workday mornings, around lunch and in the late afternoon. Weekends and holidays tend to be quieter. The onboard count includes local passengers and those riding through from earlier stops. Departures allow time for boarding and alighting at the last stop. Coaches can leave the map after service hours.',
       )
     }}

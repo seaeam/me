@@ -9,6 +9,8 @@ import BlogLanguageLink from '@/components/blog-language-link/index.vue'
 import TerrainLandscape from '@/components/terrain-landscape/index.vue'
 import { articleScene } from '@/components/terrain-landscape/scene'
 import MarkdownBody from '@/components/markdown-body/index.vue'
+import PrinceLettering from './components/prince-lettering/index.vue'
+import PrinceSunrise from './components/prince-sunrise/index.vue'
 import ArticleContents from './components/article-contents/index.vue'
 import CommentFigure from './components/comment-figure/index.vue'
 import CollaborationFigure from './components/collaboration-figure/index.vue'
@@ -22,6 +24,7 @@ import './article-images.css'
 
 const props = defineProps<{ post: Article; translationPath?: string }>()
 const { t, formatDate } = useBlogI18n(() => props.post.locale)
+const isPrince = computed(() => props.post.slug === 'le-petit-prince')
 const headerScene = computed(() => articleScene(props.post.slug))
 const yard = ref<InstanceType<typeof FactoryYard>>()
 const contents = ref<InstanceType<typeof ArticleContents>>()
@@ -91,9 +94,15 @@ function followArticleLink(event: MouseEvent) {
     class="reading-column blog-post"
     :lang="post.locale === 'en' ? 'en' : 'zh-CN'"
     @click="followArticleLink">
-    <header class="post-header">
+    <component
+      :is="isPrince ? PrinceSunrise : 'header'"
+      v-bind="isPrince ? { locale: post.locale ?? 'zh' } : {}"
+      class="post-header">
       <TerrainLandscape v-if="headerScene" :scene="headerScene" />
-      <h1>{{ post.title }}</h1>
+      <h1>
+        <PrinceLettering v-if="isPrince && post.title === 'Le Petit Prince'" />
+        <template v-else>{{ post.title }}</template>
+      </h1>
       <div class="post-meta">
         <time :datetime="post.date">{{
           formatDate(post.date, 'article')
@@ -106,7 +115,7 @@ function followArticleLink(event: MouseEvent) {
             :translation-path="translationPath" />
         </template>
       </div>
-    </header>
+    </component>
     <ArticleContents
       v-if="post.headings?.length"
       ref="contents"

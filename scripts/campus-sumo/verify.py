@@ -1,4 +1,4 @@
-"""Run from run.mjs. All geometry and demand come from its campus.json export."""
+"""Run from run.ts. All geometry and demand come from its campus.json export."""
 
 import json
 import math

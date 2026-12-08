@@ -1,0 +1,385 @@
+/* Each group owns its placement. Its children can lean into the wind without
+   changing the position of the collar, engine, or ear roots. */
+.prince-art [data-layer='propeller'] {
+  transform-origin: 78.5% 47.4%;
+  transform: rotate(37deg) scaleX(0.38);
+}
+.prince-scarf {
+  position: absolute;
+  overflow: hidden;
+}
+.prince-scarf canvas {
+  height: calc(100% * var(--frames));
+}
+.prince-art [data-layer='sun'] {
+  z-index: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prince-title .post-meta {
+    animation: prince-arrival 700ms ease-out backwards;
+    --rise: 4px;
+  }
+  .prince-art [data-group] {
+    translate: calc(var(--look-x, 0px) * var(--depth, 0.2))
+      calc(var(--look-y, 0px) * var(--depth, 0.2));
+    transition: translate 420ms cubic-bezier(0.2, 0.68, 0.2, 1);
+  }
+  .prince-art[data-ready] .prince-air {
+    animation:
+      var(--reveal, prince-arrival) var(--reveal-time, 1.65s)
+        cubic-bezier(0.17, 0.68, 0.22, 1) var(--arrival, 0s) backwards,
+      var(--breeze, none) var(--period, 12s) ease-in-out infinite alternate;
+  }
+  .prince-art [data-group='stars'] {
+    --depth: 0.1;
+  }
+  .prince-art [data-group='sun'] {
+    --depth: 0.14;
+  }
+  .prince-art [data-group='cloud-sea'] {
+    --depth: -0.36;
+    --reveal: prince-cloud-arrival;
+    --reveal-time: 2.4s;
+  }
+  .prince-art [data-group='cloud-sea'] .prince-air {
+    /* Extend the paint past the frame for the full pointer excursion. */
+    inset: -3px -6px;
+    width: auto;
+    height: auto;
+  }
+  .prince-art:not([data-ready]) [data-group='cloud-sea'] .prince-air {
+    opacity: 0;
+  }
+  .prince-art[data-ready] [data-group='cloud-sea'] .prince-air {
+    animation-timing-function: cubic-bezier(0.38, 0.06, 0.35, 1), linear;
+  }
+  .prince-art [data-group='birds'] {
+    --arrival: 950ms;
+    --breeze: prince-glide;
+    --depth: 0.32;
+    --period: 8s;
+  }
+  .prince-art [data-group='plane'] {
+    --from-x: -10cqw;
+    --rise: 6px;
+    --arrival: 540ms;
+    --depth: 0.42;
+    --breeze: prince-glide;
+    --period: 6s;
+  }
+  .prince-art :is([data-group='ring-front'], [data-group='ring-back']) {
+    --depth: 0.66;
+    --arrival: 1160ms;
+    --reveal: prince-unspool;
+    --reveal-time: 1.8s;
+    --breeze: prince-silk;
+    --period: 8s;
+  }
+  .prince-art [data-group='ring-back'] .prince-air {
+    transform-origin: 57.38% 76.92%;
+  }
+  .prince-art [data-group='ring-front'] .prince-air {
+    transform-origin: 57.38% 9.04%;
+  }
+  .prince-art [data-group='world'] {
+    --rise: 7px;
+    --depth: 0.55;
+    --arrival: 750ms;
+    --reveal: prince-emerge;
+  }
+  .prince-art [data-group='garden'] {
+    /* Pull the bank towards the open frame; its cropped edges stay outside. */
+    translate: max(0px, calc(var(--look-x, 0px) * 1.25))
+      max(0px, var(--look-y, 0px));
+    --rise: 10px;
+    --arrival: 1350ms;
+  }
+  .prince-art[data-ready] [data-layer='rays'] {
+    animation: prince-rays 6.6s ease-in-out infinite alternate;
+  }
+  .prince-art[data-ready] [data-layer='propeller'] {
+    animation: prince-spin 480ms linear infinite;
+  }
+  .prince-art[data-ready] [data-layer='flowers'] {
+    transform-origin: 57% 82%;
+    animation: prince-meadow 5.8s ease-in-out infinite;
+  }
+  .prince-art[data-ready] [data-layer='ears'] {
+    transform-origin: 55% 64%;
+    animation: prince-listen 6.7s ease-in-out infinite;
+  }
+  .prince-art[data-ready] [data-layer='scarf'] {
+    animation: prince-scarf 3.2s steps(var(--frames), end) infinite;
+  }
+  .prince-art [data-group='sunbeams'] {
+    --depth: 0.14;
+  }
+  .prince-art :is([data-group='sun'], [data-group='sunbeams']) {
+    --arrival: 0.65s;
+    --reveal: prince-sunrise;
+    --reveal-time: 3.25s;
+  }
+  .prince-art :is([data-group='sun'], [data-group='sunbeams']) .prince-air {
+    translate: 0 calc(3.15 * var(--sun-r) * (1 - var(--prince-elevation)));
+    animation-timing-function: cubic-bezier(0.36, 0.06, 0.3, 1), ease-in-out;
+  }
+  .prince-art [data-group='sun'] .prince-air {
+    opacity: calc(0.16 + 0.84 * var(--prince-elevation));
+  }
+  .prince-art [data-group='sunbeams'] .prince-air {
+    opacity: clamp(0, (var(--prince-elevation) - 0.5) * 2.22, 1);
+    scale: calc(0.62 + 0.38 * var(--prince-elevation)) 1;
+  }
+  .prince-art [data-group='sunbeams'] .prince-air,
+  .prince-art [data-layer='sunbeams'] {
+    transform-origin: 65% 0;
+  }
+  .prince-art[data-ready] [data-layer='sunbeams'] {
+    animation: prince-shafts 5.7s ease-in-out infinite alternate;
+  }
+  .prince-art[data-ready] [data-layer='river'] {
+    animation: prince-star-current 12s ease-in-out infinite alternate;
+  }
+  .prince-art[data-ready] .prince-glint {
+    display: block;
+    position: absolute;
+    width: var(--glint-size);
+    height: var(--glint-size);
+    background: light-dark(#c69239, #ffdb8e);
+    clip-path: polygon(
+      50% 0%,
+      60% 39%,
+      100% 50%,
+      60% 58%,
+      50% 100%,
+      41% 60%,
+      0% 50%,
+      39% 41%
+    );
+    animation: prince-glint 4.8s ease-in-out var(--phase) infinite both;
+  }
+
+  .prince-art[data-ready]:not([data-skip-intro]) .prince-starband {
+    animation: prince-stardust 2.65s ease-in-out backwards;
+  }
+  .prince-art[data-ready] [data-layer='birds'] {
+    animation: prince-scarf 1.85s steps(var(--frames), end) infinite;
+  }
+  .prince-art[data-ready] .prince-flight-strip {
+    animation: prince-migration 37s linear -20.7s infinite;
+  }
+  .prince-art[data-skip-intro] .prince-air {
+    animation-name: none, var(--breeze, none);
+  }
+  .prince-art[data-skip-intro] ~ .prince-title :is(path, .post-meta) {
+    animation: none;
+  }
+  .prince-art[data-paused][data-ready]
+    :is(
+      .prince-air,
+      canvas,
+      .prince-glint,
+      .prince-starband,
+      .prince-flight-strip
+    ) {
+    animation-play-state: paused;
+  }
+}
+@keyframes prince-arrival {
+  from {
+    opacity: 0;
+    translate: var(--from-x, 0px) var(--rise, 0px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes prince-glide {
+  from {
+    transform: translate(-2px, 1px) rotate(-1deg);
+  }
+  to {
+    transform: translate(6px, -3px) rotate(1.5deg);
+  }
+}
+@keyframes prince-silk {
+  from {
+    transform: translateY(1px) skewY(-0.26deg) scaleY(0.986);
+  }
+  to {
+    transform: translateY(-2px) skewY(0.24deg) scaleY(1.018);
+  }
+}
+@keyframes prince-rays {
+  from {
+    opacity: 0.74;
+    transform: rotate(-2deg) scale(0.96, 0.94);
+  }
+  to {
+    opacity: 0.94;
+    transform: rotate(2deg) scale(1.05, 1.06);
+  }
+}
+@keyframes prince-spin {
+  from {
+    transform: rotate(37deg) scaleX(0.38) rotate(0turn);
+  }
+  to {
+    transform: rotate(37deg) scaleX(0.38) rotate(1turn);
+  }
+}
+@keyframes prince-scarf {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes prince-meadow {
+  0%,
+  100% {
+    transform: skewX(0.3deg);
+  }
+  32% {
+    transform: skewX(-2.7deg);
+  }
+  62% {
+    transform: skewX(1.5deg);
+  }
+  79% {
+    transform: skewX(-0.7deg);
+  }
+}
+@keyframes prince-listen {
+  0%,
+  43%,
+  61%,
+  100% {
+    transform: skewX(0deg);
+  }
+  48% {
+    transform: skewX(13deg);
+  }
+  52% {
+    transform: skewX(-3deg);
+  }
+  56% {
+    transform: skewX(5deg);
+  }
+}
+
+@keyframes prince-stardust {
+  0%,
+  100% {
+    mask-image: linear-gradient(90deg, #000 32%, transparent 66%);
+    mask-size: 320% 100%;
+    mask-repeat: no-repeat;
+  }
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+@keyframes prince-cloud-arrival {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes prince-migration {
+  0% {
+    transform: translate(-78cqw, 3cqh) scale(0.66);
+  }
+  38% {
+    transform: translate(-24cqw, -3cqh) scale(0.91);
+  }
+  67% {
+    transform: translate(17cqw, -1cqh) scale(1.05);
+  }
+  100% {
+    transform: translate(56cqw, -5cqh) scale(0.85);
+  }
+}
+/* One elevation drives both the emitter and the light projected through the
+   clouds. The last fraction of the climb clears the lower rim of the disc. */
+@property --prince-elevation {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@keyframes prince-sunrise {
+  from {
+    --prince-elevation: 0;
+  }
+  to {
+    --prince-elevation: 1;
+  }
+}
+@keyframes prince-emerge {
+  from {
+    opacity: 0;
+    scale: 0.7;
+    translate: -1.4cqw 6cqh;
+    rotate: -3deg;
+  }
+  75% {
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    translate: 0 0;
+    rotate: 0deg;
+  }
+}
+@keyframes prince-unspool {
+  from {
+    clip-path: inset(0 0 0 100%);
+    scale: 0.94 0.6;
+  }
+  to {
+    clip-path: inset(0);
+    scale: 1;
+  }
+}
+@keyframes prince-shafts {
+  from {
+    opacity: 0.77;
+    transform: rotate(-2deg) scale(0.97, 0.96);
+  }
+  to {
+    opacity: 0.95;
+    transform: rotate(1.5deg) scale(1.045, 1.025);
+  }
+}
+@keyframes prince-star-current {
+  from {
+    opacity: 0.7;
+    transform: translate(-0.5%, 0.55%) scale(1.025);
+  }
+  to {
+    opacity: 1;
+    transform: translate(1.2%, -0.45%) scale(1.045, 1.015);
+  }
+}
+@keyframes prince-glint {
+  0%,
+  34%,
+  100% {
+    opacity: 0.05;
+    transform: scale(0.45) rotate(-12deg);
+  }
+  54% {
+    opacity: 1;
+    transform: scale(1.38) rotate(5deg);
+  }
+  72% {
+    opacity: 0.21;
+    transform: scale(0.83) rotate(9deg);
+  }
+}

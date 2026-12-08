@@ -17,7 +17,7 @@ export const NIGHT = {
     window:'#e9ebec', lamp:'#f4f5f5', sea:'#090a0b', sand:'#141516', grass:'#0c0d0e', snow:'#232628', screen:'#e9ebec' },
   line:{ line:'#33373a', detail:'#202325', koline:'#3d4144', live:'#f4f5f5' },
   text:{ ink:'#70757a', paint:'#33373a' } };
-export const FILL = {}, LINE = {}, TEXT = { ink:[], paint:[] };
+export const FILL: Record<string, THREE.MeshBasicMaterial> = {}, LINE: Record<string, LineMaterial> = {}, TEXT = { ink:[], paint:[] };
 // Faces are flat and unlit, pushed back a hair so the hairlines drawn on them always win the depth test.
 for (const k in FILL_TOK) FILL[k] = new THREE.MeshBasicMaterial({ side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1 });
 // 1 css px at any zoom: the WebGL stand-in for vector-effect:non-scaling-stroke.

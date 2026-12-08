@@ -102,11 +102,12 @@ export interface CampusModel extends CampusRelief {
 // Small traffic-only fixtures can omit the optional services and DEM.
 export type TrafficCampus = Pick<
   CampusModel,
-  'roads' | 'buildings' | 'fields' | 'boundary'
+  'roads' | 'buildings' | 'fields'
 > &
   Partial<
     Pick<
       CampusModel,
+      | 'boundary'
       | 'shuttleSections'
       | 'plazas'
       | 'studentSample'

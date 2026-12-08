@@ -28,7 +28,7 @@ export function selectionCard(
 
   if (p.kind === 'sport' && v.fieldActivity)
     rows.push([
-      words('模拟在场人数', 'People on site'),
+      words('在场人数', 'People on site'),
       String(v.fieldActivity.total),
     ])
   if (p.mobile) rows.push(...movementRows(p, v, context))

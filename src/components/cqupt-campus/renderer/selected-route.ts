@@ -329,7 +329,7 @@ export function selectedRoute(
           : data?.points
 
       line.visible = !!points?.length
-      if (line.visible) drawSegments(line, points)
+      if (points?.length) drawSegments(line, points)
 
       const marker = data?.next?.p
 

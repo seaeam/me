@@ -42,7 +42,7 @@ const {
   <p v-if="active?.courtCenters">
     {{
       words(
-        '公开地图在场地内分别标注了九块室外篮球场，每块有两个篮筐。模型按 28 米 × 15 米的全场布线，篮圈距场面 3.05 米。场边高杆灯的位置和开灯时段为模拟。晚间收场后，队员离开球场再熄灯。',
+        '公开地图在场地内分别标注了九块室外篮球场，每块有两个篮筐。模型按 28 米 × 15 米的全场布线，篮圈距场面 3.05 米。场边高杆灯的位置和开灯时段为。晚间收场后，队员离开球场再熄灯。',
         'The public map marks nine outdoor courts, each with two baskets. The model uses a 28 m × 15 m playing area with the rims 3.05 m above the surface. Pole positions and lighting hours are illustrative. After evening play ends, the lights stay on until the players leave the courts.',
       )
     }}
@@ -74,7 +74,7 @@ const {
   <p v-if="active?.basins">
     {{
       words(
-        '模拟开放时段为 07:00 至 21:00。两个长池各有学生分道往返，阵雨或闭场前会先游到池端休息。',
+        '开放时段为 07:00 至 21:00。两个长池各有学生分道往返，阵雨或闭场前会先游到池端休息。',
         'In the simulation the pools open from 07:00 to 21:00. Students swim laps in separate lanes and stop at the end wall before showers or closing time.',
       )
     }}

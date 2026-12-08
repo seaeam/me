@@ -114,7 +114,7 @@ self.addEventListener('message', async ({ data }) => {
           touch: false,
           ratio: () => layout.dpr,
           palette: () => colors,
-          present: (key, value) => platform.update(key, value),
+          present: (...change) => platform.update(...change),
           space: () => layout.space,
           keys(listener) {
             keyDown = listener

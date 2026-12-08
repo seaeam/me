@@ -137,7 +137,7 @@ const {
   <p v-if="active?.id === 'new-administration-building'">
     {{
       words(
-        '新行政楼位于数字图书馆旁。学校公告记载一楼设有会议室，教育信息化办公室位于四楼。剖面将办事大厅设在一层入口，二、三层分别模拟档案办理和项目会商。两栋楼的分界及各室尺寸为估算。',
+        '新行政楼位于数字图书馆旁。学校公告记载一楼设有会议室，教育信息化办公室位于四楼。剖面将办事大厅设在一层入口，二、三层分别档案办理和项目会商。两栋楼的分界及各室尺寸为估算。',
         'The New Administration Building adjoins the Digital Library. University records place a meeting room on the ground floor and the IT office on the fourth. The model places a public service hall at the entrance, records services on the second floor and project meeting rooms on the third. The wing boundary and room dimensions are estimates.',
       )
     }}

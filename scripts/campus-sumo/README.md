@@ -6,7 +6,7 @@
 ```sh
 python3 -m venv /tmp/cqupt-sumo-env
 /tmp/cqupt-sumo-env/bin/pip install eclipse-sumo==1.29.0
-PATH="/tmp/cqupt-sumo-env/bin:$PATH" node scripts/campus-sumo/run.mjs /tmp/cqupt-sumo-results
+PATH="/tmp/cqupt-sumo-env/bin:$PATH" node scripts/campus-sumo/run.ts /tmp/cqupt-sumo-results
 ```
 
 默认运行种子 1 至 5。在输出目录后附上整数可指定种子。

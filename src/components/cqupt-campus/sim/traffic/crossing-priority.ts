@@ -2,27 +2,33 @@ import type { Bounds } from '../../kernel/footprint'
 import type { Heading, RoadPose, Footprint } from './traffic-types'
 import type { bodiesMeet } from './traffic-bodies'
 
+type CrossingPose = Omit<RoadPose, 'speed'> & { speed?: number }
+
 interface CrossingBody {
   actor: { id: string; kind: string }
   size: Footprint
-  pose: RoadPose
+  pose: CrossingPose
   clock?: number
   offDuty?: boolean
   crossings?: WeakMap<CrossingBody, { winner: CrossingBody; until: number }>
 }
 
-interface Traveller extends CrossingBody {
+export interface CrossingVehicle extends CrossingBody {
   actor: CrossingBody['actor'] & { pose(time: number): RoadPose }
   clock: number
-  offset: readonly [number, number]
   prediction?: Bounds & { clock: number; path: RoadPose[] }
+}
+
+interface Traveller extends CrossingVehicle {
+  pose: RoadPose
+  offset: readonly [number, number]
 }
 
 // Project the same curved routes the simulation will actually follow.
 const shoulderClearance: Footprint = [0.41, 0.41]
 const leads = Array.from({ length: 21 }, (_, i) => (i + 1) * 0.15)
 
-function projected(t: Traveller) {
+function projected(t: CrossingVehicle) {
   if (t.prediction?.clock === t.clock) return t.prediction
 
   const path: RoadPose[] = []
@@ -54,7 +60,7 @@ function projected(t: Traveller) {
 // true grants passage to the pedestrian, false to the vehicle. No reservation
 // is needed when the projected bodies pass at different times.
 export function pedestrianPriority(
-  vehicle: Traveller,
+  vehicle: CrossingVehicle,
   walker: CrossingBody,
   walkSpeed: number,
   walkAt: (
@@ -81,7 +87,7 @@ export function pedestrianPriority(
     vehicle.size[0] +
     vehicle.size[1] +
     1 +
-    (driveSpeed + walkSpeed) * leads[leads.length - 1]
+    ((driveSpeed ?? Infinity) + walkSpeed) * leads[leads.length - 1]
 
   if (Math.abs(p.x - q.x) > reach || Math.abs(p.y - q.y) > reach) return null
 

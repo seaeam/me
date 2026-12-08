@@ -12,7 +12,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['**/__SPEC__/**/*.{test,spec}.{ts,js,tsx,jsx,mts,cts,mjs,cjs}'],
+    include: ['**/__SPEC__/**/*.{test,spec}.{ts,tsx,mts,cts}'],
     restoreMocks: true,
     unstubGlobals: true,
   },

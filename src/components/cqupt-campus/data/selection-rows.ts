@@ -71,7 +71,7 @@ export function movementRows(
       : (p.stations ?? [])
 
     rows.push([
-      words('模拟区段', 'Modelled section'),
+      words('区段', 'Modelled section'),
       stations.map((s) => words(s.name, s.english)).join(' → '),
     ])
   }

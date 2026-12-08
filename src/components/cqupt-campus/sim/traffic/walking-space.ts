@@ -9,7 +9,7 @@ import type { bodiesMeet } from './traffic-bodies'
 import type { Rider } from './shuttle-passengers'
 import { routePassing, walkingVelocity } from './pedestrian-passing'
 import { TrafficGrid } from './traffic-grid'
-import { pedestrianPriority } from './crossing-priority'
+import { pedestrianPriority, type CrossingVehicle } from './crossing-priority'
 import { movePassenger } from './shuttle-passengers'
 import { atOpenDoor } from './shuttle-stop'
 
@@ -71,7 +71,11 @@ export function walkingSpace(
     crossings.update(body, p)
   }
 
-  function blocks(t: RosterTraveller, p: Heading, size = t.size ?? shoulder) {
+  function blocks(
+    t: { actor: { id: string }; size?: Footprint },
+    p: Heading,
+    size = t.size ?? shoulder,
+  ) {
     const candidates =
       size[0] + size[1] + shoulder[0] + shoulder[1] <= 12
         ? local.near(p)
@@ -94,7 +98,11 @@ export function walkingSpace(
     p.activity === 'toShuttle' ||
     p.activity === 'fromShuttle'
 
-  function priority(vehicle: Traveller, body: WalkingBody, p: CampusPose) {
+  function priority(
+    vehicle: CrossingVehicle,
+    body: WalkingBody,
+    p: CampusPose,
+  ) {
     if (!crossingWalk(p) || vehicle.actor.kind === 'student') return null
 
     const speed = p.speed || 0
@@ -139,7 +147,7 @@ export function walkingSpace(
     )
   }
 
-  function crossing(t: Traveller, p: CampusPose) {
+  function crossing(t: CrossingVehicle, p: Heading) {
     const contact = blocks(t, p)
 
     if (contact || t.actor.kind === 'student') return contact

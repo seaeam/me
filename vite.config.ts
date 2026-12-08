@@ -43,7 +43,7 @@ export default defineConfig(({ mode }) => {
           // Both the bootstrap and the engine read the initialized host.
           // Keep the engine from importing the worker entry again in WebKit.
           manualChunks(id) {
-            if (id.endsWith('/factory-yard/platform.js')) return 'yard-platform'
+            if (id.endsWith('/factory-yard/platform.ts')) return 'yard-platform'
           },
         },
       },

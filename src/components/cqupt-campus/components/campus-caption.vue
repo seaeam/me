@@ -146,11 +146,11 @@ function scrollSites(event: WheelEvent) {
     </div>
     <small v-if="routeNumber" class="shuttle-section" aria-live="polite">
       <template v-if="activeSection">
-        {{ words('模拟停靠 ·', 'Simulated stops ·') }}
+        {{ words('停靠 ·', 'Simulated stops ·') }}
         <select
           v-if="sectionsOnLine.length > 1"
           v-model.number="routeSection"
-          :aria-label="words('模拟停靠区段', 'Simulated service section')"
+          :aria-label="words('停靠区段', 'Simulated service section')"
           @change="showStop(stationId)">
           <option
             v-for="(section, i) in sectionsOnLine"
@@ -162,7 +162,7 @@ function scrollSites(event: WheelEvent) {
         <template v-else>{{ sectionLabel(activeSection) }}</template>
       </template>
       <template v-else>{{
-        words('本线暂无模拟班次', 'No simulated service on this line')
+        words('本线暂无班次', 'No simulated service on this line')
       }}</template>
     </small>
   </header>

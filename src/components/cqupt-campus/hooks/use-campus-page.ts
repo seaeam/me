@@ -50,7 +50,7 @@ export function provideCampusPage() {
       /* Storage can be unavailable in embedded pages. */
     }
 
-    bindPanel((command: string, value?: string) => {
+    bindPanel((command, value) => {
       if (command === 'action')
         actions.value.find(([label]) => label === value)?.[1]()
       if (command === 'zoomIn') figure.value?.zoomBy(1.4)

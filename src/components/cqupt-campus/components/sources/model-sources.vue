@@ -15,7 +15,7 @@ const {
       words(
         '重邮 2027 年研究生报考指南列有在校学生约 3.2 万人。按每 50 名在校生取一个步行样本，整幅图共安排约 ' +
           outdoorStudentSample +
-          ' 名行人分时出行。模型在晚间保留散步和返宿人流，23:00 后陆续减少出行。各时段人数和楼内上座率为模拟值。',
+          ' 名行人分时出行。模型在晚间保留散步和返宿人流，23:00 后陆续减少出行。各时段人数和楼内上座率为值。',
         'CQUPT’s 2027 graduate admissions guide reports about 32,000 students. The map samples one walker per 50 enrolled students, giving approximately ' +
           outdoorStudentSample +
           ' walkers who travel at different times. Evening walks and trips back to the halls continue after dark. Fewer people set out after 23:00. Foot traffic and room occupancy are simulated.',
@@ -58,7 +58,7 @@ const {
   <p v-if="active?.name === '重庆邮电大学雨红莲'">
     {{
       words(
-        '校报记载了雨红莲广场的志愿活动。楼内的登记桌、可移动展板和活动手册用于模拟一次校园展览。',
+        '校报记载了雨红莲广场的志愿活动。楼内的登记桌、可移动展板和活动手册用于一次校园展览。',
         'The university newspaper records volunteer activities on Yuhonglian Square. The indoor sign-in desk, movable panels and programmes are set up for a fictional campus exhibition.',
       )
     }}

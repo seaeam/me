@@ -1,3 +1,4 @@
+import type { TagId } from '@/pages/post/components/factory-yard/types'
 import type { GroundContext } from './drawing-canvas'
 import { present as documentPresent } from '@/pages/post/components/factory-yard/presentation'
 import {
@@ -93,7 +94,7 @@ export function drawViewOverlay(view: Overlay, present = documentPresent) {
     selectionText(placeName(o.place, lang), detail)
 
   function tag(
-    id: string,
+    id: TagId,
     anchor: readonly number[] | null | undefined,
     text: string | null | undefined,
   ) {

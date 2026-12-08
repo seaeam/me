@@ -26,7 +26,7 @@ const {
     <template v-if="active?.name === '莘莘美食城'"
       >{{
         words(
-          '入学指南记载新世纪超市位于兴业苑食堂一楼。店面位置、面积和货架排列为示意，营业时段按模型中的楼宇作息模拟。',
+          '入学指南记载新世纪超市位于兴业苑食堂一楼。店面位置、面积和货架排列为示意，营业时段按模型中的楼宇作息。',
           'The student guide places New Century Supermarket on the ground floor of Xingye Dining Hall. Its footprint, position and shelving are illustrative. Opening hours follow the simulated building schedule.',
         )
       }}
@@ -131,7 +131,7 @@ const {
   <p v-if="active && venueKind(active) === 'class'">
     {{
       words(
-        '节次时间取自掌上重邮课表，模拟从周五上午开始。连堂之间的十分钟短休，学生留在座位上。午休时，大部分学生沿过道离开，下午课前陆续回座。周末以自习为主，晚间开放的教室较少。楼层排课和人数为示意。',
+        '节次时间取自掌上重邮课表，从周五上午开始。连堂之间的十分钟短休，学生留在座位上。午休时，大部分学生沿过道离开，下午课前陆续回座。周末以自习为主，晚间开放的教室较少。楼层排课和人数为示意。',
         'Bell times follow the CyxbsMobile timetable. The simulation starts on Friday morning. Students stay seated through the ten-minute breaks between paired lessons. Most leave for lunch and walk back to their seats before afternoon classes. Weekends are for independent study, and fewer classrooms open in the evening. Floor schedules and attendance are illustrative.',
       )
     }}
@@ -153,7 +153,7 @@ const {
   <p v-if="active && venueKind(active) === 'lunch'">
     {{
       words(
-        '模拟食堂从 06:30 开始备餐，先开供餐台灯，07:00 开门时再开餐桌上方的吊灯。早、中、晚餐时各窗口供餐，两餐之间每层保留一个供餐窗口，其余人员备餐。20:45 开始收拾柜台，21:00 熄灯。灯具、窗口位置和排班为示意。',
+        '食堂从 06:30 开始备餐，先开供餐台灯，07:00 开门时再开餐桌上方的吊灯。早、中、晚餐时各窗口供餐，两餐之间每层保留一个供餐窗口，其余人员备餐。20:45 开始收拾柜台，21:00 熄灯。灯具、窗口位置和排班为示意。',
         'In the simulation, preparation starts at 06:30 under the counter lights. The lights above the dining tables come on when the hall opens at 07:00. All counters serve at mealtimes. Between meals, one counter per dining floor stays open while the other staff prepare food. Cleanup starts at 20:45 and the lights go out at 21:00. Light fittings, counter positions and shifts are illustrative.',
       )
     }}
@@ -161,7 +161,7 @@ const {
   <p v-if="active && venueKind(active) === 'reading'">
     {{
       words(
-        '共用阅览桌两侧各坐两人，中央设桌灯，桌边留出取书通道。家具数量和摆位为示意。模拟开馆前一刻钟开始亮灯，07:00 接待读者，22:00 闭馆熄灯。实际开放时间待核实。',
+        '共用阅览桌两侧各坐两人，中央设桌灯，桌边留出取书通道。家具数量和摆位为示意。开馆前一刻钟开始亮灯，07:00 接待读者，22:00 闭馆熄灯。实际开放时间待核实。',
         'Shared reading tables seat two readers on each side, with a central light and an aisle to the shelves. Fittings, furniture counts and positions are illustrative. In the simulation, lights start coming on at 06:45, readers enter at 07:00 and the lights go out at closing time at 22:00. Current library hours await verification.',
       )
     }}

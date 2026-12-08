@@ -10,7 +10,7 @@ const labels = {
   zh: {
     before: '“',
     after: '”是在上次保存后加粗的。',
-    replay: '模拟刷新',
+    replay: '刷新',
     condition: '重连时',
     result: '发起人恢复的正文',
     waiting: '正在询问在线成员',

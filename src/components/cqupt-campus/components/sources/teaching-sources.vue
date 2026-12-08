@@ -84,7 +84,7 @@ const {
   <p v-if="active?.teachingFacility === 'yifu-forum'">
     {{
       words(
-        '重邮 2026 年 10 月的会场照片中，讲台居中，主屏两侧各有一块小屏。听众席和排桌沿弧线逐级升高。模型将报告厅放在逸夫楼西侧弧形楼翼的首层作示意，实际楼层、尺寸和席位数待核实。工作日上午、下午可预约讲座；当天是否开讲、开场时间和到场人数由模拟生成。',
+        '重邮 2026 年 10 月的会场照片中，讲台居中，主屏两侧各有一块小屏。听众席和排桌沿弧线逐级升高。模型将报告厅放在逸夫楼西侧弧形楼翼的首层作示意，实际楼层、尺寸和席位数待核实。工作日上午、下午可预约讲座；当天是否开讲、开场时间和到场人数由生成。',
         'An October 2026 university photograph shows a central lectern, a main screen flanked by two smaller displays, and curved tiers of desks and seats. The model illustrates the hall on the ground floor of the rounded west wing. Its actual floor, dimensions and seat count are unverified. The simulation varies morning and afternoon bookings, start times and attendance on weekdays.',
       )
     }}

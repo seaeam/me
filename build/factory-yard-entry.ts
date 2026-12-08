@@ -46,7 +46,7 @@ export function factoryYardEntry(): Plugin {
     async transformIndexHtml(html, { filename }) {
       if (!filename.endsWith('/' + yardDirectory + '/index.html')) return
 
-      const { renderYardShell } = await import('./factory-yard-shell.js')
+      const { renderYardShell } = await import('./factory-yard-shell')
 
       return renderYardShell(html)
     },

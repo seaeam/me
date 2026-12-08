@@ -57,6 +57,18 @@ it('文章只在页头绘制地形，中英文译本使用相同的山景', asyn
   page.unmount()
 })
 
+it.each(['zh', 'en'] as const)(
+  '%s 版小王子从文章页进入同一幕日出',
+  (locale) => {
+    const { page } = render({ ...post, slug: 'le-petit-prince', locale })
+
+    expect(page.find('.post-header canvas[data-scene="b612"]').exists()).toBe(
+      true,
+    )
+    page.unmount()
+  },
+)
+
 it.each([
   ['gresume-collaboration', 'basin'],
   ['gresume-templates', 'harbour'],
