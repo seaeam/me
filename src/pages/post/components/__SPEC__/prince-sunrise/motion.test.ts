@@ -97,3 +97,21 @@ it('页头离开视口或读者开启减少动态时复位，返回后可继续�
   expect(s.art.hasAttribute('data-skip-intro')).toBe(true)
   s.stop()
 })
+
+it('越过纸页暂停云层着色器，倒回书页后恢复，不影响星空', async () => {
+  const { observeClouds } = await import('../../prince-sunrise/motion')
+  const s = sunrise()
+  const select = vi.fn()
+  const stop = observeClouds(s.art, select)
+
+  expect(select).toHaveBeenLastCalledWith('light')
+  s.art.toggleAttribute('data-cloud-rest', true)
+  await Promise.resolve()
+  expect(select).toHaveBeenLastCalledWith(null)
+  expect(s.art.hasAttribute('data-paused')).toBe(false)
+  s.art.toggleAttribute('data-cloud-rest', false)
+  await Promise.resolve()
+  expect(select).toHaveBeenLastCalledWith('light')
+  stop()
+  s.stop()
+})

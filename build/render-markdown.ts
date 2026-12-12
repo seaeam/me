@@ -16,11 +16,16 @@ import type {
 import { blogFigures } from '../src/lib/markdown-content'
 import { blogHeadings, highlightBlogCode } from './blog-markdown'
 
-const markdown = new MarkdownIt({
-  html: true,
-  linkify: true,
-  typographer: true,
-}).use(markdownProjects)
+function parser(typographer: boolean) {
+  return new MarkdownIt({
+    html: true,
+    linkify: true,
+    typographer,
+  }).use(markdownProjects)
+}
+
+const markdown = parser(true)
+const verbatim = parser(false)
 
 markdown.renderer.rules.table_open = () => '<div class="table-scroll"><table>\n'
 markdown.renderer.rules.table_close = () => '</table></div>\n'
@@ -44,6 +49,7 @@ markdown.renderer.rules.link_open = (
 
 interface IssueRenderOptions {
   blog?: boolean
+  verbatim?: boolean
   liveIssues: boolean
   githubToken?: string
 }
@@ -100,7 +106,7 @@ export async function renderMarkdown(
   options: IssueRenderOptions,
 ) {
   const env = {}
-  const tokens = markdown.parse(source, env)
+  const tokens = (options.verbatim ? verbatim : markdown).parse(source, env)
 
   const render = (start: number, end: number) =>
     markdown.renderer.render(tokens.slice(start, end), markdown.options, env)
@@ -108,7 +114,8 @@ export async function renderMarkdown(
   const sections: MarkdownSection[] = []
   let start = 0
 
-  const headings = options.blog ? blogHeadings(tokens) : undefined
+  const headings =
+    options.blog && !options.verbatim ? blogHeadings(tokens) : undefined
 
   if (options.blog) await highlightBlogCode(tokens)
 
@@ -187,6 +194,7 @@ export function markdownContentPlugin(githubToken?: string): Plugin {
       const sourcePath = relative(resolve('content'), id.split('?')[0])
 
       const content = await renderMarkdown(body, {
+        verbatim: attributes.verbatim === true,
         blog: sourcePath.startsWith('posts/'),
         liveIssues,
         githubToken,

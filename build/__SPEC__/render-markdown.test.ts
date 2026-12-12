@@ -111,3 +111,27 @@ it('保留首页键盘内的 Markdown 产品链接及前后正文', async () => 
     { html: '<p>经历</p>\n' },
   ])
 })
+
+it('逐字排版保留底本的英文引号、撇号和省略号，普通文章仍使用智能标点', async () => {
+  const source = '"Don\'t go..."'
+
+  const exact = await renderMarkdown(source, {
+    liveIssues: false,
+    verbatim: true,
+  })
+
+  const usual = await renderMarkdown(source, { liveIssues: false })
+
+  expect(exact.sections).toEqual([{ html: "<p>&quot;Don't go...&quot;</p>\n" }])
+  expect(usual.sections).toEqual([{ html: '<p>“Don’t go…”</p>\n' }])
+})
+
+it('逐字稿的章号保持原样，不额外插入跳转链接', async () => {
+  const { sections } = await renderMarkdown('## I', {
+    liveIssues: false,
+    blog: true,
+    verbatim: true,
+  })
+
+  expect(sections).toEqual([{ html: '<h2>I</h2>\n' }])
+})

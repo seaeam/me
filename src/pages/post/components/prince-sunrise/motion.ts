@@ -77,7 +77,12 @@ export function observeClouds(
   const systemTheme = matchMedia('(prefers-color-scheme: dark)')
 
   function sync() {
-    if (reduced.matches || document.hidden || art.hasAttribute('data-paused')) {
+    if (
+      reduced.matches ||
+      document.hidden ||
+      art.hasAttribute('data-paused') ||
+      art.hasAttribute('data-cloud-rest')
+    ) {
       select(null)
 
       return
@@ -91,7 +96,10 @@ export function observeClouds(
 
   const observer = new MutationObserver(sync)
 
-  observer.observe(art, { attributes: true, attributeFilter: ['data-paused'] })
+  observer.observe(art, {
+    attributes: true,
+    attributeFilter: ['data-paused', 'data-cloud-rest'],
+  })
   observer.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-theme'],

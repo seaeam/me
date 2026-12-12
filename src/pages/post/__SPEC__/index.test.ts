@@ -62,6 +62,7 @@ it.each(['zh', 'en'] as const)(
   (locale) => {
     const { page } = render({ ...post, slug: 'le-petit-prince', locale })
 
+    expect(page.find('.folio-screen .prince-opening').exists()).toBe(true)
     expect(page.find('.post-header canvas[data-scene="b612"]').exists()).toBe(
       true,
     )

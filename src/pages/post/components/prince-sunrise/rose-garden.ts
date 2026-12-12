@@ -3,7 +3,7 @@ import { randomSource } from '@/components/terrain-landscape/scene'
 
 // The large ears and sweeping brush are from the fox studies in chapter XXI.
 // https://www.themorgan.org/literary-historical/451206
-function seatedFox(ctx: InkContext, dark: boolean) {
+export function seatedFox(ctx: InkContext, dark: boolean) {
   const ink = dark ? '#d1a578' : '#937145'
   const coat = ctx.createLinearGradient(-10, -31, 10, 0)
 
@@ -71,7 +71,7 @@ function seatedFox(ctx: InkContext, dark: boolean) {
 
 // Irregular banks of roses frame an opening in the chapter XX watercolor.
 // https://madparis.fr/IMG/pdf/cp-petit-prince-en.pdf#page=1
-function roseSprig(
+export function roseSprig(
   ctx: InkContext,
   bloomScale: number,
   tilt: number,

@@ -9,8 +9,8 @@ import BlogLanguageLink from '@/components/blog-language-link/index.vue'
 import TerrainLandscape from '@/components/terrain-landscape/index.vue'
 import { articleScene } from '@/components/terrain-landscape/scene'
 import MarkdownBody from '@/components/markdown-body/index.vue'
+import PrinceBook from './components/prince-book/index.vue'
 import PrinceLettering from './components/prince-lettering/index.vue'
-import PrinceSunrise from './components/prince-sunrise/index.vue'
 import ArticleContents from './components/article-contents/index.vue'
 import CommentFigure from './components/comment-figure/index.vue'
 import CollaborationFigure from './components/collaboration-figure/index.vue'
@@ -95,9 +95,11 @@ function followArticleLink(event: MouseEvent) {
     :lang="post.locale === 'en' ? 'en' : 'zh-CN'"
     @click="followArticleLink">
     <component
-      :is="isPrince ? PrinceSunrise : 'header'"
-      v-bind="isPrince ? { locale: post.locale ?? 'zh' } : {}"
-      class="post-header">
+      :is="isPrince ? PrinceBook : 'header'"
+      :key="post.source"
+      v-bind="
+        isPrince ? { locale: post.locale ?? 'zh' } : { class: 'post-header' }
+      ">
       <TerrainLandscape v-if="headerScene" :scene="headerScene" />
       <h1>
         <PrinceLettering v-if="isPrince && post.title === 'Le Petit Prince'" />
@@ -115,14 +117,18 @@ function followArticleLink(event: MouseEvent) {
             :translation-path="translationPath" />
         </template>
       </div>
+      <template v-if="isPrince" #text>
+        <MarkdownBody :content="post" />
+      </template>
     </component>
     <ArticleContents
-      v-if="post.headings?.length"
+      v-if="!isPrince && post.headings?.length"
       ref="contents"
       :key="post.source"
       :headings="post.headings"
       :label="t('contents')" />
     <div
+      v-if="!isPrince"
       v-article-images
       class="post-body"
       @pointerenter="contents?.preview($event)"
