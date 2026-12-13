@@ -1,6 +1,6 @@
 import { halo } from './firmament'
-import { line, oval, place, shadow, wash, type Shot } from './studio'
-import { star, type Ink } from './prints'
+import { star, line, oval, place, shadow, wash, type Shot } from './studio'
+import type { Ink } from './prints'
 import { ease } from './timing'
 
 function standard(c: Ink, wind: number) {

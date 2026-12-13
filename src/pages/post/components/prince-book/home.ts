@@ -11,7 +11,7 @@ import {
   tooth,
   type Shot,
 } from './studio'
-import { type Ink } from './prints'
+import type { Ink } from './prints'
 import { ease } from './timing'
 import { sunrise } from '../prince-sunrise/sky'
 

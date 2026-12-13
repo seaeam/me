@@ -78,3 +78,90 @@ it('动画可用时也能切换至完整译文并返回同一册书', async () =
     vi.unstubAllGlobals()
   }
 })
+
+function phoneScreen(landscape = false) {
+  class Observer {
+    observe() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('WebGL2RenderingContext', class {})
+  vi.stubGlobal('IntersectionObserver', Observer)
+  vi.stubGlobal('ResizeObserver', Observer)
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: landscape
+      ? query.includes('pointer: coarse') && query.includes('max-height')
+      : query.includes('max-width'),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+
+  return mount(PrinceBook, {
+    props: { locale: 'zh' },
+    slots: { text: '<h2>I</h2><p>甲</p><p>乙</p><p>丙</p>' },
+  })
+}
+
+it.each(['竖屏', '横屏'])(
+  '手机%s只读全文，不加载翻书引擎，也没有切回滚动叙事的入口',
+  async (orientation) => {
+    const load = vi.fn()
+
+    vi.doMock('../prince-book/controller', () => {
+      load()
+
+      return { mountBook: vi.fn() }
+    })
+
+    const page = phoneScreen(orientation === '横屏')
+
+    try {
+      await page.vm.$nextTick()
+      expect(page.classes()).not.toContain('animated')
+      expect(
+        page
+          .find('.folio-book, .folio-film, .folio-mode, .folio-caption')
+          .exists(),
+      ).toBe(false)
+      expect(page.get('.folio-text').text()).toBe('I甲乙丙')
+      await vi.waitFor(() =>
+        expect(page.findAll('.folio-picture')).toHaveLength(1),
+      )
+
+      const go = vi.fn()
+
+      page.get('h2').element.scrollIntoView = go
+      await page.get('select').setValue('1')
+      expect(go).toHaveBeenCalledWith({ behavior: 'instant' })
+      expect(load).not.toHaveBeenCalled()
+    } finally {
+      page.unmount()
+      vi.doUnmock('../prince-book/controller')
+      vi.unstubAllGlobals()
+    }
+  },
+)
+
+it('手机插图加载失败时保留全文，能单独重试插图', async () => {
+  vi.doMock('../prince-book/reader', () => {
+    throw new Error('offline')
+  })
+
+  const page = phoneScreen()
+
+  try {
+    await vi.waitFor(() =>
+      expect(page.get('[role="status"]').text()).toContain('插图加载失败'),
+    )
+    expect(page.get('.folio-text').text()).toBe('I甲乙丙')
+    vi.doUnmock('../prince-book/reader')
+    await page.get('[role="status"] button').trigger('click')
+    await vi.waitFor(() =>
+      expect(page.findAll('.folio-picture')).toHaveLength(1),
+    )
+    expect(page.find('[role="status"]').exists()).toBe(false)
+  } finally {
+    page.unmount()
+    vi.doUnmock('../prince-book/reader')
+    vi.unstubAllGlobals()
+  }
+})

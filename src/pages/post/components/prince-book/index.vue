@@ -15,9 +15,25 @@ const caption = useTemplateRef('caption')
 const film = useTemplateRef('film')
 const surface = useTemplateRef('surface')
 const state = ref<'reading' | 'loading' | 'ready' | 'failed'>('reading')
-let dispose: (() => void) | undefined
+const phone = ref(false)
+const chapterCount = ref(0)
+const pictures = ref<'loading' | 'ready' | 'failed'>('loading')
+const retry = ref(0)
 
-onMounted(() => {
+function turnTo(event: Event) {
+  const select = event.currentTarget as HTMLSelectElement
+  const index = Number(select.value) - 1
+  const chapter = text.value?.querySelectorAll('h2')[index]
+
+  if (!chapter) return
+
+  chapter.tabIndex = -1
+  chapter.focus({ preventScroll: true })
+  chapter.scrollIntoView({ behavior: 'instant' })
+  select.value = ''
+}
+
+function mountStory() {
   if (!window.WebGL2RenderingContext) return
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -136,7 +152,7 @@ onMounted(() => {
     wake()
   }
 
-  watch(
+  const stopReading = watch(
     reading,
     (show) => {
       sync()
@@ -208,8 +224,17 @@ onMounted(() => {
   theme.addEventListener('change', sync)
   canvas.addEventListener('webglcontextlost', fail)
   void load()
-  dispose = () => {
+
+  return () => {
     active = false
+    stopReading()
+    state.value = 'reading'
+    reading.value = false
+    section.classList.remove('animated')
+    art.removeAttribute('data-cloud-rest')
+    stage.style.removeProperty('--recede')
+    stage.style.removeProperty('--title-visibility')
+    stage.style.removeProperty('--beyond')
     window.removeEventListener('scroll', scroll)
     document.removeEventListener('visibilitychange', wake)
     reduced.removeEventListener('change', load)
@@ -222,16 +247,78 @@ onMounted(() => {
     cancelAnimationFrame(frame)
     book?.dispose()
   }
+}
+
+let dispose: (() => void) | undefined
+
+onMounted(() => {
+  if (!window.matchMedia) return
+
+  const compact = matchMedia(
+    '(max-width: 767.98px), (pointer: coarse) and (max-height: 540px)',
+  )
+
+  const switchMode = () => {
+    phone.value = compact.matches
+  }
+
+  switchMode()
+  compact.addEventListener('change', switchMode)
+
+  const stop = watch(
+    [phone, retry],
+    async ([mobile], _, cleanup) => {
+      if (mobile) {
+        const area = text.value!
+
+        let active = true
+        let remove: (() => void) | undefined
+
+        cleanup(() => {
+          active = false
+          remove?.()
+        })
+        chapterCount.value = area.querySelectorAll('h2').length
+        pictures.value = 'loading'
+        try {
+          const { illustrate } = await import('./reader')
+
+          if (!active) return
+
+          remove = illustrate(area, props.locale)
+          pictures.value = 'ready'
+        } catch {
+          if (active) pictures.value = 'failed'
+        }
+
+        return
+      }
+
+      const unmount = mountStory()
+
+      if (unmount) cleanup(unmount)
+    },
+    { immediate: true, flush: 'post' },
+  )
+
+  dispose = () => {
+    compact.removeEventListener('change', switchMode)
+    stop()
+  }
 })
 onUnmounted(() => dispose?.())
 </script>
 <template>
-  <div class="folio" ref="root" :style="{ '--length': duration + 1 }">
+  <div
+    class="folio"
+    ref="root"
+    :class="{ 'folio-reader': phone }"
+    :style="phone ? undefined : { '--length': duration + 1 }">
     <div class="folio-screen" ref="screen">
       <PrinceSunrise class="post-header" :locale="locale">
         <slot />
         <button
-          v-if="state === 'ready'"
+          v-if="!phone && state === 'ready'"
           type="button"
           class="folio-mode"
           @click="reading = !reading">
@@ -246,19 +333,48 @@ onUnmounted(() => dispose?.())
           }}
         </button>
       </PrinceSunrise>
-      <canvas class="folio-film" ref="film" aria-hidden="true" hidden />
-      <canvas class="folio-book" ref="surface" aria-hidden="true" hidden />
-      <p ref="caption" class="folio-caption" aria-hidden="true"></p>
-      <p v-if="state === 'loading'" role="status">
-        {{ locale === 'en' ? 'Opening the book…' : '正在打开书页…' }}
-      </p>
+      <template v-if="!phone">
+        <canvas class="folio-film" ref="film" aria-hidden="true" hidden />
+        <canvas class="folio-book" ref="surface" aria-hidden="true" hidden />
+        <p ref="caption" class="folio-caption" aria-hidden="true"></p>
+        <p v-if="state === 'loading'" role="status">
+          {{ locale === 'en' ? 'Opening the book…' : '正在打开书页…' }}
+        </p>
+      </template>
     </div>
-    <p v-if="state === 'failed'" role="status">
+    <p v-if="!phone && state === 'failed'" role="status">
       {{
         locale === 'en'
           ? 'The animation could not load. Read the story below.'
           : '动画未能加载，可继续阅读下方正文。'
       }}
+    </p>
+    <div class="folio-index" v-if="phone && chapterCount">
+      <select
+        :aria-label="locale === 'zh' ? '章节目录' : 'Chapters'"
+        @change="turnTo">
+        <option value="" disabled selected>
+          {{ locale === 'zh' ? '章节目录' : 'Chapters' }}
+        </option>
+        <option v-for="n in chapterCount" :key="n" :value="n">
+          {{ locale === 'zh' ? '第 ' + n + ' 章' : 'Chapter ' + n }}
+        </option>
+      </select>
+    </div>
+    <p v-if="phone && pictures !== 'ready'" role="status" class="folio-notice">
+      <template v-if="pictures === 'loading'">{{
+        locale === 'zh' ? '正在载入插图…' : 'Loading illustrations…'
+      }}</template>
+      <template v-else>
+        {{
+          locale === 'zh'
+            ? '插图加载失败，仍可阅读全文。'
+            : 'Illustrations could not load. You can still read the story.'
+        }}
+        <button type="button" @click="retry++">
+          {{ locale === 'zh' ? '重试' : 'Retry' }}
+        </button>
+      </template>
     </p>
     <div class="folio-text" ref="text" tabindex="-1"><slot name="text" /></div>
   </div>

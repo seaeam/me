@@ -1,6 +1,6 @@
 import { randomSource } from '@/components/terrain-landscape/scene'
-import { star, type Ink } from './prints'
-import { cacheByTheme, place, line, oval, wash } from './studio'
+import type { Ink } from './prints'
+import { star, cacheByTheme, place, line, oval, wash } from './studio'
 import { ease } from './timing'
 
 export function heavens(t: number) {

@@ -1,7 +1,7 @@
 import { belongings, crust } from './islands'
 import { traveller } from './actors'
-import { star, type Ink } from './prints'
-import { line, oval, place, wash, type Shot } from './studio'
+import type { Ink } from './prints'
+import { star, line, oval, place, wash, type Shot } from './studio'
 import { sunrise } from '../prince-sunrise/sky'
 import { ease } from './timing'
 

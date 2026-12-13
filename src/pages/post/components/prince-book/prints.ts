@@ -7,8 +7,11 @@ import {
   factorySheet,
   type YardContext,
 } from '@/components/terrain-landscape/factory-surface'
+import { star } from './studio'
 
 export type Ink = YardContext
+
+export { star }
 
 export function print(w: number, h: number, draw: (c: Ink) => void, ratio = 1) {
   const sheet = factorySheet(w * ratio, h * ratio)
@@ -24,18 +27,6 @@ export function print(w: number, h: number, draw: (c: Ink) => void, ratio = 1) {
   map.anisotropy = 4
 
   return map
-}
-
-export function star(c: Ink, x: number, y: number, r: number) {
-  c.beginPath()
-  for (let j = 0; j < 8; j++) {
-    const a = (j * Math.PI) / 4,
-      d = j % 2 ? 0.21 * r : r
-
-    c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * 1.32)
-  }
-
-  c.fill()
 }
 
 export function handwriting(

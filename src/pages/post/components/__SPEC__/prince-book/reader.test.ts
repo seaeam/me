@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import MarkdownIt from 'markdown-it'
+import { afterEach, expect, it, vi } from 'vitest'
+import { illustrate } from '../../prince-book/reader'
+
+const paint = vi.hoisted(() => vi.fn())
+
+vi.mock('../../prince-book/illustrator', () => ({ paint }))
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  paint.mockClear()
+})
+
+it.each(['zh', 'en'] as const)(
+  '%s 版按原文段落插画，每章有图且不改原文，退出后移除',
+  (locale) => {
+    const html = new MarkdownIt().render(
+      readFileSync('content/posts/le-petit-prince/' + locale + '.md', 'utf8')
+        .split('---\n')
+        .at(-1)!,
+    )
+
+    const root = document.createElement('div')
+
+    root.innerHTML = html
+
+    const original = root.innerHTML
+    const content = root.textContent
+
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+
+    const stop = illustrate(root, locale)
+    const pages = [...root.querySelectorAll('h2')]
+    const drawings = [...root.querySelectorAll('canvas')]
+
+    expect(pages).toHaveLength(27)
+    expect(drawings.length).toBeGreaterThan(27)
+    expect(new Set(drawings.map((c) => c.dataset.chapter)).size).toBe(27)
+    for (const c of drawings) {
+      expect(c.getAttribute('aria-label')).toBeTruthy()
+      expect(c.previousElementSibling?.tagName).toBe('P')
+    }
+
+    expect(drawings[0].previousElementSibling?.textContent).toContain(
+      locale === 'zh' ? '第一号作品' : 'Drawing Number One',
+    )
+    expect(drawings[1].previousElementSibling?.textContent).toContain(
+      locale === 'zh' ? '第二号作品' : 'Drawing Number Two',
+    )
+    expect(root.textContent).toBe(content)
+    stop()
+    expect(root.innerHTML).toBe(original)
+  },
+)
+
+it('只为可见插图绘制，离开后释放画布，减少动态效果时直接呈现终态', async () => {
+  const media = {
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }
+
+  vi.stubGlobal('matchMedia', () => media)
+
+  let notify!: (
+    entries: { target: HTMLCanvasElement; isIntersecting: boolean }[],
+  ) => void
+
+  const disconnect = vi.fn()
+
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(cb: typeof notify) {
+        notify = cb
+      }
+      observe() {}
+      disconnect = disconnect
+    },
+  )
+
+  const root = document.createElement('div')
+
+  root.innerHTML = '<h2>I</h2><p>1</p><p>2</p><p>3</p>'
+
+  const stop = illustrate(root, 'zh')
+  const target = root.querySelector('canvas')!
+
+  expect(paint).not.toHaveBeenCalled()
+  notify([{ target, isIntersecting: true }])
+  await vi.waitFor(() => expect(paint.mock.calls.length).toBeGreaterThan(1))
+  expect(paint.mock.calls[1][2]).toBeGreaterThan(paint.mock.calls[0][2])
+  target.width = 700
+  notify([{ target, isIntersecting: false }])
+  expect(target.width).toBe(0)
+  paint.mockClear()
+  media.matches = true
+  notify([{ target, isIntersecting: true }])
+  await vi.waitFor(() => expect(paint).toHaveBeenCalledOnce())
+  expect(paint.mock.calls[0][2]).toBe(0.41)
+  stop()
+  expect(disconnect).toHaveBeenCalled()
+  expect(root.querySelector('canvas')).toBeNull()
+})

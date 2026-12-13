@@ -1,8 +1,16 @@
-import { composite, line, oval, place, wash, shadow, type Shot } from './studio'
+import {
+  star,
+  composite,
+  line,
+  oval,
+  place,
+  wash,
+  shadow,
+  type Shot,
+} from './studio'
 import { ease } from './timing'
 import { face, trousers } from './visitors'
 import { portrait, traveller } from './actors'
-import { star } from './prints'
 import { flower } from './home'
 import { pilotHead } from './encounter'
 import { snake } from './earth'
