@@ -1,0 +1,122 @@
+.folio-text [data-emblem] {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  width: 1.35em;
+  height: 0.945em;
+  margin: -0.54em 0 0 -1.04em;
+  --action: prince-nod 2.6s ease-in-out infinite;
+}
+.folio-text .prose p:has([data-emblem]) {
+  line-height: 2.08;
+}
+.folio-text .prose p:has([data-emblem]):lang(en) {
+  line-height: 1.98;
+}
+.folio-text [data-emblem] use:last-child {
+  transform-origin: 50% 82%;
+}
+.folio-text [data-emblem='fox'] use:last-child {
+  transform-origin: 55% 82%;
+  --action: prince-tail 2.1s ease-in-out infinite;
+}
+.folio-text [data-emblem='planet'] use:last-child {
+  transform-origin: center;
+  --action: prince-orbit 5.5s linear infinite;
+}
+.folio-text [data-emblem='globe'] {
+  --action: prince-shine 2.6s ease-in-out infinite;
+}
+.folio-text :is([data-emblem='tree'], [data-emblem='wheat']) {
+  --action: prince-reeds 2.5s ease-in-out infinite;
+}
+.folio-text
+  :is([data-emblem='lantern'], [data-emblem='star'], [data-emblem='crown']) {
+  --action: prince-twinkle 2s ease-in-out infinite;
+}
+.folio-text :is([data-emblem='mountain'], [data-emblem='train']) {
+  --action: prince-steam 2.1s ease-out infinite;
+}
+.folio-text
+  :is([data-emblem='box'], [data-emblem='sunset'], [data-emblem='well']) {
+  --action: prince-lift 3s ease-in-out infinite;
+}
+.folio-text :is([data-emblem='butterfly'], [data-emblem='drop']) {
+  --action: prince-flutter 1.35s ease-in-out infinite;
+}
+.folio-text [data-emblem='bell'] use:last-child {
+  transform-origin: 50% 15%;
+  --action: prince-tail 1.75s ease-in-out infinite;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .folio:not(.animated) .folio-text [data-emblem][data-lit] use:last-child {
+    animation: var(--action);
+  }
+}
+@keyframes prince-nod {
+  35% {
+    transform: rotate(-11deg) translateY(-1px);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes prince-tail {
+  30% {
+    transform: rotate(-21deg);
+  }
+  68% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes prince-orbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes prince-shine {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: translateX(-2px);
+  }
+  52% {
+    opacity: 1;
+    transform: translateX(3px);
+  }
+}
+@keyframes prince-reeds {
+  50% {
+    transform: skewX(-13deg);
+  }
+}
+@keyframes prince-twinkle {
+  50% {
+    opacity: 0.52;
+    transform: scale(0.8);
+  }
+}
+@keyframes prince-steam {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  45% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    transform: translate(-4px, -4px);
+    opacity: 0.12;
+  }
+}
+@keyframes prince-lift {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes prince-flutter {
+  50% {
+    transform: scaleX(0.56);
+  }
+}

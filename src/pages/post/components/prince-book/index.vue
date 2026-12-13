@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import PrinceSunrise from '../prince-sunrise/index.vue'
 import type { BlogLocale } from '@/features/posts/read-posts'
+import { illuminate } from './ink'
 import { cue } from './cues'
 import { playhead, ease, duration, journey, needsFrame } from './timing'
 
@@ -16,22 +17,8 @@ const film = useTemplateRef('film')
 const surface = useTemplateRef('surface')
 const state = ref<'reading' | 'loading' | 'ready' | 'failed'>('reading')
 const phone = ref(false)
-const chapterCount = ref(0)
 const pictures = ref<'loading' | 'ready' | 'failed'>('loading')
 const retry = ref(0)
-
-function turnTo(event: Event) {
-  const select = event.currentTarget as HTMLSelectElement
-  const index = Number(select.value) - 1
-  const chapter = text.value?.querySelectorAll('h2')[index]
-
-  if (!chapter) return
-
-  chapter.tabIndex = -1
-  chapter.focus({ preventScroll: true })
-  chapter.scrollIntoView({ behavior: 'instant' })
-  select.value = ''
-}
 
 function mountStory() {
   if (!window.WebGL2RenderingContext) return
@@ -250,8 +237,10 @@ function mountStory() {
 }
 
 let dispose: (() => void) | undefined
+let stopInk: (() => void) | undefined
 
 onMounted(() => {
+  stopInk = illuminate(text.value!, props.locale)
   if (!window.matchMedia) return
 
   const compact = matchMedia(
@@ -278,7 +267,6 @@ onMounted(() => {
           active = false
           remove?.()
         })
-        chapterCount.value = area.querySelectorAll('h2').length
         pictures.value = 'loading'
         try {
           const { illustrate } = await import('./reader')
@@ -306,7 +294,10 @@ onMounted(() => {
     stop()
   }
 })
-onUnmounted(() => dispose?.())
+onUnmounted(() => {
+  stopInk?.()
+  dispose?.()
+})
 </script>
 <template>
   <div
@@ -349,18 +340,6 @@ onUnmounted(() => dispose?.())
           : '动画未能加载，可继续阅读下方正文。'
       }}
     </p>
-    <div class="folio-index" v-if="phone && chapterCount">
-      <select
-        :aria-label="locale === 'zh' ? '章节目录' : 'Chapters'"
-        @change="turnTo">
-        <option value="" disabled selected>
-          {{ locale === 'zh' ? '章节目录' : 'Chapters' }}
-        </option>
-        <option v-for="n in chapterCount" :key="n" :value="n">
-          {{ locale === 'zh' ? '第 ' + n + ' 章' : 'Chapter ' + n }}
-        </option>
-      </select>
-    </div>
     <p v-if="phone && pictures !== 'ready'" role="status" class="folio-notice">
       <template v-if="pictures === 'loading'">{{
         locale === 'zh' ? '正在载入插图…' : 'Loading illustrations…'
@@ -380,3 +359,6 @@ onUnmounted(() => dispose?.())
   </div>
 </template>
 <style src="./folio.css"></style>
+<style src="./ink.css"></style>
+<style src="./margins.css"></style>
+<style src="./verses.css"></style>

@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest'
 import { cue } from '../../prince-book/cues'
+import { passages } from '../../prince-book/passages'
 import { playhead, duration } from '../../prince-book/timing'
 
 it('绘画停在帽子时不提前透露大象，反向滚动还原原话', () => {
@@ -117,7 +118,7 @@ it('驯服之后再告别，先交代金发和麦田的联系，再揭示玫瑰�
   )
 })
 
-it('长句比短问答有更多阅读距离，滚动到句子交界时也能读到下一句', () => {
+it('挪动椅子的长句比下一句有更多阅读距离，随后才说出日落次数', () => {
   const distanceAt = (target: number) => {
     let left = 0,
       right = duration
@@ -132,13 +133,17 @@ it('长句比短问答有更多阅读距离，滚动到句子交界时也能读�
     return right
   }
 
-  const start = distanceAt(24 + 2 * 0.067)
-  const wait = distanceAt(24 + 2 * 0.113)
-  const reply = distanceAt(24 + 2 * 0.164)
+  const chair = passages[5].findIndex(([, zh]) => zh.includes('挪动'))
 
-  expect(reply - wait).toBeGreaterThanOrEqual(0.3)
-  expect(wait - start).toBeGreaterThan(reply - wait)
-  expect(cue(5, 0.113, 'zh')!.alpha).toBe(1)
+  const [start, next, sunset] = passages[5]
+    .slice(chair, chair + 3)
+    .map(([at]) => distanceAt(24 + 2 * at))
+
+  expect(sunset - next).toBeGreaterThanOrEqual(0.3)
+  expect(next - start).toBeGreaterThan(sunset - next)
+  expect(cue(5, (playhead(sunset) - 24) / 2, 'zh')!.text).toContain(
+    '四十三次日落',
+  )
 })
 
 it('进入换景前，日落一章的最后一句也有足够的滚动距离读完', () => {
@@ -173,4 +178,51 @@ it('画三只羊和箱子各留出足够的滚动距离，短旁白也能看清�
   }
 
   for (const count of frames) expect(count).toBeGreaterThanOrEqual(80)
+})
+
+it('滚动版保留各章，字幕不超过原来的一半，开合书也计入总距离', () => {
+  expect(passages).toHaveLength(27)
+  expect(passages.flat().length).toBeLessThanOrEqual(184)
+  expect(duration).toBeLessThan(140)
+  for (const chapter of passages) {
+    expect(chapter[0][0]).toBe(0)
+    for (let i = 1; i < chapter.length; i++)
+      expect(chapter[i][0]).toBeGreaterThan(chapter[i - 1][0])
+  }
+})
+
+it.each([
+  {
+    locale: 'zh',
+    threads: [
+      /学会了开飞机.*撒哈拉沙漠.*画一只羊.*箱子.*认识了小王子.*B612/,
+      /独一无二.*五千朵.*狐狸.*建立联系.*金黄色.*用心.*花费了时间.*负责/,
+      /最后一滴水.*找一口井.*黎明.*嘴套.*回家.*会笑的星星.*六年.*他又回来了/,
+    ],
+  },
+  {
+    locale: 'en',
+    threads: [
+      /pilot airplanes.*Sahara.*draw me a sheep.*box.*acquaintance.*B-612/,
+      /only one.*five thousand.*fox.*establish ties.*gold.*heart.*time.*responsible/,
+      /last drop.*well.*daybreak.*muzzle.*home.*stars that can laugh.*six years.*he has come back/,
+    ],
+  },
+])(
+  '$locale 精简后仍能从相遇读到告别，玫瑰与羊的伏笔都有照应',
+  ({ locale, threads }) => {
+    const story = passages
+      .flat()
+      .map(([, zh, en]) => (locale === 'zh' ? zh : en))
+      .join(' ')
+
+    for (const pattern of threads)
+      expect(pattern.test(story), pattern.source).toBe(true)
+  },
+)
+
+it('玫瑰先说出爱意，小王子才随候鸟升空', () => {
+  expect(cue(8, 0.345, 'zh')!.text).toContain('我爱你')
+  expect(cue(8, 0.345, 'en')!.text).toContain('I love you')
+  expect(cue(8, 0.72, 'zh')!.text).toContain('哭')
 })

@@ -46,34 +46,33 @@
   }
 }
 @font-face {
-  font-family: 'LXGW WenKai';
-  src: url('../../../../assets/fonts/prince/lxgw-wenkai.woff2') format('woff2');
+  font-family: 'Xiaolai';
+  src: url('../../../../assets/fonts/prince/xiaolai.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
-  font-family: 'EB Garamond';
-  src: url('../../../../assets/fonts/prince/eb-garamond.woff2') format('woff2');
+  font-family: 'Itim';
+  src: url('../../../../assets/fonts/prince/itim.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
-.folio-text,
-.folio-index {
+.folio-text {
   --ink: light-dark(#44352b, #e9ddcb);
   --gilt: light-dark(#95612d, #efc78c);
   color: var(--ink);
   font:
-    400 clamp(1.125rem, 4.85vw, 1.32rem)/1.92 'LXGW WenKai',
-    'Kaiti SC',
-    KaiTi,
-    serif;
+    400 clamp(1.125rem, 4.9vw, 1.32rem)/1.9 'Xiaolai',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
   letter-spacing: 0.02em;
   line-break: strict;
 }
-:is(.folio-text, .folio-index):lang(en) {
-  font-family: 'EB Garamond', Georgia, serif;
-  font-size: clamp(1.25rem, 5.5vw, 1.5rem);
-  line-height: 1.56;
+.folio-text:lang(en) {
+  font-family: 'Itim', ui-rounded, sans-serif;
+  font-size: clamp(1.125rem, 5vw, 1.35rem);
+  line-height: 1.62;
   letter-spacing: normal;
 }
 .folio-text .prose > * {
@@ -82,6 +81,16 @@
 .folio-text .prose p {
   text-wrap: pretty;
   margin-block: 0.92em;
+}
+.folio-reader .prose p {
+  text-align: justify;
+  text-wrap: wrap;
+}
+.folio-reader .prose p:lang(en) {
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 8 4 3;
+  -webkit-hyphenate-limit-lines: 2;
 }
 .folio-text .prose :is(p:first-child, p:has(+ h2:first-of-type)),
 .folio-text:lang(en) .prose :is(p:nth-child(2), p:nth-child(4)) {
@@ -106,28 +115,25 @@
 .folio-text:lang(en) .prose p:nth-child(5) {
   margin-top: 0;
 }
-.folio-text .prose h2,
-.folio-index {
+.folio-text .prose h2 {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 0.76em;
   color: var(--gilt);
-}
-.folio-text .prose h2 {
   scroll-margin-top: 2.75rem;
   margin-block: 2.2em 1.18em;
   font:
-    400 1.85rem/1.25 'EB Garamond',
-    Georgia,
-    serif;
+    400 1.85rem/1.25 'Itim',
+    ui-rounded,
+    sans-serif;
   letter-spacing: 0.045em;
 }
 .folio-text .prose h2:focus {
   outline-offset: 0.2em;
 }
-:is(.folio-text h2, .folio-index)::before,
-:is(.folio-text h2, .folio-index)::after {
+.folio-text h2::before,
+.folio-text h2::after {
   content: '';
   width: 2.64em;
   height: 0.46em;
@@ -146,29 +152,8 @@
     0 56%
   );
 }
-:is(.folio-text h2, .folio-index)::after {
+.folio-text h2::after {
   scale: -1 1;
-}
-.folio-index {
-  margin-top: 1rem;
-}
-.folio-index select {
-  cursor: pointer;
-  text-align: center;
-  text-align-last: center;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  letter-spacing: 0.06em;
-  min-height: 44px;
-  border: 0;
-}
-.folio-index select:focus-visible {
-  outline: 2px solid var(--gilt);
-  outline-offset: 3px;
-}
-.folio-reader .folio-screen .prince-opening {
-  height: clamp(22rem, min(118cqw, 62svh), 35rem);
 }
 .folio-notice {
   color: var(--post-deep);
@@ -181,6 +166,7 @@
 }
 .folio-reader .folio-text {
   padding-block-start: 0;
+  padding-inline: clamp(1.125rem, 5.5vw, 1.5rem);
 }
 .folio-picture {
   display: block;

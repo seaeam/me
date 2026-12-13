@@ -1,0 +1,381 @@
+.folio-text {
+  --voice: light-dark(#285879, #a9d3f1);
+  --starlight: light-dark(#956011, #ffd87f);
+}
+
+.folio .folio-text .prose h2 {
+  color: var(--voice);
+  gap: 0.42em;
+  white-space: nowrap;
+}
+.folio-text .prose h2:focus {
+  outline: 1px dashed var(--gilt);
+}
+.folio-text .prose h2:focus:not(:focus-visible) {
+  outline: none;
+}
+.folio-text .prose h2::before,
+.folio-text .prose h2::after {
+  width: 3.5em;
+  height: 1em;
+  background: url('./sketches/chapter.svg') center / contain no-repeat;
+  clip-path: none;
+}
+
+.folio-text .folio-speech {
+  color: var(--voice);
+}
+
+.folio-text [data-brush] {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-block-end: 0.23em;
+  background: no-repeat left bottom / 100% 0.32em;
+}
+.folio-text :is([data-brush='pencil'], [data-brush='leaves']) {
+  --motion: folio-draw 1s ease-out, folio-sheen 2.5s 0.8s ease-in-out infinite;
+  background-image:
+    linear-gradient(105deg, transparent 12%, #fff0caa8, transparent 88%),
+    var(--stroke);
+  background-size:
+    40% 0.32em,
+    100% 0.32em;
+  background-position:
+    -70% bottom,
+    left bottom;
+}
+.folio-text [data-brush='pencil'] {
+  color: light-dark(#935128, #f8bd88);
+  --stroke: url('./sketches/stroke.svg');
+}
+.folio-text [data-brush='star'] {
+  position: relative;
+  color: var(--starlight);
+  --motion: folio-glint 3.2s ease-in-out infinite;
+  background-image: radial-gradient(circle, #dfaa45 30%, transparent 36%);
+  background-size: 0.42em 0.32em;
+  background-repeat: space no-repeat;
+}
+.folio-text [data-brush='leaves'] {
+  color: light-dark(#36704c, #a0d4a4);
+  --stroke: linear-gradient(
+    175deg,
+    transparent 25%,
+    #93bc8275 40% 68%,
+    transparent 80%
+  );
+}
+.folio-text [data-brush='rose'] {
+  color: light-dark(#ac4055, #ffa2b0);
+  --motion: folio-bloom 3.6s ease-in-out infinite;
+  background-image: radial-gradient(
+    ellipse 65% 62% at 50% 72%,
+    transparent 52%,
+    #e98087 60% 80%,
+    transparent 88%
+  );
+}
+.folio-text [data-brush='sunset'] {
+  color: light-dark(#b14b29, #ffac80);
+  --motion: folio-dusk 4.4s ease-in-out infinite;
+  background-image: linear-gradient(
+    to right,
+    transparent,
+    #ffcc75 12%,
+    #ed8361 80%,
+    transparent
+  );
+  background-size: 100% 0.12em;
+  background-position: center 95%;
+}
+.folio-text [data-brush='wheat'],
+.folio-text [data-brush='water'] {
+  color: var(--starlight);
+  background-image: url('./sketches/grain.svg');
+  background-size: 0.96em 0.4em;
+  background-repeat: repeat-x;
+  --motion: folio-wind 2.6s linear infinite;
+}
+.folio-text [data-brush='water'] {
+  color: light-dark(#177285, #82d7e1);
+  background-image: url('./sketches/ripple.svg');
+  --motion: folio-ripple 2.1s linear infinite;
+}
+
+.folio-text .prose p[data-vignette] {
+  margin: 1.9em auto;
+  max-width: 23em;
+  font-size: 1.15em;
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.8;
+  -webkit-hyphens: none;
+  hyphens: none;
+}
+.folio-text .prose p[data-vignette]:lang(zh) {
+  letter-spacing: 0;
+  font-size: min(6vw, 1.15em);
+  max-width: 18em;
+}
+.folio-text [data-vignette] .folio-phrase {
+  display: inline-block;
+  max-width: 100%;
+}
+.folio-text .prose p[data-vignette='rose']:lang(zh) {
+  font-size: min(5.4vw, 1.15em);
+}
+.folio-text [data-vignette='sunset'] [data-brush],
+.folio-text [data-vignette='rose'] [data-brush] {
+  display: inline-block;
+  max-width: 100%;
+  padding-bottom: 0;
+  background-position-y: 89%;
+}
+.folio-text [data-vignette]::before {
+  content: '';
+  display: block;
+  width: 5.75em;
+  height: 2.16em;
+  margin: 0 auto 0.6em;
+  background: var(--drawing) center / contain no-repeat;
+  transform-origin: center bottom;
+}
+.folio-text [data-vignette='sheep'] {
+  --drawing: url('./sketches/sheep.svg');
+}
+.folio-text [data-vignette='orbit'] {
+  --drawing: url('./sketches/orbit.svg');
+}
+.folio-text [data-vignette='sunset'] {
+  --drawing: url('./sketches/sunset.svg');
+}
+.folio-text [data-vignette='rose'] {
+  --drawing: url('./sketches/rose.svg');
+}
+.folio-text [data-vignette='well'] {
+  --drawing: url('./sketches/well.svg');
+}
+.folio-text [data-vignette='bells'] {
+  --drawing: url('./sketches/bells.svg');
+}
+
+.folio-text .prose p[data-echo] {
+  max-width: 20rem;
+  margin: 1.5em auto;
+  font-size: 0.91em;
+  text-align: right;
+}
+.folio-text [data-echo] .folio-speech span {
+  display: block;
+  text-align: left;
+  font-size: 1.26em;
+  line-height: 1.6;
+}
+.folio-text [data-echo] span:nth-child(2) {
+  margin-left: 19%;
+  font-size: 1.14em;
+  color: light-dark(#436c86, #a6c9df);
+  --delay: 0.29s;
+}
+.folio-text [data-echo] span:nth-child(3) {
+  margin-left: 38%;
+  font-size: 1.03em;
+  color: light-dark(#596f87, #a0b6c9);
+  --delay: 0.58s;
+}
+
+/* 入场描线只做一次。持续动效随 data-lit 离开视口而停止。 */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .folio:not(.animated) .folio-text {
+    h2[data-lit]::before,
+    h2[data-lit]::after {
+      animation:
+        folio-trail 1.15s ease-out,
+        folio-drift 3.6s ease-in-out infinite;
+    }
+    [data-brush][data-lit] {
+      animation: var(--motion);
+    }
+    [data-brush='star'][data-lit]:not(:has([data-emblem]))::after {
+      content: '';
+      position: absolute;
+      margin: -0.28em 0 0 -0.44em;
+      width: 0.55em;
+      height: 0.66em;
+      background-color: #dea13c;
+      clip-path: polygon(
+        50% 0,
+        59% 40%,
+        100% 50%,
+        59% 60%,
+        50% 100%,
+        41% 60%,
+        0 50%,
+        41% 40%
+      );
+      animation: folio-spark 3.2s ease-in-out infinite;
+    }
+    [data-vignette][data-lit] {
+      animation: folio-pause 1s ease-out;
+    }
+    [data-vignette][data-lit]::before {
+      animation:
+        folio-sketch 1.15s ease-out,
+        folio-float 3.4s ease-in-out infinite;
+    }
+    [data-vignette='sunset'][data-lit]::before {
+      animation: folio-set 4.4s ease-in-out infinite;
+    }
+    [data-vignette='bells'][data-lit]::before {
+      animation: folio-ring 2.8s ease-in-out infinite;
+      transform-origin: center 20%;
+    }
+    [data-echo][data-lit] .folio-speech span {
+      animation: folio-answer 3s ease-in-out var(--delay, 0s) infinite;
+    }
+  }
+}
+
+@keyframes folio-trail {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes folio-drift {
+  50% {
+    transform: translateX(-0.18em);
+  }
+}
+@keyframes folio-spark {
+  0%,
+  100% {
+    transform: scale(0.62) rotate(-20deg);
+  }
+  36% {
+    transform: scale(1.2) rotate(5deg);
+  }
+  68% {
+    transform: scale(0.45) rotate(25deg);
+  }
+  82% {
+    transform: scale(0.94) rotate(35deg);
+  }
+}
+@keyframes folio-draw {
+  from {
+    background-size:
+      40% 0.32em,
+      0% 0.32em;
+  }
+}
+@keyframes folio-sheen {
+  to {
+    background-position:
+      170% bottom,
+      left bottom;
+  }
+}
+@keyframes folio-glint {
+  38% {
+    color: light-dark(#ae6300, #fff1bf);
+    text-shadow:
+      0 0 0.45em #ffc447,
+      0 0 1em #ffc447ab;
+  }
+  66% {
+    text-shadow: none;
+  }
+  81% {
+    text-shadow: 0 0 0.27em #ffd677;
+  }
+}
+@keyframes folio-bloom {
+  50% {
+    transform: scale(1.035);
+    text-shadow: 0 0 0.4em #fe8b93a3;
+    background-size: 106% 0.4em;
+    background-position-x: center;
+  }
+}
+@keyframes folio-dusk {
+  48% {
+    transform: translateY(-0.12em);
+    color: var(--starlight);
+    background-size: 78% 0.16em;
+    text-shadow: 0 -0.15em 0.45em #ffc955;
+  }
+  82% {
+    text-shadow: 0 0.16em 0.42em #ff9f47;
+  }
+}
+@keyframes folio-wind {
+  from {
+    background-position-x: -2.88em;
+  }
+  45% {
+    text-shadow: 0.15em 0 0.32em #e8bc50b8;
+  }
+}
+@keyframes folio-ripple {
+  from {
+    background-position-x: 1.92em;
+  }
+  35%,
+  75% {
+    text-shadow: 0 -0.15em 0.33em #66bfdfad;
+  }
+  55% {
+    text-shadow: 0 0.15em 0.38em #66bfdfad;
+  }
+}
+@keyframes folio-pause {
+  from {
+    transform: translateY(0.32em);
+  }
+}
+@keyframes folio-sketch {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes folio-float {
+  50% {
+    transform: translateY(-0.2em) rotate(-3deg);
+  }
+}
+@keyframes folio-set {
+  50% {
+    transform: translateY(-0.34em);
+    filter: saturate(1.5);
+  }
+}
+@keyframes folio-ring {
+  14% {
+    transform: rotate(12deg);
+  }
+  32% {
+    transform: rotate(-10deg);
+  }
+  49% {
+    transform: rotate(6deg);
+  }
+  68% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes folio-answer {
+  24% {
+    transform: translateX(0.14em);
+    text-shadow: 0.2em 0 0.28em #85b4d5;
+  }
+  55% {
+    transform: translateX(0);
+    text-shadow: none;
+  }
+}

@@ -9,6 +9,7 @@ const paint = vi.hoisted(() => vi.fn())
 vi.mock('../../prince-book/illustrator', () => ({ paint }))
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   paint.mockClear()
 })
@@ -66,7 +67,7 @@ it.each(['zh', 'en'] as const)(
   },
 )
 
-it('只为可见插图绘制，离开后释放画布，减少动态效果时直接呈现终态', async () => {
+function firstDrawing() {
   const media = {
     matches: false,
     addEventListener: vi.fn(),
@@ -98,6 +99,55 @@ it('只为可见插图绘制，离开后释放画布，减少动态效果时直�
 
   const stop = illustrate(root, 'zh')
   const target = root.querySelector('canvas')!
+
+  return { stop, root, target, notify, media, disconnect }
+}
+
+it('插图入屏后约三秒完成主要动作，之后保留细节动画', () => {
+  vi.useFakeTimers()
+
+  const { stop, target, notify } = firstDrawing()
+  const latest = () => paint.mock.calls.at(-1)!
+
+  try {
+    notify([{ target, isIntersecting: true }])
+    vi.advanceTimersByTime(1500)
+    expect(latest()[2]).toBeCloseTo((0.04 + 0.41) / 2, 1)
+
+    vi.advanceTimersByTime(1600)
+    expect(latest()[2]).toBeCloseTo(0.41)
+
+    const time = latest()[3]
+
+    vi.advanceTimersByTime(1000)
+    expect(latest()[2]).toBeCloseTo(0.41)
+    expect(latest()[3] - time).toBeCloseTo(1.25, 1)
+  } finally {
+    stop()
+  }
+})
+
+it('滑动时浏览器工具栏连续改变视口高度也不拖慢动作', () => {
+  vi.useFakeTimers()
+
+  const { stop, target, notify } = firstDrawing()
+
+  try {
+    notify([{ target, isIntersecting: true }])
+    for (let i = 0; i < 40; i++) {
+      vi.advanceTimersByTime(25)
+      window.dispatchEvent(new Event('resize'))
+    }
+
+    vi.advanceTimersByTime(2100)
+    expect(paint.mock.calls.at(-1)![2]).toBeCloseTo(0.41)
+  } finally {
+    stop()
+  }
+})
+
+it('只为可见插图绘制，离开后释放画布，减少动态效果时直接呈现终态', async () => {
+  const { stop, root, target, notify, media, disconnect } = firstDrawing()
 
   expect(paint).not.toHaveBeenCalled()
   notify([{ target, isIntersecting: true }])

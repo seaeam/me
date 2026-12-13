@@ -127,11 +127,10 @@ it.each(['竖屏', '横屏'])(
         expect(page.findAll('.folio-picture')).toHaveLength(1),
       )
 
-      const go = vi.fn()
-
-      page.get('h2').element.scrollIntoView = go
-      await page.get('select').setValue('1')
-      expect(go).toHaveBeenCalledWith({ behavior: 'instant' })
+      expect(page.find('select').exists()).toBe(false)
+      expect(page.get('.folio-screen').element.nextElementSibling).toBe(
+        page.get('.folio-text').element,
+      )
       expect(load).not.toHaveBeenCalled()
     } finally {
       page.unmount()
@@ -164,4 +163,20 @@ it('手机插图加载失败时保留全文，能单独重试插图', async () =
     vi.doUnmock('../prince-book/reader')
     vi.unstubAllGlobals()
   }
+})
+
+it('只在阅读正文中为原句加笔触，页头和动画字幕保持原样', () => {
+  const page = mount(PrinceBook, {
+    props: { locale: 'zh' },
+    slots: {
+      default: '<p>“原始森林”</p>',
+      text: '<div class="prose"><h2>I</h2><p>“原始森林”</p></div>',
+    },
+  })
+
+  expect(
+    page.get('.folio-text .folio-speech [data-brush="leaves"]').text(),
+  ).toBe('原始森林')
+  expect(page.find('.folio-screen .folio-speech').exists()).toBe(false)
+  page.unmount()
 })

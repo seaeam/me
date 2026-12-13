@@ -1,0 +1,311 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- 词旁小画，40 × 28。底稿和活动部件分别引用。 -->
+    <g id="rose" stroke="#47775c" stroke-width="1.6" fill="#82b578" stroke-linejoin="round">
+      <path d="M16 12q5 6 1 15M18 23Q8 23 6 16q9-1 12 7m1-2q3-8 12-7-3 7-12 7"/>
+    </g>
+    <g id="rose-motion" stroke="#a63c4e" stroke-width="1.35" stroke-linejoin="round">
+      <path fill="#ff9a94" d="M10 8Q8 1 15 3q5-5 8 1 6-1 4 5-1 7-10 7-7 0-7-8Z"/>
+      <path fill="#e55d6b" d="M10 7q4 6 17-1-1 10-9 10-7 0-8-9Z"/>
+      <path fill="none" d="M14 8q3-7 9-2l-3 2m-5 2 7 4"/>
+      <path fill="#ff918c" d="M30 9q2-5 6-5-1 5-6 5Z"/>
+    </g>
+    <g id="fox" stroke="#98491e" stroke-width="1.45" stroke-linejoin="round">
+      <path fill="#e58736" d="M14 12Q25 8 28 24H11Z"/>
+      <path fill="#fc9d43" d="M4 2l8 5 5-1 7-5-1 11 2 4-11 7L3 16l2-4Z"/>
+      <path fill="#fff0c8" stroke="none" d="M4 15q6-2 10 4 4-6 10-4l-10 7Z"/>
+      <path stroke="#4b3028" stroke-width="2.7" stroke-linecap="round" d="M10 13v.4m8-.4v.4M13 19h2"/>
+    </g>
+    <g id="fox-motion" stroke="#994c22" stroke-width="1.4" stroke-linejoin="round">
+      <path fill="#f39234" d="M22 23C35 22 26 9 37 6c1 10 4 21-15 17Z"/>
+      <path fill="#fff1cc" d="M30 14q1-6 7-8l1 9-4-3-1 4Z"/>
+    </g>
+    <g id="globe" stroke-width="1.5">
+      <path d="M7 24C7 9 11 5 20 5S33 9 33 24Z" fill="#c6ecf5" fill-opacity=".78" stroke="#5287a0"/>
+      <path d="M20 5V1m-2 0h4M5 25h30" stroke-linecap="round" stroke="#aa763a" stroke-width="2.8"/>
+      <path d="M20 24v-8m0 6 5-4m-5 3-5-3" stroke="#5e9557" stroke-width="2.5"/>
+      <path d="M15 11q5-3 10 0-1 9-8 5Z" fill="#f47378" stroke="#ae4452"/>
+    </g>
+    <g id="globe-motion" stroke="#fffef4" stroke-linecap="round" stroke-width="2.4">
+      <path d="M13 10l-2 6m0 4v.5M27 10l2 4"/>
+    </g>
+    <g id="planet" stroke-linecap="round">
+      <circle cx="20" cy="14" r="11" fill="#85becf" stroke="#456e90" stroke-width="1.6"/>
+      <path d="M12 10q4-7 11-4" stroke="#fff3c9" stroke-width="2.6" fill="none"/>
+      <path d="M9 14C-23 36 64 10 31 11" stroke="#c7842a" stroke-width="2" fill="none"/>
+    </g>
+    <g id="planet-motion" fill="#fbc458" stroke="#ae6c30">
+      <circle cx="34" cy="5" r="3"/>
+      <circle cx="5" cy="23" r="1.6"/>
+    </g>
+    <g id="sheep" stroke="#986639" stroke-width="1.65" stroke-linejoin="round">
+      <path d="M13 17v9h-3m14-9v9h3" fill="none"/>
+      <path d="M7 13Q1 5 12 6q3-7 10-1 9-3 9 5l-1 6q0 7-9 5-3 4-9 0-10 1-5-8Z" fill="#ffedc5"/>
+      <path d="M27 11q5-9 10-3l-6 4" fill="#d59c64"/>
+    </g>
+    <g id="sheep-motion">
+      <path d="M28 9q-11-3-9 2l6 2q3 12 10 6 2-6-7-10Z" fill="#efbb87" stroke="#915632" stroke-width="1.6"/>
+      <circle cx="29" cy="13" r="1.45" fill="#543527"/>
+    </g>
+    <g id="plane" stroke="#859db5" stroke-dasharray="2 2" stroke-width="1.6" fill="none">
+      <path d="M0 24Q7 29 12 18"/>
+    </g>
+    <g id="plane-motion" stroke="#876038" stroke-width="1.3" stroke-linejoin="round">
+      <path d="M4 10 38 2 17 24l-4-10Z" fill="#a5d5e0"/>
+      <path d="M13 14 38 2 17 18l-4 6Z" fill="#f6c15b"/>
+    </g>
+    <g id="box" stroke="#965a34" stroke-width="1.6" fill="#f8c780" stroke-linejoin="round">
+      <path d="M5 10h23v15H5Z"/>
+      <path fill="#d69156" d="m28 10 7-4v14l-7 5Z"/>
+      <path stroke-width="3.5" stroke-linecap="round" d="M10 17h.1m6 0h.1m6 0h.1"/>
+    </g>
+    <g id="box-motion">
+      <path d="M4 10l7-5h25l-7 5Z" fill="#ffe4a7" stroke="#965a34" stroke-width="1.6"/>
+    </g>
+    <g id="tree">
+      <path d="M8 26q9-3 8-12L8 5l12 7 9-9-5 11q0 9 8 12Z" fill="#b97847" stroke="#905830" stroke-width="1.6"/>
+    </g>
+    <g id="tree-motion" fill="#8abb78" stroke="#567d47" stroke-width="1.6">
+      <path d="M6 13Q0 4 11 5q7-7 14-2 10-1 10 8-4 5-13 1-8 4-16 1Z"/>
+      <path d="m12 10 4-3m8 1 4 2" stroke="#cee393"/>
+    </g>
+    <g id="sunset" stroke="#cf803a" stroke-width="1.8" fill="none" stroke-linecap="round">
+      <path d="M3 20q12-2 34 0M11 24h17"/>
+    </g>
+    <g id="sunset-motion" stroke="#cf7035" stroke-width="1.7" stroke-linecap="round">
+      <path fill="#ffba54" d="M10 19a10 10 0 0 1 20 0Z"/>
+      <path d="M20 2v3m-9-1 2 3m15-3-2 3M4 11l3 2m28-2-3 2"/>
+    </g>
+    <g id="butterfly" stroke="#90522c" stroke-width="2" stroke-linecap="round" fill="none">
+      <path d="M20 22V10l-4-6m4 6 4-6"/>
+    </g>
+    <g id="butterfly-motion" stroke="#ba6337" stroke-width="1.6" fill="#ffb66b">
+      <path d="M19 13C1-9-1 14 10 16q-6 13 9 5Zm2 0c18-22 20 1 9 3q6 13-9 5Z"/>
+      <path d="M10 10l4 4m16-4-4 4" stroke="#fff0bc" stroke-width="3"/>
+    </g>
+    <g id="crown" stroke="#ad7024" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M5 6l9 7 6-10 6 10 9-7-5 18H10Z" fill="#ffd064"/>
+      <path d="M10 20h20"/>
+      <circle cx="20" cy="14" r="2.6" fill="#de7157"/>
+    </g>
+    <g id="crown-motion" fill="#e29b30">
+      <circle cx="5" cy="5" r="2.7"/><circle cx="20" cy="3" r="2.7"/><circle cx="35" cy="5" r="2.7"/>
+    </g>
+    <g id="lantern" stroke="#856348" stroke-width="1.8" fill="#ffe391" stroke-linejoin="round">
+      <path d="M11 8 20 1l9 7-3 12H14ZM10 8h20m-10 12v7m-5 0h10"/>
+    </g>
+    <g id="lantern-motion" stroke="#ecab32" stroke-width="2.2" stroke-linecap="round">
+      <circle cx="20" cy="14" r="4" fill="#fff8d2"/>
+      <path d="M3 14h5m24 0h5M4 6l3 2m28-2-3 2"/>
+    </g>
+    <g id="wheat" stroke="#ac7827" stroke-width="1.7" stroke-linecap="round">
+      <path d="M14 26 26 5M10 26 6 12m14 14 10-7"/>
+    </g>
+    <g id="wheat-motion" fill="#efba4c" stroke="#bc7c2c" stroke-width="1.1">
+      <path d="M25 9q-1-6 6-8 0 7-6 8Zm-3 5q-7-4-3-11 6 4 3 11Zm-3 6q-8-2-6-11 7 2 6 11Zm4-6q5-6 12-3-3 6-12 3Zm-4 6q4-6 12-3-4 6-12 3Z"/>
+    </g>
+    <g id="well" stroke="#90633c" stroke-width="1.8" stroke-linecap="round">
+      <path d="M9 17V5h22v12" fill="none"/>
+      <path fill="#daaa68" d="M6 15h28l-2 11H8Z"/>
+      <path d="M7 20h26m-15-5v5m6 0v6M5 5h30"/>
+    </g>
+    <g id="well-motion">
+      <path d="M20 3v8" stroke="#a36938" stroke-width="2"/>
+      <path d="M15 10h10l-1 7h-8Z" fill="#87bece" stroke="#507d90" stroke-width="1.6"/>
+    </g>
+    <g id="drop">
+      <path d="M14 17c0-5 5-8 7-15 4 8 7 11 7 15a7 7 0 0 1-14 0Z" fill="#70c5e4" stroke="#3987a4" stroke-width="1.6"/>
+      <path d="M18 15q-2 4 2 5" fill="none" stroke="#fff" stroke-width="2.3"/>
+    </g>
+    <g id="drop-motion" stroke="#6bb5cd" fill="none" stroke-width="1.8">
+      <path d="M11 20C-11 27 50 30 31 20"/>
+    </g>
+    <g id="train" fill="#e19357" stroke="#885e44" stroke-width="1.55" stroke-linejoin="round">
+      <path d="M5 5h14v8h8V8h4v5q5 1 5 9H5Z"/>
+      <path d="M8 8h7v6H8Z" fill="#a8d6dd"/>
+      <circle cx="12" cy="22" r="4"/><circle cx="28" cy="22" r="4"/>
+    </g>
+    <g id="train-motion" fill="#93abb9">
+      <circle cx="28" cy="5" r="2"/><circle cx="23" cy="3" r="2.8"/>
+    </g>
+    <g id="bell" stroke="#ac6a23" stroke-width="1.5" fill="#ffd774">
+      <path d="M7 21q4-2 4-9a9 9 0 1 1 18 0q0 7 4 9Z"/>
+      <path d="M16 12q0-4 4-5" stroke="#fff" fill="none" stroke-width="2"/>
+    </g>
+    <g id="bell-motion" fill="#c07c2a">
+      <circle cx="20" cy="24" r="3.5"/>
+      <path d="M2 9l4 4m27 0 5-4" stroke="#ecaa45" stroke-width="2"/>
+    </g>
+    <g id="mountain" stroke="#85725c" stroke-width="1.5" stroke-linejoin="round" fill="#b6bfcb">
+      <path d="M1 25 13 8l5 10 6-8 14 15Z"/>
+      <path d="m8 15 5-7 4 8-4-2Z" fill="#fff4d4"/>
+    </g>
+    <g id="mountain-motion" stroke="#d58b54" stroke-width="2.4" fill="none" stroke-linecap="round">
+      <path d="M23 7q-4-1 0-5m5 6 4-4"/>
+    </g>
+    <g id="snake" stroke="#a36833" stroke-width="1.35">
+      <path d="M2 23q15-5 10-14 2 4 6 6 9 12-9 11Z" fill="#e2a344"/>
+    </g>
+    <g id="snake-motion">
+      <path d="M15 16Q3 4 22 5" stroke="#e2a344" fill="none" stroke-linecap="round" stroke-width="6"/>
+      <ellipse cx="24" cy="6" rx="7" ry="5" fill="#ffd471" stroke="#a36833" stroke-width="1.5"/>
+      <circle cx="25" cy="5" r="1.7" fill="#533123"/>
+      <path d="M31 7h5l3-2m-3 2 3 2" stroke="#e0705d" fill="none" stroke-width="1.6"/>
+    </g>
+    <g id="bloom" stroke="#6c9b59" stroke-width="2.5" fill="#a6c876">
+      <path d="M20 26v-9m0 6q-1-4-9-4 3 5 9 4m1 1 8-5"/>
+    </g>
+    <g id="bloom-motion">
+      <path d="M16 10C7-3 32-3 24 10c16-4 8 16-4 5-12 11-20-9-4-5Z" fill="#ffd4ba" stroke="#c67b64" stroke-width="1.5"/>
+      <circle cx="20" cy="11" r="4" fill="#eb9e38"/>
+    </g>
+    <g id="star" fill="#e3a33a">
+      <path d="M23 1l3 10 10 2-10 3-3 11-3-11-11-3 11-2Z"/>
+    </g>
+    <g id="star-motion" fill="#efa738">
+      <path d="M8 1l1 4 5 1-5 1-1 5-2-5-4-1 4-1Zm27 16 1 3 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+    </g>
+    <!-- 段尾小景，180 × 40。 -->
+    <g id="spark" fill="#eca738">
+      <path d="M0-7Q1-1 6 0 1 1 0 7-1 1-6 0-1-1 0-7"/>
+    </g>
+    <g id="flight">
+      <path d="M9 28C38 19 61 42 72 19S44 13 54 26Q66 39 108 19" fill="none" stroke="#6797b0" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <use href="#spark" x="155" y="10"/>
+      <use href="#spark" transform="translate(167 19) scale(.6)"/>
+    </g>
+    <g id="flight-motion">
+      <use href="#plane-motion" x="103" y="6"/>
+    </g>
+    <g id="parting" fill="none" stroke="#68acc7" stroke-width="1.5" stroke-linecap="round">
+      <ellipse cx="90" cy="28" rx="21" ry="3.6"/>
+      <path d="M63 25C12 42 173 39 120 25M43 27H23m113 2h20"/>
+    </g>
+    <g id="parting-motion">
+      <use href="#drop" transform="translate(74 3) scale(.76)"/>
+    </g>
+    <g id="garden">
+      <path d="M8 14Q90 53 172 14" fill="none" stroke="#d9a34e" stroke-dasharray="1 4" stroke-linecap="round" stroke-width="1.6"/>
+      <use href="#rose" x="72" y="5"/>
+      <use href="#rose-motion" x="72" y="5"/>
+    </g>
+    <g id="garden-motion">
+      <use href="#spark" x="27" y="15"/>
+      <use href="#spark" x="58" y="22"/>
+      <use href="#spark" x="119" y="20"/>
+      <use href="#spark" x="152" y="13"/>
+      <use href="#spark" transform="translate(43 8) scale(.52)"/>
+      <use href="#spark" transform="translate(136 7) scale(.6)"/>
+    </g>
+    <g id="wings">
+      <path d="M9 29C35 15 58 35 71 21S48 5 59 22Q66 36 87 21" fill="none" stroke="#cb9152" stroke-width="1.6" stroke-dasharray="3 4"/>
+      <use href="#butterfly" x="70" y="4"/>
+      <use href="#rose" x="112" y="9"/>
+      <use href="#rose-motion" x="112" y="9"/>
+    </g>
+    <g id="wings-motion">
+      <use href="#butterfly-motion" x="70" y="4"/>
+    </g>
+    <g id="scales" stroke-linecap="round">
+      <path d="M16 35h148M90 7v25" stroke="#a97a42" stroke-width="1.5"/>
+      <path d="M90 23l-12 11h24Z" stroke="#956d46" fill="#edc178"/>
+    </g>
+    <g id="scales-motion" stroke="#986439" stroke-linejoin="round" stroke-width="1.6">
+      <path d="M53 7h74M50 24 61 7l11 17m36 0L119 7l11 17" fill="none"/>
+      <path d="M49 23q12 16 24 0Zm58 0q12 16 24 0Z" fill="#e9b457"/>
+      <circle cx="90" cy="7" r="3.8" fill="#a3d3da"/>
+    </g>
+    <g id="home">
+      <path d="M8 30q42 8 58-13M114 20q9-17 56-10" fill="none" stroke="#8ba8bc" stroke-dasharray="4 4" stroke-width="1.6"/>
+      <use href="#planet" x="70" y="6"/>
+      <use href="#spark" x="41" y="18"/>
+      <use href="#spark" x="146" y="21"/>
+    </g>
+    <g id="home-motion">
+      <use href="#planet-motion" x="70" y="6"/>
+    </g>
+    <g id="ties">
+      <use href="#fox" x="13" y="7"/>
+      <use href="#fox-motion" x="13" y="7"/>
+      <use href="#rose" x="123" y="5"/>
+      <use href="#rose-motion" x="123" y="5"/>
+    </g>
+    <g id="ties-motion" fill="none" stroke-linecap="round" stroke-width="2.3">
+      <path stroke="#ce7441" d="M50 29C78 41 103 6 81 10S93 42 136 29"/>
+      <path stroke="#61a190" d="M136 29C107 34 87 5 104 10S94 35 74 30"/>
+    </g>
+    <g id="breeze" fill="none" stroke-width="1.5" stroke="#7caaa8" stroke-linecap="round">
+      <path d="M6 14h43c11 0 9-13 1-8m-30 15h15m90-7h28c13 0 10-12 3-7m-40 16h53"/>
+    </g>
+    <g id="ear"><use href="#wheat"/><use href="#wheat-motion"/></g>
+    <g id="breeze-motion">
+      <g transform="translate(46 9)">
+      <use href="#ear"/>
+      <use href="#ear" transform="translate(20 -8) scale(1.3)"/>
+      <use href="#ear" x="52" y="-1"/>
+      </g>
+    </g>
+    <g id="hours" stroke="#a67332" stroke-linecap="round" stroke-width="1.6">
+      <path d="M13 20h53m48 0h53" stroke="#d6a54a" stroke-dasharray="1 5"/>
+      <circle cx="90" cy="20" r="16.7" fill="#ffedbd"/>
+      <path d="M90 7v13m13 0h-2m-22 0h-2m13 13v-2" stroke-width="2"/>
+      <use href="#spark" x="46" y="20" stroke="none"/>
+      <use href="#spark" x="134" y="20" stroke="none"/>
+    </g>
+    <g id="hours-motion">
+      <path d="M90 20h9" stroke="#895238" stroke-width="2.8" stroke-linecap="round"/>
+      <circle cx="90" cy="20" r="2.5" fill="#ca6645"/>
+    </g>
+    <g id="heart" fill="none" stroke="#748ba5" stroke-width="2" stroke-linecap="round">
+      <path d="M19 14q26 26 50 0m-36 10-3 4m14-1v5m11-8 3 4m53-14q26 26 50 0m-36 10-3 4m14-1v5m11-8 3 4"/>
+      <use href="#spark" x="12" y="10" stroke="none"/>
+      <use href="#spark" x="168" y="10" stroke="none"/>
+    </g>
+    <g id="heart-motion">
+      <path d="M90 32C62 13 82 1 90 14c8-13 28-1 0 18Z" fill="#ed767e" stroke="#bd4757" stroke-width="1.6"/>
+      <path d="M81 17q1-6 5-4" fill="none" stroke="#ffebca" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+    <g id="vow">
+      <path d="M25 35h130m-90 0h50" stroke="#c89149" stroke-width="1.9" stroke-linecap="round"/>
+      <use href="#rose" transform="translate(78 15) scale(.7)"/>
+      <use href="#rose-motion" transform="translate(78 15) scale(.7)"/>
+      <use href="#spark" x="57" y="20"/>
+      <use href="#spark" x="123" y="20"/>
+    </g>
+    <g id="vow-motion" stroke-linecap="round" stroke-width="2">
+      <path d="M72 33C72 15 74 8 90 8S108 15 108 33" fill="#90cee0" fill-opacity=".18" stroke="#70a4b9"/>
+      <path d="M90 8V4m-3 0h6" stroke="#c57f34"/>
+      <path d="M84 13q-6 2-7 10" stroke="#8ed1df" fill="none"/>
+    </g>
+    <g id="oasis" stroke="#d6a055" stroke-width="1.5" fill="none">
+      <circle cx="129" cy="13" r="8.5" fill="#ffcf70"/>
+      <path d="M4 31q24-18 61-6m49-3q23-10 62 10M18 34q46-15 87-5t55 1M49 37l24-2" stroke-linecap="round"/>
+    </g>
+    <g id="oasis-motion">
+      <use href="#well" x="70" y="3"/>
+      <use href="#well-motion" x="70" y="3"/>
+    </g>
+    <g id="laughter">
+      <use href="#spark" x="19" y="19"/>
+      <use href="#spark" x="59" y="12"/>
+      <use href="#spark" x="119" y="25"/>
+      <use href="#spark" x="162" y="16"/>
+      <g fill="#739eae" stroke="#739eae" stroke-width="2">
+        <path d="M40 25V12l7-2v4l-7 2m99 3V6l7-2v4l-7 2"/>
+        <ellipse cx="37" cy="26" rx="3.6" ry="2.5"/>
+        <ellipse cx="136" cy="20" rx="3.6" ry="2.5"/>
+      </g>
+    </g>
+    <g id="laughter-motion">
+      <use href="#bell" x="70" y="6"/>
+      <use href="#bell-motion" x="70" y="6"/>
+    </g>
+    <g id="return" fill="none" stroke="#cb984c" stroke-width="1.5">
+      <path d="M4 30q38-17 94 0t78-3m-88 1q27-8 76 2"/>
+      <path d="M40 35C99 38 97 17 79 20S76 31 107 9" stroke-dasharray="3 3"/>
+    </g>
+    <g id="return-motion">
+      <path d="M116 1l2 7 8 1-6 5 2 7-6-4-7 4 2-7-5-5 7-1Z" stroke="#cf8332" stroke-linejoin="round" fill="#ffcd58"/>
+    </g>
+  </defs>
+</svg>

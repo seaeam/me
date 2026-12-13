@@ -1,0 +1,414 @@
+/* 长句随正文断行。墨色始终可读，只移动笔触与光影。 */
+.folio-text [data-verse] {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-block-end: 0.26em;
+  background: no-repeat center bottom / 100% 0.34em;
+}
+.folio-text [data-verse] [data-brush] {
+  background-image: none;
+}
+.folio-text [data-verse='pulse'] {
+  color: light-dark(#a63351, #ff9fa9);
+  background-image: radial-gradient(ellipse, #f777853d, transparent 75%);
+  background-size: 90% 0.8em;
+  --rhythm: prince-beat 2.6s ease-in-out;
+}
+.folio-text [data-verse='bloom'] {
+  color: light-dark(#a0395b, #ffa9c2);
+  background-image: radial-gradient(
+    ellipse at bottom,
+    #ed829d48 20%,
+    transparent 69%
+  );
+  --rhythm: prince-petals 3.5s ease-in-out;
+}
+.folio-text [data-verse='flight'] {
+  color: light-dark(#356386, #98d3e8);
+  background-image: linear-gradient(
+    167deg,
+    transparent 37%,
+    #76b5c68a 48%,
+    transparent 55%
+  );
+  background-size: 47% 0.36em;
+  --rhythm: prince-crossing 3s ease-in-out;
+}
+.folio-text [data-verse='pencil'] {
+  color: light-dark(#8f5028, #f8bd88);
+  background-image: url('./sketches/stroke.svg');
+  background-position: left bottom;
+  --rhythm: prince-scribble 3.6s ease-in-out;
+}
+.folio-text [data-verse='time'] {
+  color: var(--starlight);
+  background-image: repeating-linear-gradient(
+    90deg,
+    #ce974ab3 0 1px,
+    transparent 1px 0.38em
+  );
+  background-size: 0.38em 0.19em;
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  --rhythm: prince-tick 3.2s steps(8);
+}
+.folio-text [data-verse='ties'] {
+  color: light-dark(#20675e, #88d6bd);
+  background-image:
+    linear-gradient(3deg, transparent 34%, #56a68d 48%, transparent 65%),
+    linear-gradient(-3deg, transparent 34%, #e3a056 48%, transparent 65%);
+  background-size: 65% 0.32em;
+  background-position:
+    left bottom,
+    right bottom;
+  --rhythm: prince-knot 3.6s ease-in-out;
+}
+.folio-text [data-verse='steps'] {
+  color: light-dark(#984724, #ffbc87);
+  background-image:
+    radial-gradient(ellipse 0.14em 0.08em at 20% 30%, #d18043 73%, transparent),
+    radial-gradient(ellipse 0.14em 0.08em at 70% 80%, #d18043 73%, transparent);
+  background-position: left bottom;
+  background-repeat: repeat-x;
+  background-size: 1.3em 0.34em;
+  --rhythm: prince-footfall 1.9s ease-in-out;
+}
+.folio-text [data-verse='water'] {
+  color: light-dark(#137183, #82d7e1);
+  background: url('./sketches/ripple.svg') repeat-x left bottom / 0.96em 0.3em;
+  --rhythm: folio-ripple 2.5s linear;
+}
+.folio-text [data-verse='wheat'] {
+  color: var(--starlight);
+  background: url('./sketches/grain.svg') repeat-x left bottom / 0.96em 0.4em;
+  padding-block-end: 0.34em;
+  --rhythm: folio-wind 3s linear;
+}
+.folio-text [data-verse='dusk'] {
+  color: light-dark(#a14828, #ffb174);
+  background-image: linear-gradient(
+    100deg,
+    transparent,
+    #f8c64675,
+    #e9928259,
+    transparent
+  );
+  --rhythm: folio-dusk 4.2s ease-in-out;
+}
+.folio-text [data-verse='dune'] {
+  color: light-dark(#8e6022, #fdd18c);
+  background-image: radial-gradient(
+    ellipse at bottom,
+    #f0bb5a96,
+    transparent 69%
+  );
+  background-size: 70% 0.7em;
+  --rhythm: prince-crossing 4.8s ease-in-out;
+}
+.folio-text [data-verse='stars'] {
+  color: var(--starlight);
+  --rhythm: folio-glint 3.4s ease-in-out;
+}
+.folio-text [data-verse='laugh'] {
+  color: var(--starlight);
+  background: radial-gradient(circle, #eba237 26%, transparent 32%) repeat-x
+    left bottom / 0.69em 0.29em;
+  --rhythm: prince-laughter 2s ease-in-out;
+}
+.folio-text [data-verse='sprout'] {
+  color: light-dark(#38663e, #a8d78e);
+  background-image: linear-gradient(
+    175deg,
+    transparent 25%,
+    #88b56999 45% 65%,
+    transparent 70%
+  );
+  --rhythm: prince-sprout 3.7s ease-in-out;
+}
+.folio-text [data-verse='balance'] {
+  color: light-dark(#6e508d, #d9b8ff);
+  background-image: linear-gradient(
+    90deg,
+    #ce8d49 48%,
+    transparent 48% 52%,
+    #8f73ae 52%
+  );
+  background-size: 100% 0.1em;
+  --rhythm: prince-level 3.8s ease-in-out;
+}
+.folio-text [data-verse='tear'] {
+  color: light-dark(#356b96, #99ceff);
+  --rhythm: prince-weeping 3.2s ease-in-out;
+}
+.folio-text [data-verse='shadow'] {
+  color: light-dark(#5c5688, #c0bbed);
+  --rhythm: prince-shadow 4.1s ease-in-out;
+}
+.folio-text [data-verse='unseen'] {
+  color: light-dark(#61558b, #d3c1fa);
+  background-image: linear-gradient(
+    115deg,
+    transparent,
+    #ad8bd540,
+    transparent
+  );
+  background-size: 40% 1.36em;
+  --rhythm: prince-crossing 4.1s ease-in-out;
+}
+
+@keyframes prince-beat {
+  18%,
+  42% {
+    text-shadow: 0 0 0.36em #ff6d8bba;
+    background-size: 100% 1.17em;
+  }
+  29%,
+  65% {
+    text-shadow: none;
+    background-size: 75% 0.68em;
+  }
+}
+@keyframes prince-petals {
+  50% {
+    text-shadow: 0 -0.12em 0.32em #ee709158;
+    background-size: 75% 1em;
+  }
+}
+@keyframes prince-crossing {
+  0%,
+  100% {
+    background-position: 0 bottom;
+  }
+  50% {
+    background-position: 100% bottom;
+  }
+}
+@keyframes prince-scribble {
+  0%,
+  100% {
+    background-size: 80% 0.23em;
+  }
+  42%,
+  78% {
+    background-size: 100% 0.29em;
+  }
+}
+@keyframes prince-tick {
+  to {
+    background-position-x: 3.04em;
+  }
+}
+@keyframes prince-knot {
+  50% {
+    background-position:
+      100% bottom,
+      0 bottom;
+  }
+}
+@keyframes prince-footfall {
+  38%,
+  50% {
+    background-position:
+      1.3em bottom,
+      0 bottom;
+  }
+  88%,
+  100% {
+    background-position:
+      1.3em bottom,
+      1.3em bottom;
+  }
+}
+@keyframes prince-laughter {
+  22%,
+  53% {
+    background-position-y: 87%;
+    text-shadow: 0 -0.12em 0.2em #ffc64fa6;
+  }
+  39%,
+  75% {
+    background-position-y: 100%;
+    text-shadow: none;
+  }
+}
+@keyframes prince-sprout {
+  50% {
+    background-size: 100% 0.62em;
+    text-shadow: 0 -0.09em 0.25em #83c8698e;
+  }
+}
+@keyframes prince-level {
+  50% {
+    background-size: 84% 0.14em;
+    color: var(--starlight);
+  }
+}
+@keyframes prince-weeping {
+  34% {
+    text-shadow: 0 0 0.29em #60b4e1ce;
+  }
+  80% {
+    text-shadow: 0 0.46em 0.38em #60b4e144;
+  }
+}
+@keyframes prince-shadow {
+  50% {
+    text-shadow: 0.16em 0.14em 0.23em #9182cc9c;
+  }
+}
+
+.folio-text [data-ending] {
+  display: block;
+  margin: 0.56em auto 0;
+  width: min(10em, 75%, 180px);
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+.folio-text [data-ending]:first-child {
+  margin-block: 0 0.65em;
+}
+.folio-text [data-ending] use:last-child {
+  transform-origin: center;
+}
+.folio-text [data-ending='flight'] {
+  --scene: prince-paper-plane 3.6s ease-in-out;
+}
+.folio-text [data-ending='parting'] {
+  --scene: prince-drop 2.9s ease-in;
+}
+.folio-text [data-ending='garden'] {
+  --scene: prince-twinkle 2.8s ease-in-out;
+}
+.folio-text [data-ending='wings'] {
+  --scene: prince-flutter 1.2s ease-in-out;
+}
+.folio-text [data-ending='scales'] use:last-child {
+  transform-origin: 50% 17.5%;
+  --scene: prince-scale 3.8s ease-in-out;
+}
+.folio-text [data-ending='home'] {
+  --scene: prince-orbit 5.8s linear;
+}
+.folio-text [data-ending='ties'] use:last-child {
+  stroke-dasharray: 125;
+  --scene: prince-thread 4s ease-in-out;
+}
+.folio-text [data-ending='breeze'] use:last-child {
+  transform-origin: 50% 90%;
+  --scene: prince-reeds 2.6s ease-in-out;
+}
+.folio-text [data-ending='hours'] {
+  --scene: prince-hour 4s ease-in-out;
+}
+.folio-text [data-ending='heart'] {
+  --scene: prince-heart 2.6s ease-in-out;
+}
+.folio-text [data-ending='vow'] {
+  --scene: prince-shelter 3.5s ease-in-out;
+}
+.folio-text [data-ending='oasis'] {
+  --scene: prince-mirage 4.5s ease-in-out;
+}
+.folio-text [data-ending='laughter'] use:last-child {
+  transform-origin: 50% 22%;
+  --scene: folio-ring 2.2s ease-in-out;
+}
+.folio-text [data-ending='return'] use:last-child {
+  transform-origin: 116px 11px;
+  --scene: prince-beacon 3.1s ease-in-out;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .folio:not(.animated) .folio-text [data-verse][data-lit] {
+    animation: var(--rhythm) infinite;
+  }
+  .folio:not(.animated) .folio-text [data-ending][data-lit] use:last-child {
+    animation: var(--scene) infinite;
+  }
+}
+@keyframes prince-paper-plane {
+  0%,
+  100% {
+    transform: translate(-7px, 3px);
+  }
+  48% {
+    transform: translate(6px, -4px) rotate(-4deg);
+  }
+}
+@keyframes prince-drop {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(-2px) scale(0.72);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+  64% {
+    opacity: 1;
+    transform: translateY(8px);
+  }
+  72%,
+  89% {
+    opacity: 0.08;
+    transform: translateY(9px) scale(1.5, 0.14);
+  }
+}
+@keyframes prince-scale {
+  25% {
+    transform: rotate(7deg);
+  }
+  75% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes prince-thread {
+  0%,
+  100% {
+    stroke-dashoffset: 85;
+  }
+  42%,
+  78% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes prince-hour {
+  12% {
+    transform: rotate(0);
+  }
+  65%,
+  88% {
+    transform: rotate(30deg);
+  }
+}
+@keyframes prince-heart {
+  18%,
+  42% {
+    transform: scale(1.26);
+  }
+  29%,
+  65% {
+    transform: scale(1);
+  }
+}
+@keyframes prince-shelter {
+  40%,
+  65% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes prince-mirage {
+  48%,
+  58% {
+    transform: translateY(4px);
+    opacity: 0.35;
+  }
+}
+@keyframes prince-beacon {
+  50% {
+    transform: rotate(18deg) scale(1.24);
+    filter: drop-shadow(0 0 3px #f6b93c);
+  }
+}

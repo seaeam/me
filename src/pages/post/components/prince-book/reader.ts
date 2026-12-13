@@ -297,12 +297,18 @@ function observePictures(
       const scene = pictures.get(canvas)!
       const { chapter, start, end } = scene
 
-      // 前六秒播放所选片段，随后只保留围巾、麦浪等场景自身的动作。
+      // 三秒内完成主要动作，围巾、麦浪等细节以较慢的节奏继续。
       scene.time = Math.min(12, scene.time + delta / 1000)
 
-      const t = reduce.matches ? 1 : Math.min(scene.time / 6, 1)
+      const t = reduce.matches ? 1 : Math.min(scene.time / 3, 1)
 
-      paint(canvas, chapter, start + (end - start) * t, scene.time, night)
+      paint(
+        canvas,
+        chapter,
+        start + (end - start) * t,
+        scene.time * 1.25,
+        night,
+      )
       if (scene.time < 12) moving = true
     }
 
@@ -314,6 +320,11 @@ function observePictures(
     last = 0
     night = getComputedStyle(root).colorScheme === 'dark'
     render(performance.now())
+  }
+
+  function resize() {
+    // 播放中下一帧会按新尺寸绘制，无须因地址栏伸缩而重置计时。
+    if (!frame) sync()
   }
 
   const observer = new IntersectionObserver((entries) => {
@@ -341,14 +352,14 @@ function observePictures(
   document.addEventListener('visibilitychange', sync)
   reduce.addEventListener('change', sync)
   theme.addEventListener('change', sync)
-  window.addEventListener('resize', sync)
+  window.addEventListener('resize', resize)
 
   return () => {
     cancelAnimationFrame(frame)
     observer.disconnect()
     preferences.disconnect()
     visible.clear()
-    window.removeEventListener('resize', sync)
+    window.removeEventListener('resize', resize)
     document.removeEventListener('visibilitychange', sync)
     reduce.removeEventListener('change', sync)
     theme.removeEventListener('change', sync)
