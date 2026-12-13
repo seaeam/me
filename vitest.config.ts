@@ -15,7 +15,7 @@ export default defineConfig({
   test: {
     include: ['**/__SPEC__/**/*.{test,spec}.{ts,tsx,mts,cts}'],
     // 多份校园交通和室内模型同时构建时会争用 CPU，保留单条用例的超时检查。
-    maxWorkers: availableParallelism() > 6 ? 6 : undefined,
+    maxWorkers: availableParallelism() > 4 ? 4 : undefined,
     restoreMocks: true,
     unstubGlobals: true,
   },
