@@ -273,21 +273,18 @@ function observePictures(
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   const theme = matchMedia('(prefers-color-scheme: dark)')
   const visible = new Set<HTMLCanvasElement>()
+  const duration = 12
   let frame = 0
-  let last = 0
+  let last: number | undefined
   let night = false
+  let redrawAll = false
 
-  function render(now: number) {
+  function render() {
     frame = 0
     if (!visible.size || document.hidden) return
 
-    const delta = last ? Math.min(100, now - last) : 0
-
-    if (last && delta < 40 && !reduce.matches) {
-      frame = requestAnimationFrame(render)
-
-      return
-    }
+    const now = performance.now()
+    const delta = Math.min(100, now - (last ?? now))
 
     last = now
 
@@ -295,10 +292,13 @@ function observePictures(
 
     for (const canvas of visible) {
       const scene = pictures.get(canvas)!
+
+      if (!redrawAll && scene.time >= duration) continue
+
       const { chapter, start, end } = scene
 
       // 三秒内完成主要动作，围巾、麦浪等细节以较慢的节奏继续。
-      scene.time = Math.min(12, scene.time + delta / 1000)
+      scene.time = Math.min(duration, scene.time + delta / 1000)
 
       const t = reduce.matches ? 1 : Math.min(scene.time / 3, 1)
 
@@ -309,22 +309,25 @@ function observePictures(
         scene.time * 1.25,
         night,
       )
-      if (scene.time < 12) moving = true
+      if (scene.time < duration) moving = true
     }
 
+    redrawAll = false
     if (!reduce.matches && moving) frame = requestAnimationFrame(render)
   }
 
   function sync() {
     cancelAnimationFrame(frame)
-    last = 0
     night = getComputedStyle(root).colorScheme === 'dark'
-    render(performance.now())
+    last = undefined
+    redrawAll = true
+    render()
   }
 
   function resize() {
     // 播放中下一帧会按新尺寸绘制，无须因地址栏伸缩而重置计时。
-    if (!frame) sync()
+    if (frame) redrawAll = true
+    else sync()
   }
 
   const observer = new IntersectionObserver((entries) => {

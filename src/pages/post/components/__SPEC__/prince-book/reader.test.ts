@@ -95,13 +95,34 @@ function firstDrawing() {
 
   const root = document.createElement('div')
 
-  root.innerHTML = '<h2>I</h2><p>1</p><p>2</p><p>3</p>'
+  root.innerHTML = '<h2>I</h2>' + '<p>正文</p>'.repeat(6)
 
   const stop = illustrate(root, 'zh')
   const target = root.querySelector('canvas')!
 
   return { stop, root, target, notify, media, disconnect }
 }
+
+it('手机插图入屏立即出画，此后每次屏幕刷新都推进动作', () => {
+  vi.useFakeTimers()
+
+  const { stop, target, notify } = firstDrawing()
+
+  try {
+    notify([{ target, isIntersecting: true }])
+    expect(paint).toHaveBeenCalledOnce()
+
+    for (let i = 0; i < 60; i++) vi.advanceTimersToNextFrame()
+
+    const progress = paint.mock.calls.map((call) => call[2])
+
+    expect(progress).toHaveLength(61)
+    for (let i = 1; i < progress.length; i++)
+      expect(progress[i]).toBeGreaterThan(progress[i - 1])
+  } finally {
+    stop()
+  }
+})
 
 it('插图入屏后约三秒完成主要动作，之后保留细节动画', () => {
   vi.useFakeTimers()
@@ -122,6 +143,29 @@ it('插图入屏后约三秒完成主要动作，之后保留细节动画', () =
     vi.advanceTimersByTime(1000)
     expect(latest()[2]).toBeCloseTo(0.41)
     expect(latest()[3] - time).toBeCloseTo(1.25, 1)
+  } finally {
+    stop()
+  }
+})
+
+it('两幅插图同屏时只逐帧更新仍在动的那幅，旋转屏幕后两幅都重绘', () => {
+  vi.useFakeTimers()
+
+  const { stop, root, target, notify } = firstDrawing()
+  const next = root.querySelectorAll('canvas')[1]
+
+  try {
+    notify([{ target, isIntersecting: true }])
+    vi.advanceTimersByTime(12100)
+    notify([{ target: next, isIntersecting: true }])
+    paint.mockClear()
+    vi.advanceTimersToNextFrame()
+    expect(paint.mock.calls.map(([canvas]) => canvas)).toEqual([next])
+
+    paint.mockClear()
+    window.dispatchEvent(new Event('resize'))
+    vi.advanceTimersToNextFrame()
+    expect(paint.mock.calls.map(([canvas]) => canvas)).toEqual([target, next])
   } finally {
     stop()
   }
