@@ -558,3 +558,17 @@ it.each(['zh', 'en'] as const)(
     }
   },
 )
+
+it('英文名句能在中间换行，最后一个词和省略号仍排在一起', () => {
+  const root = book('en')
+
+  illuminate(root, 'en')
+
+  const unit = [...root.querySelectorAll('.folio-unit')].find(
+    (el) => el.textContent === 'she has tamed me . . ."',
+  )!
+
+  expect(unit).toBeTruthy()
+  expect(unit.querySelector('.folio-lead')?.textContent).toBe('she has tamed ')
+  expect(unit.querySelector('[data-verse]')?.lastChild?.textContent).toBe('me')
+})

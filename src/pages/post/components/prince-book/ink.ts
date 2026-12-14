@@ -133,6 +133,28 @@ function keepStop(mark: HTMLElement, words: TreeWalker) {
   }
 }
 
+// 句尾可能是一枚带图的词，也可能只是文本。只有末词随省略号保持不换行。
+function keepVerseTail(verse: Element) {
+  let tail = verse.lastChild
+
+  // 分词时 splitText 会在末尾留下空文本节点。
+  while (tail && !tail.textContent) tail = tail.previousSibling
+  if (!tail) return
+
+  if (tail instanceof Text) {
+    const start = tail.data.lastIndexOf(' ') + 1
+
+    if (start) tail = tail.splitText(start)
+  }
+  if (verse.firstChild === tail) return
+
+  const lead = document.createElement('span')
+
+  lead.className = 'folio-lead'
+  while (verse.firstChild !== tail) lead.append(verse.firstChild!)
+  verse.prepend(lead)
+}
+
 // 英文本以空格隔开省略号。保留可复制的空格，禁止在点与点之间换行。
 function keepEllipses(p: HTMLElement) {
   if (!/ (?:\. \.|…)/u.test(p.textContent)) return
@@ -158,18 +180,7 @@ function keepEllipses(p: HTMLElement) {
     const term = unit.previousElementSibling
 
     if (match.index === 0 && !match[1] && term) {
-      if (term.hasAttribute('data-verse')) {
-        // 句尾以小画结束时，只把这个词与省略号绑在一起。
-        const tail = term.lastElementChild
-
-        if (tail && term.textContent.endsWith(tail.textContent)) {
-          const lead = document.createElement('span')
-
-          lead.className = 'folio-lead'
-          while (term.firstChild !== tail) lead.append(term.firstChild!)
-          term.prepend(lead)
-        } else term.classList.add('folio-lead')
-      }
+      if (term.hasAttribute('data-verse')) keepVerseTail(term)
 
       unit.prepend(term)
     }

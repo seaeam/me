@@ -521,3 +521,31 @@ export async function checkFrameMotion() {
 
   if (!reduced && motions.size < 5) throw new Error('不同场景共用了同一个动作')
 }
+
+export async function checkEllipses() {
+  await document.fonts.ready
+
+  const range = document.createRange()
+
+  for (const term of document.querySelectorAll(
+    '.folio-text:lang(en) .folio-unit > [data-verse]',
+  )) {
+    const dots = term.nextSibling
+
+    if (!(dots instanceof Text) || !/^ (?:\. \.|…)/u.test(dots.data)) continue
+
+    const words = document.createTreeWalker(term, NodeFilter.SHOW_TEXT)
+    let node: Node | null
+
+    while ((node = words.nextNode())) {
+      if (node.textContent) range.selectNodeContents(node)
+    }
+
+    const line = range.getBoundingClientRect()
+
+    range.setStart(dots, 1)
+    range.setEnd(dots, 2)
+    if (range.getBoundingClientRect().top >= line.bottom)
+      throw new Error(term.textContent + ' 后的省略号另起一行')
+  }
+}
