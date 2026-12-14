@@ -1,73 +1,8 @@
 import type { YardContext as InkContext } from '@/components/terrain-landscape/factory-surface'
 import { randomSource } from '@/components/terrain-landscape/scene'
+import { meadowFox } from './meadow-fox'
 
-// The large ears and sweeping brush are from the fox studies in chapter XXI.
-// https://www.themorgan.org/literary-historical/451206
-export function seatedFox(ctx: InkContext, dark: boolean) {
-  const ink = dark ? '#d1a578' : '#937145'
-  const coat = ctx.createLinearGradient(-10, -31, 10, 0)
-
-  coat.addColorStop(0, dark ? '#dfa972' : '#dcab70')
-  coat.addColorStop(0.55, dark ? '#bc7d50' : '#c97c48')
-  coat.addColorStop(1, dark ? '#845e50' : '#a66749')
-
-  const fur = (d: string, wash: string | CanvasGradient) => {
-    const stroke = new Path2D(d)
-
-    ctx.fillStyle = wash
-    ctx.fill(stroke)
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 0.92
-    ctx.stroke(stroke)
-  }
-
-  const cream = dark ? '#e4cba2' : '#f5e7c5'
-
-  // Both ears, the near foreleg and the pale tail tip are readable in profile.
-  fur('M-8 -27 Q-13 -31 -14 -43 Q-9 -41 -5 -32 L-4 -26Z', coat)
-  fur(
-    'M-8 -25 Q-4 -30 -4 -32 Q-4 -38 1 -46 Q4 -38 1 -28 Q2 -23 0 -20 Q1 -16 9 -12 Q15 -7 12 0 Q6 5 -5 2 L-10 2 L-9 0 L-7 -1 L-8 -13 Q-13 -16 -14 -20 L-24 -23 Q-25 -25 -22 -25 L-16 -25 Q-14 -28 -8 -25Z',
-    coat,
-  )
-  fur(
-    'M6 0 Q12 -3 16 -8 Q22 -14 30 -12 Q35 -12 41 -17 Q39 -5 27 -1 Q17 4 7 3Z',
-    coat,
-  )
-  fur(
-    'M28 -12 Q35 -12 41 -17 Q40 -9 34 -5 L34 -8 L29 -6 L31 -10 L27 -8Z',
-    cream,
-  )
-  fur(
-    'M-21 -24 Q-15 -22 -12 -24 L-8 -22 L-9 -20 L-5 -19 L-8 -17 L-6 -13 Q-12 -15 -15 -20Z',
-    cream,
-  )
-  ctx.strokeStyle = ink
-  ctx.lineWidth = 0.78
-  ctx.stroke(
-    new Path2D(
-      'M-12 -40 L-8 -32 M0 -42 Q1 -36 -2 -31 M-6 -13 L-4 -2 L-7 1 M4 -8 Q-1 -7 0 -1 M12 1 Q19 1 24 -4 M16 -4 L23 -9 M-12 -26 L-10 -26',
-    ),
-  )
-  ctx.fillStyle = dark ? '#795843' : '#886249'
-  ctx.fill(
-    new Path2D(
-      'M-8 -8 L-5 -4 L-5 0 L-10 2 L-10 0 L-8 -2Z M-1 -41 Q1 -38 -2 -33 L-3 -33Z',
-    ),
-  )
-  ctx.strokeStyle = dark ? '#eac99a' : '#efd3a4'
-  ctx.lineWidth = 0.68
-  ctx.stroke(
-    new Path2D(
-      'M0 -27 Q-1 -22 0 -20 M1 -15 Q6 -12 8 -9 M4 -14 L7 -12 M7 -10 L10 -7 M14 -3 Q20 -8 24 -9 M19 -4 L24 -7 M-12 -20 L-9 -19',
-    ),
-  )
-  ctx.fillStyle = dark ? '#59463a' : '#69513b'
-  ctx.fill(
-    new Path2D(
-      'M-24 -25 L-21 -25 L-23 -23Z M-14 -25 Q-12 -27 -10 -25 Q-12 -24 -14 -25Z',
-    ),
-  )
-}
+export { seatedFox } from './seated-fox'
 
 // Irregular banks of roses frame an opening in the chapter XX watercolor.
 // https://madparis.fr/IMG/pdf/cp-petit-prince-en.pdf#page=1
@@ -216,14 +151,9 @@ export function foxGarden(
     ctx.save()
     ctx.translate(foxX, lip(foxU) + scale * 1.8)
     ctx.scale(scale, scale)
-    ctx.lineCap = ctx.lineJoin = 'round'
-    ctx.beginPath()
-    // A slight overlap at the roots keeps the fur joined through the flick.
-    if (ctx === ears) ctx.rect(-17, -48, 22, 19)
-    else ctx.rect(-27, -30, 74, 39)
-
-    ctx.clip()
-    seatedFox(ctx, dark)
-    ctx.restore()
   }
+
+  meadowFox(body, ears, dark)
+  ears.restore()
+  body.restore()
 }
