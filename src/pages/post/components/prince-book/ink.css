@@ -147,7 +147,9 @@
         folio-trail 1.15s ease-out,
         folio-drift 3.6s ease-in-out infinite;
     }
-    [data-brush='star'][data-lit]:not(:has([data-emblem]))::after {
+    [data-brush='star'][data-lit]:not(
+        :has([data-emblem], [data-frame])
+      )::after {
       content: '';
       position: absolute;
       margin: -0.28em 0 0 -0.44em;

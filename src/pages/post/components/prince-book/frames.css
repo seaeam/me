@@ -1,0 +1,196 @@
+/* 字身两侧各留约 20 个绘图单位。近景只随字号缩放，远景随词长延展。 */
+.folio .folio-text .prose p:has([data-frame] svg) {
+  line-height: 2.38;
+}
+.folio-text .prose p:has(.folio-frame) [data-emblem] {
+  max-height: 0.95em;
+}
+.folio-reader .prose p:has([data-frame]):lang(en) {
+  text-align: start;
+  text-wrap: pretty;
+}
+.folio-text [data-moment][data-frame] {
+  isolation: isolate;
+  padding-inline: 1.02em;
+  min-width: 3.8em;
+  text-align: center;
+  letter-spacing: 0.015em;
+  --detail: none;
+  color: var(--frame-ink, var(--voice));
+}
+.folio-text [data-frame] > svg.folio-frame {
+  z-index: -1;
+  left: 0;
+  bottom: -0.18em;
+  height: 2.16em;
+  width: 100%;
+  transform: none;
+}
+.folio-text [data-frame] .folio-frame > use:last-child {
+  transform-origin: center;
+  scale: -1 1;
+}
+.folio-text [data-frame] > svg:not(.folio-frame) {
+  bottom: 98%;
+  height: 0.84em;
+  width: min(64%, 3.18em);
+}
+.folio-text :is([data-land='leaf'], [data-land='earth'], [data-land='meadow']) {
+  --frame-ink: light-dark(#2e6344, #aee2a4);
+}
+.folio-text :is([data-land='velvet'], [data-land='blossom']) {
+  --frame-ink: light-dark(#a33751, #ffadbf);
+}
+.folio-text
+  :is(
+    [data-land='sand'],
+    [data-land='dawn'],
+    [data-land='harvest'],
+    [data-land='dusk'],
+    [data-land='paper'],
+    [data-land='wood']
+  ) {
+  --frame-ink: light-dark(#91471d, #ffca86);
+}
+.folio-text
+  :is([data-land='night'], [data-land='shade'], [data-land='cosmos']) {
+  --frame-ink: light-dark(#464f7c, #d1d5ff);
+}
+
+.folio-text [data-frame='bond'] {
+  padding-left: 1.32em;
+}
+.folio-text [data-frame][data-land='harvest'] {
+  padding-inline: 1.32em;
+  --edge: frame-sway 2.7s ease-in-out;
+}
+.folio-text
+  [data-frame]:is(
+    [data-land='leaf'],
+    [data-land='meadow'],
+    [data-land='blossom'],
+    [data-land='earth']
+  ) {
+  --edge: frame-sprout 1.7s ease-out;
+}
+.folio-text [data-frame='brief'][data-land] {
+  --edge: frame-shed 2.4s ease-in-out;
+}
+.folio-text [data-frame]:is([data-land='pool'], [data-land='sea']) {
+  --edge: frame-swell 2.6s ease-in-out;
+}
+.folio-text [data-frame]:is([data-land='sill'], [data-land='velvet']) {
+  --edge: frame-open 1.8s ease-in-out;
+}
+.folio-text [data-frame]:is([data-land='sky'], [data-land='ice']) {
+  --edge: frame-drift 2.8s ease-out;
+}
+.folio-text
+  [data-frame]:is(
+    [data-frame='dunes'],
+    [data-frame='twilight'],
+    [data-frame='honey']
+  ) {
+  --detail: prince-lift 3.2s ease-in-out;
+}
+.folio-text [data-frame]:is([data-frame='railway'], [data-frame='lava']) {
+  --detail: frame-air 2.2s ease-out;
+}
+.folio-text
+  [data-frame]:is(
+    [data-frame='rain'],
+    [data-frame='frost'],
+    [data-frame='brief']
+  ) {
+  --detail: frame-shed 2.1s ease-out;
+}
+.folio-text [data-frame='orchard'] {
+  --detail: prince-tail 2.6s ease-in-out;
+}
+.folio-text [data-frame='orchard'] > svg:not(.folio-frame) use:last-child {
+  transform-origin: 55% 82%;
+}
+.folio-text
+  [data-frame]:is(
+    [data-frame='wings'],
+    [data-frame='petals'],
+    [data-frame='flight']
+  ) {
+  --detail: prince-flutter 1.8s ease-in-out;
+}
+.folio-text
+  [data-frame]:is(
+    [data-frame='wheat'],
+    [data-frame='roses'],
+    [data-frame='meadow']
+  ) {
+  --detail: prince-reeds 2.6s ease-in-out;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .folio:not(.animated) .folio-text [data-frame][data-lit] {
+    &,
+    .folio-glyph {
+      animation-iteration-count: 1;
+    }
+  }
+  .folio:not(.animated) .folio-text [data-frame][data-lit] .folio-frame {
+    use:not(:first-child) {
+      transform-origin: 50% 94%;
+      animation: var(--edge, none);
+      animation-fill-mode: backwards;
+    }
+    use:last-child {
+      animation-delay: 0.14s;
+    }
+  }
+}
+@keyframes frame-air {
+  45% {
+    transform: translate(-2px, -2px);
+  }
+}
+@keyframes frame-shed {
+  from {
+    transform: translate(-0.1em, -0.22em) rotate(-3deg);
+  }
+  60% {
+    transform: translate(0.03em, -0.08em) rotate(2deg);
+  }
+}
+@keyframes frame-sway {
+  30% {
+    transform: skewX(-7deg);
+  }
+  68% {
+    transform: skewX(3deg);
+  }
+}
+@keyframes frame-sprout {
+  from {
+    transform: scaleY(0.62);
+  }
+  65% {
+    transform: scaleY(1.04);
+  }
+}
+@keyframes frame-swell {
+  28% {
+    transform: translateY(-0.12em);
+  }
+  62% {
+    transform: translateY(0.035em) scaleY(0.92);
+  }
+}
+@keyframes frame-open {
+  from {
+    transform: translateX(0.18em);
+  }
+  70% {
+    transform: translateX(-0.035em);
+  }
+}
+@keyframes frame-drift {
+  from {
+    transform: translate(-0.1em, 0.09em);
+  }
+}

@@ -93,6 +93,13 @@ export function createEmblems(locale: BlogLocale) {
     row++
     if (p.dataset.vignette || p.hasAttribute('data-echo')) return
 
+    // 同一物件已经画进词语两侧时，邻近的复述不再另挂一幅小画。
+    for (const mark of p.querySelectorAll<HTMLElement>(
+      '[data-frame][data-subject]',
+    )) {
+      last.set(mark.dataset.subject!, row)
+    }
+
     const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
     let node: Node | null
 

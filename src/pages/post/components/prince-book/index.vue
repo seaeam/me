@@ -372,3 +372,4 @@ onUnmounted(() => {
 <style src="./margins.css"></style>
 <style src="./verses.css"></style>
 <style src="./moments.css"></style>
+<style src="./frames.css"></style>

@@ -34,7 +34,7 @@
   left: 50%;
   transform: translateX(-50%);
 }
-.folio-text [data-moment] > svg use:last-child {
+.folio-text [data-moment] > svg:not(.folio-frame) use:last-child {
   transform-origin: 50% 85%;
 }
 .folio-text .folio-glyph {
@@ -77,13 +77,6 @@
   letter-spacing: 0.08em;
   color: light-dark(#505d83, #c1ccef);
   --detail: prince-twinkle 5s ease-in-out infinite;
-}
-.folio-text [data-moment='alone']::before {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  inset: -1.2em 0 -0.38em;
-  background: radial-gradient(ellipse, #8998c748, transparent 72%);
 }
 .folio-text [data-moment='alone'] > svg {
   width: min(100%, 3em);
@@ -318,7 +311,7 @@
       animation: var(--letter);
       animation-delay: calc(var(--i) * var(--pace, 0.09s));
     }
-    > svg use:last-child {
+    > svg:not(.folio-frame) use:last-child {
       animation: var(--detail);
     }
   }

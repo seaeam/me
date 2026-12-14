@@ -429,3 +429,95 @@ export async function checkInkStability() {
     }
   }
 }
+
+// 装饰的两端必须真正跨过字身。只在词上方叠一枚小图无法通过此检查。
+export async function checkFrames() {
+  const root = document.querySelector('.folio:not(.animated) .folio-text')
+
+  if (!root) throw new Error('请先进入阅读模式')
+
+  await document.fonts.ready
+
+  const frames = root.querySelectorAll<SVGSVGElement>('svg.folio-frame')
+  const range = document.createRange()
+
+  if (!frames.length) throw new Error('未找到词语两侧的插画')
+
+  for (const frame of frames) {
+    const mark = frame.parentElement!
+    const bounds = frame.getBoundingClientRect()
+
+    for (const icon of mark.closest('p')!.querySelectorAll('[data-emblem]')) {
+      const other = icon.getBoundingClientRect()
+
+      const width =
+        Math.min(bounds.right, other.right) - Math.max(bounds.left, other.left)
+
+      const height =
+        Math.min(bounds.bottom, other.bottom) - Math.max(bounds.top, other.top)
+
+      if (width > 1 && height > 1)
+        throw new Error(mark.textContent + ' 与邻行的小画重叠')
+    }
+
+    const word = document.createTreeWalker(mark, NodeFilter.SHOW_TEXT)
+    const first = word.nextNode()!
+    let last = first
+
+    while (word.nextNode()) last = word.currentNode
+
+    range.setStart(first, 0)
+    range.setEnd(last, last.textContent!.length)
+
+    const box = range.getBoundingClientRect()
+    const [wash, left, right] = frame.querySelectorAll('use')
+    const a = left.getBoundingClientRect()
+    const b = right.getBoundingClientRect()
+
+    if (
+      !wash.getBBox().width ||
+      !a.width ||
+      !b.width ||
+      a.left >= box.left ||
+      b.right <= box.right ||
+      Math.min(a.bottom, b.bottom) < box.top + box.height / 2 ||
+      bounds.top >= box.top
+    )
+      throw new Error(mark.textContent + ' 的场景没有围住文字')
+  }
+}
+
+export async function checkFrameMotion() {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const motions = new Set<string>()
+
+  for (const effect of ['roses', 'brief', 'grain', 'waves', 'carriage']) {
+    const mark = document.querySelector(
+      '.folio:not(.animated) [data-frame="' + effect + '"]',
+    )
+
+    if (!mark) throw new Error('缺少场景 ' + effect)
+
+    mark.scrollIntoView({ block: 'center', behavior: 'instant' })
+    for (let i = 0; i < 18 && !mark.hasAttribute('data-lit'); i++)
+      await new Promise(requestAnimationFrame)
+
+    for (const edge of mark.querySelectorAll(
+      '.folio-frame use:not(:first-child)',
+    )) {
+      const style = getComputedStyle(edge)
+
+      if (
+        (style.animationName === 'none') !== reduced ||
+        style.animationIterationCount !== '1'
+      )
+        throw new Error(
+          mark.textContent + ' 两侧应随系统偏好保持静止或只动一次',
+        )
+
+      motions.add(style.animationName)
+    }
+  }
+
+  if (!reduced && motions.size < 5) throw new Error('不同场景共用了同一个动作')
+}

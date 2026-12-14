@@ -229,7 +229,16 @@ it('两版词旁画的底稿与可动部分都能从本地插画中找到', () =
     'image/svg+xml',
   )
 
+  const frames = new DOMParser().parseFromString(
+    readFileSync(
+      'src/pages/post/components/prince-book/sketches/frames.svg',
+      'utf8',
+    ),
+    'image/svg+xml',
+  )
+
   const references = new Set<string>()
+  const layers = new Set<string>()
 
   for (const locale of ['zh', 'en'] as const) {
     const root = book(locale)
@@ -238,8 +247,16 @@ it('两版词旁画的底稿与可动部分都能从本地插画中找到', () =
     for (const use of root.querySelectorAll(
       'svg[data-emblem] use, svg[data-ending] use, [data-moment] svg use',
     ))
-      references.add(use.getAttribute('href')!.split('#')[1])
+      (use.closest('.folio-frame') ? layers : references).add(
+        use.getAttribute('href')!.split('#')[1],
+      )
   }
+
+  expect([...layers].filter((id) => !frames.getElementById(id))).toEqual([])
+  for (const use of frames.querySelectorAll('use'))
+    expect(
+      frames.getElementById(use.getAttribute('href')!.slice(1)),
+    ).toBeTruthy()
 
   expect(references.size).toBeGreaterThan(36)
   expect([...references].filter((id) => !art.getElementById(id))).toEqual([])
@@ -426,6 +443,118 @@ it.each(['zh', 'en'] as const)(
       expect(drawing?.lastElementChild?.getAttribute('href')).toContain(
         '#scene-' + name + '-motion',
       )
+    }
+  },
+)
+
+it.each(['zh', 'en'] as const)(
+  '%s 文字嵌在场景里，献词和各章都有对应的两侧景物',
+  (locale) => {
+    const root = book(locale)
+
+    illuminate(root, locale)
+
+    const chapters = new Set<number>()
+    let chapter = 0
+
+    for (const el of root.querySelectorAll<HTMLElement>('h2,[data-frame]')) {
+      if (el.tagName === 'H2') {
+        chapter++
+        continue
+      }
+
+      chapters.add(chapter)
+
+      const frame = el.querySelector(':scope > svg.folio-frame')
+
+      expect(frame?.getAttribute('aria-hidden')).toBe('true')
+      expect(frame?.querySelectorAll('use')).toHaveLength(3)
+      expect(el.querySelector('[data-emblem],[data-moment]')).toBeNull()
+      expect(el.closest('[data-vignette],[data-echo]')).toBeNull()
+    }
+
+    expect([...chapters]).toEqual(Array.from({ length: 28 }, (_, i) => i))
+  },
+)
+
+it.each(['zh', 'en'] as const)(
+  '%s 沙丘、玫瑰园、麦田和车窗各自围住原词，后文的夜沙与白天不同',
+  (locale) => {
+    const root = book(locale)
+
+    illuminate(root, locale)
+
+    for (const [name, zh, en, edge] of [
+      ['dunes', '撒哈拉沙漠', 'Sahara', 'dune'],
+      ['baobab', '猴面包树', 'baobabs', 'trunk'],
+      ['roses', '花园', 'garden', 'briar'],
+      ['orchard', '苹果树下', 'apple tree', 'apple'],
+      ['grain', '麦田', 'wheat fields', 'stalks'],
+      ['carriage', '玻璃窗', 'windowpanes', 'curtain'],
+      ['moonlight', '月光', 'moonlight', 'night-sand'],
+    ]) {
+      const mark = root.querySelector('[data-frame="' + name + '"]')
+
+      expect(mark?.textContent, name).toBe(locale === 'zh' ? zh : en)
+      expect(
+        mark
+          ?.querySelector('.folio-frame use:nth-child(2)')
+          ?.getAttribute('href'),
+      ).toContain('#' + edge)
+    }
+  },
+)
+
+it.each(['zh', 'en'] as const)(
+  '%s 已经围住词语的主体，不在同段重复悬挂同一枚小画',
+  (locale) => {
+    const root = book(locale)
+
+    illuminate(root, locale)
+
+    for (const [frame, icon] of [
+      ['cellar', 'bottle'],
+      ['lava', 'volcano'],
+      ['grain', 'wheat'],
+      ['listen', 'bell'],
+    ]) {
+      const p = root
+        .querySelector('[data-frame="' + frame + '"]')!
+        .closest('p')!
+
+      expect(p.querySelector('[data-emblem="' + icon + '"]'), frame).toBeNull()
+    }
+  },
+)
+
+it.each(['zh', 'en'] as const)(
+  '%s 情绪、判断和回忆各有对应的场景',
+  (locale) => {
+    const root = book(locale)
+
+    illuminate(root, locale)
+
+    for (const [zh, en, edge] of [
+      ['苦闷', 'so sad', 'drops'],
+      ['短暂', 'ephemeral', 'falling'],
+      ['赞美', 'praise', 'laurel'],
+      ['审判自己', 'judge yourself', 'scale'],
+      ['圣诞树', 'Christmas tree', 'pine'],
+      ['古老的房子', 'old house', 'house'],
+      ['开着花', 'a-bloom', 'stars'],
+    ]) {
+      const text = locale === 'zh' ? zh : en
+
+      const mark = [...root.querySelectorAll('[data-frame]')].find(
+        (el) => el.textContent === text,
+      )
+
+      expect(
+        mark
+          ?.querySelector('.folio-frame use:nth-child(2)')
+          ?.getAttribute('href'),
+        text,
+      ).toContain('#' + edge)
     }
   },
 )
