@@ -1,5 +1,11 @@
 import { paperStock } from './artwork'
-import { frameQueue, initialBinding, sameView, type Frame } from './render'
+import {
+  frameQueue,
+  initialBinding,
+  sameView,
+  warmupDelay,
+  type Frame,
+} from './render'
 import { journey } from './timing'
 
 export function mountBook(
@@ -18,40 +24,51 @@ export function mountBook(
   let worker: Worker | undefined
   let local: ReturnType<typeof import('./stage').createStage> | undefined
   let film: ReturnType<typeof import('./film').cinema> | undefined
-  let preload: Promise<void> | undefined
   let view = bounds()
   let marks = 0
   let alive = true
+  let prepareAfter = 0
+  let startScenes: (() => void) | undefined
   let frame: Frame = { t: 0, time: 0, night }
   const queue = frameQueue<Frame>((value) => worker!.postMessage(value))
 
-  function prepareStory() {
-    preload ??= import('./film')
-      .then(({ cinema }) => {
+  void import('./film')
+    .then(({ cinema }) => {
+      if (!alive) return
+
+      film = cinema(screen)
+      film.resize()
+      film.paint(frame.t, frame.time, frame.night)
+
+      const scenes = film.prepare(frame.night)
+
+      function prepareNext() {
         if (!alive) return
 
-        film = cinema(screen)
-        film.resize()
-        film.paint(frame.t, frame.time, frame.night)
+        // 一张远景可能画上几十毫秒，滚动帧之间的短暂空闲不够。
+        const wait = prepareAfter - performance.now()
 
-        const scenes = film.prepare(frame.night)
+        if (wait > 0) {
+          setTimeout(schedule, wait)
 
-        function prepareNext() {
-          if (!alive || scenes.next().done) return
-
-          schedule()
+          return
         }
 
-        function schedule() {
-          if (typeof requestIdleCallback === 'function')
-            requestIdleCallback(prepareNext)
-          else setTimeout(prepareNext, 120)
-        }
+        if (!scenes.next().done) schedule()
+      }
 
-        schedule()
-      })
-      .catch(fail)
-  }
+      function schedule() {
+        if (!alive) return
+
+        if (typeof requestIdleCallback === 'function')
+          requestIdleCallback(prepareNext)
+        else setTimeout(prepareNext, 120)
+      }
+
+      if (frame.t > 0) schedule()
+      else startScenes = schedule
+    })
+    .catch(fail)
 
   if (
     canvas.transferControlToOffscreen &&
@@ -98,7 +115,15 @@ export function mountBook(
     paint(t: number, time: number, night: boolean) {
       const { bookVisible, filmVisible, binding } = journey(t)
 
+      if (t !== frame.t) prepareAfter = performance.now() + warmupDelay
+
       frame = { t, time, night }
+
+      if (startScenes) {
+        startScenes()
+        startScenes = undefined
+      }
+
       if (bookVisible) {
         if (worker) queue.offer(frame)
         else if (local) {
@@ -106,7 +131,6 @@ export function mountBook(
           local.preload(binding)
         }
       }
-      if (t > 0.12 && !preload) prepareStory()
       if (filmVisible) film?.paint(t, time, night)
     },
     resize() {

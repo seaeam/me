@@ -1,21 +1,30 @@
 import { paperStock } from './artwork'
 import { createStage } from './stage'
-import { initialBinding, requiresProof, warmup, type Job } from './render'
+import {
+  initialBinding,
+  requiresProof,
+  warmup,
+  warmupDelay,
+  type Job,
+} from './render'
 import { journey } from './timing'
 
 let stage: ReturnType<typeof createStage>
 const full = requiresProof(navigator.userAgent)
 const queue = warmup(full)
 
-function schedule(night: boolean, delay = 370) {
+function schedule(night: boolean) {
   const t = queue.next()
 
   if (!t) return
 
   timer = setTimeout(() => {
-    stage.proofread(t, night)
+    // 完整试绘会同步等待着色器，只有需要试绘才能上传贴图的引擎走这条路径。
+    if (full) stage.proofread(t, night)
+    else stage.preload(t)
+
     schedule(night)
-  }, delay)
+  }, warmupDelay)
 }
 
 let timer: ReturnType<typeof setTimeout>
@@ -52,7 +61,7 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
       stage.paint(initialBinding(0), 0, data.night)
       self.postMessage('ready')
       await printed
-      schedule(data.night, full ? 32 : 140)
+      schedule(data.night)
 
       return
     }

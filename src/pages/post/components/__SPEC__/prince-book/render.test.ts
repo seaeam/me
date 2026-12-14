@@ -15,6 +15,15 @@ it('渲染繁忙时只保留最后一个滚动位置，倒滚不会积压旧指�
   queue.offer(0)
   expect(received).toEqual([4, 1, 0])
 })
+
+it('封面升起途中不抢绘立体插页，停稳后再准备第一张', () => {
+  for (const t of [0.13, 0.35, 0.65, 1, 1.17]) {
+    expect(rehearsal(t)).toEqual([])
+  }
+
+  expect(rehearsal(1.18)).toEqual([0])
+})
+
 it('在书页可见前准备对应的场景，停读时不重复创建', () => {
   expect(rehearsal(0.1)).toEqual([])
   expect(rehearsal(1.2)).toEqual([0])
@@ -66,15 +75,17 @@ it('两个引擎都能并行编译，只有存在延迟上传的 WebKit 需要�
   ).toBe(false)
   expect(requiresProof('Gecko/20100101 Firefox/137.0')).toBe(false)
 })
-it('Blink 空闲时只试绘带玻璃罩的跨页一次，正在滚动时取消', async () => {
+it('Blink 页头分批准备星球和玻璃罩，滚动后取消剩余工作', async () => {
   const { warmup } = await import('../../prince-book/render')
   const queue = warmup(false)
 
+  expect(queue.next()).toBe(1.18)
   expect(queue.next()).toBe(8.51)
   expect(queue.next()).toBeUndefined()
 
   const immediate = warmup(false)
 
+  immediate.next()
   immediate.stop()
   expect(immediate.next()).toBeUndefined()
 })

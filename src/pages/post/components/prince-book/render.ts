@@ -1,3 +1,8 @@
+import { coverSettled } from './timing'
+
+// 沿用两次试绘之间的间隔，给首次滑动和滑动换向留出时间。
+export const warmupDelay = 370
+
 export type View = { width: number; height: number; ratio: number }
 
 export type Frame = { t: number; time: number; night: boolean }
@@ -34,7 +39,7 @@ export function frameQueue<T>(send: (value: T) => void) {
 }
 
 export function rehearsal(t: number) {
-  if (t < 0.35) return []
+  if (t < coverSettled) return []
   if (t < 4.2) return [0]
   if (t < 6.8) return [0, 1]
   if (t < 10) return [1, 2]
@@ -43,7 +48,7 @@ export function rehearsal(t: number) {
 }
 
 export function warmup(full = true) {
-  const queue = full ? [5.28, 3.57, 8.51, 11.74] : [8.51]
+  const queue = full ? [5.28, 3.57, 8.51, 11.74] : [coverSettled, 8.51]
 
   return {
     next: () => queue.shift(),

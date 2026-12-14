@@ -4,6 +4,8 @@ const openingScreens = 17
 const storyEnd = 68
 const returnEnd = storyEnd + 14
 
+export const coverSettled = 1.18
+
 // 个别换景中星球或人物会经过字幕区，先让末句完整停留，再空出四分之一屏。
 export const release: Partial<Record<number, number>> = {
   3: 0.91,

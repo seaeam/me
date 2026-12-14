@@ -84,9 +84,12 @@ export function createStage(canvas: HTMLCanvasElement | OffscreenCanvas) {
   const sheets: T.Texture[] = []
 
   function preload(t: number) {
+    const keys = rehearsal(t)
+
+    if (!keys.length) return
     if (sheets.length) renderer.initTexture(sheets.pop()!)
 
-    for (const key of rehearsal(t)) {
+    for (const key of keys) {
       if (cache.has(key)) continue
 
       const { node, move } = prepare(key)
@@ -132,6 +135,9 @@ export function createStage(canvas: HTMLCanvasElement | OffscreenCanvas) {
       scene.environmentIntensity = night ? 0.205 : 0.31
       light.intensity = night ? 1.18 : 1.32
       fill.intensity = night ? 0.47 : 0.63
+
+      // 初始画面中封面还在视口外，单靠首帧渲染会漏掉被裁掉的材质。
+      void renderer.compileAsync(scene, camera)
     }
 
     const { arrival: a, open, turns, inserts, framing } = bindingPose(t)

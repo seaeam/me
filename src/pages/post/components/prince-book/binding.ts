@@ -1,12 +1,12 @@
 import { Path, Shape } from 'three'
-import { ease } from './timing'
+import { coverSettled, ease } from './timing'
 
 export const insertCount = 4
 
 export function bindingPose(t: number) {
   const open = 0.075 * ease(t, 1.52, 1.94) + 0.925 * ease(t, 1.76, 2.99)
 
-  const arrival = ease(t, 0.12, 1.18)
+  const arrival = ease(t, 0.12, coverSettled)
   const spread = ease(t, 1.62, 2.21)
 
   const turns = [
