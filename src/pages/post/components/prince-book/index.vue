@@ -17,7 +17,8 @@ const film = useTemplateRef('film')
 const surface = useTemplateRef('surface')
 const state = ref<'reading' | 'loading' | 'ready' | 'failed'>('reading')
 const phone = ref(false)
-const pictures = ref<'loading' | 'ready' | 'failed'>('loading')
+const animated = ref(false)
+const pictureNotice = ref<'loading' | 'failed'>()
 const retry = ref(0)
 
 function mountStory() {
@@ -131,7 +132,7 @@ function mountStory() {
   function sync() {
     night =
       getComputedStyle(art).getPropertyValue('--night-opacity').trim() === '1'
-    section.classList.toggle('animated', !staticView())
+    animated.value = section.classList.toggle('animated', !staticView())
     height = stage.clientHeight || 1
     origin = section.getBoundingClientRect().top + window.scrollY
     book?.resize()
@@ -218,6 +219,7 @@ function mountStory() {
     state.value = 'reading'
     reading.value = false
     section.classList.remove('animated')
+    animated.value = false
     art.removeAttribute('data-cloud-rest')
     stage.style.removeProperty('--recede')
     stage.style.removeProperty('--title-visibility')
@@ -254,33 +256,10 @@ onMounted(() => {
   switchMode()
   compact.addEventListener('change', switchMode)
 
-  const stop = watch(
-    [phone, retry],
-    async ([mobile], _, cleanup) => {
-      if (mobile) {
-        const area = text.value!
-
-        let active = true
-        let remove: (() => void) | undefined
-
-        cleanup(() => {
-          active = false
-          remove?.()
-        })
-        pictures.value = 'loading'
-        try {
-          const { illustrate } = await import('./reader')
-
-          if (!active) return
-
-          remove = illustrate(area, props.locale)
-          pictures.value = 'ready'
-        } catch {
-          if (active) pictures.value = 'failed'
-        }
-
-        return
-      }
+  const stopStory = watch(
+    phone,
+    (mobile, _, cleanup) => {
+      if (mobile) return
 
       const unmount = mountStory()
 
@@ -289,9 +268,39 @@ onMounted(() => {
     { immediate: true, flush: 'post' },
   )
 
+  // 宽屏也能打开全文，插图跟随正文的可见状态。
+  const stopPictures = watch(
+    [animated, retry],
+    async ([playing], _, cleanup) => {
+      if (playing) return
+
+      const area = text.value!
+      let active = true
+      let remove: (() => void) | undefined
+
+      cleanup(() => {
+        active = false
+        remove?.()
+      })
+      pictureNotice.value = 'loading'
+      try {
+        const { illustrate } = await import('./reader')
+
+        if (!active) return
+
+        remove = illustrate(area, props.locale)
+        pictureNotice.value = undefined
+      } catch {
+        if (active) pictureNotice.value = 'failed'
+      }
+    },
+    { immediate: true, flush: 'post' },
+  )
+
   dispose = () => {
     compact.removeEventListener('change', switchMode)
-    stop()
+    stopPictures()
+    stopStory()
   }
 })
 onUnmounted(() => {
@@ -340,8 +349,8 @@ onUnmounted(() => {
           : '动画未能加载，可继续阅读下方正文。'
       }}
     </p>
-    <p v-if="phone && pictures !== 'ready'" role="status" class="folio-notice">
-      <template v-if="pictures === 'loading'">{{
+    <p v-if="!animated && pictureNotice" role="status" class="folio-notice">
+      <template v-if="pictureNotice === 'loading'">{{
         locale === 'zh' ? '正在载入插图…' : 'Loading illustrations…'
       }}</template>
       <template v-else>

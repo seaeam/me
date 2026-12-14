@@ -27,7 +27,7 @@ it('直接复用文章标题槽和页头的两种配色，降级正文不重复'
   page.unmount()
 })
 
-it('动画可用时也能切换至完整译文并返回同一册书', async () => {
+it('桌面端点开全文时显示章节插图，返回动画时释放插图', async () => {
   vi.doMock('../prince-book/controller', () => ({
     mountBook(
       _book: unknown,
@@ -56,7 +56,7 @@ it('动画可用时也能切换至完整译文并返回同一册书', async () =
 
   const page = mount(PrinceBook, {
     props: { locale: 'zh' },
-    slots: { text: '<h2>XXVII</h2><p>赶快写信告诉我，他又回来了…</p>' },
+    slots: { text: '<h2>I</h2><p>甲</p><p>乙</p><p>丙</p>' },
   })
 
   try {
@@ -66,12 +66,24 @@ it('动画可用时也能切换至完整译文并返回同一册书', async () =
     const button = page.get('.folio-mode')
 
     expect(button.text()).toBe('阅读全文')
+    expect(page.find('.folio-picture').exists()).toBe(false)
     await button.trigger('click')
     expect(page.classes()).not.toContain('animated')
-    expect(page.get('.folio-text h2').text()).toBe('XXVII')
+    expect(page.get('.folio-text').text()).toBe('I甲乙丙')
     expect(button.text()).toBe('观看动画')
+    await vi.waitFor(() =>
+      expect(page.findAll('.folio-picture')).toHaveLength(1),
+    )
+    expect(page.get('.folio-picture').attributes('aria-label')).toContain(
+      '第一号画',
+    )
     await button.trigger('click')
     expect(page.classes()).toContain('animated')
+    expect(page.find('.folio-picture').exists()).toBe(false)
+    await button.trigger('click')
+    await vi.waitFor(() =>
+      expect(page.findAll('.folio-picture')).toHaveLength(1),
+    )
   } finally {
     page.unmount()
     vi.doUnmock('../prince-book/controller')
@@ -79,18 +91,24 @@ it('动画可用时也能切换至完整译文并返回同一册书', async () =
   }
 })
 
-function phoneScreen(landscape = false) {
+function readingScreen(layout: 'phone' | 'landscape' | 'reduced' | 'fallback') {
   class Observer {
     observe() {}
     disconnect() {}
   }
-  vi.stubGlobal('WebGL2RenderingContext', class {})
+  vi.stubGlobal(
+    'WebGL2RenderingContext',
+    layout === 'fallback' ? undefined : class {},
+  )
   vi.stubGlobal('IntersectionObserver', Observer)
   vi.stubGlobal('ResizeObserver', Observer)
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: landscape
-      ? query.includes('pointer: coarse') && query.includes('max-height')
-      : query.includes('max-width'),
+    matches:
+      (layout === 'landscape' &&
+        query.includes('pointer: coarse') &&
+        query.includes('max-height')) ||
+      (layout === 'phone' && query.includes('max-width')) ||
+      (layout === 'reduced' && query.includes('prefers-reduced-motion')),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }))
@@ -100,6 +118,23 @@ function phoneScreen(landscape = false) {
     slots: { text: '<h2>I</h2><p>甲</p><p>乙</p><p>丙</p>' },
   })
 }
+
+it.each(['reduced', 'fallback'] as const)(
+  '宽屏直接进入阅读模式时也有章节插图（%s）',
+  async (mode) => {
+    const page = readingScreen(mode)
+
+    try {
+      expect(page.classes()).not.toContain('animated')
+      await vi.waitFor(() =>
+        expect(page.findAll('.folio-picture')).toHaveLength(1),
+      )
+    } finally {
+      page.unmount()
+      vi.unstubAllGlobals()
+    }
+  },
+)
 
 it.each(['竖屏', '横屏'])(
   '手机%s只读全文，不加载翻书引擎，也没有切回滚动叙事的入口',
@@ -112,7 +147,7 @@ it.each(['竖屏', '横屏'])(
       return { mountBook: vi.fn() }
     })
 
-    const page = phoneScreen(orientation === '横屏')
+    const page = readingScreen(orientation === '横屏' ? 'landscape' : 'phone')
 
     try {
       await page.vm.$nextTick()
@@ -140,30 +175,33 @@ it.each(['竖屏', '横屏'])(
   },
 )
 
-it('手机插图加载失败时保留全文，能单独重试插图', async () => {
-  vi.doMock('../prince-book/reader', () => {
-    throw new Error('offline')
-  })
+it.each(['phone', 'reduced'] as const)(
+  '插图加载失败时保留全文，能单独重试插图（%s）',
+  async (mode) => {
+    vi.doMock('../prince-book/reader', () => {
+      throw new Error('offline')
+    })
 
-  const page = phoneScreen()
+    const page = readingScreen(mode)
 
-  try {
-    await vi.waitFor(() =>
-      expect(page.get('[role="status"]').text()).toContain('插图加载失败'),
-    )
-    expect(page.get('.folio-text').text()).toBe('I甲乙丙')
-    vi.doUnmock('../prince-book/reader')
-    await page.get('[role="status"] button').trigger('click')
-    await vi.waitFor(() =>
-      expect(page.findAll('.folio-picture')).toHaveLength(1),
-    )
-    expect(page.find('[role="status"]').exists()).toBe(false)
-  } finally {
-    page.unmount()
-    vi.doUnmock('../prince-book/reader')
-    vi.unstubAllGlobals()
-  }
-})
+    try {
+      await vi.waitFor(() =>
+        expect(page.get('[role="status"]').text()).toContain('插图加载失败'),
+      )
+      expect(page.get('.folio-text').text()).toBe('I甲乙丙')
+      vi.doUnmock('../prince-book/reader')
+      await page.get('[role="status"] button').trigger('click')
+      await vi.waitFor(() =>
+        expect(page.findAll('.folio-picture')).toHaveLength(1),
+      )
+      expect(page.find('[role="status"]').exists()).toBe(false)
+    } finally {
+      page.unmount()
+      vi.doUnmock('../prince-book/reader')
+      vi.unstubAllGlobals()
+    }
+  },
+)
 
 it('只在阅读正文中为原句加笔触，页头和动画字幕保持原样', () => {
   const page = mount(PrinceBook, {
