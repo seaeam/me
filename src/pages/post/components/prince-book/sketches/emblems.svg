@@ -38,21 +38,155 @@
       <circle cx="34" cy="5" r="3"/>
       <circle cx="5" cy="23" r="1.6"/>
     </g>
-    <g id="sheep" stroke="#986639" stroke-width="1.65" stroke-linejoin="round">
-      <path d="M13 17v9h-3m14-9v9h3" fill="none"/>
-      <path d="M7 13Q1 5 12 6q3-7 10-1 9-3 9 5l-1 6q0 7-9 5-3 4-9 0-10 1-5-8Z" fill="#ffedc5"/>
-      <path d="M27 11q5-9 10-3l-6 4" fill="#d59c64"/>
+    <g id="sheep" stroke="#72513b" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35">
+      <path d="M9 18v6l2 1 2-6m2 0 1 6h2l1-6m2 0v6h2l2-6m1-1 1 6h2l1-7" fill="#b58560"/>
+      <path d="M6 16C0 17 1 10 5 11Q4 6 10 7C10 2 16 1 19 5Q24 1 27 6Q34 6 32 14Q34 19 28 20Q26 24 21 21Q16 25 13 21Q5 23 6 16Z" fill="#fff8e4"/>
+      <path d="M7 16q2 4 5 2 3 4 7 1 4 3 7-1l-4-5 7 1-1 5-7 1q-4 4-8 0-6 2-6-4" stroke="none" fill="#e3d5bd"/>
+      <path d="M10 12q2-4 5-1m0 5q2 2 4-1" stroke="#c9a687" stroke-width="1" fill="none"/>
     </g>
-    <g id="sheep-motion">
-      <path d="M28 9q-11-3-9 2l6 2q3 12 10 6 2-6-7-10Z" fill="#efbb87" stroke="#915632" stroke-width="1.6"/>
-      <circle cx="29" cy="13" r="1.45" fill="#543527"/>
+    <g id="sheep-motion" stroke="#785139" stroke-width="1.25" stroke-linejoin="round">
+      <path d="M23 10Q14 7 17 13Q20 16 24 12M34 9Q43 7 38 13Q36 15 33 12" fill="#eda998"/>
+      <path d="M22 12C21 4 34 4 35 11C37 23 22 22 22 12Z" fill="#f9d5aa"/>
+      <path d="M22 10C19 9 20 5 23 5Q24 1 28 3Q32 0 34 4C40 5 36 12 32 9Q29 12 26 9Q24 11 22 10Z" fill="#fffaed"/>
+      <path d="M25 12v.7m7-.7v.7" stroke="#432e27" stroke-linecap="round" stroke-width="2.3"/>
+      <path d="M27 15h3l-1.5 1.4Z" fill="#674131" stroke-width=".6"/>
+      <path d="M27 17q1 1 1.5-.5 1 1.5 1.8.3" fill="none" stroke-width=".8"/>
     </g>
-    <g id="plane" stroke="#859db5" stroke-dasharray="2 2" stroke-width="1.6" fill="none">
-      <path d="M0 24Q7 29 12 18"/>
+    <g id="elephant" stroke="#536782" stroke-width="1.45" stroke-linejoin="round">
+      <path d="M7 11Q2 11 3 19l-2 2" fill="none"/>
+      <path d="M6 16C2 2 23 2 27 8Q38 9 34 18Q33 23 38 18Q40 27 32 24Q29 23 29 17L26 18 25 25H20L19 20H14L12 25H7Z" fill="#a0bcd1"/>
+      <path d="M28 16Q32 19 33 16Q32 21 28 19Z" fill="#fff8db" stroke-width=".8"/>
+      <circle cx="30.5" cy="12.5" r="1.4" stroke="none" fill="#36304b"/>
+      <path d="M9 24h2m10 0h2" stroke="#f2eedb" stroke-linecap="round"/>
     </g>
-    <g id="plane-motion" stroke="#876038" stroke-width="1.3" stroke-linejoin="round">
+    <g id="elephant-motion" stroke="#536782" stroke-width="1.35">
+      <path d="M26 9C23-1 10 3 14 13S26 21 26 12" fill="#adc9da"/>
+      <path d="M23 10C21 4 15 6 17 12S23 17 23 10" fill="#e7b9b4" stroke="none"/>
+    </g>
+    <g id="prince" stroke="#795033" stroke-width="1.22" stroke-linejoin="round">
+      <path fill="#70b6a1" d="M13 26q1-9 8-9t8 9Z"/>
+      <path d="M11 12C9 3 30 3 29 11C31 24 10 24 11 12Z" fill="#ffe1b7"/>
+      <path d="M11 14Q7 13 9 9L6 7Q10 8 11 4L16 5 16 1 20 4Q23 0 26 1L25 4 31 3 29 7Q35 10 29 14L27 10 24 11 23 7Q21 12 17 11L18 8 14 12 14 10Z" fill="#ffce58"/>
+      <path d="M14 7l2-.4m4 0 1 1m4-2 2 1" stroke="#fff8ac" stroke-linecap="round"/>
+      <path d="M16 13v.9m9-.9v.9" stroke="#523322" stroke-linecap="round" stroke-width="2.05"/>
+      <path d="M12 15.5h3m11 0h2" stroke="#f49c81" stroke-width="1.8"/>
+      <path d="M19 16.5q1.5 1.6 3 0" fill="none" stroke-width=".9"/>
+      <path d="M13 18q8 4 14 0l1 3q-6 4-15 0Z" fill="#fbb847"/>
+    </g>
+    <g id="prince-motion" fill="#ffcb4d" stroke="#b3702c" stroke-width="1.1" stroke-linejoin="round">
+      <path d="M14 19C7 20 8 13 1 15l3 2-3 3C8 18 6 25 14 21M14 20Q9 23 5 22L1 26Q10 26 14 20"/>
+    </g>
+    <g id="hat" stroke="#8e5b31" stroke-width="1.5">
+      <path d="M10 17 13 6Q18 3 27 6L30 17" fill="#efb15f"/>
+      <path d="M11 13Q21 16 29 12L30 17Q16 21 10 17Z" fill="#b65f46"/>
+    </g>
+    <g id="hat-motion" stroke="#8d5e34" stroke-width="1.5" fill="#f9d48b">
+      <path d="M11 16Q20 19 29 16C49 16 31 25 18 23S-5 15 11 16Z"/>
+    </g>
+    <g id="plane" stroke="#665b4b" stroke-width="1.45" stroke-linejoin="round">
+      <path d="M2 7h5l4 6 19-3 4 6-8 4L4 16Z" fill="#edb260"/>
+      <path d="M15 7 19 20M26 8 23 20" fill="none"/>
+      <path d="M11 5 31 4 30 8H11ZM12 19H29L27 22H14Z" fill="#b3d8de"/>
+      <circle cx="23" cy="24" r="2" fill="#594841"/>
+    </g>
+    <g id="plane-motion" stroke="#977354" stroke-width="2.4" stroke-linecap="round">
+      <path d="M36 6v15"/>
+    </g>
+    <g id="paper" stroke="#876038" stroke-width="1.3" stroke-linejoin="round">
       <path d="M4 10 38 2 17 24l-4-10Z" fill="#a5d5e0"/>
       <path d="M13 14 38 2 17 18l-4 6Z" fill="#f6c15b"/>
+    </g>
+    <g id="telescope" stroke="#835738" stroke-width="2" fill="none" stroke-linecap="round">
+      <path d="M12 26l8-13 8 13m-8-13v11"/>
+    </g>
+    <g id="telescope-motion" stroke="#795439" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M3 19 28 3l5 8-28 11Z" fill="#f8c975"/>
+      <path d="M15 11l4 6m-9-3 3 5" stroke-width="2.6"/>
+      <ellipse cx="31" cy="7" rx="3" ry="6" transform="rotate(-29 31 7)" fill="#94d2da"/>
+    </g>
+    <g id="earth" fill="#91c8e0" stroke="#537391" stroke-width="1.5">
+      <circle cx="20" cy="14" r="12"/>
+      <path d="M9 11q4-8 12-8l-1 4-5 2 3 5 4 2-4 7-3-8ZM26 6l-3 6 5 6 3-5Z" fill="#85be85" stroke="#54876a"/>
+    </g>
+    <g id="earth-motion" stroke="#fff6dc" stroke-width="2" fill="none" stroke-linecap="round"><path d="M6 17h6m8-9h5m0 11h9"/></g>
+    <g id="volcano" stroke="#88533c" stroke-width="1.4" stroke-linejoin="round">
+      <path fill="#ae9077" d="M2 25Q12 20 15 9h10q3 10 13 16Z"/>
+      <path fill="#fa8955" d="M11 17l4-8h10l4 8-6-4-3 7-2-7Z"/>
+    </g>
+    <g id="volcano-motion" stroke="#e38944" stroke-width="2" fill="none" stroke-linecap="round">
+      <path d="M15 6l-5-3m9 3 1-5m4 5q2-5 6-3"/>
+    </g>
+    <g id="chair" stroke="#86552f" stroke-width="2.6" stroke-linecap="round" fill="#f6bc75">
+      <path d="m8 3 3 22m16-10 2 10M10 14h19v4H10Z"/>
+    </g>
+    <g id="chair-motion"><use href="#sunset-motion" transform="translate(17 1) scale(.54)"/></g>
+    <g id="can" stroke="#407578" stroke-width="1.6" fill="#89c2b4" stroke-linejoin="round">
+      <path d="M11 13C-1 3 1 23 12 19M10 9h15l-1 15H10ZM25 15l10-9 2 4-12 10Z"/>
+    </g>
+    <g id="can-motion" fill="#62afd4"><path d="M35 13q-6 8 0 8t0-8m-5 6q-4 6 0 6t0-6"/></g>
+    <g id="tiger" fill="#eca54e" stroke="#714531" stroke-width="1.6">
+      <circle cx="10" cy="7" r="4"/><circle cx="30" cy="7" r="4"/>
+      <path d="M20 4C4 4 2 25 20 25S36 4 20 4Z"/>
+      <path d="M15 5l2 5m3-6v5m5-4-2 5M8 14l4 1m20-1-4 1" stroke-width="2.3"/>
+      <path d="M15 14v1m10-1v1" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="tiger-motion"><ellipse cx="20" cy="20" rx="7" ry="4" fill="#fff5dc"/><path fill="#603929" d="M17 17h6l-3 4Z"/></g>
+    <g id="caterpillar" fill="#a0c96f" stroke="#537349" stroke-width="1.5">
+      <path d="M4 24h30"/><circle cx="9" cy="19" r="5"/><circle cx="16" cy="15" r="6"/><circle cx="23" cy="18" r="6"/>
+    </g>
+    <g id="caterpillar-motion" stroke="#597545" stroke-width="1.5">
+      <path d="M26 9l-2-6m7 6 3-6"/><circle cx="30" cy="13" r="7" fill="#cadf80"/><path d="M29 11v2m5-2v2" stroke="#4d4435" stroke-width="2.5"/>
+    </g>
+    <g id="mouse" stroke="#7d6863" stroke-width="1.5">
+      <path d="M12 22Q2 26 3 17t6-4" fill="none"/>
+      <path d="M8 22Q9-1 35 20Q26 25 8 22Z" fill="#bbb0ab"/>
+      <circle cx="34" cy="20" r="1.5"/><circle cx="28" cy="16" r="1.3"/>
+    </g>
+    <g id="mouse-motion"><circle cx="20" cy="10" r="6" fill="#efb8ac" stroke="#7d6863" stroke-width="1.5"/></g>
+    <g id="bottle" fill="#87afa0" stroke="#446756" stroke-width="1.6">
+      <path d="M9 3h5v7q4 2 4 6v9H5v-9q0-4 4-6Z"/>
+      <path fill="#f9dfa2" d="M6 15h11v6H6Z"/>
+    </g>
+    <g id="bottle-motion" stroke="#7c5034" fill="#cc8e65" stroke-width="1.5">
+      <path d="M26 4h4v6l4 5v10H22V15l4-5Z"/>
+      <path fill="#fff0cd" d="M23 16h10v5H23Z"/>
+    </g>
+    <g id="map" fill="#f8e2ac" stroke="#a4713d" stroke-width="1.45" stroke-linejoin="round">
+      <path d="M3 7 14 3l12 4 11-4v18l-11 4-12-4-11 4ZM14 3v18M26 7v18"/>
+      <path d="M6 18q7-13 13-4t14-4" fill="none" stroke="#648c77" stroke-dasharray="3 2"/>
+    </g>
+    <g id="map-motion"><path d="m29 6 6 6m0-6-6 6" stroke="#bb574b" stroke-width="2"/></g>
+    <g id="doll" stroke="#85513b" stroke-width="1.5" fill="#fae0b2" stroke-linecap="round">
+      <path d="M12 17H7m21 0h5m-16 5-2 4m8-4 2 4" stroke-width="3"/>
+      <path d="M16 12h8l5 11H11Z" fill="#f0998f"/>
+      <circle cx="20" cy="9" r="7"/>
+      <path d="M17 9h.1m5.5 0h.1" stroke-width="2.6"/>
+    </g>
+    <g id="doll-motion" fill="#b77b41"><path d="M11 10Q10-1 20 2Q30-1 29 10L20 5Z"/><circle cx="9" cy="9" r="4"/><circle cx="31" cy="9" r="4"/></g>
+    <g id="pills" stroke="#835b52" stroke-width="1.5" transform="rotate(-40 18 14)">
+      <rect x="4" y="8" width="26" height="12" rx="6" fill="#fff1cf"/>
+      <path fill="#ec8873" d="M17 8v12h7a6 6 0 0 0 0-12Z"/>
+    </g>
+    <g id="pills-motion"><circle cx="31" cy="21" r="4" stroke="#976440" fill="#ffd370" stroke-width="1.6"/></g>
+    <g id="bucket" stroke="#88603f" stroke-width="1.55">
+      <path d="M8 10C9-2 31-2 32 10" fill="none"/>
+      <path d="M8 10h24l-4 15H12Z" fill="#e1ab6e"/>
+      <path d="M10 16h20m-18 6h16M16 13l1 11m7-11-1 11"/>
+    </g>
+    <g id="bucket-motion"><ellipse cx="20" cy="10" rx="12" ry="3" stroke="#577d93" stroke-width="1.3" fill="#9cdaea"/></g>
+    <g id="muzzle" stroke="#996537" stroke-width="1.6" fill="none">
+      <path d="M9 14Q5 4 20 3t11 11M8 12Q20 8 32 12L28 23Q20 27 12 23ZM13 12l4 12m3-13v13m6-12-3 12M10 17h20"/>
+    </g>
+    <g id="muzzle-motion"><rect x="28" y="9" width="6" height="6" fill="#efbe57" stroke="#895435" stroke-width="1.6"/></g>
+    <g id="wall" stroke="#986947" stroke-width="1.4" fill="#ecc892" stroke-linejoin="round">
+      <path d="M3 25V14h6V8h18v6h10v11ZM3 19h34M9 14h18M19 8v6m-7 5v6m14-6v6m-7-11v5"/>
+    </g>
+    <g id="wall-motion"><use href="#spark" transform="translate(32 6) scale(.8)"/></g>
+    <g id="scarf" fill="#f4bd53" stroke="#b16b2e" stroke-width="1.35">
+      <path d="M28 6q14 0 9 10l-7 2-6 8-4-4 7-7Z"/>
+    </g>
+    <g id="scarf-motion" fill="#f6c751" stroke="#b16b2e" stroke-width="1.4">
+      <path d="M29 7C18 15 13-2 2 8l5 2-5 5C13 9 18 24 29 14Z"/>
     </g>
     <g id="box" stroke="#965a34" stroke-width="1.6" fill="#f8c780" stroke-linejoin="round">
       <path d="M5 10h23v15H5Z"/>
@@ -141,7 +275,7 @@
       <path d="m8 15 5-7 4 8-4-2Z" fill="#fff4d4"/>
     </g>
     <g id="mountain-motion" stroke="#d58b54" stroke-width="2.4" fill="none" stroke-linecap="round">
-      <path d="M23 7q-4-1 0-5m5 6 4-4"/>
+      <path d="M20 6q3-4 6 0 4-4 7-1" stroke="#7897ad" stroke-width="1.5"/>
     </g>
     <g id="snake" stroke="#a36833" stroke-width="1.35">
       <path d="M2 23q15-5 10-14 2 4 6 6 9 12-9 11Z" fill="#e2a344"/>
@@ -175,7 +309,7 @@
       <use href="#spark" transform="translate(167 19) scale(.6)"/>
     </g>
     <g id="flight-motion">
-      <use href="#plane-motion" x="103" y="6"/>
+      <use href="#paper" x="103" y="6"/>
     </g>
     <g id="parting" fill="none" stroke="#68acc7" stroke-width="1.5" stroke-linecap="round">
       <ellipse cx="90" cy="28" rx="21" ry="3.6"/>
@@ -306,6 +440,229 @@
     </g>
     <g id="return-motion">
       <path d="M116 1l2 7 8 1-6 5 2 7-6-4-7 4 2-7-5-5 7-1Z" stroke="#cf8332" stroke-linejoin="round" fill="#ffcd58"/>
+    </g>
+    <!-- 字间的小场景，宽 100，高 26。森林的枝叶额外向下垂到两侧。 -->
+    <g id="pine" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 0v18" stroke-width="1.3"/>
+      <path d="M0 0-4 7-2 6-6 12-3 11-7 16 0 14 7 16 3 11 6 12 2 6 4 7Z" fill="currentColor"/>
+    </g>
+    <g id="wick" stroke="#89582f" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M50 16v5m-11-1h22l-4 5H43Z" fill="#e5ab50"/>
+      <path d="M46 22h7" stroke="#fff2bb" stroke-linecap="round"/>
+    </g>
+    <g id="scene-light"><use href="#wick"/></g>
+    <g id="scene-light-motion">
+      <path d="M50 18C36 16 50 5 48 1Q57 5 56 14Q55 18 50 18Z" fill="#ffb343" stroke="#bb682a" stroke-width="1.6"/>
+      <path d="M50 18q-5-2 1-9 4 6-1 9" fill="#fff0ac"/>
+    </g>
+    <g id="scene-dim"><use href="#wick"/></g>
+    <g id="scene-dim-motion" stroke="#889bb3" stroke-width="2" stroke-linecap="round" fill="none">
+      <path d="M50 13c7-6-10-6 1-12m5 9q-2-3 1-5"/>
+    </g>
+    <g id="scene-ink" stroke="#415876" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M39 14h16l-2 3 4 3-1 5H38l-1-5 4-3Z" fill="#82adc2"/>
+      <path d="M39 20h16v4H39Z" fill="#294e71" stroke="none"/>
+      <path d="M41 18v4" stroke="#e4f5f5" stroke-linecap="round"/>
+    </g>
+    <g id="scene-ink-motion" stroke="#975f2b" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M51 11Q53-1 70 1L65 6l-5 1 3 2Q58 13 51 11Z" fill="#f8ca78"/>
+      <path d="M47 16 62 5" stroke-linecap="round"/>
+    </g>
+    <g id="scene-thirst"><use href="#drop" transform="translate(33 0) scale(.82)"/></g>
+    <g id="scene-thirst-motion" fill="none" stroke="#6aa5c4" stroke-width="1.8" stroke-linecap="round">
+      <path d="M41 16C19 21 81 21 59 16M32 18C13 26 87 26 68 18"/>
+    </g>
+    <g id="scene-smile" stroke="#976238" stroke-linecap="round" fill="none">
+      <circle cx="50" cy="13" r="11.8" fill="#ffda82" stroke="#c78a39" stroke-width="1.45"/>
+      <path d="M43 11q2-4 4 0m6 0q2-4 4 0" stroke-width="2.1"/>
+      <path d="M41 14h3m12 0h3" stroke="#eb9470" stroke-width="2.8"/>
+    </g>
+    <g id="scene-smile-motion">
+      <path d="M45 15Q50 22 55 15" fill="none" stroke="#834b2b" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+    <g id="scene-sad" stroke="#6f84a0" stroke-width="1.5">
+      <path d="M33 14Q27 6 39 6Q44-2 53 4Q64 2 65 9Q73 10 68 14Z" fill="#b0c2da"/>
+      <path d="M39 16l-2 4m24-4-2 5" stroke-linecap="round"/>
+    </g>
+    <g id="scene-sad-motion">
+      <path d="M50 14q-8 11 0 11t0-11" fill="#7fc5e3" stroke="#5685a5" stroke-width="1.4"/>
+    </g>
+    <g id="scene-blush" fill="none" stroke="#986044" stroke-width="2" stroke-linecap="round">
+      <path d="M36 9q4 6 9 1m10 0q5 5 9-1M47 21q3-2 6 0"/>
+    </g>
+    <g id="scene-blush-motion" stroke="#ee897e" stroke-width="2.6" stroke-linecap="round">
+      <path d="M31 14l-3 5m9-4-3 5m9-4-3 5m22-6-3 5m9-6-3 5m9-6-3 5"/>
+    </g>
+    <g id="scene-forest">
+      <path d="M2 28Q7 3 25 14Q44 0 56 14Q82 1 97 27L93 45Q54 52 6 45Z" fill="#7db882" opacity=".12"/>
+      <g color="#96bf92">
+        <use href="#pine" transform="translate(20 6) scale(.9)"/>
+        <use href="#pine" transform="translate(31 10) scale(.7)"/>
+        <use href="#pine" transform="translate(42 5) scale(.9)"/>
+        <use href="#pine" transform="translate(52 9) scale(.7)"/>
+        <use href="#pine" transform="translate(69 5) scale(1)"/>
+        <use href="#pine" transform="translate(86 7) scale(.9)"/>
+      </g>
+      <g color="#619a76">
+        <use href="#pine" transform="translate(10 2) scale(1.15)"/>
+        <use href="#pine" transform="translate(26 8) scale(.9)"/>
+        <use href="#pine" transform="translate(36 11) scale(.7)"/>
+        <use href="#pine" transform="translate(61 11) scale(.7)"/>
+        <use href="#pine" transform="translate(76 9) scale(.85)"/>
+        <use href="#pine" transform="translate(93 1) scale(.95 1.3)"/>
+      </g>
+      <g color="#377361">
+        <use href="#pine" transform="translate(5 12) scale(.7 1.05)"/>
+        <use href="#pine" transform="translate(16 12) scale(.72)"/>
+        <use href="#pine" transform="translate(84 10) scale(.76)"/>
+        <use href="#pine" transform="translate(96 16) scale(.55 .9)"/>
+      </g>
+      <path fill="#6c9a62" stroke="#477d5c" stroke-width=".7" d="M7 47Q1 45 1 38Q6 39 7 47Q4 35 7 32Q10 35 7 47Q9 39 13 43Q11 47 7 47M94 47Q87 48 84 43Q92 42 94 47Q89 37 93 34Q96 40 94 47Q94 36 99 36Q100 43 94 47"/>
+    </g>
+    <g id="scene-forest-motion">
+      <path fill="#e9a45b" stroke="#825035" stroke-width="1.15" stroke-linejoin="round" d="M44 20Q42 17 43 10L47 14Q50 13 53 14L57 10Q58 17 56 20Q51 24 44 20Z"/>
+      <path d="M47 17v1m6-1v1" stroke="#553426" stroke-linecap="round" stroke-width="1.9"/>
+      <path d="M48 19q2 3 4 0" fill="#fff4da" stroke="#fff4da"/>
+      <path d="M49 18h2l-1 1.6Z" fill="#663923"/>
+      <path d="M42 22q1-4 4 0m8 0q2-4 4 0" fill="#fff0cd" stroke="#966442"/>
+    </g>
+    <g id="crayon" stroke="#896144" stroke-linejoin="round" stroke-width="1.1">
+      <path fill="#ffe9ba" d="M0 0l8-4v8Z"/>
+      <path fill="currentColor" d="M8-4h30v8H8L10 0ZM0 0l4-2v4Z"/>
+      <path d="M12-1h24" stroke="#fff7d7" stroke-opacity=".7" stroke-width="1.5"/>
+    </g>
+    <g id="scene-pencils">
+      <use href="#crayon" color="#e8806c" transform="translate(11 19) rotate(-16)"/>
+      <use href="#crayon" color="#efa833" transform="translate(18 22) rotate(-5)"/>
+      <use href="#crayon" color="#60ae8b" transform="translate(90 20) rotate(199)"/>
+    </g>
+    <g id="scene-pencils-motion"><use href="#crayon" color="#75acd5" transform="translate(94 22) rotate(187)"/></g>
+    <g id="scene-child" stroke="#ac7544" stroke-width="1.45" stroke-linejoin="round">
+      <path d="M21 22Q39 24 53 11" fill="none" stroke-dasharray="4 3"/>
+      <path fill="#e46851" d="M31 20l5-6 1 8Z"/>
+    </g>
+    <g id="scene-child-motion" stroke="#9a6343" stroke-width="1.3" stroke-linejoin="round">
+      <path fill="#ffcf60" d="M47 13 56 2 69 7 63 20Z"/>
+      <path fill="#f6876f" d="M47 13 56 2 58 10 63 20Z"/>
+      <path d="M47 13 69 7" stroke="#915731"/>
+      <path fill="#73b6cd" d="M47 13l-6-5v8Z"/>
+    </g>
+    <g id="snow" stroke="#65a8c6" stroke-width="2.6" stroke-linecap="round">
+      <path d="M-11 0h22M-5-9 5 9M-5 9 5-9M-8-3l3 3-3 3M8-3 5 0l3 3"/>
+    </g>
+    <g id="scene-frost"><use href="#snow" transform="translate(46 13)"/></g>
+    <g id="scene-frost-motion"><use href="#snow" transform="translate(72 16) scale(.65)"/><use href="#snow" transform="translate(23 9) scale(.5)"/></g>
+    <g id="crescent"><path d="M0-10A10 10 0 1 0 11 2Q-2 5 0-10Z" fill="#ffda80" stroke="#bf8740" stroke-width="1.5"/></g>
+    <g id="scene-sleep">
+      <use href="#crescent" transform="translate(41 12)"/>
+      <path fill="#bcd6eb" stroke="#7ca3be" stroke-width="1.4" d="M21 23q-1-7 6-6 5-10 14 0 10-1 8 6Z"/>
+    </g>
+    <g id="scene-sleep-motion" stroke="#6693af" stroke-width="2.4" stroke-linejoin="round" fill="none">
+      <path d="M55 14h8l-8 7h8m4-18h11L67 14h12"/>
+    </g>
+    <g id="scene-alone">
+      <path d="M3 24Q37 12 97 24Q43 20 3 24Z" fill="#8696b3"/>
+      <path d="M44 19l3-8h5l3 8Z" fill="#536885"/>
+      <circle cx="49" cy="8" r="4.3" fill="#536885"/>
+      <path d="M49 12q-7-5-14-1" stroke="#db9e51" stroke-width="2.3" fill="none"/>
+    </g>
+    <g id="scene-alone-motion"><use href="#crescent" transform="translate(83 8) scale(.6)"/></g>
+    <g id="scene-dunes" stroke="#ca9045" stroke-width="1.2" stroke-linejoin="round">
+      <path d="M7 24Q37-4 61 19L84 15 96 24Z" fill="#f9d79c"/>
+      <path d="M9 24Q42 19 68 10L97 24Q69 19 9 24Z" fill="#eeb466"/>
+      <path d="M68 10Q64 19 53 22L90 23Z" fill="#ffe6ac" stroke="none"/>
+    </g>
+    <g id="scene-dunes-motion"><circle cx="55" cy="8" r="6" fill="#f3a154"/></g>
+    <g id="scene-thunder" fill="#a3b1ca" stroke="#5c7392" stroke-width="1.4">
+      <path d="M32 14q-3-7 8-7 5-10 15-2 8-3 10 4 8 0 5 6Z"/>
+    </g>
+    <g id="scene-thunder-motion" fill="#ffdb5d" stroke="#b87b35" stroke-width="1.4" stroke-linejoin="round"><path d="M48 9h9l-5 6h5L44 26l4-8h-6Z"/></g>
+    <g id="scene-sprout" fill="#b67c48"><ellipse cx="49" cy="22" rx="17" ry="2.5"/></g>
+    <g id="scene-sprout-motion" stroke="#48764a" fill="#9dcc79" stroke-width="1.7"><path d="M49 22Q49 6 67 4Q65 16 50 16Q31 18 30 7Q46 5 49 22Z"/></g>
+    <g id="scene-clock" stroke="#a96c37" stroke-width="1.8">
+      <circle cx="50" cy="13" r="11.6" fill="#ffeac2"/>
+      <path d="M50 3v3m0 14v3m-10-10h3m14 0h3" stroke-width="2.4"/>
+    </g>
+    <g id="scene-clock-motion"><path d="M50 5v8l5 3" stroke="#915338" stroke-width="2.4" stroke-linecap="round" fill="none"/></g>
+    <g id="scene-turn"><circle cx="50" cy="13" r="11" stroke="#946238" fill="#efbc71" stroke-width="1.6"/></g>
+    <g id="scene-turn-motion"><path d="M41 13h18m-9-9v18m-6-15 12 12m-12 0 12-12" stroke="#9e673b" stroke-width="1.8"/></g>
+    <g id="foot" fill="#b77d4c"><path d="M-4 3Q-10-10 0-10T4 3ZM-4 5h8q0 9-8 4Z"/></g>
+    <g id="scene-steps"><use href="#foot" transform="translate(24 18) rotate(55) scale(.72)"/><use href="#foot" transform="translate(40 8) rotate(68) scale(.73)"/></g>
+    <g id="scene-steps-motion"><use href="#foot" transform="translate(59 16) rotate(80) scale(.79)"/><use href="#foot" transform="translate(79 9) rotate(70) scale(.85)"/></g>
+    <g id="scene-thorns" stroke="#5c8b56" stroke-width="3.2" fill="none"><path d="M19 23Q63 25 83 8"/></g>
+    <g id="scene-thorns-motion" fill="#749a54" stroke="#578343" stroke-width="1.4"><path d="M32 22 22 7 44 22M53 20 45 3 61 17M68 15 66 1 77 11"/></g>
+    <g id="scene-rain"><path d="M49 1Q28 24 49 24T49 1Z" stroke="#528eb5" stroke-width="1.6" fill="#96d4ed"/><path d="M44 14q-3 4 2 6" stroke="white" stroke-linecap="round" stroke-width="2.4" fill="none"/></g>
+    <g id="scene-rain-motion" fill="#84bbda"><path d="M28 9q-9 12 0 12t0-12M71 3q-9 13 0 13t0-13"/></g>
+    <g id="scene-wind" fill="none" stroke="#72a6b0" stroke-width="2.2" stroke-linecap="round"><path d="M6 16Q38 12 46 14C63 16 60-3 48 5M26 20Q44 16 62 23"/></g>
+    <g id="scene-wind-motion" stroke="#558154" stroke-width="1.45" fill="#a2c97a"><path d="M61 17Q73 1 89 6Q86 21 61 17Z"/><path d="M59 19 78 11"/></g>
+    <g id="bird" fill="none" stroke="#507899" stroke-width="2.4" stroke-linecap="round"><path d="M-13-6Q-3-6 0 4Q3-6 13-6"/></g>
+    <g id="scene-flock"><use href="#bird" transform="translate(21 13) scale(.7)"/><use href="#bird" transform="translate(81 8) scale(.75)"/></g>
+    <g id="scene-flock-motion"><use href="#bird" transform="translate(50 16) scale(1.35)"/></g>
+    <g id="scene-clap" stroke="#9b633b" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="#f7c991">
+      <path d="M37 24 31 14q-1-6 4-2l4 3-5-10q0-4 4-2l9 12q2 6-2 9ZM63 24l6-10q1-6-4-2l-4 3 5-10q0-4-4-2l-9 12q-2 6 2 9Z"/>
+    </g>
+    <g id="scene-clap-motion"><path d="M50 1v7m-7-5 3 6m11-6-3 6" stroke="#e29739" stroke-width="2.5" stroke-linecap="round"/></g>
+    <g id="scene-waves" fill="#89c5d4"><path d="M0 20Q16 2 36 14T68 14T100 18Q82 14 65 21T32 20Q18 12 0 20Z"/></g>
+    <g id="scene-waves-motion" stroke="#39758e" stroke-width="1.4" fill="#ffeac3" stroke-linejoin="round"><path d="M35 12h27l-6 7H40ZM48 12V1l10 8Z"/></g>
+    <g id="scene-roots" fill="#80b568" stroke="#598448" stroke-width="1.7"><path d="M50 10Q20 11 20 2Q40 0 50 10Q70-3 81 2Q74 12 50 10Z"/></g>
+    <g id="scene-roots-motion" stroke="#b77e4a" stroke-width="2.5" fill="none" stroke-linecap="round"><path d="M50 9v14m0-10-20 9m20-9 20 10m-29-5-1 6m20-6 2 5"/></g>
+    <g id="scene-meadow" fill="#79ab68"><path d="M7 23Q12 17 5 12Q18 13 19 20L21 7 27 20Q33 11 44 9L38 21 57 17 58 11 64 19Q74 7 86 8L77 19 94 15 90 22Z"/></g>
+    <g id="scene-meadow-motion" stroke="#b98041" fill="#fff0b7"><path d="M50 10C34 0 34 16 47 14Q44 28 53 15Q67 20 58 10Q59-1 50 10Z"/><circle cx="51" cy="12" r="3" fill="#f5b529"/></g>
+    <g id="scene-bond" stroke="#48947e" stroke-width="3.1" fill="none"><path d="M56 10C34-9 11 28 46 21L56 16"/></g>
+    <g id="scene-bond-motion" stroke="#e1a343" stroke-width="3.1" fill="none"><path d="M44 10C66-9 89 28 54 21L44 16"/></g>
+    <g id="scene-wheat"><use href="#ear" transform="translate(10 1) scale(.86)"/><use href="#ear" transform="translate(51 3) scale(.83)"/></g>
+    <g id="scene-wheat-motion"><use href="#ear" transform="translate(30 0) scale(.97)"/></g>
+    <g id="scene-song" stroke="#548e9e" stroke-width="2.8" fill="#5895a6"><path d="M39 19V6l16-4v15M39 9l16-4" fill="none"/><ellipse cx="35" cy="20" rx="4" ry="3"/><ellipse cx="51" cy="17" rx="4" ry="3"/></g>
+    <g id="scene-song-motion" fill="#ebad42"><path d="M70 5q3 3 9 5v5l-6-3v7q-2 6-9 3-5-6 6-7Z"/></g>
+    <g id="scene-honey" stroke="#b97827" stroke-width="1.5" fill="#ffcf64">
+      <path d="M21 12l5-9h12l5 9-5 9H26ZM43 12l5-9h12l5 9-5 9H48Z"/>
+    </g>
+    <g id="scene-honey-motion" stroke="#955f35" stroke-width="1.35">
+      <path fill="#d8f0f1" d="M75 12C59 10 64-7 75 10Q87-5 81 10Z"/>
+      <ellipse cx="75" cy="15" rx="10" ry="6" fill="#f7be41"/><path d="M73 10v10m5-10v10" stroke-width="3"/>
+    </g>
+    <g id="scene-love"><path d="M34 5Q28 0 26 7q-1 4 9 9 12-12-1-11" fill="#f6b3ae"/></g>
+    <g id="scene-love-motion"><path d="M55 8C46-7 28 9 55 24C82 7 63-6 55 8Z" stroke="#b84d5e" stroke-width="1.4" fill="#f58d94"/></g>
+    <g id="scene-listen"><use href="#bell" transform="translate(30 1) scale(.9)"/><use href="#bell-motion" transform="translate(30 1) scale(.9)"/></g>
+    <g id="scene-listen-motion" stroke="#dda14f" stroke-width="2.2" fill="none" stroke-linecap="round"><path d="M28 6q-9 6 0 13M21 2q-13 10 0 21M69 6q9 6 0 13M76 2q13 10 0 21"/></g>
+    <g id="ram"><use href="#sheep"/></g>
+    <g id="ram-motion">
+      <use href="#sheep-motion"/>
+      <path d="M31 5C39 0 42 13 36 12Q32 11 36 8M26 5C16-3 11 15 20 13Q25 12 21 8" stroke="#80502d" stroke-width="4.8" fill="none" stroke-linecap="round"/>
+      <path d="M31 5C39 0 42 13 36 12Q32 11 36 8M26 5C16-3 11 15 20 13Q25 12 21 8" stroke="#e7b36f" stroke-width="2.1" fill="none" stroke-linecap="round"/>
+    </g>
+    <g id="extinct" stroke="#856644" stroke-width="1.5" stroke-linejoin="round">
+      <path fill="#bba184" d="M2 25Q12 20 15 9h10q3 10 13 16Z"/>
+      <ellipse cx="20" cy="9" rx="5" ry="1.65" fill="#736354"/>
+    </g>
+    <g id="extinct-motion"><path d="M22 22Q21 14 14 14Q14 22 22 22Q22 15 29 15Q28 22 22 22Z" fill="#a2c978" stroke="#597f43" stroke-width="1.25"/></g>
+    <g id="scene-window" stroke="#936641" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M35 21V2h30v20ZM50 2v18M35 9h30" fill="#add6df"/>
+      <path d="M30 17h40l-3 8H33Z" fill="#edaa79"/>
+      <path d="M41 20h18" stroke="#ffdaa7"/>
+    </g>
+    <g id="scene-window-motion" fill="#ec7e76" stroke="#a34345" stroke-width="1.2">
+      <path d="M31 16q3-9 12-4 6-9 13-1 7-4 14 5Z" stroke="#527f51" fill="#8db965"/>
+      <circle cx="39" cy="11" r="4"/><circle cx="50" cy="12" r="3"/><circle cx="61" cy="10" r="4"/>
+    </g>
+    <g id="scene-sunrise" stroke="#dda04a" stroke-linecap="round" stroke-width="1.8">
+      <path d="M17 22h67m-54 3h38"/>
+    </g>
+    <g id="scene-sunrise-motion" stroke="#db8b3a" fill="#ffcc55" stroke-width="1.8" stroke-linecap="round">
+      <path d="M38 21a12 12 0 0 1 24 0ZM50 1v4M28 9l5 4M71 9l-5 4M34 3l4 4M66 3l-4 4"/>
+    </g>
+    <g id="petal" stroke="#b95765" stroke-width="1.4" fill="currentColor"><path d="M0 0C-19-3-11-16-5-11Q6-18 0 0Z"/></g>
+    <g id="scene-petals" color="#ffa5a5">
+      <use href="#petal" transform="translate(34 16) rotate(-32)"/>
+      <use href="#petal" transform="translate(55 24) rotate(55)"/>
+    </g>
+    <g id="scene-petals-motion" color="#ffa5a5"><use href="#petal" transform="translate(68 17) rotate(85)"/></g>
+    <g id="scene-three"><path d="M48 25l2-12" stroke="#5d9255" stroke-width="2.5"/></g>
+    <g id="scene-three-motion" color="#fff3d3" transform="translate(50 13) scale(.84)">
+      <use href="#petal" transform="rotate(26)"/>
+      <use href="#petal" transform="rotate(146)"/>
+      <use href="#petal" transform="rotate(266)"/>
+      <circle r="4" fill="#ffcf63" stroke="#bd7a35"/>
     </g>
   </defs>
 </svg>

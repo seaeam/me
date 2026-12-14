@@ -1,0 +1,579 @@
+/* 图画占用两行之间的留白，不改变文字基线。 */
+.folio-text .prose p:has([data-moment] svg) {
+  line-height: 2.16;
+}
+.folio-text [data-moment] {
+  display: inline-block;
+  position: relative;
+  white-space: nowrap;
+  text-indent: 0;
+  text-align: start;
+  line-height: 1.16;
+  --gesture: none;
+  --letter: none;
+  --detail: prince-reeds 4s ease-in-out infinite;
+}
+.folio-text [data-verse]:lang(zh):has([data-moment='child']),
+.folio-text .folio-unit {
+  white-space: nowrap;
+}
+.folio-text .folio-lead {
+  white-space: normal;
+}
+.folio-text [data-moment].folio-inline,
+.folio-text .folio-inline .folio-glyph:last-child {
+  display: inline;
+}
+.folio-text [data-moment] > svg {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  bottom: 100%;
+  width: min(100%, 3.6em);
+  height: 0.94em;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.folio-text [data-moment] > svg use:last-child {
+  transform-origin: 50% 85%;
+}
+.folio-text .folio-glyph {
+  display: inline-block;
+  transform-origin: 50% 90%;
+}
+.folio-text [data-moment='forest'] {
+  color: light-dark(#245c44, #ade0ae);
+  padding: 0 0.68em;
+}
+.folio-text [data-moment='forest'] > svg {
+  bottom: -0.05em;
+  height: 2.18em;
+  width: 100%;
+}
+.folio-text [data-moment='pencils'] {
+  --detail: prince-lift 4s ease-in-out infinite;
+}
+.folio-text [data-moment='pencils'] > svg {
+  width: min(100%, 4.5em);
+}
+.folio-text [data-moment='pencils'] .folio-glyph {
+  color: light-dark(#b34442, #ffa29e);
+}
+.folio-text [data-moment='pencils'] .folio-glyph:nth-child(4n + 2) {
+  color: light-dark(#aa610d, #ffd681);
+}
+.folio-text [data-moment='pencils'] .folio-glyph:nth-child(4n + 3) {
+  color: light-dark(#257956, #96daac);
+}
+.folio-text [data-moment='pencils'] .folio-glyph:nth-child(4n) {
+  color: light-dark(#346899, #9bcfff);
+}
+.folio-text [data-moment='child'] {
+  color: light-dark(#aa522c, #ffbc85);
+  --detail: prince-nod 5s ease-in-out infinite;
+}
+.folio-text [data-moment='alone'] {
+  padding-inline: 0.16em;
+  letter-spacing: 0.08em;
+  color: light-dark(#505d83, #c1ccef);
+  --detail: prince-twinkle 5s ease-in-out infinite;
+}
+.folio-text [data-moment='alone']::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: -1.2em 0 -0.38em;
+  background: radial-gradient(ellipse, #8998c748, transparent 72%);
+}
+.folio-text [data-moment='alone'] > svg {
+  width: min(100%, 3em);
+}
+.folio-text .prose p:has([data-moment='forest']):lang(en) {
+  line-height: 2.34;
+}
+.folio-text [data-moment='forest']:lang(en) > svg use:last-child {
+  scale: 0.66 1;
+}
+.folio-text [data-moment='forest']:lang(en) {
+  padding-inline: 1.25em;
+}
+.folio-text [data-moment='sunrise'] {
+  --detail: prince-lift 4.5s ease-in-out infinite;
+}
+.folio-text [data-moment='petals'] {
+  --detail: prince-flutter 3.5s ease-in-out infinite;
+}
+.folio-text [data-moment='dunes'] {
+  --detail: prince-lift 5s ease-in-out infinite;
+}
+.folio-text [data-moment='dunes'] > svg {
+  width: 100%;
+}
+.folio-text :is([data-moment='clock'], [data-moment='turn']) {
+  color: var(--gilt);
+  --detail: prince-orbit 6s steps(12) infinite;
+}
+.folio-text
+  :is([data-moment='turn'], [data-moment='clock'])
+  > svg
+  use:last-child {
+  transform-origin: center;
+}
+.folio-text [data-moment='clock']:lang(en) {
+  white-space: normal;
+  max-width: 100%;
+}
+.folio-text [data-moment='turn'] {
+  --detail: prince-orbit 4s ease-in-out infinite;
+}
+.folio-text :is([data-moment='thorns'], [data-moment='roots']) > svg {
+  width: 100%;
+}
+.folio-text
+  :is([data-moment='roots'], [data-moment='sprout'], [data-moment='meadow']) {
+  color: light-dark(#34704c, #9cda92);
+}
+.folio-text
+  :is(
+    [data-moment='sleep'],
+    [data-moment='sad'],
+    [data-moment='fade'],
+    [data-moment='quiet'],
+    [data-moment='thunder']
+  ) {
+  color: light-dark(#5a6384, #b8c3ea);
+}
+.folio-text
+  :is(
+    [data-moment='steps'],
+    [data-moment='thunder'],
+    [data-moment='clap'],
+    [data-moment='listen']
+  ) {
+  --detail: prince-twinkle 2.8s ease-in-out infinite;
+}
+.folio-text
+  :is(
+    [data-moment='frost'],
+    [data-moment='waves'],
+    [data-moment='rain'],
+    [data-moment='wind'],
+    [data-moment='song'],
+    [data-moment='ink']
+  ) {
+  color: light-dark(#2b6a86, #9ad9ea);
+}
+.folio-text
+  :is(
+    [data-moment='flock'],
+    [data-moment='song'],
+    [data-moment='sleep'],
+    [data-moment='honey']
+  ) {
+  --detail: prince-lift 3s ease-in-out infinite;
+}
+.folio-text :is([data-moment='rain'], [data-moment='frost']) {
+  --detail: prince-steam 3.2s ease-in-out infinite reverse;
+}
+.folio-text [data-moment='love'] {
+  color: light-dark(#a53451, #ffacba);
+  --detail: prince-heart 3s ease-in-out infinite;
+}
+
+/* 动词用短动作留出停顿。字形仅作变换，段落行高和断行不随动画变化。 */
+.folio-text
+  :is(
+    [data-moment='laugh'],
+    [data-moment='jump'],
+    [data-moment='dance'],
+    [data-moment='run'],
+    [data-moment='stroll']
+  ) {
+  --letter: folio-hop 4.6s ease-in-out infinite;
+  color: light-dark(#aa5920, #ffc478);
+  --rise: -0.18em;
+}
+.folio-text [data-moment='jump'] {
+  --rise: -0.32em;
+}
+.folio-text [data-moment='dance'] {
+  --letter: folio-pirouette 5s ease-in-out infinite;
+}
+.folio-text [data-moment='run'] {
+  --letter: folio-dash 3.5s ease-in-out infinite;
+}
+.folio-text [data-moment='stroll'] {
+  --rise: -0.1em;
+  --pace: 0.22s;
+}
+.folio-text [data-moment='fall'] {
+  --letter: folio-fall 4.2s ease-in-out infinite;
+  color: var(--voice);
+}
+.folio-text [data-moment='settle'] {
+  --letter: folio-rest 2.3s ease-in-out;
+  color: light-dark(#876956, #e9bf91);
+}
+.folio-text [data-moment='grow'] {
+  --letter: folio-grow 4.8s ease-in-out infinite;
+  color: light-dark(#3d784b, #97d885);
+}
+.folio-text [data-moment='tiny'] {
+  --letter: folio-shrink 5s ease-in-out infinite;
+  color: light-dark(#5c6087, #b8c3ea);
+}
+.folio-text [data-moment='closer'] {
+  --letter: folio-meet 4.8s ease-in-out infinite;
+  color: light-dark(#9b5428, #ffbf7f);
+}
+.folio-text [data-moment='closer'] .folio-glyph:nth-child(-n + 2) {
+  --side: -1;
+}
+.folio-text [data-moment='crack'] {
+  --letter: folio-crack 4.5s ease-out infinite;
+  color: light-dark(#9c4633, #efb093);
+}
+.folio-text [data-moment='crack'] .folio-glyph:nth-child(even) {
+  --side: -1;
+}
+.folio-text [data-moment='count'] {
+  --letter: folio-tally 4.2s ease-in-out infinite;
+}
+.folio-text [data-moment='sway'] {
+  --letter: folio-sway 4.5s ease-in-out infinite;
+  color: var(--gilt);
+}
+.folio-text [data-moment='bloom'] {
+  --letter: folio-unfold 4.8s ease-in-out infinite;
+  color: light-dark(#a53451, #ffacba);
+}
+.folio-text
+  :is([data-moment='tremble'], [data-moment='frost'], [data-moment='cough']) {
+  --gesture: folio-shiver 4.8s ease-in-out infinite;
+  color: light-dark(#516f94, #a9caee);
+}
+.folio-text [data-moment='cough'] {
+  --gesture: folio-cough 4s ease-in-out infinite;
+}
+.folio-text [data-moment='fly'] {
+  --gesture: folio-soar 4.8s ease-in-out infinite;
+  color: var(--voice);
+}
+.folio-text [data-moment='gulp'] {
+  --gesture: folio-swallow 5s ease-in-out infinite;
+  color: light-dark(#8e5d23, #eebe7e);
+}
+.folio-text :is([data-moment='pull'], [data-moment='lift']) {
+  --gesture: folio-lift 4.5s ease-in-out infinite;
+  color: light-dark(#407058, #97d8b5);
+}
+.folio-text [data-moment='yawn'] {
+  --gesture: folio-stretch 5.2s ease-in-out infinite;
+  color: light-dark(#635580, #c8baf3);
+}
+.folio-text [data-moment='command'] {
+  --gesture: folio-stamp 5s ease-in-out infinite;
+  color: light-dark(#923b46, #ffa8b2);
+}
+.folio-text
+  :is([data-moment='smile'], [data-moment='sunlit'], [data-moment='light']) {
+  color: var(--starlight);
+}
+.folio-text [data-moment='home'] {
+  color: light-dark(#266951, #94dfc5);
+}
+.folio-text [data-moment='blush'] {
+  color: light-dark(#ab4156, #ffb4be);
+}
+.folio-text [data-moment='thirst'] {
+  color: var(--gilt);
+}
+
+/* 小画里的局部动作只在入场时演一次，落定后仍是完整的插画。 */
+.folio-text [data-moment='light'] {
+  --detail: folio-flame 2.6s ease-in-out;
+}
+.folio-text [data-moment='dim'] {
+  --detail: folio-wisp 2.4s ease-out;
+}
+.folio-text [data-moment='ink'] {
+  --detail: folio-dip 2.1s ease-in-out;
+}
+.folio-text [data-moment='thirst'] {
+  --detail: folio-spring 1.8s ease-out;
+}
+.folio-text [data-moment='smile'] {
+  --detail: folio-smile 1.6s ease-in-out;
+}
+.folio-text [data-moment='sad'] {
+  --detail: folio-dew 2s ease-in-out;
+}
+.folio-text [data-moment='blush'] {
+  --detail: folio-hatch 1.6s ease-out;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .folio:not(.animated) .folio-text [data-moment][data-lit] {
+    animation: var(--gesture);
+    .folio-glyph {
+      animation: var(--letter);
+      animation-delay: calc(var(--i) * var(--pace, 0.09s));
+    }
+    > svg use:last-child {
+      animation: var(--detail);
+    }
+  }
+}
+@keyframes folio-hop {
+  9%,
+  23% {
+    transform: translateY(var(--rise)) rotate(4deg);
+  }
+  16%,
+  30% {
+    transform: translateY(0);
+  }
+}
+@keyframes folio-pirouette {
+  13% {
+    transform: translateY(-0.16em) rotate(-13deg);
+  }
+  26% {
+    transform: rotate(9deg);
+  }
+  40% {
+    transform: none;
+  }
+}
+@keyframes folio-dash {
+  9%,
+  25% {
+    transform: translate(0.07em, -0.15em) skew(-12deg);
+  }
+  18%,
+  33% {
+    transform: none;
+  }
+}
+@keyframes folio-fall {
+  10% {
+    transform: translateY(-0.24em);
+  }
+  20% {
+    transform: translateY(0.15em) rotate(6deg);
+  }
+  28% {
+    transform: translateY(-0.05em);
+  }
+  36% {
+    transform: none;
+  }
+}
+@keyframes folio-rest {
+  from {
+    transform: translateY(-0.18em) rotate(-9deg);
+  }
+  75% {
+    transform: translateY(0.07em) rotate(4deg);
+  }
+}
+@keyframes folio-grow {
+  10% {
+    transform: scale(0.92, 0.82);
+  }
+  36% {
+    transform: scale(1, 1.16);
+  }
+  58% {
+    transform: none;
+  }
+}
+@keyframes folio-shrink {
+  38% {
+    transform: scale(0.84);
+  }
+  66% {
+    transform: none;
+  }
+}
+@keyframes folio-meet {
+  12% {
+    transform: translateX(calc(0.08em * var(--side, 1)));
+  }
+  43% {
+    transform: none;
+  }
+}
+@keyframes folio-crack {
+  12%,
+  21% {
+    transform: translateY(calc(0.09em * var(--side, 1)))
+      rotate(calc(9deg * var(--side, 1)));
+  }
+  40% {
+    transform: none;
+  }
+}
+@keyframes folio-tally {
+  9% {
+    transform: translateY(-0.13em) scaleY(0.82);
+    color: var(--starlight);
+  }
+  18% {
+    transform: none;
+  }
+}
+@keyframes folio-sway {
+  12% {
+    transform: skewX(-10deg);
+  }
+  28% {
+    transform: skewX(9deg);
+  }
+  42% {
+    transform: none;
+  }
+}
+@keyframes folio-unfold {
+  8% {
+    transform: scaleX(0.84);
+  }
+  32% {
+    transform: scale(1.05) rotate(-4deg);
+  }
+  54% {
+    transform: none;
+  }
+}
+@keyframes folio-shiver {
+  5%,
+  11%,
+  17% {
+    transform: translateX(-0.045em);
+  }
+  8%,
+  14% {
+    transform: translateX(0.045em);
+  }
+  20% {
+    transform: none;
+  }
+}
+@keyframes folio-cough {
+  8%,
+  22% {
+    transform: translateY(-0.1em) rotate(-3deg);
+  }
+  12%,
+  26% {
+    transform: none;
+  }
+}
+@keyframes folio-soar {
+  24% {
+    transform: translateY(-0.18em) rotate(-5deg);
+  }
+  47% {
+    transform: none;
+  }
+}
+@keyframes folio-swallow {
+  10% {
+    transform: scale(0.94, 1.16);
+  }
+  19% {
+    transform: translateY(0.08em) scale(1.04, 0.92);
+  }
+  30% {
+    transform: none;
+  }
+}
+@keyframes folio-lift {
+  10% {
+    transform: translateY(0.08em);
+  }
+  19%,
+  32% {
+    transform: translateY(-0.22em);
+  }
+  45% {
+    transform: none;
+  }
+}
+@keyframes folio-stretch {
+  28% {
+    transform: scale(0.96, 1.24);
+  }
+  51% {
+    transform: none;
+  }
+}
+@keyframes folio-stamp {
+  6% {
+    transform: scale(1.08);
+  }
+  12% {
+    transform: scale(0.97);
+  }
+  20% {
+    transform: none;
+  }
+}
+@keyframes folio-flame {
+  24% {
+    transform: skewX(-9deg) scaleY(0.9);
+  }
+  51% {
+    transform: skewX(6deg) scaleY(1.04);
+  }
+  76% {
+    transform: skewX(-3deg);
+  }
+}
+@keyframes folio-wisp {
+  from {
+    transform: translateY(5px) scaleY(0.6);
+  }
+  64% {
+    transform: skewX(-10deg);
+  }
+}
+@keyframes folio-dip {
+  38% {
+    transform: translateY(4px) rotate(-13deg);
+  }
+  72% {
+    transform: translateY(-1px) rotate(4deg);
+  }
+}
+@keyframes folio-spring {
+  from {
+    transform: scaleX(0.25);
+  }
+  62% {
+    transform: scaleX(1.12);
+  }
+}
+@keyframes folio-smile {
+  from {
+    transform: scale(0.7, 0.5);
+  }
+  65% {
+    transform: scale(1.07, 1.1);
+  }
+}
+@keyframes folio-dew {
+  from {
+    transform: translateY(-5px) scale(0.65);
+  }
+  72% {
+    transform: translateY(1px);
+  }
+}
+@keyframes folio-hatch {
+  from {
+    clip-path: inset(0 76% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}

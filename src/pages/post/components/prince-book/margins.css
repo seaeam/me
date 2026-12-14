@@ -1,10 +1,16 @@
+.folio-text .folio-subject {
+  position: relative;
+  white-space: nowrap;
+}
 .folio-text [data-emblem] {
   position: absolute;
   pointer-events: none;
   overflow: visible;
   width: 1.35em;
   height: 0.945em;
-  margin: -0.54em 0 0 -1.04em;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
   --action: prince-nod 2.6s ease-in-out infinite;
 }
 .folio-text .prose p:has([data-emblem]) {
@@ -47,6 +53,48 @@
 .folio-text [data-emblem='bell'] use:last-child {
   transform-origin: 50% 15%;
   --action: prince-tail 1.75s ease-in-out infinite;
+}
+.folio-text
+  :is(
+    [data-emblem='prince'],
+    [data-emblem='sheep'],
+    [data-emblem='ram'],
+    [data-emblem='elephant']
+  ) {
+  width: 1.57em;
+  height: 1.1em;
+}
+.folio-text
+  :is(
+    [data-emblem='prince'],
+    [data-emblem='sheep'],
+    [data-emblem='ram'],
+    [data-emblem='elephant'],
+    [data-emblem='hat'],
+    [data-emblem='scarf']
+  )
+  use:last-child {
+  transform-origin: 62% 55%;
+  --action: prince-nod 4s ease-in-out infinite;
+}
+.folio-text [data-emblem='plane'] use:last-child {
+  transform-origin: 90% 50%;
+  --action: prince-flutter 0.7s linear infinite;
+}
+.folio-text :is([data-emblem='earth'], [data-emblem='bucket']) {
+  --action: prince-shine 4s ease-in-out infinite;
+}
+.folio-text
+  :is(
+    [data-emblem='wall'],
+    [data-emblem='map'],
+    [data-emblem='muzzle'],
+    [data-emblem='pills']
+  ) {
+  --action: prince-twinkle 3s ease-in-out infinite;
+}
+.folio-text [data-emblem='volcano'] {
+  --action: prince-steam 3s ease-out infinite;
 }
 @media screen and (prefers-reduced-motion: no-preference) {
   .folio:not(.animated) .folio-text [data-emblem][data-lit] use:last-child {

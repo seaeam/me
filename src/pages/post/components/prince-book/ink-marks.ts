@@ -1,5 +1,16 @@
 // 每章只标出意象第一次出现的位置。两种译本各自定位，不替换原句。
-type Ink = 'pencil' | 'star' | 'leaves' | 'rose' | 'sunset' | 'wheat' | 'water'
+type Ink =
+  | 'prince'
+  | 'friend'
+  | 'elephant'
+  | 'sky'
+  | 'pencil'
+  | 'star'
+  | 'leaves'
+  | 'rose'
+  | 'sunset'
+  | 'wheat'
+  | 'water'
 type Vignette = 'sheep' | 'orbit' | 'sunset' | 'rose' | 'well' | 'bells'
 
 export type InkMark = [
@@ -11,20 +22,20 @@ export type InkMark = [
 ]
 
 export const inkMarks: InkMark[] = [
-  [0, 'star', '最好的朋友', 'best friend'],
+  [0, 'friend', '最好的朋友', 'best friend'],
   [0, 'pencil', '都曾经是孩子', 'were once children'],
   [1, 'leaves', '原始森林', 'primeval forest'],
   [1, 'pencil', '彩色铅笔', 'colored pencil'],
-  [1, 'pencil', '大象', 'elephant'],
+  [1, 'elephant', '大象', 'elephant'],
   [1, 'star', '星星', 'stars'],
   [2, 'sunset', '撒哈拉沙漠', 'Sahara'],
   [2, 'pencil', '画一只羊', 'draw me a sheep', 'sheep'],
   [2, 'pencil', '箱子', 'box'],
-  [2, 'star', '小王子', 'little prince'],
-  [3, 'star', '星球', 'planet'],
+  [2, 'prince', '小王子', 'little prince'],
+  [3, 'sky', '星球', 'planet'],
   [3, 'leaves', '笑声', 'laughter'],
   [3, 'pencil', '一直朝前走', 'nobody can go very far', 'orbit'],
-  [4, 'star', 'B612', 'B-612'],
+  [4, 'sky', 'B612', 'B-612'],
   [4, 'rose', '天竺葵', 'geraniums'],
   [5, 'leaves', '种子', 'seeds'],
   [5, 'leaves', '猴面包树', 'baobabs'],
@@ -43,10 +54,10 @@ export const inkMarks: InkMark[] = [
   [9, 'leaves', '候鸟', 'wild birds'],
   [9, 'sunset', '火山', 'volcanoes'],
   [9, 'rose', '蝴蝶', 'butterflies'],
-  [10, 'star', '国王', 'king'],
+  [10, 'pencil', '国王', 'king'],
   [10, 'sunset', '日落', 'sunset'],
   [10, 'pencil', '审判自己', 'judge yourself'],
-  [11, 'star', '帽子', 'hat'],
+  [11, 'pencil', '帽子', 'hat'],
   [11, 'pencil', '拍起巴掌', 'clapped his hands'],
   [12, 'water', '酒瓶', 'bottles'],
   [12, 'water', '再也不开口', 'silence'],
@@ -54,7 +65,7 @@ export const inkMarks: InkMark[] = [
   [13, 'star', '星星', 'stars'],
   [13, 'rose', '花', 'flower'],
   [14, 'sunset', '路灯', 'street lamp'],
-  [14, 'star', '点着了', 'lights'],
+  [14, 'sunset', '点着了', 'lights'],
   [14, 'sunset', '日落', 'sunsets'],
   [15, 'pencil', '地理学家', 'geographer'],
   [15, 'water', '海洋', 'oceans'],
@@ -75,7 +86,7 @@ export const inkMarks: InkMark[] = [
   [21, 'wheat', '金黄色', 'golden'],
   [21, 'sunset', '四点钟', "four o'clock"],
   [21, 'rose', '玫瑰花', 'roses'],
-  [21, 'star', '用心', 'the heart'],
+  [21, 'rose', '用心', 'the heart'],
   [21, 'rose', '你的玫瑰', 'your rose', 'rose'],
   [22, 'pencil', '快车', 'express train'],
   [22, 'water', '孩子', 'children'],
@@ -91,10 +102,10 @@ export const inkMarks: InkMark[] = [
   [26, 'sunset', '石墙', 'wall'],
   [26, 'rose', '花', 'flower'],
   [26, 'star', '星星', 'stars'],
-  [26, 'star', '铃铛', 'bells', 'bells'],
+  [26, 'wheat', '铃铛', 'bells', 'bells'],
   [26, 'wheat', '笑声', 'laughter'],
   [27, 'rose', '玫瑰', 'rose'],
   [27, 'star', '星星', 'stars'],
   [27, 'wheat', '金黄色', 'golden'],
-  [27, 'star', '他又回来了', 'he has come back'],
+  [27, 'prince', '他又回来了', 'he has come back'],
 ]

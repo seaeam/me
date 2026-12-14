@@ -1,6 +1,7 @@
 import type { BlogLocale } from '@/features/posts/read-posts'
 import { createEmblems, illustration } from './emblems'
 import { inkMarks, type InkMark } from './ink-marks'
+import { moments, paintMoment, type Moment } from './moments'
 import { verses, type Verse } from './verses'
 
 function dialogue(p: HTMLElement, locale: BlogLocale) {
@@ -96,12 +97,93 @@ function locate(text: string, phrase: string, locale: BlogLocale) {
   return index
 }
 
+// WebKit 允许在行内块与句号之间换行。把紧随短词的标点一起排版，
+// 长句仍按原来的字间断行，不把整句变成一块。
+function keepStop(mark: HTMLElement, words: TreeWalker) {
+  words.currentNode = mark
+
+  let next: Node | null
+
+  while ((next = words.nextNode())) {
+    if (mark.contains(next) || !next.textContent) continue
+
+    const stop = next.textContent.match(/^[，。！？：；…”、,.!?"]+/u)?.[0]
+
+    if (!stop) return
+
+    let term = mark
+
+    while (!term.parentElement!.contains(next)) term = term.parentElement!
+
+    if (term.textContent !== mark.textContent) {
+      mark.classList.add('folio-inline')
+
+      return
+    }
+
+    const unit = document.createElement('span')
+    const text = next as Text
+
+    unit.className = 'folio-unit'
+    text.splitText(stop.length)
+    term.before(unit)
+    unit.append(term, text)
+
+    return
+  }
+}
+
+// 英文本以空格隔开省略号。保留可复制的空格，禁止在点与点之间换行。
+function keepEllipses(p: HTMLElement) {
+  if (!/ (?:\. \.|…)/u.test(p.textContent)) return
+
+  const words = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+  let node: Node | null
+
+  while ((node = words.nextNode())) {
+    const text = node as Text
+    const match = text.data.match(/(\S+)?(?:(?: \.){2,}| …)["']?/u)
+
+    if (!match) continue
+
+    const unit = document.createElement('span')
+    const part = text.splitText(match.index!)
+
+    part.splitText(match[0].length)
+    unit.className = 'folio-unit'
+    part.replaceWith(unit)
+    unit.append(part)
+
+    // 前一个词可能已经有自己的插画或动效。
+    const term = unit.previousElementSibling
+
+    if (match.index === 0 && !match[1] && term) {
+      if (term.hasAttribute('data-verse')) {
+        // 句尾以小画结束时，只把这个词与省略号绑在一起。
+        const tail = term.lastElementChild
+
+        if (tail && term.textContent.endsWith(tail.textContent)) {
+          const lead = document.createElement('span')
+
+          lead.className = 'folio-lead'
+          while (term.firstChild !== tail) lead.append(term.firstChild!)
+          term.prepend(lead)
+        } else term.classList.add('folio-lead')
+      }
+
+      unit.prepend(term)
+    }
+
+    words.currentNode = part
+  }
+}
+
 function accent(
   p: HTMLElement,
   locale: BlogLocale,
-  [, ink, zh, en, illustrationName]: InkMark | Verse,
-  kind: 'brush' | 'verse',
+  ...[passage, kind]: [InkMark, 'brush'] | [Verse, 'verse'] | [Moment, 'moment']
 ) {
+  const [, ink, zh, en, illustrationName] = passage
   const phrase = locale === 'zh' ? zh : en
 
   const offset = p.textContent.indexOf(phrase)
@@ -127,6 +209,10 @@ function accent(
     mark.dataset[kind] = ink
     piece.replaceWith(mark)
     mark.append(piece)
+    if (kind === 'moment') {
+      paintMoment(mark, passage[1])
+      keepStop(mark, words)
+    }
     if (illustrationName) {
       if (kind === 'brush') p.dataset.vignette = illustrationName
       else {
@@ -153,12 +239,14 @@ export function illuminate(root: HTMLElement, locale: BlogLocale) {
   const decorate = createEmblems(locale)
   let chapter = 0
   let sayings = verses.filter(([n]) => n === chapter)
+  let scenes = moments.filter(([n]) => n === chapter)
   let pending = inkMarks.filter(([n]) => n === chapter)
 
   for (const el of root.querySelectorAll<HTMLElement>('p,h2')) {
     if (el.tagName === 'H2') {
       chapter++
       sayings = verses.filter(([n]) => n === chapter)
+      scenes = moments.filter(([n]) => n === chapter)
       pending = inkMarks.filter(([n]) => n === chapter)
       continue
     }
@@ -170,7 +258,13 @@ export function illuminate(root: HTMLElement, locale: BlogLocale) {
     // 先标整句，让句内的短笔触和小画仍能定位到原文字。
     sayings = sayings.filter((passage) => !accent(el, locale, passage, 'verse'))
     pending = pending.filter((passage) => !accent(el, locale, passage, 'brush'))
+    if (!el.hasAttribute('data-echo') && !el.dataset.vignette)
+      scenes = scenes.filter(
+        (passage) => !accent(el, locale, passage, 'moment'),
+      )
+
     decorate(el, chapter)
+    if (locale === 'en') keepEllipses(el)
   }
 
   if (typeof IntersectionObserver === 'undefined') return
@@ -184,7 +278,7 @@ export function illuminate(root: HTMLElement, locale: BlogLocale) {
   )
 
   for (const target of root.querySelectorAll(
-    'h2,[data-brush],[data-vignette],[data-echo],[data-emblem],[data-ending],[data-verse]',
+    'h2,[data-moment],[data-brush="star"],[data-vignette],[data-echo],[data-emblem],[data-ending]',
   ))
     observer.observe(target)
 

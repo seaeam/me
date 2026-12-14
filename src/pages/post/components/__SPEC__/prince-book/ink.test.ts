@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import MarkdownIt from 'markdown-it'
 import { afterEach, expect, it, vi } from 'vitest'
+import { moments } from '../../prince-book/moments'
 import { illuminate } from '../../prince-book/ink'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -96,7 +97,7 @@ it.each(['zh', 'en'] as const)(
   },
 )
 
-it('只在进入视口时唤起文字，离开即复位，退出阅读断开观察', () => {
+it('只观察有动效的小画和动作，离开视口即复位，退出阅读断开观察', () => {
   const root = document.createElement('div')
   const observe = vi.fn()
   const disconnect = vi.fn()
@@ -112,12 +113,20 @@ it('只在进入视口时唤起文字，离开即复位，退出阅读断开观�
       disconnect = disconnect
     },
   )
-  root.innerHTML = '<h2>I</h2><p>彩色铅笔</p><p>原文</p>'
+  root.innerHTML =
+    '<h2>I</h2><p>彩色铅笔</p><p>星星</p><p>靠他们自己什么也弄不懂</p><p>原文</p>'
 
   const dispose = illuminate(root, 'zh')
-  const mark = root.querySelector('[data-brush]')!
+  const mark = root.querySelector('[data-moment]')!
 
   expect(observe).toHaveBeenCalledWith(mark)
+  expect(observe).toHaveBeenCalledWith(
+    root.querySelector('[data-brush="star"]'),
+  )
+  expect(observe).not.toHaveBeenCalledWith(
+    root.querySelector('[data-brush="pencil"]'),
+  )
+  expect(observe).not.toHaveBeenCalledWith(root.querySelector('[data-verse]'))
   expect(observe).not.toHaveBeenCalledWith(root.lastElementChild)
   expect(mark.hasAttribute('data-lit')).toBe(false)
   enter!([{ target: mark, isIntersecting: true }])
@@ -227,7 +236,7 @@ it('两版词旁画的底稿与可动部分都能从本地插画中找到', () =
 
     illuminate(root, locale)
     for (const use of root.querySelectorAll(
-      'svg[data-emblem] use, svg[data-ending] use',
+      'svg[data-emblem] use, svg[data-ending] use, [data-moment] svg use',
     ))
       references.add(use.getAttribute('href')!.split('#')[1])
   }
@@ -277,5 +286,146 @@ it.each(['zh', 'en'] as const)(
 
     expect(clock.parentElement?.firstChild === clock).toBe(true)
     expect(grain.parentElement?.lastChild === grain).toBe(true)
+  },
+)
+
+it.each(['zh', 'en'] as const)(
+  '%s 森林和彩铅各有场景，人物、动物和帽子用对应的小画',
+  (locale) => {
+    const root = book(locale)
+
+    illuminate(root, locale)
+
+    const forest = root.querySelector('[data-moment="forest"]')
+    const pencils = root.querySelector('[data-moment="pencils"]')
+
+    expect(forest?.textContent).toBe(
+      locale === 'zh' ? '原始森林' : 'primeval forest',
+    )
+    expect(forest?.querySelector('svg[aria-hidden="true"]')).toBeTruthy()
+    expect(pencils?.textContent).toBe(
+      locale === 'zh' ? '彩色铅笔' : 'colored pencil',
+    )
+    expect(
+      pencils?.querySelectorAll('.folio-glyph').length,
+    ).toBeGreaterThanOrEqual(4)
+
+    for (const name of [
+      'elephant',
+      'sheep',
+      'prince',
+      'hat',
+      'volcano',
+      'telescope',
+      'bucket',
+      'doll',
+    ]) {
+      const icon = root.querySelector('[data-emblem="' + name + '"]')
+
+      expect(icon, name).toBeTruthy()
+      expect(icon?.closest('[data-brush="star"]')).toBeNull()
+    }
+
+    expect(
+      root.querySelector('[data-brush="prince"] [data-emblem="prince"]'),
+    ).toBeTruthy()
+  },
+)
+
+it.each(['zh', 'en'] as const)(
+  '%s 献词和每一章都有按情境设计的细节，孤独和动作贴着对应的词',
+  (locale) => {
+    const root = book(locale)
+
+    illuminate(root, locale)
+
+    const chapters = new Set<number>()
+    let chapter = 0
+    const actual = new Set<string>()
+
+    for (const el of root.querySelectorAll<HTMLElement>('h2,[data-moment]')) {
+      if (el.tagName === 'H2') chapter++
+      else {
+        chapters.add(chapter)
+        actual.add([chapter, el.dataset.moment, el.textContent].join('/'))
+      }
+    }
+
+    expect(chapters.size).toBe(28)
+    expect(
+      moments.filter(
+        ([n, name, zh, en]) =>
+          !actual.has([n, name, locale === 'zh' ? zh : en].join('/')),
+      ),
+    ).toEqual([])
+    expect(root.querySelector('[data-moment="alone"]')?.textContent).toBe(
+      locale === 'zh' ? '孤独' : 'alone',
+    )
+    expect(root.querySelector('[data-moment="clap"]')?.textContent).toBe(
+      locale === 'zh' ? '拍起巴掌' : 'clapped his hands',
+    )
+    expect(
+      root.querySelector(
+        '[data-moment] [data-emblem], [data-moment] [data-moment], [data-echo] [data-moment]',
+      ),
+    ).toBeNull()
+  },
+)
+
+it.each(['zh', 'en'] as const)(
+  '%s 角、火山口和花瓣与各段的描述相符',
+  (locale) => {
+    const root = book(locale)
+
+    illuminate(root, locale)
+
+    for (const [name, zh, en] of [
+      ['ram', '公羊', 'ram'],
+      ['extinct', '死火山', 'extinct volcano'],
+    ]) {
+      const el = root.querySelector('[data-emblem="' + name + '"]')
+
+      expect(
+        el?.previousSibling?.textContent?.endsWith(locale === 'zh' ? zh : en),
+        name,
+      ).toBe(true)
+    }
+
+    for (const name of ['window', 'petals', 'sunrise', 'three'])
+      expect(
+        root.querySelector('[data-moment="' + name + '"] svg'),
+        name,
+      ).toBeTruthy()
+  },
+)
+
+it('英文的分隔式省略号保留空格，和前面的词一起断行', () => {
+  const root = document.createElement('div')
+  const line = 'The stars . . . they laugh . . .'
+
+  root.innerHTML = '<p>' + line + '</p>'
+  illuminate(root, 'en')
+
+  expect(root.textContent).toBe(line)
+  expect(
+    Array.from(root.querySelectorAll('.folio-unit'), (el) => el.textContent),
+  ).toEqual(['stars . . .', 'laugh . . .'])
+})
+
+it.each(['zh', 'en'] as const)(
+  '%s 灯焰、口渴和墨水的动效放在各自的插画上',
+  (locale) => {
+    const root = book(locale)
+
+    illuminate(root, locale)
+
+    for (const name of ['light', 'thirst', 'ink']) {
+      const drawing = root.querySelector('[data-moment="' + name + '"] svg')
+
+      expect(drawing?.getAttribute('aria-hidden'), name).toBe('true')
+      expect(drawing?.lastElementChild?.getAttribute('href')).toContain(
+        '#scene-' + name + '-motion',
+      )
+    }
   },
 )

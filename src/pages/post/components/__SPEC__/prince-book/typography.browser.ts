@@ -93,10 +93,11 @@ export async function checkReadingInk() {
     throw new Error('日落一段缺少居中的线描')
 
   paragraph.scrollIntoView({ block: 'center', behavior: 'instant' })
-  for (let i = 0; i < 12 && !mark.hasAttribute('data-lit'); i++)
+  for (let i = 0; i < 12 && !paragraph.hasAttribute('data-lit'); i++)
     await new Promise(requestAnimationFrame)
 
-  const moving = getComputedStyle(mark).animationName !== 'none'
+  const moving =
+    getComputedStyle(paragraph, '::before').animationName !== 'none'
 
   if (moving === matchMedia('(prefers-reduced-motion: reduce)').matches)
     throw new Error('日落动效未遵循系统设置')
@@ -154,9 +155,7 @@ export async function checkReadingLoops() {
   async function check(el: Element, pseudo?: string) {
     el.scrollIntoView({ block: 'center', behavior: 'instant' })
 
-    const trigger = el.closest('[data-echo]') ?? el
-
-    for (let i = 0; i < 12 && !trigger.hasAttribute('data-lit'); i++)
+    for (let i = 0; i < 12 && !el.hasAttribute('data-lit'); i++)
       await new Promise(requestAnimationFrame)
 
     const style = getComputedStyle(el, pseudo)
@@ -185,7 +184,8 @@ export async function checkReadingLoops() {
 
     if (!mark) throw new Error('缺少笔触 ' + brush)
 
-    await check(mark)
+    if (getComputedStyle(mark).animationName !== 'none')
+      throw new Error(brush + ' 的文字不应循环变色或加深阴影')
     if (brush === 'star') await check(mark, '::after')
   }
 
@@ -194,8 +194,23 @@ export async function checkReadingLoops() {
   ))
     await check(drawing, '::before')
 
-  for (const line of text.querySelectorAll('[data-echo] .folio-phrase'))
-    await check(line)
+  const echo = text.querySelector('[data-echo]')
+
+  if (!echo) throw new Error('缺少山谷回声')
+
+  echo.scrollIntoView({ behavior: 'instant', block: 'center' })
+  for (let i = 0; i < 12 && !echo.hasAttribute('data-lit'); i++)
+    await new Promise(requestAnimationFrame)
+
+  for (const line of echo.querySelectorAll('.folio-phrase')) {
+    const style = getComputedStyle(line)
+
+    if (
+      (style.animationName !== 'none') === reduced ||
+      style.animationIterationCount !== '1'
+    )
+      throw new Error('回声应依次回应一次，减少动态效果时保持静止')
+  }
 }
 
 export async function checkWordPictures() {
@@ -246,10 +261,7 @@ export async function checkSayings() {
     drawing.scrollIntoView({ behavior: 'instant', block: 'center' })
     for (
       let i = 0;
-      i < 24 &&
-      (!phrase.hasAttribute('data-lit') ||
-        !drawing.hasAttribute('data-lit') ||
-        !drawing.getBBox().width);
+      i < 24 && (!drawing.hasAttribute('data-lit') || !drawing.getBBox().width);
       i++
     )
       await new Promise(requestAnimationFrame)
@@ -257,21 +269,22 @@ export async function checkSayings() {
     if (!drawing.getBBox().width || drawing.getBoundingClientRect().width > 180)
       throw new Error('段尾画未正确显示 ' + name)
 
-    for (const el of [phrase, drawing.lastElementChild!]) {
-      const style = getComputedStyle(el)
+    if (getComputedStyle(phrase).animationName !== 'none')
+      throw new Error('名句文字应保持稳定 ' + name)
 
-      if (
-        reduced
-          ? style.animationName !== 'none'
-          : !style.animationIterationCount.includes('infinite')
-      )
-        throw new Error('名句动效未按系统偏好播放 ' + name)
+    const style = getComputedStyle(drawing.lastElementChild!)
 
-      effects.add(style.animationName)
-    }
+    if (
+      reduced
+        ? style.animationName !== 'none'
+        : !style.animationIterationCount.includes('infinite')
+    )
+      throw new Error('段尾画未按系统偏好播放 ' + name)
+
+    effects.add(style.animationName)
   }
 
-  if (!reduced && effects.size < 8) throw new Error('不同情境的名句动效重复')
+  if (!reduced && effects.size < 5) throw new Error('不同情境的名句动效重复')
 }
 
 export async function checkPhoneOpening() {
@@ -290,4 +303,129 @@ export async function checkPhoneOpening() {
     reader?.querySelector('select')
   )
     throw new Error('页头之后应直接进入献词')
+}
+
+export async function checkMoments() {
+  const root = document.querySelector('.folio:not(.animated) .folio-text')
+
+  if (!root) throw new Error('请先进入阅读模式')
+
+  await document.fonts.ready
+
+  const range = document.createRange()
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  for (const svg of root.querySelectorAll('[data-emblem]')) {
+    const box = svg.getBoundingClientRect()
+    const subject = svg.previousSibling as Text
+
+    range.selectNodeContents(subject)
+
+    const word = range.getBoundingClientRect()
+
+    if (box.left < 0 || box.right > innerWidth || box.bottom > word.top + 5)
+      throw new Error(subject.data.slice(-16) + ' 的小画脱离了对应的词')
+  }
+
+  for (const mark of root.querySelectorAll('[data-moment]')) {
+    const p = mark.closest('p')!
+    const bounds = p.getBoundingClientRect()
+    const box = mark.getBoundingClientRect()
+
+    if (box.left < bounds.left - 1 || box.right > bounds.right + 1)
+      throw new Error(mark.textContent + ' 超出正文')
+
+    const svg = mark.querySelector('svg')
+
+    if (svg && !svg.getBBox().width) throw new Error(mark.textContent + ' 缺图')
+    if (!mark.matches(':lang(zh)')) continue
+
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+
+    walker.currentNode = mark
+
+    let node: Node | null
+
+    while ((node = walker.nextNode())) {
+      if (mark.contains(node) || !node.textContent) continue
+      if (/^[，。！？…”]/.test(node.textContent)) {
+        range.setStart(node, 0)
+        range.setEnd(node, 1)
+        if (range.getBoundingClientRect().left <= bounds.left + 1)
+          throw new Error(mark.textContent + ' 后的标点落在行首')
+      }
+
+      break
+    }
+  }
+
+  for (const selector of [
+    '[data-moment="jump"] .folio-glyph',
+    '[data-moment="forest"] use:last-child',
+    '[data-moment="light"] use:last-child',
+    '[data-moment="thirst"] use:last-child',
+    '[data-moment="ink"] use:last-child',
+  ]) {
+    const el = root.querySelector(selector)
+
+    if (!el) throw new Error('缺少动作或场景 ' + selector)
+
+    const mark = el.closest('[data-moment]')!
+
+    mark.scrollIntoView({ block: 'center', behavior: 'instant' })
+    for (let i = 0; i < 20 && !mark.hasAttribute('data-lit'); i++)
+      await new Promise(requestAnimationFrame)
+
+    const style = getComputedStyle(el)
+
+    if ((style.animationName !== 'none') === reduced)
+      throw new Error('动效未遵循系统设置 ' + selector)
+    if (
+      mark.matches(
+        '[data-moment="light"],[data-moment="thirst"],[data-moment="ink"]',
+      ) &&
+      style.animationIterationCount !== '1'
+    )
+      throw new Error('词旁插画应在入场时只动作一次 ' + selector)
+  }
+}
+
+// 检查完整关键帧，避免在阴影刚好消失的一帧误判。
+export async function checkInkStability() {
+  const text = document.querySelector('.folio:not(.animated) .folio-text')
+
+  if (!text) throw new Error('请先进入阅读模式')
+
+  for (const selector of [
+    '[data-verse="flight"]',
+    '[data-moment="alone"]',
+    '[data-moment="blush"]',
+    '[data-moment="bloom"]',
+    '[data-moment="light"]',
+    '[data-echo]',
+    '[data-ending="return"]',
+  ]) {
+    const mark = text.querySelector(selector)
+
+    if (!mark) throw new Error('缺少阅读场景 ' + selector)
+
+    mark.scrollIntoView({ block: 'center', behavior: 'instant' })
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+
+    for (const animation of mark
+      .closest('p')!
+      .getAnimations({ subtree: true })) {
+      if (!(animation.effect instanceof KeyframeEffect)) continue
+
+      for (const frame of animation.effect.getKeyframes()) {
+        if (
+          'textShadow' in frame ||
+          'boxShadow' in frame ||
+          String(frame.filter).includes('drop-shadow')
+        )
+          throw new Error(selector + ' 仍在反复改变阴影')
+      }
+    }
+  }
 }
