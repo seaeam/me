@@ -1,404 +1,431 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <g id="spark">
-      <path fill="#f9c35e" stroke="#b37a32" stroke-width=".65" d="M0-6Q.6-.6 5 0Q.6.5 0 6Q-.5.6-5 0Q-.6-.5 0-6Z"/>
-    </g>
-    <g id="sky">
-      <path fill="currentColor" opacity=".16" d="M3 35Q0 15 17 14Q21 6 36 10Q46 0 64 9Q86 3 93 19Q100 26 96 38Q77 50 47 45Q1 50 3 35Z"/>
-    </g>
-    <g id="tuft">
-      <path d="M0 0Q-6-3-7-11L-1-5Q-4-10-1-16L2-5Q3-10 9-11L3-1Z" fill="#9aba78" stroke="#5b8754" stroke-width="1.1" stroke-linejoin="round"/>
-    </g>
+    <!-- 画高 54。约 20 至 46 之间是字身，较浓的颜色只落在四周。 -->
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#4e658f" stop-opacity=".86"/>
+      <stop offset=".33" stop-color="#899fc0" stop-opacity=".48"/>
+      <stop offset=".68" stop-color="#b7c7dc" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#d9c8db" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="oat" x2=".25" y2="1">
+      <stop stop-color="#fff1a9"/>
+      <stop offset=".55" stop-color="#f6c357"/>
+      <stop offset="1" stop-color="#c98939"/>
+    </linearGradient>
+    <linearGradient id="pool" x2=".5" y2="1">
+      <stop stop-color="#bef1df" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#4f9eab" stop-opacity=".87"/>
+    </linearGradient>
+    <linearGradient id="peach" x2=".15" y2="1">
+      <stop stop-color="#ffc7ab"/>
+      <stop offset=".45" stop-color="#ed8080"/>
+      <stop offset="1" stop-color="#b7425a"/>
+    </linearGradient>
+    <linearGradient id="green" x2=".2" y2=".9">
+      <stop stop-color="#d8df88"/>
+      <stop offset=".54" stop-color="#92b877"/>
+      <stop offset="1" stop-color="#4e8468"/>
+    </linearGradient>
+    <radialGradient id="gold">
+      <stop stop-color="#fffbd9"/>
+      <stop offset=".24" stop-color="#ffe389"/>
+      <stop offset="1" stop-color="#eca544" stop-opacity="0"/>
+    </radialGradient>
+    <path id="spark" d="M0-6Q.8-.6 4 0Q.6.8 0 6Q-.6.5-4 0Q-.8-.6 0-6Z" fill="#ffda79" stroke="#cb893e" stroke-width=".6"/>
     <g id="leaf">
-      <path d="M0 0Q-2-9 10-12Q12-2 0 0Z" fill="currentColor" stroke="#537a50" stroke-width="1.1"/><path stroke="#588659" d="M0 0 6-7"/>
+      <path d="M0 0Q-1-9 9-10Q10-3 0 0Z" fill="url(#green) #91b872" stroke="#486b50" stroke-width=".95"/>
+      <path d="M-1 1 6-7" stroke="#538052" fill="none"/>
     </g>
-    <g id="petal">
-      <path d="M-4 1Q-10-7-2-6Q4-12 6-4Q11 1 5 4Q0 11-5 6Q-11 3-4 1Z" fill="#fff8d3" stroke="#bf9651" stroke-width="1.2"/><circle r="3" fill="#edaa3d"/>
+    <g id="flower">
+      <path d="M-8-2Q-9-9-4-8Q1-12 5-7Q10-7 9-1Q9 6 1 9Q-9 7-8-2Z" fill="url(#peach) #ef8a86" stroke="#9b4754" stroke-width="1.15"/>
+      <path d="M-8-3Q-2 0 4 6M-6-6Q3 0 7-5M-3-4Q2-8 4-4L1-3M-4-3Q-8 4 1 7Q-1 2 7-1" fill="none" stroke="#a84050" stroke-width="1.15" stroke-linecap="round"/>
+      <path d="M-6-1Q-3 4 0 4M0 1 5-1" stroke="#ffc5aa" stroke-width="1.5" fill="none"/>
     </g>
-    <g id="rose">
-      <path d="M-8 0Q-10-7-5-6Q0-11 4-7Q11-7 8 0Q8 7 1 8Q-6 8-8 0Z" fill="#fc9490" stroke="#a84054" stroke-width="1.25"/>
-      <path d="M-8-2Q2 1 5 6Q-4 11-8-2ZM-4-4Q5-8 5-2L0 1L-4-1L1-3" fill="#e46874" stroke="#ae4652" stroke-width="1.1"/>
+    <path id="drift" d="M-4-1Q-5-5 0-3Q5-5 4 0L0 4Q-2 2-4-1Z" fill="url(#peach) #ef8a86" stroke="#b75969" stroke-width=".8"/>
+    <g id="tuft" stroke-linecap="round">
+      <path d="M0 0Q-3-9-9-10Q-3-11 0-5L0-14L2-5L8-9Q4-6 3 0" fill="#9db875" stroke="#5d8759" stroke-width="1.1"/>
+      <path d="M-3-1Q-7-4-9-4M4 0L11-1" stroke="#c69755" stroke-width="1.45"/>
     </g>
-    <g id="vine">
-      <path fill="none" stroke="#57845d" stroke-linecap="round" stroke-width="1.75" d="M17 45C1 38 1 11 28 10M10 36 4 24"/>
-      <use href="#leaf" color="#8aba73" transform="translate(10 35) rotate(-43) scale(.85)"/>
-      <use href="#leaf" color="#68a27c" transform="translate(15 44) rotate(-86) scale(.86)"/>
-      <use href="#leaf" color="#8bb774" transform="translate(9 20) rotate(-60)"/>
-      <use href="#leaf" color="#97bd6b" transform="translate(18 12) rotate(-13) scale(.87)"/>
+
+    <!-- 雾中远树、蕨叶和探头的小猫。 -->
+    <g id="fir">
+      <path d="M0-28L-5-16L-2-17L-8-9L-4-10L-10-2L-1-3L0 1L1-3L9-2L4-10L7-9L2-17L5-16Z" fill="currentColor"/>
+      <path d="M0-19V-2M-4-12 0-8 3-11" stroke="#e8edaf" stroke-opacity=".65" stroke-width="1.1" fill="none"/>
     </g>
-    <g id="swell">
-      <path d="M2 37Q9 48 35 43T98 36Q82 47 57 46T2 37Z" fill="currentColor" opacity=".6"/>
-      <path d="M17 44Q29 49 51 45T80 44" stroke="currentColor" stroke-width=".9" fill="none"/>
-    </g>
-    <g id="pencil">
-      <path d="M-3 0V-25L0-32L3-25V0Z" stroke="#8b643d" stroke-width="1.1" fill="currentColor" stroke-linejoin="round"/>
-      <path d="M-2.8-25L0-31L3-25L1-26L0-24L-1-26Z" fill="#fdd7a9"/><path d="M-1-22V-3" stroke="#ffe9c6" stroke-width="1.4"/>
-    </g>
-    <g id="grain">
-      <path d="M0 0Q-2-14 0-29" fill="none" stroke="#bb7c27" stroke-width="1.2"/>
-      <path d="M-1-9Q-7-13-5-17L0-13Q-8-21-4-23L0-18Q-4-27 1-29Q5-25 1-20L5-24Q7-20 1-15L6-18Q6-12-1-9Z" fill="#ffd36a" stroke="#be7d25" stroke-linejoin="round" stroke-width="1"/>
-      <path d="M0-7Q7-14 9-12L-1-4Z" fill="#d9a03b"/>
-    </g>
-    <g id="grape">
-      <circle r="3.3" fill="#b489c4" stroke="#78518b" stroke-width="1"/><circle r="1" cx="-1" cy="-1" fill="#f1d6ff"/>
-    </g>
-    <g id="flake">
-      <path d="M0-5V5M-4-2L4 2M-4 2L4-2" fill="none" stroke="#75b7cf" stroke-linecap="round" stroke-width="1.6"/>
-    </g>
-    <g id="bottle">
-      <path d="M-2 0H2V8Q5 9 5 13V28H-5V13Q-5 9-2 8Z" fill="currentColor" stroke="#69576d" stroke-linejoin="round" stroke-width="1.2"/>
-      <path d="M-2 4H2M-4 19H4" stroke="#efce9f" stroke-width="4"/>
-      <path d="M-2 11V15" stroke="#ebe2d8" stroke-width="1.5"/>
-    </g>
-    <!-- 可横向延展的远景。中间留给文字，底部只留少量水色。 -->
-    <symbol id="land-meadow" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <path d="M5 28Q25 3 53 15Q75 1 96 24L90 42Q53 50 6 42Z" fill="#a6cf79" opacity=".16"/>
-      <path d="M6 43Q17 42 28 45T70 45Q92 40 94 44Q69 50 6 45" fill="#8fbb69" opacity=".56"/>
+    <symbol id="glade" viewBox="0 0 120 54" preserveAspectRatio="none">
+      <path d="M6 46L7 17Q17 7 28 14Q38 0 49 13Q62 4 79 17Q103 6 111 20L110 49Q64 43 6 46" fill="#7cae8d" opacity=".12"/>
+      <g color="#95bfa1">
+        <use href="#fir" transform="translate(27 25) scale(.66 .8)"/>
+        <use href="#fir" transform="translate(36 24) scale(.6 .64)"/>
+        <use href="#fir" transform="translate(47 24) scale(.7 .81)"/>
+        <use href="#fir" transform="translate(83 23) scale(.8 .68)"/>
+        <use href="#fir" transform="translate(95 23) scale(.76 .82)"/>
+      </g>
+      <g color="#568e78">
+        <use href="#fir" transform="translate(20 23) scale(.77 .83)"/>
+        <use href="#fir" transform="translate(32 23) scale(.67 .59)"/>
+        <use href="#fir" transform="translate(55 23) scale(.75 .68)"/>
+        <use href="#fir" transform="translate(91 23) scale(.77 .62)"/>
+      </g>
+      <path d="M8 47Q32 45 46 49Q79 44 114 46Q80 49 91 50L43 50L52 48Q25 51 8 47" fill="#8eb372" opacity=".42"/>
     </symbol>
-    <symbol id="land-leaf" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#8fc575"/>
-      <path d="M6 40Q21 49 42 45M70 46Q84 45 93 39" stroke="#81a864" fill="none" opacity=".65"/>
+    <symbol id="bracken" viewBox="0 0 46 54" preserveAspectRatio="xMinYMid meet">
+      <use href="#fir" color="#347665" transform="translate(12 36) scale(1 1.25)"/>
+      <use href="#fir" color="#4e9170" transform="translate(7 38) scale(.69 .89)"/>
+      <use href="#leaf" transform="translate(13 47) rotate(-89) scale(1.28)"/>
+      <use href="#tuft" transform="translate(10 48) scale(.83 .92)"/>
+      <path d="M19 49L18 43M27 49L28 46" stroke="#98694b" stroke-width="2.4"/>
+      <path d="M13 44Q15 34 20 39L24 43ZM24 46Q27 39 32 46Z" fill="#db744e" stroke="#914a39"/>
+      <path d="M17 41H19M15 48H39" stroke="#dec080" stroke-width="1.7"/>
     </symbol>
-    <symbol id="land-blossom" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#ffafbc"/>
-      <path d="M18 44q10-5 12 0-4 3-12 0M69 45q4-5 10-3-1 5-10 3M26 10q2-6 6-5-1 4-6 5" fill="#ea8793" opacity=".74"/>
+    <symbol id="spruce" viewBox="-42 0 42 54" preserveAspectRatio="xMaxYMid meet">
+      <use href="#fir" color="#357362" transform="translate(-17 32) scale(1.04 1.13)"/>
+      <use href="#fir" color="#75a277" transform="translate(-9 35) scale(.8 .86)"/>
+      <use href="#tuft" transform="translate(-12 48) scale(.97 1.16)"/>
+      <use href="#leaf" transform="translate(-14 48) rotate(-94)"/>
+      <use href="#spark" transform="translate(-30 9) scale(.6)"/>
     </symbol>
-    <symbol id="land-earth" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#c6be6a"/>
-      <path d="M5 39Q18 45 42 43T94 38L90 45Q76 43 64 47Q22 45 8 47Z" fill="#c48045" opacity=".28"/>
-      <path d="M18 45l14 1m27 0 16-2" stroke="#aa7b49" stroke-width=".95" stroke-dasharray="3 2 1"/>
-    </symbol>
-    <symbol id="land-harvest" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#f6c849"/>
-      <path d="M12 40Q20 47 50 43Q86 46 95 37L89 45Q47 49 12 45" fill="#e6aa47" opacity=".36"/>
-      <path d="M18 18Q31 13 46 17T87 15M25 45Q50 50 79 44" fill="none" stroke="#d9a04c" opacity=".56"/>
-    </symbol>
-    <symbol id="land-sand" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#ffc067"/>
-      <path d="M5 33Q15 46 45 43Q77 39 97 27L92 44Q63 49 10 45Z" fill="#f4bc67" opacity=".23"/>
-      <path d="M9 42Q32 50 72 43Q44 49 14 46Z" fill="#cd8c43" opacity=".6"/>
-    </symbol>
-    <symbol id="land-night" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#7488bf"/>
-      <path d="M5 33Q28 49 72 43L94 37Q80 52 5 44Z" fill="#8197bc" opacity=".3"/>
-      <use href="#spark" transform="translate(26 12) scale(.48)"/>
-    </symbol>
-    <symbol id="land-cosmos" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#9287c9"/>
-      <path d="M6 39Q49 58 98 27M10 18Q48 0 89 14" fill="none" stroke="#a49ac7" stroke-dasharray="3 3" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="land-ice" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#8fc9ea"/><path d="M7 44L17 37L22 44L39 46L78 43L90 36L96 45L24 47Z" fill="#a2d0df" opacity=".55"/>
-    </symbol>
-    <symbol id="land-sky" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#8acde4"/><path d="M10 40Q25 51 33 44M58 44Q75 48 90 38" fill="#c8e4e9" stroke="#92bbd3" opacity=".65"/>
-    </symbol>
-    <symbol id="land-sea" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <path d="M4 26Q15 12 27 18T51 17T73 17T96 21L94 41Q50 50 6 42Z" fill="#51bed0" opacity=".16"/>
-      <use href="#swell" color="#6eb6ce"/>
-    </symbol>
-    <symbol id="land-pool" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#74c9cc"/><ellipse cx="50" cy="43" rx="43" ry="3.5" fill="#86dbd5" opacity=".26"/>
-      <path d="M18 41Q2 48 53 46T83 41M27 43Q26 46 45 44" fill="none" stroke="#61afc0" stroke-width="1.2"/>
-    </symbol>
-    <symbol id="land-dusk" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#fb9274"/>
-      <path d="M11 17L32 13L41 16L64 13L89 17L54 20Z" fill="#f4c374" opacity=".45"/>
-      <path d="M10 40Q34 51 88 39L83 45Q48 49 10 40Z" fill="#dc8c80" opacity=".5"/>
-    </symbol>
-    <symbol id="land-dawn" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#ffd44c"/>
-      <path d="M10 39Q25 43 46 44T95 33L91 44Q47 48 10 44Z" fill="#f5b452" opacity=".45"/>
-      <path d="M17 16 42 18 26 18M77 16 50 18 87 19" fill="#edb669"/>
-    </symbol>
-    <symbol id="land-paper" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <path d="M5 8L35 13L54 9L96 12L94 45L56 47L35 45L8 47Z" fill="#ecb66c" opacity=".18"/>
-      <path d="M8 43 32 45 48 44M65 45 94 42" stroke="#d6a46c" stroke-width="1.1" fill="none"/>
-    </symbol>
-    <symbol id="land-sill" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <path d="M5 13Q47 6 95 13V45H5Z" opacity=".17" fill="#7dc6ca"/>
-      <path d="M6 17 7 10 94 10 95 19M5 43H95L96 46H4Z" stroke="#b2845b" stroke-width="1.2" fill="#eac399" fill-opacity=".6"/>
-    </symbol>
-    <symbol id="land-velvet" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <path d="M10 11Q48-1 90 11V44Q47 48 10 44Z" fill="#f57080" opacity=".13"/>
-      <path d="M5 13Q20 4 39 9M61 9Q80 4 95 13M8 40Q51 53 92 40" stroke="#d49b46" fill="none" stroke-width="1.5"/>
-    </symbol>
-    <symbol id="land-shade" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#93859e"/>
-      <ellipse cx="50" cy="44" rx="46" ry="3.1" fill="#877890" opacity=".32"/>
-    </symbol>
-    <symbol id="land-glass" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <path d="M6 43Q7 10 26 9Q50 2 74 9Q94 10 94 43Z" fill="#6cc8d9" fill-opacity=".13" stroke="#7cb5cc"/>
-      <path d="M7 44Q47 49 93 44" stroke="#bc9156" fill="none" stroke-width="2.5"/>
-      <path d="M30 11Q40 7 54 8" stroke="#faf8df" stroke-width="2" fill="none"/>
-    </symbol>
-    <symbol id="land-rail" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <use href="#sky" color="#aacacf"/>
-      <path d="M3 42H97M2 46H98" stroke="#54778b" stroke-width="1.1"/>
-      <path d="M5 44H95" stroke-dasharray="3 4" stroke="#b7814e" stroke-width="4"/>
-    </symbol>
-    <symbol id="land-wood" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <path d="M5 13H95V45H5Z" fill="#e9b46d" fill-opacity=".23" stroke="#bf8e5a" stroke-width="1.4"/>
-      <path d="M16 16Q34 19 40 16M67 15Q76 18 89 16M22 42Q29 44 38 42" fill="none" stroke="#dfb67c" stroke-width="1.55"/>
-    </symbol>
-    <!-- 左右近景共享同一高度，右侧由页面镜像。字身从 x=20、y=19 开始。 -->
-    <symbol id="grass" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <use href="#tuft" transform="translate(10 44) scale(.95 1.25)"/>
-      <use href="#tuft" transform="translate(17 45) rotate(28) scale(.65)"/>
-      <path d="M7 38Q3 22 19 15Q7 21 7 38Z" fill="#517854"/>
-      <use href="#petal" transform="translate(18 15) scale(.56)"/>
-    </symbol>
-    <symbol id="leaves" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <use href="#vine"/>
-      <use href="#leaf" color="#68a578" transform="translate(10 39) rotate(-14) scale(.84)"/>
-      <use href="#leaf" color="#82b470" transform="translate(17 14) rotate(47) scale(.76)"/>
-    </symbol>
-    <symbol id="briar" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <use href="#vine"/>
-      <use href="#rose" transform="translate(12 15) rotate(-26) scale(.87)"/>
-      <use href="#rose" transform="translate(10 34) scale(.7)"/>
-      <use href="#rose" transform="translate(27 9) rotate(24) scale(.56)"/>
-    </symbol>
-    <symbol id="flower" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <use href="#vine"/>
-      <use href="#petal" transform="translate(10 19) scale(.81)"/>
-      <use href="#petal" transform="translate(11 36) scale(.56)"/>
-    </symbol>
-    <symbol id="thorn" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M17 45Q-7 19 28 8L19 15L16 20L17 25L12 23L10 30L17 35L12 36Z" fill="#80a46a" stroke="#527a44" stroke-linejoin="round" stroke-width="1.4"/>
-      <use href="#rose" transform="translate(21 10) scale(.7)"/>
-    </symbol>
-    <symbol id="root" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M19 9Q4 15 10 31L16 42L32 46L18 45L21 48L12 43L3 45L10 40L4 30L1 33L4 21Q6 13 19 9Z" fill="#b58654" stroke="#8c6138" stroke-width="1.1"/>
-      <use href="#leaf" color="#91bf6d" transform="translate(10 14) rotate(12)"/>
-    </symbol>
-    <symbol id="trunk" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M10 15Q4 11 5 5L13 13L18 4L17 13L27 8L18 19Q14 23 15 34Q15 41 34 46L18 44L21 47L9 43L1 45Q6 39 6 31L7 21L1 13Z" fill="#d6a163" stroke="#885f3c" stroke-width="1.3" stroke-linejoin="round"/>
-      <path d="M10 24Q7 39 13 42M12 30 12 36" stroke="#a27347" fill="none"/>
-      <path d="M3 14Q0 5 9 7Q9 2 17 4Q21 0 26 5Q34 4 32 11L24 13Q19 17 15 13Q8 17 3 14Z" stroke="#548053" fill="#89b565" stroke-width="1.2"/>
-      <path d="M5 11q3-4 8-2m3-2q5-3 8 0" stroke="#cfe37e" stroke-width="2" fill="none"/>
-    </symbol>
-    <symbol id="apple" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M9 10Q4 31 5 39L1 45L17 44Q8 40 12 27L17 19L12 22L16 10" fill="#bf8650" stroke="#805135" stroke-width="1.3"/>
-      <path d="M4 19Q-2 8 10 7Q15-1 22 4Q31 1 34 9Q37 16 28 15Q20 21 15 17Q12 24 4 19Z" stroke="#507350" fill="#81ab69" stroke-width="1.3"/>
-      <path d="M6 11Q11 8 14 10M20 8Q22 5 28 7" fill="none" stroke="#c3d87f" stroke-width="2.4"/>
-      <g fill="#ed6255" stroke="#a43b35"><circle cx="10" cy="16" r="3.6"/><circle cx="23" cy="11" r="3.4"/></g>
-      <use href="#tuft" transform="translate(14 45) scale(.67)"/>
-    </symbol>
-    <symbol id="ridge" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M1 41Q3 15 17 17L29 19Q11 21 16 36L21 44L3 45" fill="#8a9abe" opacity=".7"/>
-      <path d="M1 41L5 25L9 33L12 30Q10 42 24 45L6 44Z" fill="#5c7093"/>
-    </symbol>
-    <symbol id="stars" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <use href="#spark" transform="translate(9 24) scale(1.2)"/>
-      <use href="#spark" transform="translate(19 10) scale(.73)"/>
-      <use href="#spark" transform="translate(14 41) scale(.61)"/>
-      <path d="M17 12 8 24 14 41" fill="none" stroke="#cd974e" stroke-dasharray="1 2"/>
-    </symbol>
-    <symbol id="dune" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M3 39Q5 11 29 15Q16 17 12 30L10 35Q14 41 32 45L5 43Z" fill="#f4c485" stroke="#c88e47"/>
-      <path d="M4 29Q12 44 22 45L2 43Z" fill="#e7a056"/>
-      <path d="M6 37Q10 42 15 42M7 27Q10 20 17 19" fill="none" stroke="#ffedba" stroke-width="1.7"/>
-    </symbol>
-    <symbol id="night-sand" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M2 43Q6 24 25 16Q10 30 16 39L32 45Z" fill="#777ba4"/>
-      <path d="M3 33Q14 41 23 44L2 44Z" fill="#b8bbd7"/>
-      <use href="#spark" transform="translate(9 15) scale(.7)"/>
-    </symbol>
-    <symbol id="crayons" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <use href="#pencil" color="#ed8272" transform="translate(12 44) rotate(-15)"/>
-      <use href="#pencil" color="#6cbba1" transform="translate(8 45) rotate(16)"/>
-      <path d="M15 43Q21 41 27 44L14 46Z" fill="#4998bb"/>
-    </symbol>
-    <symbol id="stalks" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M8 45Q0 26 2 26L9 35L17 27L11 44L22 41L15 46Z" fill="#edc05b"/>
-      <use href="#grain" transform="translate(7 44) rotate(25) scale(1.18 1.43)"/>
-      <use href="#grain" transform="translate(9 45) rotate(-9) scale(.74 1.1)"/>
-      <use href="#grain" transform="translate(13 44) rotate(31) scale(.53 .66)"/>
-    </symbol>
-    <symbol id="grapes" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <use href="#vine"/>
-      <use href="#grape" x="6" y="20"/><use href="#grape" x="13" y="19"/>
-      <use href="#grape" x="9" y="24"/><use href="#grape" x="14" y="25"/>
-      <use href="#grape" x="10" y="29"/>
-    </symbol>
-    <symbol id="cloud" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M17 40Q2 44 6 33Q-4 29 6 22Q5 14 13 16C12 5 28 6 26 15L34 18L17 19Q11 19 14 26L10 29Q14 35 17 40Z" fill="#d6ecf3" stroke="#87b3ca" stroke-width="1.1"/>
-      <path d="M3 28Q12 36 13 23Q10 19 9 24M9 38L28 44" stroke="#8eb8dd" fill="none" stroke-linecap="round" stroke-width="1.5"/>
-    </symbol>
-    <symbol id="frosted" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M3 35 2 17 7 9 9 17 17 12 12 22 8 24 8 32 14 29 10 39 17 40 21 46 6 43Z" stroke="#92bdd0" stroke-width="1.2" fill="#bce4f6"/>
-      <path d="M5 17 7 38 18 44" stroke="#f9fbff" fill="none" stroke-width="1.7"/>
-      <use href="#flake" x="21" y="9"/><use href="#flake" x="14" y="24"/>
-    </symbol>
-    <symbol id="peak" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M1 39 5 17 11 3 24 17 16 19 12 34 21 44 3 45Z" fill="#97a5ba" stroke="#5b7391" stroke-width="1.2" stroke-linejoin="round"/>
-      <path d="M3 27 11 3 15 17 11 15 9 22 7 18Z" fill="#f4f8fd"/>
-      <path d="M1 44 9 25 14 34 17 43 27 45Z" fill="#638c9e"/>
-      <path d="M9 25 14 34 10 32 7 35Z" fill="#d8ebf0"/>
-    </symbol>
-    <symbol id="hill" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M2 44 4 13 13 20 25 17 14 24 9 36 22 44Z" fill="#efac76"/>
-      <path d="M2 23Q9 24 14 39L30 45Q14 44 4 45Z" fill="#b86358"/>
-      <path d="M3 37 20 45 5 44Z" fill="#7d5470"/>
-      <path d="M12 12 29 12 20 14Z" fill="#efa05f"/>
-    </symbol>
-    <symbol id="crater" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M1 41L6 16L14 16L17 37L23 44L3 44Z" fill="#b57e5e" stroke="#875b51" stroke-width="1.2"/>
-      <path d="M5 17H14L16 24L11 20L8 32L7 22L3 25Z" fill="#fa9b40" stroke="#c06132"/>
-      <path d="M8 13Q-4 1 13 6Q28 12 21 3" fill="none" stroke="#b8a195" stroke-linecap="round" stroke-width="3"/>
-    </symbol>
-    <symbol id="wave" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M29 44Q5 42 13 25C15 20 25 22 24 14C11 6 1 22 1 33Q3 49 29 44Z" stroke="#4395ab" stroke-width="1.1" fill="#85ccd9"/>
-      <path d="M2 27Q4 10 20 12Q27 13 22 19Q16 19 18 15Q10 23 7 20Z" stroke="#7abacc" fill="#d9f3ed"/>
-      <path d="M6 26Q2 40 16 42" stroke="#d3f6ef" fill="none" stroke-width="2"/>
-      <circle cx="10" cy="6" r="2" fill="#70c7d9"/>
-    </symbol>
-    <symbol id="drops" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M10 12Q-4 33 10 32T10 12ZM21 5Q12 16 21 16T21 5ZM14 35Q8 44 14 44T14 35Z" fill="#93d2ed" stroke="#5893be" stroke-width="1.15"/>
-      <path d="M7 23Q4 27 9 29" stroke="#ecf8ff" fill="none" stroke-linecap="round" stroke-width="2"/>
-    </symbol>
-    <symbol id="palm" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M5 44Q16 19 12 12Q22 25 11 44Z" fill="#c68649" stroke="#966332" stroke-width="1.2"/>
-      <path d="M13 15Q6 13 1 24Q0 14 9 11Q5 9 2 10Q4 3 12 8L8 2Q15 1 17 9Q24 3 32 8L20 12Q29 10 31 17L18 14L21 20Z" fill="#74a96b" stroke="#537f56" stroke-linejoin="round"/>
-      <use href="#tuft" transform="translate(10 46) scale(.9 .65)"/>
-    </symbol>
-    <symbol id="reeds" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M4 43Q1 22 22 10M10 43Q20 27 4 17M10 43Q6 27 17 24" fill="none" stroke="#5f9558" stroke-width="1.8"/>
-      <path d="M18 13 23 8M7 21 4 16" stroke="#bc8146" stroke-linecap="round" stroke-width="4"/>
-      <use href="#tuft" transform="translate(11 44) scale(.9)"/>
-      <use href="#petal" transform="translate(13 34) scale(.52)"/>
-    </symbol>
-    <symbol id="fence" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M3 17 6 13 9 17 8 43H3ZM12 26 14 22 17 26 16 43H11Z" fill="#edc08a" stroke="#a27449" stroke-width="1.4"/>
-      <path d="M2 27 17 30M2 36 17 39" stroke="#af804c" stroke-width="3"/>
-      <use href="#tuft" transform="translate(10 45) scale(.93 .64)"/>
-    </symbol>
-    <symbol id="orbit" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <circle fill="#f4b05a" cx="10" cy="26" r="6" stroke="#b8753b" stroke-width="1.3"/>
-      <path d="M13 12C-7 28 9 47 36 45M1 33 18 19" fill="none" stroke="#d69958" stroke-width="1.7"/>
-      <use href="#spark" transform="translate(19 8) scale(.78)"/>
-    </symbol>
-    <symbol id="shutter" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M3 12 14 7V43L3 39Z" fill="#739f93" stroke="#44736a" stroke-linejoin="round" stroke-width="1.45"/>
-      <path d="M6 15 11 13M6 20 11 18M6 25 11 24M6 30H11M6 35H11" fill="none" stroke="#b3d4ac" stroke-width="1.65"/>
-      <use href="#leaf" color="#649b69" transform="translate(13 44) rotate(-104) scale(.68)"/>
-      <use href="#rose" transform="translate(13 37) scale(.59)"/>
-    </symbol>
-    <symbol id="ermine" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M4 10Q11 19 24 9Q7 22 15 42L3 45Z" fill="#bb4753" stroke="#9e414a" stroke-width="1.3"/>
-      <path d="M3 43Q13 42 8 26Q4 8 26 8Q7 15 16 33Q18 40 24 43L10 47Z" stroke="#ba8652" fill="#ffedcb" stroke-width="1.15"/>
-      <path d="M13 14 12 17M10 24 10 27M13 33 14 36M15 42 18 43" stroke="#705248" stroke-width="2" stroke-linecap="round"/>
-      <use href="#spark" transform="translate(25 9) scale(.72)"/>
-    </symbol>
-    <symbol id="curtain" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M2 9 26 8Q24 20 10 31L17 43L2 45Z" fill="#da6661" stroke="#9a4146" stroke-width="1.35" stroke-linejoin="round"/>
-      <path d="M10 10Q12 17 7 29M18 11Q17 20 7 29L10 43" fill="none" stroke="#ab464e" stroke-width="1.6"/>
-      <path d="M3 29 11 31 14 35" stroke-linecap="round" stroke="#f9be4b" fill="none" stroke-width="3"/>
-    </symbol>
-    <symbol id="bottles" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <use href="#bottle" color="#699c87" transform="translate(6 10) scale(.9 1.2)"/>
-      <use href="#bottle" color="#ae7480" transform="translate(14 18) scale(.8 .95)"/>
-      <path d="M4 44H23" stroke="#837077" stroke-width="2"/>
-    </symbol>
-    <symbol id="lamp" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M4 44H15M6 41H13M9 39V17M4 18H14" fill="none" stroke="#526780" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M5 19 2 8 9 3 16 8 13 19Z" fill="#ffd468" stroke="#785841" stroke-linejoin="round" stroke-width="1.4"/>
-      <path d="M1 8H17L9 2Z" fill="#577086" stroke="#546480" stroke-linejoin="round"/>
-      <path d="M9 11V16M20 12H23M18 6 21 4" stroke="#fff0b5" stroke-linecap="round" stroke-width="2.4"/>
-    </symbol>
-    <symbol id="pages" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M3 8Q19 4 28 12L15 18L14 39L28 44Q10 40 2 45Z" fill="#ffe1a4" stroke="#b4844a" stroke-width="1.4"/>
-      <path d="M5 10V41M8 10V40M15 8V27L11 22L8 28V8Z" stroke="#a9684a" stroke-width="1" fill="#da7161"/>
-      <path d="M2 46Q14 42 30 46" stroke="#935f44" fill="none" stroke-width="2.2"/>
-    </symbol>
-    <symbol id="coil" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M24 10C1 9 0 44 27 43M7 33C-3 20 20 22 13 34" stroke="#ad7131" stroke-width="6" stroke-linecap="round" fill="none"/>
-      <path d="M24 10C1 9 0 44 27 43M7 33C-3 20 20 22 13 34" stroke="#ffcd69" stroke-width="3.2" stroke-linecap="round" fill="none"/>
-      <use href="#spark" transform="translate(21 10) scale(.87)"/>
-    </symbol>
-    <symbol id="glass" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M4 42Q3 7 31 8Q12 14 13 43Z" fill="#a5dce3" stroke="#599eb8" stroke-width="1.3"/>
-      <path d="M8 25Q9 17 16 14M7 30V34" fill="none" stroke="#fffced" stroke-linecap="round" stroke-width="2.6"/>
-      <path d="M2 44H21" stroke="#b98244" stroke-linecap="round" stroke-width="3"/>
-    </symbol>
-    <symbol id="signal" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M9 41V7" stroke="#476379" stroke-width="3"/>
-      <path d="M9 15 25 5" stroke="#b04b43" stroke-width="6"/>
-      <path d="M17 10 20 8" stroke="#fbf2d2" stroke-width="6"/>
-      <path d="M4 18V32Q10 36 14 32V18Z" fill="#54657a" stroke="#3a526a" stroke-linejoin="round"/>
-      <circle cx="9" cy="23" r="3.2" fill="#ffb458"/><circle cx="9" cy="30" r="2.6" fill="#92d7af"/>
-    </symbol>
-    <symbol id="stone" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M2 42V22H6V15H16V23H12V30H17V38H22V44Z" fill="#d3a875" stroke="#a07250" stroke-width="1.45" stroke-linejoin="round"/>
-      <path d="M5 22H12M3 30H14M3 38H17M7 31V38M10 38V43" fill="none" stroke="#986949"/>
-      <path d="M3 40 3 33 6 40 13 35 10 44Z" fill="#779663"/>
-    </symbol>
-    <symbol id="tassel" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M23 44Q3 42 6 20Q7 12 22 11L31 13Q12 16 13 26T23 44Z" fill="#ffcf58" stroke="#c48c32" stroke-width="1.3"/>
-      <path d="M10 29 3 40 5 42 15 34Z" fill="#ed9b43" stroke="#b37939"/>
-      <path d="M9 21 14 22M4 40 2 45M6 42 4 47M9 40 8 45" stroke="#c57d2e" stroke-width="1.45"/>
-    </symbol>
-    <symbol id="post" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M2 12 16 11V44H2Z" stroke="#bf925f" stroke-width="1.25" fill="#fef0ce"/>
-      <path d="M3 14 9 20M3 29 9 35" stroke="#be6561" stroke-width="3"/>
-      <path d="M3 22 9 28M3 37 8 42" stroke="#799aae" stroke-width="3"/>
-      <path d="M12 15V40" fill="none" stroke="#bc985b" stroke-dasharray="2 2"/>
-    </symbol>
-    <symbol id="knot" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M27 11C7 10 3 23 11 32Q16 38 13 42C-1 47 0 26 9 24Q15 23 12 28Q-3 36 24 45" stroke="#a8784a" stroke-width="4.6" fill="none"/>
-      <path d="M27 11C7 10 3 23 11 32Q16 38 13 42C-1 47 0 26 9 24Q15 23 12 28Q-3 36 24 45" stroke="#ffd189" stroke-width="2.8" stroke-dasharray="2 1" fill="none"/>
-    </symbol>
-    <symbol id="daubs" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M11 12Q-3 16 6 33Q4 43 17 45L17 16Z" fill="#dab77e"/>
-      <g stroke-width="1.2">
-      <circle cx="11" cy="15" r="5.4" fill="#e48575" stroke="#bc5446"/>
-      <circle cx="7" cy="27" r="5.4" fill="#6ba7c9" stroke="#4b7f9d"/>
-      <circle cx="12" cy="39" r="5.4" fill="#6ec389" stroke="#438758"/>
-      <circle cx="22" cy="10" r="4.4" fill="#facc59" stroke="#c88635"/>
+    <symbol id="kitten" viewBox="-22 0 44 54" preserveAspectRatio="xMidYMid meet">
+      <g transform="translate(7 11)" stroke="#86492e" stroke-width="1.35" stroke-linejoin="round">
+        <path d="M-10 1L-11-10L-5-6Q0-7 5-6L10-10L10 2Q7 9 0 8Q-8 8-10 1Z" fill="#f5b568"/>
+        <path d="M-8 1Q-4-1 0 3Q5-1 9 1Q6 8 0 7T-8 1Z" fill="#fff7d7" stroke="none"/>
+        <path d="M-4-1V1M4-1V1M-1 3H1" stroke="#543932" stroke-width="2" stroke-linecap="round"/>
+        <path d="M-11 9Q-10 3-5 8Q-5 11-11 9ZM5 8Q10 3 11 9Q5 11 5 8Z" fill="#fff4d2"/>
       </g>
     </symbol>
-    <symbol id="seedling" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M9 44Q4 19 14 13" stroke="#608048" stroke-width="2.4" fill="none"/>
-      <use href="#leaf" transform="translate(10 20) scale(-.8 1)" color="#74ac72"/>
-      <use href="#leaf" transform="translate(11 16) rotate(12)" color="#a1c968"/>
-      <use href="#tuft" transform="translate(8 44) scale(.72 .91)"/>
+
+    <!-- 撒哈拉。航线消失在沙脊后，日轮留在右上。 -->
+    <symbol id="mirage" viewBox="0 0 150 54" preserveAspectRatio="none">
+      <path d="M2 46Q24 40 44 46T93 47L145 34L147 46Q94 55 52 49L13 51Z" fill="#f7cd7d" opacity=".62"/>
+      <path d="M5 48Q48 41 94 51Q114 54 144 43Q103 51 69 46T5 48" fill="#d68f4a" opacity=".76"/>
+      <path d="M10 20Q12 9 24 10C38 12 26 19 24 13Q23 1 42 9T62 12" fill="none" stroke="#bd8853" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <path d="M11 22q8-7 21-1l13 1M68 48l11 2 5-1M55 51h7" fill="none" stroke="#efb968" stroke-width="1.2"/>
     </symbol>
-    <symbol id="toadstool" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M6 18Q8 30 4 39Q9 46 14 40L11 18" fill="#ffebbc" stroke="#b38355" stroke-width="1.2"/>
-      <path d="M1 23Q1 8 9 11Q16 8 18 22Q15 26 1 23Z" fill="#dc6758" stroke="#934d39" stroke-width="1.25"/>
-      <path d="M6 17h1m4 3h1" stroke="#fff7db" stroke-width="3.7" stroke-linecap="round"/>
-      <use href="#tuft" transform="translate(8 45) scale(.86 .57)"/>
+    <symbol id="ridge" viewBox="0 0 48 54" preserveAspectRatio="xMinYMid meet">
+      <path d="M0 46Q9 27 25 27Q11 35 16 42L34 48Q16 48 0 46" fill="#efb573"/>
+      <path d="M2 45Q11 37 25 27L9 43L24 45Z" fill="#cd8147"/>
+      <path d="M8 37Q10 32 21 28M17 47H27M28 48H30" stroke="#bd864d" fill="none"/>
     </symbol>
-    <symbol id="falling" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M3 42Q7 45 18 42Q11 48 3 42M11 9Q16 1 24 8Q27 14 15 16ZM4 18Q15 21 8 28Q3 28 4 18M16 34Q18 29 12 28Q7 34 16 34Z" fill="#f29e99" stroke="#c06373" stroke-width="1.1"/>
+    <symbol id="sun" viewBox="-60 0 60 54" preserveAspectRatio="xMaxYMid meet">
+      <circle cx="-22" cy="15" r="15" fill="url(#gold) rgba(255,208,107,.48)" opacity=".62"/>
+      <circle cx="-22" cy="15" r="9.5" fill="#ffcc6a" stroke="#e69644" stroke-width="1.2"/>
+      <path d="M-54 22Q-28 20-13 11L-2 35L-1 44L-12 38L-18 21Z" fill="#f5cf92"/>
+      <path d="M-44 21L-13 11L-19 17M-16 43Q-22 33-4 23L0 47L-32 50" fill="#e49c53"/>
+      <path d="M-1 46L-5 25Q-7 36-14 43L-29 47Z" fill="#ffd685"/>
+      <path d="M-40 14H-19M-45 17H-32" stroke="#fff0cf" stroke-width="1.6"/>
+      <path d="M-17 44Q-20 35-5 24M-20 48H-9" fill="none" stroke="#b77c43"/>
     </symbol>
-    <symbol id="scale" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M32 10 7 9L10 14M10 12 1 33H19L10 12" fill="none" stroke="#af7d42" stroke-width="1.4"/>
-      <path d="M1 33Q10 48 19 33Z" fill="#ffce70" stroke="#995a27" stroke-width="1.4"/>
-      <circle cx="10" cy="10" r="3.5" fill="#e9af50" stroke="#985f32"/>
+    <symbol id="biplane" viewBox="-26 0 52 54" preserveAspectRatio="xMidYMid meet">
+      <g transform="translate(-5 11) rotate(-9)" stroke="#815333" stroke-linejoin="round" stroke-width="1.3">
+        <path d="M-13 0L-16-6L-12-6L-8-2L12-4Q16 1 11 3L-12 1Z" fill="#dc7745"/>
+        <path d="M-2-6V4M8-6V4M-7-8H11L12-5H-5ZM-6 4H10L6 6H-8Z" fill="url(#oat) #f4bf54"/>
+        <path d="M15-6V5" stroke-width="1.8"/>
+        <circle cx="3" cy="8" r="1.6" fill="#66554d"/>
+      </g>
     </symbol>
-    <symbol id="laurel" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M21 44Q2 39 10 15" fill="none" stroke="#bb8831" stroke-width="2"/>
-      <path d="M17 43Q5 47 3 37L12 40Q12 33 17 32ZM8 35Q0 34 1 23L7 28Q8 21 16 20L9 33ZM10 21Q1 16 5 9L10 15Q12 7 21 8Z" fill="#f8c356" stroke="#c58d34" stroke-width="1"/>
-      <use href="#spark" transform="translate(23 11) scale(.76)"/>
+
+    <!-- B612。轨道从小行星背后绕过字身。 -->
+    <symbol id="ellipse" viewBox="0 0 120 54" preserveAspectRatio="none">
+      <path d="M6 31C40-1 124 4 116 28C110 44 51 57 26 48" stroke="#b59765" fill="none" stroke-width="1.1" stroke-dasharray="2 3"/>
+      <path d="M26 22Q98-4 117 19Q97 9 62 19Z" fill="#969fd5" opacity=".22"/>
+      <path d="M12 32C16 58 81 52 105 43" fill="none" stroke="#969dbd" stroke-width="1.2"/>
     </symbol>
-    <symbol id="handle" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path fill="#b88655" d="M4 13H11V45H4Z"/>
-      <path d="M3 26H15V36H3Z" stroke="#965a32" fill="#e9b059"/>
-      <ellipse cx="10" cy="30" rx="6" ry="3.5" fill="#ffd376" stroke="#9f6337" stroke-width="1.5"/>
+    <symbol id="planet" viewBox="0 0 60 54" preserveAspectRatio="xMinYMid meet">
+      <g stroke-width="1.25" stroke-linejoin="round">
+        <path d="M7 22L6 14L9 13L15 20L21 15L24 16L24 22" fill="#ddb97b" stroke="#946749"/>
+        <path d="M8 12C2 8 14 8 8 5" fill="none" stroke="#8494a6" stroke-dasharray="3 2"/>
+        <path d="M4 26L8 21L18 18L28 22L32 31L28 41L21 46L9 44L2 37Z" fill="#95c6bd" stroke="#517f83"/>
+        <path d="M2 30Q17 47 30 31Q32 42 19 46L8 43Z" fill="#688dac"/>
+        <ellipse cx="20" cy="28" rx="6" ry="3" fill="#80b3aa" stroke="#669799"/>
+        <path d="M8 27L11 26M11 31L16 33M19 40L24 39" stroke="#ffe5a5" stroke-width="2"/>
+        <path d="M27 21L30 9" stroke="#486c51" stroke-width="1.7"/>
+        <use href="#leaf" transform="translate(27 18) rotate(-100) scale(.68)"/>
+        <use href="#flower" transform="translate(31 8) rotate(18) scale(.65)"/>
+        <path d="M1 36Q10 51 40 45" fill="none" stroke="#deab51" stroke-width="1.8"/>
+      </g>
     </symbol>
-    <symbol id="house" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M3 43V24L10 16L17 24V44Z" fill="#ffe3a9" stroke="#9e643b" stroke-width="1.1"/>
-      <path d="M1 25L10 12L19 25Z" fill="#d17255" stroke="#973e30" stroke-linejoin="round" stroke-width="1.35"/>
-      <path d="M7 44V36Q10 31 13 36V44" fill="#a76c4e"/>
-      <path d="M6 28H14" stroke="#6294a7" stroke-width="4"/><use href="#spark" transform="translate(20 10) scale(.72)"/>
+    <symbol id="satellite" viewBox="-44 0 44 54" preserveAspectRatio="xMaxYMid meet">
+      <use href="#spark" transform="translate(-15 19) scale(1.6)"/>
+      <use href="#spark" transform="translate(-9 38) scale(.78)"/>
+      <circle cx="-31" cy="8" r="2.7" fill="#e9a354"/>
     </symbol>
-    <symbol id="pine" viewBox="0 0 42 48" preserveAspectRatio="xMinYMid meet">
-      <path d="M10 10 4 22 7 21 1 31 6 30 1 41H18L13 30H18L12 21L16 22Z" fill="#428367" stroke="#356550" stroke-width="1.3" stroke-linejoin="round"/>
-      <path d="M5 31 12 25M5 37 9 33" fill="none" stroke="#ffd97c" stroke-width="1.8"/>
-      <circle cx="15" cy="37" r="2.8" fill="#fa7765"/>
-      <use href="#spark" x="10" y="9"/>
+
+    <!-- 猴面包树，大树的根系和刚破土的嫩芽。 -->
+    <symbol id="roots" viewBox="0 0 128 54" preserveAspectRatio="none">
+      <path d="M9 49Q26 40 53 47T101 45L118 46Q66 55 56 49T23 51Z" fill="#b87842" opacity=".56"/>
+      <path d="M10 46Q32 41 55 47T98 48M18 47L38 48L43 52M55 47L72 52H84" fill="none" stroke="#9f6a40" stroke-width="1.1"/>
+      <path d="M50 14Q79 17 107 11M57 18L74 19" fill="none" stroke="#d0ae68" stroke-dasharray="2 3"/>
+    </symbol>
+    <symbol id="trunk" viewBox="0 0 58 54" preserveAspectRatio="xMinYMid meet">
+      <path d="M2 47Q12 39 10 25L2 14L12 20L13 11L17 15L19 21L25 14L25 6L29 13L43 7L23 22Q20 39 38 46L27 45L32 51L18 45L12 49L13 44Z" fill="#d6a363" stroke="#895838" stroke-width="1.45" stroke-linejoin="round"/>
+      <path d="M11 44Q18 40 15 21M7 18L14 27M24 44Q17 37 19 28M23 17L33 12" fill="none" stroke="#965c3a" stroke-width="1.3"/>
+      <path d="M17 40L18 24M21 20L25 16" stroke="#f4ce88" stroke-width="1.7"/>
+      <use href="#tuft" transform="translate(7 49) scale(.62)"/>
+    </symbol>
+    <symbol id="crown" viewBox="0 0 60 54" preserveAspectRatio="xMinYMid meet">
+      <path d="M2 17Q-1 8 9 10Q10 5 16 8Q24 6 22 15Q17 19 12 16Z" fill="#74a270" stroke="#57795a"/>
+      <path d="M18 10Q17 5 24 5Q31-2 36 3Q45 0 47 5Q56 2 56 11L43 13L38 11Q22 16 18 10Z" fill="url(#green) #91b872" stroke="#557445" stroke-width="1.3"/>
+      <path d="M6 13L10 12M24 7Q29 4 34 7M39 6L45 7" fill="none" stroke="#f3d67c" stroke-width="2.1" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="seed" viewBox="-38 0 38 54" preserveAspectRatio="xMaxYMid meet">
+      <path d="M-28 48L-10 44L-2 49M-10 46L-11 30" fill="#d9ac72" stroke="#8b6a42" stroke-width="1.4"/>
+      <use href="#leaf" transform="translate(-11 36) scale(1.1 1.4)"/>
+      <use href="#leaf" transform="translate(-11 38) rotate(-95) scale(.83)"/>
+      <use href="#spark" transform="translate(-17 16) scale(.75)"/>
+    </symbol>
+
+    <!-- 点灯人。弯曲的灯架、灯芯与夜幕。 -->
+    <symbol id="beam" viewBox="0 0 110 54" preserveAspectRatio="none">
+      <path d="M15 13Q47 10 65 14Q83 7 97 11L94 13Q110 13 107 23L102 22Q106 28 100 35Q92 28 87 30L84 28Q67 33 57 24L46 26L32 22L14 29Z" fill="url(#dusk) rgba(105,135,181,.26)" opacity=".73"/>
+      <path d="M22 16L89 43L11 49L19 18Z" fill="#ffc351" opacity=".24"/>
+      <path d="M3 50Q40 42 80 48L105 47Q42 51 3 50Z" fill="#6d8c96"/>
+    </symbol>
+    <symbol id="lamp" viewBox="0 0 42 54" preserveAspectRatio="xMinYMid meet">
+      <circle cx="21" cy="16" r="16" fill="url(#gold) rgba(255,208,107,.48)" opacity=".8"/>
+      <path d="M5 48H16M7 44H14M10 44V12C10 1 22-1 22 8M10 27Q3 23 7 20" fill="none" stroke="#47586b" stroke-width="2.7" stroke-linecap="round"/>
+      <path d="M15 12L22 6L29 12L26 23H18Z" fill="#edaa48" stroke="#80563c" stroke-width="1.3"/>
+      <path d="M13 12L22 6L31 12ZM18 24H26L22 27Z" fill="#526278" stroke="#3f5261" stroke-linejoin="round"/>
+      <path d="M9 30V40M17 15V18" stroke="#f9d392" stroke-width="1.6"/>
+      <use href="#tuft" transform="translate(18 48) scale(.56)"/>
+    </symbol>
+    <symbol id="flame" viewBox="0 0 42 54" preserveAspectRatio="xMinYMid meet">
+      <path d="M22 22Q16 21 21 13Q29 19 22 22" fill="#fffce2"/>
+      <path d="M34 14L39 12M33 18L37 20M30 6L34 2" stroke="#f6c259" fill="none" stroke-linecap="round" stroke-width="1.65"/>
+    </symbol>
+    <symbol id="dipper" viewBox="-54 0 54 54" preserveAspectRatio="xMaxYMid meet">
+      <path d="M-49 12L-32 16L-24 8L-8 17L-13 29" stroke="#b39764" fill="none" stroke-dasharray="2 3"/>
+      <use href="#spark" transform="translate(-24 8) scale(.86)"/>
+      <use href="#spark" transform="translate(-8 19) scale(1.1)"/>
+      <use href="#spark" transform="translate(-13 32) scale(.58)"/>
+      <circle cx="-32" cy="16" r="2" fill="#d8a44e"/>
+    </symbol>
+
+    <!-- 短暂。左边还是一朵花，右边只余风中的几瓣。 -->
+    <symbol id="zephyr" viewBox="0 0 114 54" preserveAspectRatio="none">
+      <path d="M10 37C35 4 46 9 75 15Q109 17 104 41" fill="none" stroke="#db9986" stroke-width="1.1" stroke-dasharray="1 3"/>
+      <path d="M28 16Q48 6 73 14Q50 11 28 16M80 50Q91 43 108 46Q88 47 80 50" fill="#eeaca7"/>
+    </symbol>
+    <symbol id="fading" viewBox="0 0 42 54" preserveAspectRatio="xMinYMid meet">
+      <path d="M3 49Q20 40 15 18" fill="none" stroke="#567b57" stroke-width="1.9"/>
+      <use href="#leaf" transform="translate(12 39) rotate(-78)"/>
+      <path d="M7 17L18 24L28 15L18 30Z" fill="#819e60" stroke="#5e8452"/>
+      <path d="M10 23Q-1 10 13 9Q16 4 22 10L24 20L17 25Z" fill="url(#peach) #ef8a86" stroke="#a74757" stroke-width="1.3"/>
+      <path d="M8 12L22 21L13 20L17 25M12 13Q14 8 20 14" stroke="#b85261" stroke-width="1.5" fill="none"/>
+    </symbol>
+    <symbol id="petal" viewBox="-26 0 52 54" preserveAspectRatio="xMidYMid meet">
+      <use href="#drift" transform="translate(-14 8) rotate(38) scale(1.16)"/>
+      <use href="#drift" transform="translate(4 13) rotate(74) scale(.85)"/>
+    </symbol>
+    <symbol id="shed" viewBox="-44 0 44 54" preserveAspectRatio="xMaxYMid meet">
+      <use href="#drift" transform="translate(-18 14) rotate(23) scale(1.1)"/>
+      <use href="#drift" transform="translate(-7 29) rotate(121) scale(.92)"/>
+      <use href="#drift" transform="translate(-13 43) rotate(162) scale(1.1 .62)"/>
+    </symbol>
+
+    <!-- 玫瑰园的花拱在右上角断开，留一小块天空给蝴蝶。 -->
+    <symbol id="arbour" viewBox="0 0 112 54" preserveAspectRatio="none">
+      <path d="M8 44Q25-2 71 15Q46 11 17 47Z" fill="#da7278" opacity=".12"/>
+      <path d="M14 34C13 6 45 1 84 15M38 11Q59 4 64 17" fill="none" stroke="#629775" stroke-width="1.6"/>
+      <path d="M25 17Q55 0 85 18" stroke="#cdad69" stroke-dasharray="2 3" stroke-width="1.5" fill="none"/>
+      <path d="M18 48Q35 45 57 49L41 49L47 52M64 50L91 46L84 51" fill="#94af70" opacity=".6"/>
+    </symbol>
+    <symbol id="trellis" viewBox="0 0 58 54" preserveAspectRatio="xMinYMid meet">
+      <path d="M6 51C30 34-6 16 40 10M13 45Q6 40 4 28M13 31Q21 28 24 19" stroke="#44745b" stroke-width="2" fill="none"/>
+      <use href="#leaf" transform="translate(12 46) rotate(-75)"/>
+      <use href="#leaf" transform="translate(12 39) rotate(9) scale(.8)"/>
+      <use href="#leaf" transform="translate(17 18) rotate(-72)"/>
+      <use href="#leaf" transform="translate(28 15) rotate(58) scale(.82)"/>
+      <use href="#leaf" transform="translate(42 12) rotate(25) scale(1.14)"/>
+      <use href="#flower" transform="translate(13 27) rotate(-23) scale(1.05)"/>
+      <use href="#flower" transform="translate(25 13) rotate(19) scale(.89)"/>
+      <use href="#flower" transform="translate(41 8) rotate(-20) scale(.72)"/>
+      <use href="#flower" transform="translate(21 46) rotate(24) scale(.6)"/>
+    </symbol>
+    <symbol id="buds" viewBox="-42 0 42 54" preserveAspectRatio="xMaxYMid meet">
+      <path d="M-31 49Q-10 45-9 22M-16 42L-20 35" fill="none" stroke="#47755b" stroke-width="1.8"/>
+      <use href="#leaf" transform="translate(-18 47) scale(1.13 .75)"/>
+      <use href="#leaf" transform="translate(-12 40) rotate(25)"/>
+      <use href="#leaf" transform="translate(-11 36) rotate(-64)"/>
+      <use href="#flower" transform="translate(-12 28) rotate(25) scale(.82)"/>
+      <use href="#flower" transform="translate(-22 43) rotate(-4) scale(.62)"/>
+      <use href="#drift" transform="translate(-36 49) rotate(-46) scale(.8 .45)"/>
+    </symbol>
+    <symbol id="butterfly" viewBox="-46 0 46 54" preserveAspectRatio="xMaxYMid meet">
+      <g transform="translate(-26 10) rotate(20)" stroke-linejoin="round">
+        <path d="M0 4Q-13 4-9-6Q-3-7 0 1Q4-8 10-6Q10 2 5 2Q8 9 0 4Z" fill="url(#oat) #f4bf54" stroke="#a95e36" stroke-width="1.25"/>
+        <path d="M0 6V-2L-3-5M0-2L3-6" fill="none" stroke="#804b34" stroke-width="1.35"/>
+      </g>
+    </symbol>
+
+    <!-- 树冠向右伸，狐狸坐在树影的尽头，尾巴藏在身体后面。 -->
+    <symbol id="meadow" viewBox="0 0 144 54" preserveAspectRatio="none">
+      <path d="M6 42Q39 51 77 46T139 44L128 51L86 49L48 52L6 49Z" fill="#8eb161" opacity=".52"/>
+      <path d="M16 45Q60 37 126 46L91 51L15 48Z" fill="#e6cd79" opacity=".22"/>
+      <path d="M11 14Q50 0 101 14Q78 22 59 16T14 33" fill="#84b682" opacity=".17"/>
+      <path d="M11 48L19 49L24 47M89 50L95 48L101 49" stroke="#749260" fill="none" stroke-width="1.2"/>
+    </symbol>
+    <symbol id="bough" viewBox="0 0 76 54" preserveAspectRatio="xMinYMid meet">
+      <path d="M2 49Q16 35 9 20L5 10L16 20L25 8L25 16Q32 17 48 11L60 12Q46 16 24 20Q13 37 28 46L14 44Z" fill="#c79359" stroke="#7b5842" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M11 42Q15 37 13 26L18 22M17 30L20 22" stroke="#90623d" fill="none"/>
+      <use href="#tuft" transform="translate(10 47) scale(.85)"/>
+      <path d="M2 20Q-2 8 9 10Q7 3 21 5Q27-1 36 4Q44 0 50 5Q61 2 63 9Q78 14 61 16L55 14Q42 18 36 14Q28 20 21 16Q8 25 2 20Z" fill="url(#green) #91b872" stroke="#4f7553" stroke-width="1.25"/>
+      <path d="M8 14Q13 9 19 12M25 7Q33 3 38 8M45 8L53 9" stroke="#e2e298" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </symbol>
+    <g id="apple">
+      <path d="M0-3Q-6-6-5 1Q-3 7 1 5Q4 6 5 0Q5-5 0-3" fill="#df6750" stroke="#9c4831" stroke-width="1.2"/>
+      <path d="M0-2L1-6" stroke="#615a30" stroke-width="1.4"/>
+      <path d="M-3 0L-1-2" stroke="#ffd290" stroke-width="1.5"/>
+    </g>
+    <symbol id="apples" viewBox="0 0 74 54" preserveAspectRatio="xMinYMid meet">
+      <use href="#apple" transform="translate(11 20) scale(.86)"/>
+      <use href="#apple" transform="translate(33 13) scale(.89)"/>
+      <use href="#apple" transform="translate(54 15) scale(.62)"/>
+    </symbol>
+    <symbol id="tail" viewBox="-56 0 56 54" preserveAspectRatio="xMaxYMid meet">
+      <g stroke="#9f5336" stroke-width="1.15" stroke-linejoin="round">
+        <path d="M-16 46Q0 53-1 31Q-2 24-1 20C-17 24-5 42-19 41Z" fill="#e77d36"/>
+        <path d="M-9 31Q-10 24-1 19L-2 30L-4 28L-6 32L-7 29Z" fill="#fff3d3"/>
+      </g>
+    </symbol>
+    <symbol id="fox" viewBox="-59 0 59 54" preserveAspectRatio="xMaxYMid meet">
+      <g stroke="#924c2a" stroke-width="1.3" stroke-linejoin="round">
+        <path d="M-26 45L-27 26L-18 25Q-7 29-10 45Z" fill="#e98440"/>
+        <path d="M-28 26L-26 42L-20 35L-21 38L-16 27" fill="#fff3d0"/>
+        <path d="M-37 21L-31 16L-33 6L-24 12L-20 12L-12 5L-13 18L-10 23L-14 23L-12 26Q-28 34-37 21Z" fill="#f69a46"/>
+        <path d="M-37 21Q-30 19-26 24Q-21 19-13 21L-17 24L-14 25Q-26 32-37 21Z" fill="#fff5d7" stroke="none"/>
+        <path d="M-31 10L-29 16L-26 14ZM-14 9L-16 16L-20 15Z" fill="#aa5437" stroke="none"/>
+        <path d="M-22 44L-21 36M-28 45L-24 45M-19 45L-13 45" stroke-width="2.3" stroke-linecap="round"/>
+      </g>
+      <path d="M-29 19V20M-21 18V19M-36 21H-35" stroke="#49322a" stroke-width="2.6" stroke-linecap="round"/>
+      <use href="#tuft" transform="translate(-36 48) scale(.6)"/>
+    </symbol>
+
+    <!-- 麦田。风由近及远，两簇麦秆错开摆动。 -->
+    <g id="ear">
+      <path d="M0 0Q-4-13 0-29M0-27V-39M-3-25L-6-35M3-22L8-32" stroke="#ad7436" stroke-linecap="round" fill="none" stroke-width="1.1"/>
+      <path d="M0-10Q-8-11-6-19L-1-15Q-8-19-6-26L0-21Q-6-25 0-34Q5-27 1-23L6-28Q9-21 1-17L6-21Q8-14 0-10Z" fill="url(#oat) #f4bf54" stroke="#b17934" stroke-width="1.15" stroke-linejoin="round"/>
+      <path d="M0-7Q8-16 10-13L-1-4Z" fill="#db9d43"/>
+      <path d="M-1-26L0-18" stroke="#fff2bb" stroke-width="1.5"/>
+    </g>
+    <symbol id="harvest" viewBox="0 0 114 54" preserveAspectRatio="none">
+      <path d="M6 35Q37 8 70 18T111 30L102 49L9 47Z" fill="#f1c869" opacity=".16"/>
+      <path d="M10 43L42 50L96 44L105 50L71 49L39 52Z" fill="#eaba67" opacity=".65"/>
+      <path d="M31 16Q43 16 54 12C76 1 83 13 71 14M52 17L65 13" fill="none" stroke="#ca9b52" stroke-width="1.1" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="stalks" viewBox="0 0 48 54" preserveAspectRatio="xMinYMid meet">
+      <use href="#ear" transform="translate(15 47) rotate(19) scale(1.1 1.22)"/>
+      <use href="#ear" transform="translate(16 48) rotate(-18) scale(.8 .89)"/>
+      <use href="#ear" transform="translate(21 50) rotate(10) scale(.67 .73)"/>
+      <path d="M17 49Q6 35 0 39L10 49M20 49Q27 41 34 42L25 49" fill="#d5ad57"/>
+      <path d="M6 41Q-2 36 4 32L7 34Q14 30 11 39Z" fill="#d66044" stroke="#a94a3b"/>
+    </symbol>
+    <symbol id="ears" viewBox="-48 0 48 54" preserveAspectRatio="xMaxYMid meet">
+      <use href="#ear" transform="translate(-13 49) rotate(-21) scale(.88 1.04)"/>
+      <use href="#ear" transform="translate(-12 48) rotate(10) scale(.72 .83)"/>
+      <use href="#ear" transform="translate(-20 49) rotate(-4) scale(.64 .6)"/>
+      <path d="M-15 49Q-20 44-33 43L-23 48L-11 50L-2 43" fill="#e2b354"/>
+    </symbol>
+    <symbol id="chaff" viewBox="-23 0 46 54" preserveAspectRatio="xMidYMid meet">
+      <path d="M-13 11Q-12 5-4 6Q-6 12-13 11M7 16Q11 10 16 13Q13 18 7 16" fill="#edb140" stroke="#bb813b" stroke-width=".82"/>
+    </symbol>
+
+    <!-- 快车驶过拱桥，桥孔里的字保持原来的基线。 -->
+    <symbol id="viaduct" viewBox="0 0 108 54" preserveAspectRatio="none">
+      <path d="M2 17H106V46H101C101 20 98 19 80 19H28C10 19 7 20 7 46H2Z" fill="#c88e66" opacity=".87"/>
+      <path d="M2 17H106M7 46C7 20 10 19 28 19H80C98 19 101 20 101 46M1 48H11M97 48H107" fill="none" stroke="#845646" stroke-width="1.5"/>
+      <path d="M2 23H11M3 30H7M2 39H6M97 23H106M101 31H105M102 39H106" stroke="#93614e" stroke-width="1.5"/>
+      <path d="M9 13H99M9 16H99" fill="none" stroke="#536878" stroke-width="1.4"/>
+      <path d="M11 14H97" stroke="#536878" stroke-width="4" stroke-dasharray="1 6"/>
+    </symbol>
+    <symbol id="engine" viewBox="-30 0 60 54" preserveAspectRatio="xMidYMid meet">
+      <path d="M-26 12V3H-6V11H-2V2H10V7H17L16 4H21L20 7Q25 7 26 12Z" fill="#345b6b" stroke="#64473d" stroke-linejoin="round" stroke-width="1.3"/>
+      <path d="M-26 3H-5M-4 2H11M-2 10H21" stroke="#b95737" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M-23 7H-8M1 6H7" stroke="#ffe092" stroke-width="3.7" stroke-dasharray="3 2"/>
+      <path d="M-22 13H-9M3 13H20" stroke="#473939" stroke-width="3.8" stroke-dasharray="4 5" stroke-linecap="round"/>
+      <circle cx="25" cy="9" r="2" fill="#ffcc61"/>
+    </symbol>
+    <symbol id="steam" viewBox="-30 0 60 54" preserveAspectRatio="xMidYMid meet">
+      <path d="M19 4Q18 2 16 3Q14 4 12 1Q10-2 8 1" stroke="#82a2ad" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    </symbol>
+
+    <!-- 月光。星空沿沙脊展开，一道星迹划过上方。 -->
+    <symbol id="night" viewBox="0 0 114 54" preserveAspectRatio="none">
+      <path d="M6 40Q1 25 14 19Q21 7 47 9Q61 2 85 7Q109 12 106 27L94 25L99 30Q82 21 69 27L71 24Q46 27 32 23L20 31Z" fill="url(#dusk) rgba(105,135,181,.26)"/>
+      <path d="M5 46Q27 40 67 48L91 46L74 52L45 49L17 51Z" fill="#8796b6" opacity=".63"/>
+      <path d="M8 46Q31 44 67 50T111 45" fill="none" stroke="#e1b36e" stroke-width="1.1"/>
+      <path d="M36 17H37M75 12H76M92 18H94M47 12H48M66 16H67" stroke="#fff3be" stroke-width="2.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="crescent" viewBox="0 0 48 54" preserveAspectRatio="xMinYMid meet">
+      <circle cx="16" cy="17" r="16" fill="url(#gold) rgba(255,208,107,.48)" opacity=".34"/>
+      <path d="M18 4A13 13 0 1 0 29 20Q12 21 18 4Z" fill="#ffdd8e" stroke="#c68945" stroke-width="1.3"/>
+      <use href="#spark" transform="translate(26 11) scale(.75)"/>
+      <use href="#spark" transform="translate(14 38) scale(.63)"/>
+    </symbol>
+    <symbol id="meteor" viewBox="-39 0 78 54" preserveAspectRatio="xMidYMid meet">
+      <path d="M-10 15L31 3L-10 17Z" fill="#ffc55c"/>
+      <path d="M1 16L17 11" stroke="#fff4b3" stroke-width="1.4"/>
+      <use href="#spark" transform="translate(-12 16) scale(.81)"/>
+    </symbol>
+    <symbol id="dune" viewBox="-51 0 51 54" preserveAspectRatio="xMaxYMid meet">
+      <path d="M-48 48Q-12 44-9 21L-2 47L-19 50Z" fill="#687699"/>
+      <path d="M-20 44L-9 21L-7 37L-2 45Z" fill="#b0bed9"/>
+      <path d="M-39 49Q-12 45-10 23" stroke="#f4d897" fill="none" stroke-width="1.25"/>
+      <use href="#spark" transform="translate(-19 12) scale(1.08)"/>
+    </symbol>
+
+    <!-- 水井。绳索从辘轳上垂下，桶沿与井沿保持前后关系。 -->
+    <symbol id="poolside" viewBox="0 0 126 54" preserveAspectRatio="none">
+      <path d="M7 45Q46 39 66 46T122 42Q114 55 57 50L63 53Q33 48 9 51Z" fill="url(#pool) #92d3d6"/>
+      <path d="M31 46Q41 51 81 48M64 51Q95 52 109 47" fill="none" stroke="#4d95a5" stroke-width="1.3"/>
+      <path d="M41 17Q61 12 72 17M51 15L65 12M91 12L99 11" stroke="#e3bd74" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+    </symbol>
+    <symbol id="pulley" viewBox="0 0 48 54" preserveAspectRatio="xMinYMid meet">
+      <path d="M6 39V13H31V38M2 13H36" stroke="#8c6141" stroke-width="3.3" stroke-linecap="round" fill="none"/>
+      <path d="M1 13L18 2L37 13Z" fill="#dc875b" stroke="#935334" stroke-width="1.4"/>
+      <path d="M9 12L17 5L28 12M19 4V11" fill="none" stroke="#ffca85" stroke-width="1.7"/>
+      <path d="M4 47L2 34H35L32 47Z" fill="#e4bc85" stroke="#946134" stroke-width="1.5"/>
+      <path d="M5 40H33M12 35V40M23 35V40M18 40V47M2 33H36" fill="none" stroke="#9b734b" stroke-width="1.7"/>
+      <path d="M18 14V22" stroke="#886043" stroke-width="1.6"/>
+      <circle cx="18" cy="14" r="3.4" stroke="#684737" stroke-width="1.6" fill="#f5cb80"/>
+    </symbol>
+    <symbol id="pail" viewBox="0 0 44 54" preserveAspectRatio="xMinYMid meet">
+      <path d="M18 14V21M11 25Q18 15 25 25" stroke="#7d583e" stroke-width="1.5" fill="none"/>
+      <path d="M11 24H25L23 32H13Z" fill="#7ebac7" stroke="#557b83" stroke-width="1.4"/>
+      <path d="M15 26H22" stroke="#e8fffb" stroke-width="1.45"/>
+    </symbol>
+    <symbol id="reeds" viewBox="-35 0 35 54" preserveAspectRatio="xMaxYMid meet">
+      <path d="M-11 48Q-6 25-8 16M-12 46L-17 25M-13 46L-3 34" fill="none" stroke="#649378" stroke-width="1.8"/>
+      <path d="M-9 13L-8 20M-19 21L-17 28" stroke="#b47d44" stroke-linecap="round" stroke-width="3.5"/>
+      <use href="#leaf" transform="translate(-13 48) rotate(-88)"/>
+      <use href="#spark" transform="translate(-26 12) scale(.79)"/>
+    </symbol>
+
+    <!-- 罩子里的玫瑰。不透明的笔触仅用于底座和花，玻璃保留纸色。 -->
+    <linearGradient id="mist">
+      <stop stop-color="#5eafbe" stop-opacity=".53"/>
+      <stop offset=".13" stop-color="#a2d6df" stop-opacity=".29"/>
+      <stop offset=".58" stop-color="#e1f9f4" stop-opacity=".06"/>
+      <stop offset=".89" stop-color="#a4c1de" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#7c9cbc" stop-opacity=".6"/>
+    </linearGradient>
+    <symbol id="dome" viewBox="0 0 138 54" preserveAspectRatio="none">
+      <path d="M5 46Q0 15 37 11Q128-2 132 30L133 46Z" fill="url(#mist) rgba(124,200,209,.14)" stroke="#6a9ca8" stroke-width="1.35"/>
+      <path d="M12 43Q8 23 23 19M125 25Q130 34 128 40" stroke="#fffeca" fill="none" stroke-width="2" stroke-linecap="round"/>
+      <path d="M3 46Q62 48 135 45L132 50Q64 54 5 50Z" fill="url(#oat) #f4bf54" stroke="#aa7741" stroke-width="1.1"/>
+      <path d="M64 8Q64 0 70 2Q76 3 74 8L76 11H62Z" fill="#b4d9dc" stroke="#637e91" stroke-width="1.25"/>
+    </symbol>
+    <symbol id="stem" viewBox="-52 0 52 54" preserveAspectRatio="xMaxYMid meet">
+      <path d="M-27 45Q-24 38-29 29" fill="none" stroke="#476f50" stroke-width="2"/>
+      <use href="#leaf" transform="translate(-26 42) rotate(-85) scale(.84)"/>
+      <use href="#leaf" transform="translate(-26 40) rotate(12) scale(.89)"/>
+      <use href="#drift" transform="translate(-13 43) rotate(-12) scale(.78 .44)"/>
+    </symbol>
+    <symbol id="bud" viewBox="-52 0 52 54" preserveAspectRatio="xMaxYMid meet">
+      <use href="#flower" transform="translate(-29 24) rotate(-9) scale(1.12)"/>
+    </symbol>
+    <symbol id="glint" viewBox="0 0 52 54" preserveAspectRatio="xMinYMid meet">
+      <use href="#spark" transform="translate(19 18) scale(.95)"/>
+      <use href="#spark" transform="translate(25 12) scale(.51)"/>
     </symbol>
   </defs>
 </svg>

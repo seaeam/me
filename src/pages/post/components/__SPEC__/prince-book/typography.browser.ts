@@ -361,7 +361,7 @@ export async function checkMoments() {
 
   for (const selector of [
     '[data-moment="jump"] .folio-glyph',
-    '[data-moment="forest"] use:last-child',
+    '[data-frame="forest"] [data-part="kitten"]',
     '[data-moment="light"] use:last-child',
     '[data-moment="thirst"] use:last-child',
     '[data-moment="ink"] use:last-child',
@@ -380,13 +380,8 @@ export async function checkMoments() {
 
     if ((style.animationName !== 'none') === reduced)
       throw new Error('动效未遵循系统设置 ' + selector)
-    if (
-      mark.matches(
-        '[data-moment="light"],[data-moment="thirst"],[data-moment="ink"]',
-      ) &&
-      style.animationIterationCount !== '1'
-    )
-      throw new Error('词旁插画应在入场时只动作一次 ' + selector)
+    if (!reduced && style.animationIterationCount !== 'infinite')
+      throw new Error('动作不应在入场后停止 ' + selector)
   }
 }
 
@@ -470,17 +465,16 @@ export async function checkFrames() {
     range.setEnd(last, last.textContent!.length)
 
     const box = range.getBoundingClientRect()
-    const [wash, left, right] = frame.querySelectorAll('use')
-    const a = left.getBoundingClientRect()
-    const b = right.getBoundingClientRect()
+
+    const parts = Array.from(frame.querySelectorAll('use'), (use) =>
+      use.getBoundingClientRect(),
+    )
 
     if (
-      !wash.getBBox().width ||
-      !a.width ||
-      !b.width ||
-      a.left >= box.left ||
-      b.right <= box.right ||
-      Math.min(a.bottom, b.bottom) < box.top + box.height / 2 ||
+      parts.some((rect) => !rect.width || !rect.height) ||
+      !parts.some((rect) => rect.left < box.left) ||
+      !parts.some((rect) => rect.right > box.right) ||
+      !parts.some((rect) => rect.bottom > box.top + box.height / 2) ||
       bounds.top >= box.top
     )
       throw new Error(mark.textContent + ' 的场景没有围住文字')
@@ -488,38 +482,53 @@ export async function checkFrames() {
 }
 
 export async function checkFrameMotion() {
+  const root = document.querySelector('.folio:not(.animated) .folio-text')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const motions = new Set<string>()
 
-  for (const effect of ['roses', 'brief', 'grain', 'waves', 'carriage']) {
-    const mark = document.querySelector(
-      '.folio:not(.animated) [data-frame="' + effect + '"]',
-    )
+  if (!root?.querySelector('[data-frame]')) throw new Error('缺少随文场景')
 
-    if (!mark) throw new Error('缺少场景 ' + effect)
-
+  for (const mark of root.querySelectorAll('[data-frame]')) {
     mark.scrollIntoView({ block: 'center', behavior: 'instant' })
     for (let i = 0; i < 18 && !mark.hasAttribute('data-lit'); i++)
       await new Promise(requestAnimationFrame)
 
-    for (const edge of mark.querySelectorAll(
-      '.folio-frame use:not(:first-child)',
-    )) {
-      const style = getComputedStyle(edge)
+    const animations = mark.getAnimations({ subtree: true })
 
+    if (reduced) {
+      if (animations.length) throw new Error(mark.textContent + ' 应保持静止')
+
+      continue
+    }
+
+    const parts = [...mark.querySelectorAll('[data-part]')]
+
+    const active = parts.filter(
+      (part) => getComputedStyle(part).animationIterationCount === 'infinite',
+    )
+
+    if (!active.length || active.length === parts.length)
+      throw new Error(mark.textContent + ' 应只让局部持续运动')
+
+    for (const part of active) motions.add(getComputedStyle(part).animationName)
+
+    for (const { effect } of animations) {
+      if (!(effect instanceof KeyframeEffect)) continue
       if (
-        (style.animationName === 'none') !== reduced ||
-        style.animationIterationCount !== '1'
+        !effect.target?.closest('svg') ||
+        effect.target.matches('.folio-frame, .folio-frame use:first-child')
       )
-        throw new Error(
-          mark.textContent + ' 两侧应随系统偏好保持静止或只动一次',
-        )
-
-      motions.add(style.animationName)
+        throw new Error(mark.textContent + ' 不应带动字身或整片背景')
     }
   }
 
-  if (!reduced && motions.size < 5) throw new Error('不同场景共用了同一个动作')
+  if (!reduced && motions.size < 8) throw new Error('不同场景应有各自的动作')
+
+  // 最后一处仍在视口内，开头的场景应该已经停了。
+  const first = root.querySelector('[data-frame]')!
+
+  if (first.getAnimations({ subtree: true }).length)
+    throw new Error('屏幕外的场景仍在播放')
 }
 
 export async function checkEllipses() {

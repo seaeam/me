@@ -258,6 +258,10 @@ it('两版词旁画的底稿与可动部分都能从本地插画中找到', () =
       frames.getElementById(use.getAttribute('href')!.slice(1)),
     ).toBeTruthy()
 
+  // WebKit 外链 use 的渐变有时取不到，画稿还应提供本色。
+  for (const shape of frames.querySelectorAll('[fill^="url("]'))
+    expect(shape.getAttribute('fill')).toMatch(/\) (?:#|rgba)/)
+
   expect(references.size).toBeGreaterThan(36)
   expect([...references].filter((id) => !art.getElementById(id))).toEqual([])
 })
@@ -375,9 +379,12 @@ it.each(['zh', 'en'] as const)(
           !actual.has([n, name, locale === 'zh' ? zh : en].join('/')),
       ),
     ).toEqual([])
-    expect(root.querySelector('[data-moment="alone"]')?.textContent).toBe(
-      locale === 'zh' ? '孤独' : 'alone',
-    )
+    expect(
+      Array.from(
+        root.querySelectorAll('[data-moment="alone"]'),
+        (el) => el.textContent,
+      ),
+    ).toEqual(locale === 'zh' ? ['孤独', '孤独'] : ['lonely', 'alone'])
     expect(root.querySelector('[data-moment="clap"]')?.textContent).toBe(
       locale === 'zh' ? '拍起巴掌' : 'clapped his hands',
     )
@@ -448,13 +455,13 @@ it.each(['zh', 'en'] as const)(
 )
 
 it.each(['zh', 'en'] as const)(
-  '%s 文字嵌在场景里，献词和各章都有对应的两侧景物',
+  '%s 环绕图只出现在故事的标志性场景，重复提及不再加框',
   (locale) => {
     const root = book(locale)
 
     illuminate(root, locale)
 
-    const chapters = new Set<number>()
+    const highlights: string[] = []
     let chapter = 0
 
     for (const el of root.querySelectorAll<HTMLElement>('h2,[data-frame]')) {
@@ -463,42 +470,76 @@ it.each(['zh', 'en'] as const)(
         continue
       }
 
-      chapters.add(chapter)
-
-      const frame = el.querySelector(':scope > svg.folio-frame')
-
-      expect(frame?.getAttribute('aria-hidden')).toBe('true')
-      expect(frame?.querySelectorAll('use')).toHaveLength(3)
-      expect(el.querySelector('[data-emblem],[data-moment]')).toBeNull()
-      expect(el.closest('[data-vignette],[data-echo]')).toBeNull()
+      highlights.push(chapter + '/' + el.dataset.frame)
     }
 
-    expect([...chapters]).toEqual(Array.from({ length: 28 }, (_, i) => i))
+    expect(highlights).toEqual([
+      '1/forest',
+      '2/dunes',
+      '4/asteroid',
+      '5/baobab',
+      '14/lamp',
+      '15/brief',
+      '20/roses',
+      '21/orchard',
+      '21/grain',
+      '22/railway',
+      '24/moonlight',
+      '25/well',
+      '27/bellJar',
+    ])
   },
 )
 
 it.each(['zh', 'en'] as const)(
-  '%s 沙丘、玫瑰园、麦田和车窗各自围住原词，后文的夜沙与白天不同',
+  '%s 场景围住原词，同段不叠加第二幅环绕图或词旁徽记',
   (locale) => {
     const root = book(locale)
 
     illuminate(root, locale)
 
+    for (const el of root.querySelectorAll('[data-frame]')) {
+      const frame = el.querySelector(':scope > svg.folio-frame')
+
+      expect(frame?.getAttribute('aria-hidden')).toBe('true')
+
+      const layers = Array.from(
+        frame!.querySelectorAll('use'),
+        (use) => use.getAttribute('href')!.split('#')[1],
+      )
+
+      expect(layers.length).toBeGreaterThanOrEqual(3)
+      expect(new Set(layers).size).toBe(layers.length)
+      expect(el.querySelectorAll('svg')).toHaveLength(1)
+      expect(el.querySelector('[data-moment]')).toBeNull()
+      expect(el.closest('[data-vignette],[data-echo]')).toBeNull()
+
+      const p = el.closest('p')!
+
+      expect(p.querySelectorAll('[data-frame],[data-emblem]')).toHaveLength(1)
+    }
+
     for (const [name, zh, en, edge] of [
-      ['dunes', '撒哈拉沙漠', 'Sahara', 'dune'],
+      ['forest', '原始森林', 'primeval forest', 'kitten'],
+      ['dunes', '撒哈拉沙漠', 'Sahara', 'biplane'],
+      ['asteroid', 'B612', 'B-612', 'planet'],
+      ['lamp', '路灯', 'street lamp', 'flame'],
       ['baobab', '猴面包树', 'baobabs', 'trunk'],
-      ['roses', '花园', 'garden', 'briar'],
-      ['orchard', '苹果树下', 'apple tree', 'apple'],
+      ['brief', '短暂', 'ephemeral', 'petal'],
+      ['roses', '花园', 'garden', 'trellis'],
+      ['orchard', '苹果树下', 'apple tree', 'fox'],
       ['grain', '麦田', 'wheat fields', 'stalks'],
-      ['carriage', '玻璃窗', 'windowpanes', 'curtain'],
-      ['moonlight', '月光', 'moonlight', 'night-sand'],
+      ['railway', '快车', 'express train', 'engine'],
+      ['well', '这口井', 'well', 'pail'],
+      ['moonlight', '月光', 'moonlight', 'meteor'],
+      ['bellJar', '玻璃罩子', 'glass globe', 'glint'],
     ]) {
       const mark = root.querySelector('[data-frame="' + name + '"]')
 
       expect(mark?.textContent, name).toBe(locale === 'zh' ? zh : en)
       expect(
         mark
-          ?.querySelector('.folio-frame use:nth-child(2)')
+          ?.querySelector('use[data-part="' + edge + '"]')
           ?.getAttribute('href'),
       ).toContain('#' + edge)
     }
@@ -506,58 +547,49 @@ it.each(['zh', 'en'] as const)(
 )
 
 it.each(['zh', 'en'] as const)(
-  '%s 已经围住词语的主体，不在同段重复悬挂同一枚小画',
+  '%s 人物和物件只在相应的情节出现一次，名句的插图不再另配小图',
   (locale) => {
     const root = book(locale)
 
     illuminate(root, locale)
 
-    for (const [frame, icon] of [
-      ['cellar', 'bottle'],
-      ['lava', 'volcano'],
-      ['grain', 'wheat'],
-      ['listen', 'bell'],
-    ]) {
-      const p = root
-        .querySelector('[data-frame="' + frame + '"]')!
-        .closest('p')!
+    const seen = new Set<string>()
+    let chapter = 0
 
-      expect(p.querySelector('[data-emblem="' + icon + '"]'), frame).toBeNull()
+    for (const el of root.querySelectorAll<SVGElement>('h2,[data-emblem]')) {
+      if (el.tagName === 'H2') {
+        chapter++
+        continue
+      }
+
+      const subject = chapter + '/' + el.dataset.emblem
+
+      expect(seen.has(subject), subject).toBe(false)
+      seen.add(subject)
+      expect(el.closest('p')?.querySelector('[data-ending]')).toBeNull()
     }
+
+    expect(root.querySelectorAll('[data-emblem="prince"]')).toHaveLength(1)
+    expect(root.querySelectorAll('[data-emblem="crown"]')).toHaveLength(1)
+    expect(seen.has('10/crown')).toBe(true)
+    expect(seen.has('22/doll')).toBe(true)
   },
 )
 
-it.each(['zh', 'en'] as const)(
-  '%s 情绪、判断和回忆各有对应的场景',
-  (locale) => {
-    const root = book(locale)
+it('草草画图和提到普通物件时不插入词画', () => {
+  const root = book('zh')
 
-    illuminate(root, locale)
+  illuminate(root, 'zh')
 
-    for (const [zh, en, edge] of [
-      ['苦闷', 'so sad', 'drops'],
-      ['短暂', 'ephemeral', 'falling'],
-      ['赞美', 'praise', 'laurel'],
-      ['审判自己', 'judge yourself', 'scale'],
-      ['圣诞树', 'Christmas tree', 'pine'],
-      ['古老的房子', 'old house', 'house'],
-      ['开着花', 'a-bloom', 'stars'],
-    ]) {
-      const text = locale === 'zh' ? zh : en
+  for (const phrase of ['草草画了', '小灌木', '抽屉', '古老的房子', '圣诞树']) {
+    const paragraph = [...root.querySelectorAll('p')].find((p) =>
+      p.textContent.includes(phrase),
+    )
 
-      const mark = [...root.querySelectorAll('[data-frame]')].find(
-        (el) => el.textContent === text,
-      )
-
-      expect(
-        mark
-          ?.querySelector('.folio-frame use:nth-child(2)')
-          ?.getAttribute('href'),
-        text,
-      ).toContain('#' + edge)
-    }
-  },
-)
+    expect(paragraph, phrase).toBeTruthy()
+    expect(paragraph?.querySelector('[data-moment]'), phrase).toBeNull()
+  }
+})
 
 it('英文名句能在中间换行，最后一个词和省略号仍排在一起', () => {
   const root = book('en')

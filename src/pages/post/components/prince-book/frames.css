@@ -1,196 +1,332 @@
-/* 字身两侧各留约 20 个绘图单位。近景只随字号缩放，远景随词长延展。 */
-.folio .folio-text .prose p:has([data-frame] svg) {
-  line-height: 2.38;
+/* 画高 54 单位，每 em 占 24 单位。左右留白按各自画稿避开字身。 */
+.folio .folio-text .prose p:has([data-frame]) {
+  line-height: 2.36;
 }
-.folio-text .prose p:has(.folio-frame) [data-emblem] {
-  max-height: 0.95em;
-}
-.folio-reader .prose p:has([data-frame]):lang(en) {
+.folio-reader .prose p:has([data-frame]:not([data-frame='forest'])):lang(en) {
   text-align: start;
   text-wrap: pretty;
 }
 .folio-text [data-moment][data-frame] {
   isolation: isolate;
-  padding-inline: 1.02em;
   min-width: 3.8em;
+  padding-inline: var(--frame-space);
   text-align: center;
   letter-spacing: 0.015em;
-  --detail: none;
-  color: var(--frame-ink, var(--voice));
 }
 .folio-text [data-frame] > svg.folio-frame {
   z-index: -1;
   left: 0;
-  bottom: -0.18em;
-  height: 2.16em;
+  bottom: -0.27em;
+  height: 2.25em;
   width: 100%;
   transform: none;
 }
-.folio-text [data-frame] .folio-frame > use:last-child {
-  transform-origin: center;
-  scale: -1 1;
+.folio-text [data-frame='forest'] {
+  --frame-space: 1.27em 1.22em;
+  color: light-dark(#245c44, #ade0ae);
 }
-.folio-text [data-frame] > svg:not(.folio-frame) {
-  bottom: 98%;
-  height: 0.84em;
-  width: min(64%, 3.18em);
+.folio-text [data-frame='dunes'] {
+  --frame-space: 1.19em 1.08em;
+  color: light-dark(#99532b, #ffd396);
 }
-.folio-text :is([data-land='leaf'], [data-land='earth'], [data-land='meadow']) {
-  --frame-ink: light-dark(#2e6344, #aee2a4);
+.folio-text [data-frame='asteroid'] {
+  --frame-space: 1.63em 1.05em;
+  color: light-dark(#485582, #d1d5ff);
 }
-.folio-text :is([data-land='velvet'], [data-land='blossom']) {
-  --frame-ink: light-dark(#a33751, #ffadbf);
+.folio-text [data-frame='baobab'] {
+  --frame-space: 1.25em 1em;
+  color: light-dark(#326445, #b8df9c);
 }
-.folio-text
-  :is(
-    [data-land='sand'],
-    [data-land='dawn'],
-    [data-land='harvest'],
-    [data-land='dusk'],
-    [data-land='paper'],
-    [data-land='wood']
-  ) {
-  --frame-ink: light-dark(#91471d, #ffca86);
+.folio-text [data-frame='lamp'] {
+  --frame-space: 1.3em 0.96em;
+  color: light-dark(#68421f, #ffe3a3);
 }
-.folio-text
-  :is([data-land='night'], [data-land='shade'], [data-land='cosmos']) {
-  --frame-ink: light-dark(#464f7c, #d1d5ff);
+.folio-text [data-frame='brief'] {
+  --frame-space: 1.12em 0.94em;
+  color: light-dark(#a64557, #ffb9ba);
 }
-
-.folio-text [data-frame='bond'] {
-  padding-left: 1.32em;
-}
-.folio-text [data-frame][data-land='harvest'] {
-  padding-inline: 1.32em;
-  --edge: frame-sway 2.7s ease-in-out;
-}
-.folio-text
-  [data-frame]:is(
-    [data-land='leaf'],
-    [data-land='meadow'],
-    [data-land='blossom'],
-    [data-land='earth']
-  ) {
-  --edge: frame-sprout 1.7s ease-out;
-}
-.folio-text [data-frame='brief'][data-land] {
-  --edge: frame-shed 2.4s ease-in-out;
-}
-.folio-text [data-frame]:is([data-land='pool'], [data-land='sea']) {
-  --edge: frame-swell 2.6s ease-in-out;
-}
-.folio-text [data-frame]:is([data-land='sill'], [data-land='velvet']) {
-  --edge: frame-open 1.8s ease-in-out;
-}
-.folio-text [data-frame]:is([data-land='sky'], [data-land='ice']) {
-  --edge: frame-drift 2.8s ease-out;
-}
-.folio-text
-  [data-frame]:is(
-    [data-frame='dunes'],
-    [data-frame='twilight'],
-    [data-frame='honey']
-  ) {
-  --detail: prince-lift 3.2s ease-in-out;
-}
-.folio-text [data-frame]:is([data-frame='railway'], [data-frame='lava']) {
-  --detail: frame-air 2.2s ease-out;
-}
-.folio-text
-  [data-frame]:is(
-    [data-frame='rain'],
-    [data-frame='frost'],
-    [data-frame='brief']
-  ) {
-  --detail: frame-shed 2.1s ease-out;
+.folio-text [data-frame='roses'] {
+  --frame-space: 1.29em 1.22em;
+  color: light-dark(#a33751, #ffadbf);
 }
 .folio-text [data-frame='orchard'] {
-  --detail: prince-tail 2.6s ease-in-out;
+  --frame-space: 1.2em 1.74em;
+  color: light-dark(#376041, #bee19f);
 }
-.folio-text [data-frame='orchard'] > svg:not(.folio-frame) use:last-child {
-  transform-origin: 55% 82%;
+.folio-text [data-frame='grain'] {
+  --frame-space: 1.54em 1.45em;
+  color: light-dark(#864716, #ffca79);
 }
-.folio-text
-  [data-frame]:is(
-    [data-frame='wings'],
-    [data-frame='petals'],
-    [data-frame='flight']
-  ) {
-  --detail: prince-flutter 1.8s ease-in-out;
+.folio-text [data-frame='railway'] {
+  --frame-space: 0.95em;
+  color: light-dark(#285777, #bbdef1);
 }
-.folio-text
-  [data-frame]:is(
-    [data-frame='wheat'],
-    [data-frame='roses'],
-    [data-frame='meadow']
-  ) {
-  --detail: prince-reeds 2.6s ease-in-out;
+.folio-text [data-frame='moonlight'] {
+  --frame-space: 1.24em 1em;
+  color: light-dark(#41557d, #e0e0ff);
 }
+.folio-text [data-frame='well'] {
+  --frame-space: 1.72em 1.06em;
+  color: light-dark(#246276, #9ce4e7);
+}
+.folio-text [data-frame='bellJar'] {
+  --frame-space: 0.93em 1.76em;
+  color: light-dark(#346481, #bde3ff);
+}
+
 @media screen and (prefers-reduced-motion: no-preference) {
   .folio:not(.animated) .folio-text [data-frame][data-lit] {
-    &,
-    .folio-glyph {
-      animation-iteration-count: 1;
+    [data-part] {
+      transform-box: fill-box;
+      transform-origin: center bottom;
     }
-  }
-  .folio:not(.animated) .folio-text [data-frame][data-lit] .folio-frame {
-    use:not(:first-child) {
-      transform-origin: 50% 94%;
-      animation: var(--edge, none);
-      animation-fill-mode: backwards;
+    [data-part='kitten'] {
+      animation: frame-peek 5.1s ease-in-out infinite;
     }
-    use:last-child {
-      animation-delay: 0.14s;
+    [data-part='spruce'],
+    [data-part='trellis'],
+    [data-part='reeds'] {
+      animation: frame-rustle 5.4s ease-in-out infinite;
+    }
+    [data-part='biplane'] {
+      transform-origin: center;
+      animation: frame-glide 6.2s ease-in-out infinite;
+    }
+    [data-part='planet'] {
+      animation: frame-drift 6.2s ease-in-out infinite;
+    }
+    [data-part='satellite'],
+    [data-part='dipper'] {
+      transform-origin: center;
+      animation: frame-stars 4.7s ease-in-out infinite;
+    }
+    [data-part='crown'] {
+      animation: prince-reeds 4.6s ease-in-out infinite;
+    }
+    [data-part='seed'] {
+      animation: frame-rustle 4.2s ease-in-out -1.2s infinite;
+    }
+    [data-part='flame'] {
+      transform-origin: 22% 100%;
+      animation: folio-flame 2.1s ease-in-out infinite;
+    }
+    [data-part='petal'] {
+      animation: frame-petal 5.3s ease-in-out infinite;
+    }
+    [data-part='shed'] {
+      animation: frame-fall 5.3s ease-in-out -3.4s infinite;
+    }
+    [data-part='butterfly'] {
+      transform-origin: center;
+      animation: frame-flutter 3.4s ease-in-out infinite;
+    }
+    [data-part='apples'] {
+      transform-origin: center top;
+      animation: frame-rustle 4.4s ease-in-out infinite;
+    }
+    [data-part='tail'] {
+      transform-origin: 14% 91%;
+      animation: frame-tail 3.8s ease-in-out infinite;
+    }
+    [data-part='stalks'],
+    [data-part='ears'] {
+      animation: frame-wind 4.4s ease-in-out infinite;
+    }
+    [data-part='ears'] {
+      animation-delay: -3.6s;
+    }
+    [data-part='chaff'] {
+      animation: frame-chaff 4.4s ease-in-out infinite;
+    }
+    [data-part='engine'],
+    [data-part='steam'] {
+      transform-box: view-box;
+      animation: frame-pass 6.2s linear -2.45s infinite;
+    }
+    [data-part='steam'] {
+      animation:
+        frame-pass 6.2s linear -2.45s infinite,
+        frame-puff 1.24s ease-in-out infinite;
+    }
+    [data-part='crescent'] {
+      animation: frame-drift 7.8s ease-in-out infinite;
+    }
+    [data-part='meteor'] {
+      transform-box: view-box;
+      animation: frame-shoot 6.4s ease-out -0.4s infinite;
+    }
+    [data-part='pail'] {
+      animation: frame-draw 4.6s ease-in-out infinite;
+    }
+    [data-part='bud'] {
+      animation: frame-open 5.3s ease-in-out infinite;
+    }
+    [data-part='glint'] {
+      animation: frame-light 5.3s ease-in-out infinite;
     }
   }
 }
-@keyframes frame-air {
-  45% {
-    transform: translate(-2px, -2px);
+@keyframes frame-peek {
+  24% {
+    transform: translateY(-0.19em) rotate(-11deg);
+  }
+  54% {
+    transform: translateY(-0.12em) rotate(8deg);
+  }
+  84% {
+    transform: none;
   }
 }
-@keyframes frame-shed {
-  from {
-    transform: translate(-0.1em, -0.22em) rotate(-3deg);
-  }
-  60% {
-    transform: translate(0.03em, -0.08em) rotate(2deg);
-  }
-}
-@keyframes frame-sway {
+@keyframes frame-rustle {
   30% {
-    transform: skewX(-7deg);
+    transform: skewX(-5deg);
   }
-  68% {
+  75% {
     transform: skewX(3deg);
   }
 }
-@keyframes frame-sprout {
-  from {
-    transform: scaleY(0.62);
-  }
-  65% {
-    transform: scaleY(1.04);
-  }
-}
-@keyframes frame-swell {
+@keyframes frame-glide {
   28% {
-    transform: translateY(-0.12em);
+    transform: translate(0.35em, -0.14em) rotate(-5deg);
   }
-  62% {
-    transform: translateY(0.035em) scaleY(0.92);
-  }
-}
-@keyframes frame-open {
-  from {
-    transform: translateX(0.18em);
-  }
-  70% {
-    transform: translateX(-0.035em);
+  66% {
+    transform: translate(-0.28em, -0.06em) rotate(7deg);
   }
 }
 @keyframes frame-drift {
-  from {
-    transform: translate(-0.1em, 0.09em);
+  50% {
+    transform: translate(0.06em, -0.14em) rotate(4deg);
+  }
+}
+@keyframes frame-stars {
+  45% {
+    transform: scale(0.84) rotate(12deg);
+    opacity: 0.74;
+  }
+}
+@keyframes frame-petal {
+  42% {
+    transform: translate(0.24em, -0.06em) rotate(11deg);
+  }
+  76% {
+    transform: translate(0.1em, 0.09em) rotate(-9deg);
+  }
+}
+@keyframes frame-fall {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  0% {
+    transform: translateY(-0.38em);
+  }
+  28%,
+  70% {
+    opacity: 1;
+  }
+  45% {
+    transform: skewX(-8deg);
+  }
+  100% {
+    transform: translateY(0.36em) skewX(5deg);
+  }
+}
+@keyframes frame-flutter {
+  15%,
+  41% {
+    transform: translate(-0.15em, -0.12em) scaleX(0.43) rotate(-15deg);
+  }
+  28% {
+    transform: translate(-0.23em, -0.16em) rotate(-12deg);
+  }
+  68% {
+    transform: translate(0.1em, 0.09em) rotate(10deg);
+  }
+}
+@keyframes frame-tail {
+  30% {
+    transform: rotate(-20deg);
+  }
+  63% {
+    transform: rotate(6deg);
+  }
+  82% {
+    transform: rotate(-8deg);
+  }
+}
+@keyframes frame-wind {
+  28% {
+    transform: skewX(-9deg);
+  }
+  58% {
+    transform: skewX(6deg);
+  }
+  78% {
+    transform: skewX(-4deg);
+  }
+}
+@keyframes frame-chaff {
+  38% {
+    transform: translate(0.42em, -0.12em) rotate(12deg);
+  }
+  79% {
+    transform: translate(-0.32em, 0.04em) rotate(-8deg);
+  }
+}
+@keyframes frame-pass {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  0% {
+    transform: translateX(-26%);
+  }
+  18%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(26%);
+  }
+}
+@keyframes frame-puff {
+  50% {
+    translate: -0.18em -0.14em;
+  }
+}
+@keyframes frame-shoot {
+  0%,
+  48%,
+  100% {
+    opacity: 0;
+  }
+  0% {
+    transform: translate(22%, -0.19em);
+  }
+  13% {
+    opacity: 1;
+  }
+  48%,
+  100% {
+    transform: translate(-26%, 0.16em);
+  }
+}
+@keyframes frame-draw {
+  40%,
+  54% {
+    transform: translateY(-0.28em);
+  }
+  90% {
+    transform: translateY(0.04em);
+  }
+}
+@keyframes frame-open {
+  48% {
+    transform: scale(1.17, 1.09) rotate(-8deg);
+  }
+}
+@keyframes frame-light {
+  53% {
+    transform: translate(0.32em, -0.09em) scale(0.72);
   }
 }
