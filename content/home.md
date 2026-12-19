@@ -1,6 +1,6 @@
-Hey！It's seam，重邮在读研三小前端，正在转向全栈
+Hey！It's seam，重邮研三小前端，转全栈<span class="mono">ing</span>
 
-目前在 [![](/media/brands/converge.png) Converge.AI](https://convergeai.com/) 实习
+在 [![](/media/brands/converge.png) Converge.AI](https://convergeai.com/) 实习
 
 <ProductKeyboard>
 
@@ -11,9 +11,9 @@ Hey！It's seam，重邮在读研三小前端，正在转向全栈
 
 </ProductKeyboard>
 
-过往实习　[![](/media/brands/dongchedi.png) 懂车帝](https://www.dongchedi.com/) [![](/media/brands/bytedance.png) 字节跳动](https://www.bytedance.com/zh/) [![](/media/brands/mediastorm.svg) 影视飓风](https://www.ysjf.com/)
+过往实习 [![](/media/brands/dongchedi.png) 懂车帝](https://www.dongchedi.com/) [![](/media/brands/bytedance.png) 字节跳动](https://www.bytedance.com/zh/) [![](/media/brands/mediastorm.svg) 影视飓风](https://www.ysjf.com/)
 
-最近在做：<GitHubProject repo="506-FETL/resume" name="GResume" icon="/media/brands/gresume.svg"  show-issues />
+最近在做 <GitHubProject repo="506-FETL/resume" name="GResume" icon="/media/brands/gresume.svg"  show-issues />
 
 如果你使用过，觉得它们有用，或者有任何建议、想法或吐槽，欢迎 <span class="mono">pr</span>
 

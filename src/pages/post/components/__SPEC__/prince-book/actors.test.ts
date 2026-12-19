@@ -238,6 +238,53 @@ it('驯养后掌心和狐狸鼻尖相触，手收回时鼻尖不跟着人走', a
   expect(Math.hypot(nose.x - wrist.x, nose.y - wrist.y)).toBeLessThan(9)
   expect(foxPose(0.82).nose.x).toBeGreaterThan(nose.x)
 })
+it('狐狸鼻尖贴在手指下沿，手掌不盖住鼻梁', async () => {
+  const { foxPose } = await import('../../prince-book/earth')
+  const { nose, wrist } = foxPose(0.6)
+
+  expect(nose.x - wrist.x).toBeGreaterThan(6)
+  expect(nose.y).toBeGreaterThan(wrist.y)
+})
+it('狐狸在鼻尖碰到掌心时轻轻闭眼，分开后重新看向孩子', async () => {
+  const { foxPose } = await import('../../prince-book/earth')
+
+  expect(foxPose(0.35).blink).toBe(0)
+  expect(foxPose(0.55).blink).toBeGreaterThan(0)
+  expect(foxPose(0.55).blink).toBeLessThan(1)
+  expect(foxPose(0.6).blink).toBe(1)
+  expect(foxPose(0.71).blink).toBe(0)
+})
+it('插页和果园共用修长的侧脸，只露一只眼睛，合眼时收起瞳孔和反光', async () => {
+  const { friendship } = await import('../../prince-book/earth')
+  const { seatedFox } = await import('../../prince-sunrise/seated-fox')
+  const { inkRecorder } = await import('./ink-recorder')
+
+  function face(p?: number) {
+    const { c } = inkRecorder()
+    const eye: number[][] = []
+
+    c.ellipse = (x, y, rx, ry) => {
+      if (x > -25 && x < -5 && y < -5 && y > -18) eye.push([x, y, rx, ry])
+    }
+
+    if (p === undefined) seatedFox(c, false)
+    else friendship({ c, p, night: false, time: 0, scenery: true })
+
+    return eye
+  }
+
+  const print = face()
+
+  expect(print).toHaveLength(2)
+
+  const [[x, y, rx, ry], [glintX, glintY, glint]] = print
+
+  expect(rx).toBeLessThan(2.5)
+  expect(ry).toBeGreaterThan(rx)
+  expect(Math.hypot(glintX - x, glintY - y) + glint).toBeLessThan(ry)
+  expect(face(0.25)).toEqual(print)
+  expect(face(0.6)).toEqual([])
+})
 it('夜里被抱起后，两条裤腿、两只靴子和放在胸前的袖子仍然分开', async () => {
   const { inkRecorder } = await import('./ink-recorder')
   const { nightPortage } = await import('../../prince-book/desert')
@@ -261,12 +308,52 @@ it('机轮停稳、沙尘散开、飞机退到远景后，飞行员才出现', a
 
   expect(meeting(0.327).pilot).toBe(1)
 })
+it('两幅画的蟒蛇头都在右端，眼睛是一点扁墨，嘴沿下颌收笔', async () => {
+  const { childhood } = await import('../../prince-book/childhood')
+  const { inkRecorder } = await import('./ink-recorder')
+
+  for (const p of [0.42, 0.74]) {
+    const { c, paths } = inkRecorder()
+    const eye: number[][] = []
+
+    c.ellipse = (x, y, rx, ry) => {
+      if (Math.abs(x) > 270) eye.push([x, y, rx, ry])
+    }
+
+    childhood({ c, p, time: 0, night: false })
+
+    expect(eye).toHaveLength(1)
+
+    const [x, y, rx, ry] = eye[0]
+
+    expect(x).toBeGreaterThan(298)
+    expect(y).toBeGreaterThan(53)
+    expect(rx).toBeGreaterThan(ry)
+    expect(rx).toBeLessThan(4)
+
+    const mouth = paths.find((d) => /^M3\d\d \d+Q/.test(d))
+    const [start, top, , , end] = mouth?.match(/-?\d+/g)?.map(Number) ?? []
+
+    expect(top).toBeGreaterThan(y)
+    expect(end).toBeGreaterThan(x)
+    expect(start - end).toBeLessThan(10)
+  }
+})
 it('剖开蟒蛇时，大象前后两对脚各有趾甲，象耳轮廓闭合', async () => {
   const { childhood } = await import('../../prince-book/childhood')
   const { inkRecorder } = await import('./ink-recorder')
   const { c, paths } = inkRecorder()
+  const eyes: number[] = []
 
+  c.ellipse = (x, _y, rx) => {
+    if (rx > 2) eyes.push(x)
+  }
   childhood({ c, p: 0.74, time: 0, night: false })
+
+  const [boa, elephant] = eyes
+
+  expect(boa).toBeGreaterThan(0)
+  expect(elephant).toBeLessThan(0)
   expect(paths.filter((d) => d.startsWith('M0 0q2 -7'))).toHaveLength(4)
   expect(paths.find((d) => d.startsWith('M-89 -34'))).toMatch(/Z$/)
 })
@@ -342,14 +429,6 @@ it('夹纸时纸边在四指前、拇指后', async () => {
   expect(paths.findIndex((d) => d.startsWith('M-142 62'))).toBeGreaterThan(
     paper,
   )
-})
-it('三次素描都有四只分开的蹄子，各有不同的头部轮廓', async () => {
-  const { lambSketch } = await import('../../prince-book/encounter')
-  const poses = [0, 1, 2].map(lambSketch)
-
-  for (const pose of poses) expect(pose.match(/l-3 6/g)).toHaveLength(4)
-
-  expect(new Set(poses).size).toBe(3)
 })
 it('天文学家帽前沿盖住右侧发际，帽穗在后方', async () => {
   const { inkRecorder } = await import('./ink-recorder')

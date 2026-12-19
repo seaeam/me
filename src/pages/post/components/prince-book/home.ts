@@ -14,6 +14,9 @@ import {
 import type { Ink } from './prints'
 import { ease } from './timing'
 import { sunrise } from '../prince-sunrise/sky'
+import { flower } from './garden-rose'
+
+export { flower, flowerPose, petals } from './garden-rose'
 
 export function rock(c: Ink, r: number) {
   place(
@@ -741,143 +744,6 @@ export const slopes = panorama(({ c, night, random }) => {
 
 export function ground(c: Ink, night: boolean, span?: number) {
   view(c, slopes(night), span)
-}
-
-export function flowerPose(open: number) {
-  return {
-    joint: -112,
-    bud: ease(open, 0.15, 0.33),
-    span: 32 + 68 * ease(open, 0.38, 0.98),
-    growth: 0.24 + 0.76 * ease(open, 0, 0.38),
-  }
-}
-
-export function flower(c: Ink, open: number) {
-  const { joint, span, bud, growth } = flowerPose(open)
-
-  c.save()
-  c.scale(growth, growth)
-  line(c, 'M0 0C26 -65 -17 -68 9 -119', '#567248', 4.2)
-  line(c, 'M2 -7Q14 -45 6 -65', '#b4be69', 1.35)
-  line(c, 'M8 -39l8 -7 -8 2 M4 -79l-8 -9 8 4', '#85573e', 1.7)
-  for (const [x, y, side, size] of [
-    [6, -23, 1, 0.86],
-    [8, -53, -1, 1],
-    [4, -78, 1, 0.62],
-  ]) {
-    place(
-      c,
-      x,
-      y,
-      () => {
-        c.scale(side, 1)
-        wash(
-          c,
-          'M0 0Q7 -23 25 -24L23 -27Q39 -27 47 -33Q44 -15 34 -11L37 -10Q20 -1 12 -4Z',
-          '#cfdc82',
-          '#649066',
-          -33,
-          0,
-          '#536641',
-        )
-        line(
-          c,
-          'M0 0Q26 -14 42 -28M14 -8l6 -12M24 -15l11 -2M25 -16l5 -7',
-          '#536945',
-          1.1,
-        )
-      },
-      size,
-      0.12 * side,
-    )
-  }
-
-  place(c, 9, joint, () => {
-    const s = (span - 32) / 68
-
-    if (bud > 0) place(c, 0, 0, () => petals(c, s), bud, -0.08)
-
-    for (const side of [-1, 1]) {
-      place(
-        c,
-        0,
-        3,
-        () => {
-          c.scale(side, 1)
-          wash(
-            c,
-            'M-2 3Q-14 -11 -8 -27Q-3 -15 4 -13L3 1Z',
-            '#9bb863',
-            '#4b784d',
-            -21,
-            1,
-            '#557347',
-          )
-        },
-        1,
-        -1.5 * s,
-      )
-    }
-
-    line(c, 'M-3 4Q0 1 1 -10', '#648149', 3)
-  })
-  c.restore()
-}
-
-export function petals(c: Ink, s: number) {
-  const edge = '#a33747'
-  const width = 16 + 29 * s
-  const rim = 37 - 14 * s
-
-  const petal = (path: string, light = '#ff9a80', shade = '#c33250') =>
-    wash(c, path, light, shade, -53, -2, edge)
-
-  petal(
-    `M-5 -3C${-width} -13 ${-width} -43 ${-12 - 18 * s} ${-42 - 8 * s} Q-20 ${-52 - 7 * s} -6 -49Q6 ${-57 - 9 * s} 15 -43Q${width} ${-49 - 8 * s} ${width - 6} -26Q28 -7 4 -2Z`,
-    '#ffad8c',
-    '#cf3d4d',
-  )
-  place(
-    c,
-    0,
-    -7,
-    () => {
-      petal(
-        'M-19 -18Q-21 -36 -8 -42Q4 -49 13 -40Q29 -27 18 -8L0 -1Z',
-        '#fa7978',
-        '#a51d42',
-      )
-      petal(
-        'M-11 -30Q-6 -43 10 -37Q17 -31 6 -26Q-4 -21 -6 -30Q-1 -36 5 -32Q1 -28 4 -29Q-4 -25 -11 -30Z',
-        '#ffb192',
-        '#bc2b48',
-      )
-      petal('M-18 -35Q-4 -17 14 -25Q9 -9 -7 -9Q-23 -12 -18 -35Z')
-      petal(
-        'M19 -34Q28 -24 15 -10L-7 -5Q-4 -14 6 -20Q22 -27 19 -34Z',
-        '#ff947d',
-        '#b7243f',
-      )
-      line(c, 'M-13 -28q8 7 16 6M-8 -38q4 -4 11 -2', '#ffd2ac', 1.45)
-    },
-    0.59 + 0.41 * s,
-  )
-  petal(
-    `M3 1Q${-width + 1} -6 ${-width} ${-rim}Q${-width - 3} ${-rim - 14} ${-width + 9} ${-rim - 10}C-17 -23 9 -28 14 -9L14 -5Q6 0 3 1Z`,
-    '#ffa482',
-    '#d34351',
-  )
-  petal(
-    `M-12 -1Q-8 -17 11 -18Q${width - 4} ${-rim - 7} ${width} ${-rim - 13}Q${width + 5} ${-rim - 4} ${width - 1} ${-rim + 3}Q${width - 4} -3 -1 1Z`,
-    '#ffac92',
-    '#de4353',
-  )
-  line(
-    c,
-    `M${-width + 5} ${-rim - 6}Q-19 -24 -8 -23M4 -10Q${width - 7} -18 ${width - 3} ${-rim - 8}`,
-    '#ffbd95',
-    1.45,
-  )
 }
 
 export function thorns(shot: Shot) {

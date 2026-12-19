@@ -1,6 +1,7 @@
 import { randomSource } from '@/components/terrain-landscape/scene'
 import type { Ink } from './prints'
 import { traveller } from './actors'
+import { lambSketch } from './lamb'
 import {
   composite,
   pencil,
@@ -13,6 +14,8 @@ import {
   type Shot,
 } from './studio'
 import { ease } from './timing'
+
+export { lambSketch }
 
 export function approach(p: number, width: number) {
   return width * 0.86 * (1 - ease(p, 0.84, 0.928))
@@ -127,32 +130,6 @@ export function sheep(p: number) {
   const ink = attempt === 3 ? 1 : 1 - ease(phase, 0.86, 1)
 
   return { attempt, drawn, lift, ink, interest: drawn * ink }
-}
-
-const coats = [
-  'M-74 -31C-84 -46 -71 -57 -60 -56Q-57 -72 -42 -66Q-31 -79 -17 -70Q-4 -78 6 -68Q23 -72 29 -56Q44 -57 44 -43',
-  'M-74 -31Q-87 -51 -67 -59Q-62 -77 -46 -71Q-37 -83 -24 -74Q-9 -85 1 -74Q17 -83 27 -68Q36 -71 43 -64',
-  'M-74 -31Q-85 -57 -67 -62Q-64 -80 -47 -76Q-30 -89 -16 -77Q-4 -78 9 -65Q29 -69 35 -53Q47 -55 49 -45',
-]
-
-const heads = [
-  'M43 -43Q59 -48 69 -33C76 -24 91 -9 79 -1Q68 6 52 -7Q42 -12 41 -22 M52 -33Q40 -44 28 -36Q36 -21 52 -33 M59 -24q4 4 8 -1 M75 -8l2 -1M67 -4q3 -4 7 -3M48 -43q-1 -8 7 -5q5 -6 10 1q11 -1 10 11l-7 3',
-  'M58 -70Q73 -76 81 -60L97 -43Q101 -33 88 -32Q69 -30 55 -45 M62 -56C74 -92 25 -93 26 -60C28 -31 65 -39 57 -61C53 -75 35 -68 39 -57Q42 -50 48 -56 M68 -54a2 3 0 1 0 4 0a2 3 0 1 0 -4 0 M89 -41l3 -1M81 -35l9 -2M39 -46l-4 5M30 -53l5 -2M32 -72l5 4M44 -80l1 5',
-  'M49 -45Q66 -55 74 -38L94 -21Q100 -9 86 -9Q63 -7 48 -24 M53 -37Q30 -48 33 -22Q46 -23 53 -37 M59 -33l11 -3 M64 -30l1 2M85 -18l4 -1 M75 -14q4 -4 9 -1 M57 -18Q62 -8 59 3L67 -1L70 6Q79 -1 78 -9 M45 -44q1 -10 10 -7q10 -9 15 3M74 -25l4 -3',
-]
-
-export function lambSketch(attempt: number) {
-  // 远侧两腿在腹线后，近侧两腿和蹄尖分别落笔。
-  return [
-    coats[attempt],
-    heads[attempt],
-    'M49 -12Q51 -1 38 1Q31 12 19 6Q10 15 -3 8Q-14 16 -23 5Q-33 13 -46 4Q-58 11 -65 -3Q-81 -7 -74 -31 M-74 -36Q-91 -50 -97 -34Q-98 -25 -89 -26Q-94 -16 -76 -22',
-    'M-57 5l-6 20 2 14l-3 6h13l-1 -7 1 -13 8 -21 M-62 38l10 -1',
-    'M-35 9l3 11 9 13l-3 6h12l-2 -7 -6 -12 3 -11M-23 33l7 -1',
-    'M14 9l-2 15 -7 12l-3 6h12l1 -6 7 -10 3 -18M5 36h10',
-    'M30 8l1 16 5 16l-3 6h14l-3 -7 -3 -17 1 -22M36 40l8 -1',
-    'M-61 -45q1 -10 12 -9q4 -8 13 -4M-24 -41q6 -9 15 -3q7 -6 13 -1M-54 -21q4 9 13 5q6 6 11 0M6 -16q9 8 16 -3 M-78 50q30 2 46 -1M-1 50l60 -1',
-  ].join(' ')
 }
 
 const box =

@@ -614,6 +614,34 @@ it('五幅图的按钮文字不可选取，图注和正文仍可选取', () => {
   }
 })
 
+it('绘本的全宽样式不改变分栏图中纸张的宽度和边距', () => {
+  const { page } = render({ ...post, sections: [{ figure: 'page-slices' }] })
+  const paper = page.get('.folio-proof .press-proof').element
+  const style = document.createElement('style')
+
+  style.textContent = readFileSync(
+    resolve(import.meta.dirname, '../components/prince-book/folio.css'),
+    'utf8',
+  )
+  document.body.append(page.element)
+
+  function layout() {
+    const { width, marginInline } = getComputedStyle(paper)
+
+    return { width, marginInline }
+  }
+
+  try {
+    const initial = layout()
+
+    document.head.append(style)
+    expect(layout()).toEqual(initial)
+  } finally {
+    style.remove()
+    page.unmount()
+  }
+})
+
 it.each([
   ['zh', '声明式模板引擎', '资源与分页的状态流转', '三页简历的分栏断点'],
   [

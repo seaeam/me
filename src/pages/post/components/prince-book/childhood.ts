@@ -11,7 +11,9 @@ export function sketch(p: number) {
 }
 
 const boa =
-  'M-320 65 Q-313 32 -265 30 C-198 26 -187 -44 -132 -60 Q-96 -76 -72 -67 C13 -173 147 -131 179 -28 Q204 41 289 58 L316 62 Q304 74 215 74 Q-92 80 -298 74 Q-319 73 -320 65Z'
+  'M-320 71Q-316 65 -265 56C-195 44 -187 -44 -132 -60Q-96 -76 -72 -67' +
+  'C13 -173 147 -131 179 -28Q201 45 236 51C253 54 280 51 298 52' +
+  'Q318 53 320 68C320 75 312 75 293 75Q-92 80 -298 74Q-323 74 -320 71Z'
 
 function elephant(c: Shot['c']) {
   const outline = '#514945'
@@ -99,8 +101,8 @@ export function childhood({ c, p, night, visibleBottom = 450 }: Shot) {
       c.save()
       c.globalAlpha *= ease(p, 0.295, 0.34)
       wash(c, boa, '#e9bc78', '#b87e52', -103, 80, ink)
-      oval(c, -292, 51, 3, 3, '#412d2a')
-      line(c, 'M-319 64 Q-300 68 -280 64')
+      oval(c, 303, 61, 3.45, 2.35, '#44291e')
+      line(c, 'M320 68Q320 73 313 74', '#563722b3', 1.65)
       c.restore()
 
       if (pose.entry > 0 && pose.exit < 1) {

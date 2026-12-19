@@ -6,6 +6,7 @@ import {
   line,
   oval,
   shadow,
+  tooth,
   wash,
   type Shot,
 } from './studio'
@@ -13,6 +14,7 @@ import { traveller, fingers } from './actors'
 import type { Ink } from './prints'
 import { flower, volcano, rock } from './home'
 import { roseWalk, orchard, panorama, view } from './landscape'
+import { muzzle, paintFox } from '../prince-sunrise/seated-fox'
 import { wheat } from './wheat'
 
 export function rotation(p: number) {
@@ -709,6 +711,8 @@ const harvest = cacheByTheme((night) => {
   return layer
 })
 
+const foxSeat = { x: 72, y: 149 }
+
 export function foxPose(p: number) {
   const { step, meet, turn, part } = greeting(p)
   const x = -198 + 147 * step - 85 * part
@@ -724,174 +728,32 @@ export function foxPose(p: number) {
 
   const point = fingers(pose)
   const wrist = { x: x + 1.03 * point.x, y: 151 + 1.03 * point.y }
-  const tilt = 0.38 - 0.29 * meet
-  const head = { x: -15 - 19 * meet, y: -92 - 8 * meet }
+  const tilt = 0.135 - 0.175 * meet
+  const head = { x: -11 - 25.5 * meet, y: -104 + 9.5 * meet }
+  const blink = ease(p, 0.525, 0.58) * (1 - ease(p, 0.635, 0.69))
 
   const nose = {
-    x: 72 + head.x - 51 * Math.cos(tilt),
-    y: 149 + head.y - 51 * Math.sin(tilt),
+    x:
+      foxSeat.x +
+      head.x +
+      muzzle.x * Math.cos(tilt) -
+      muzzle.y * Math.sin(tilt),
+    y:
+      foxSeat.y +
+      head.y +
+      muzzle.x * Math.sin(tilt) +
+      muzzle.y * Math.cos(tilt),
   }
 
-  return { nose, wrist, tilt, head, x, pose }
+  return { nose, wrist, tilt, head, x, pose, blink }
 }
 
 function vixen(c: Ink, p: number, time: number) {
-  const { head, tilt } = foxPose(p)
-  const ear = ease(p, 0.03, 0.21)
-  const rust = '#834331'
+  const { head, tilt, blink } = foxPose(p)
+  const ear = 0.17 * (1 - ease(p, 0.03, 0.21)) + 0.035 * Math.sin(time * 1.8)
+  const swing = 0.033 * Math.cos(time * 1.2)
 
-  place(
-    c,
-    32,
-    -12,
-    () => {
-      wash(
-        c,
-        'M-7 6Q7 -33 40 -39C88 -47 111 -10 157 -40Q153 -24 139 -18L145 -17Q117 11 80 13Q12 15 -7 6Z',
-        '#f9b255',
-        '#cd552d',
-        -39,
-        11,
-        rust,
-      )
-      wash(
-        c,
-        'M89 -33Q125 -18 157 -40L148 -27L153 -28Q144 -19 136 -16L144 -17Q124 3 97 10Q105 3 105 -4L94 -1L100 -13L92 -12L96 -22Z',
-        '#fff6d3',
-        '#efc58f',
-        -36,
-        10,
-        '#a86033',
-      )
-      line(
-        c,
-        'M45 -33q16 -1 27 4M68 4l23 -5M74 -23l12 3M115 -7l14 -6',
-        '#ffdaa2',
-        1.5,
-      )
-    },
-    1,
-    0.033 * Math.cos(time * 1.2),
-  )
-  wash(
-    c,
-    'M-29 -61L-35 -14Q-53 -8 -44 -2L-24 -3L-12 -51Z',
-    '#9b553b',
-    '#583b37',
-    -52,
-    1,
-  )
-  wash(
-    c,
-    `M${head.x - 9} -92Q9 -94 27 -58C50 -44 66 -6 32 -2L-7 -2Q-14 -7 -18 -36L-33 -55Z`,
-    '#ffb55d',
-    '#ce5129',
-    -90,
-    3,
-    rust,
-  )
-  wash(
-    c,
-    `M${head.x - 16} -85Q-49 -66 -36 -44L-40 -43L-29 -31L-22 -20Q-3 -44 -7 -57L-2 -54Q-2 -73 ${head.x + 9} -83Z`,
-    '#fff7de',
-    '#f4ce99',
-    -79,
-    -24,
-    '#a46a42',
-  )
-  wash(
-    c,
-    'M-20 -44L-19 -16Q-19 -9 -27 -8Q-34 2 -20 1L-8 0L-5 -38',
-    '#a75434',
-    '#5d3930',
-    -36,
-    1,
-    rust,
-  )
-  wash(
-    c,
-    'M36 -42C11 -56 -4 -34 9 -13Q-7 -12 -9 -1Q4 4 39 -1',
-    '#e98c47',
-    '#c95227',
-    -46,
-    -1,
-    rust,
-  )
-  line(
-    c,
-    'M-25 -4l-2 4M-21 -3l-1 3M-2 -5l-2 3M4 -5l-2 4M-28 -65l-1 10m4 -8l3 9M18 -60l7 12',
-    '#af744a',
-    1.3,
-  )
-  place(
-    c,
-    head.x,
-    head.y,
-    () => {
-      wash(
-        c,
-        'M-18 -17Q-32 -36 -24 -57Q-10 -51 0 -20Z',
-        '#8a4234',
-        '#cf5b2c',
-        -50,
-        -13,
-        rust,
-      )
-      wash(
-        c,
-        'M-50 -3L-31 -10Q-20 -32 4 -25Q22 -24 26 -7L34 0L28 1L33 8Q22 8 17 15Q5 26 -16 18Q-39 16 -50 3Z',
-        '#ffb665',
-        '#df632a',
-        -28,
-        10,
-        rust,
-      )
-      wash(
-        c,
-        'M-49 2Q-31 -4 -19 5Q-4 9 13 0L10 6L24 4L18 13L21 14Q2 33 -20 17Q-36 15 -49 2Z',
-        '#fff8dd',
-        '#f6d5a8',
-        1,
-        21,
-        '#a85f37',
-      )
-      line(c, 'M-48 4q10 6 19 2M-26 -14q5 -4 10 -2', '#713a2c', 1.35)
-      oval(c, -51, 0, 4.5, 3.7, '#372f2c')
-      oval(c, -52, -1, 1, 0.75, '#fbeabd')
-      oval(c, -20, -7, 2.9, 3.65, '#352327')
-      oval(c, -21, -8, 1, 1, '#ffeab6')
-      line(c, 'M-34 4l-12 4M-32 6l-10 6M3 11l6 -3M1 14l8 -2', '#a1684f', 0.95)
-      place(
-        c,
-        7,
-        -17,
-        () => {
-          wash(
-            c,
-            'M-10 -3Q-3 -23 19 -39Q29 -15 15 6',
-            '#9d472e',
-            '#ed7c31',
-            -33,
-            2,
-            rust,
-          )
-          wash(
-            c,
-            'M-4 -4Q1 -19 16 -29Q19 -14 10 -4L10 -9L6 -4L6 -8Z',
-            '#663c36',
-            '#d49772',
-            -23,
-            -5,
-            rust,
-          )
-        },
-        1,
-        0.35 * (1 - ear) + 0.035 * Math.sin(time * 1.8),
-      )
-    },
-    1,
-    tilt,
-  )
+  paintFox(c, { head, tilt, blink, ear, swing }, false, tooth(c))
 }
 
 export function greeting(p: number) {
@@ -923,7 +785,7 @@ export function friendship(shot: Shot) {
       })
   })
   shadow(c, 119, 151, 158)
-  place(c, 72, 149, () => vixen(c, p, time))
+  place(c, foxSeat.x, foxSeat.y, () => vixen(c, p, time))
   if (!shot.scenery) departingChild(shot)
 }
 

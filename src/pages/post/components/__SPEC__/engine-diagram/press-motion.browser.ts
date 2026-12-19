@@ -13,6 +13,15 @@ export async function checkPressMotion(
 
     if (!strip) throw new Error('纸页中没有可裁剪的连续原稿')
 
+    const frame = figure.querySelector('.folio-proof')!.getBoundingClientRect()
+    const paper = figure.querySelector('.press-proof')!.getBoundingClientRect()
+
+    if (
+      Math.abs(paper.left - frame.left) > 1 ||
+      Math.abs(paper.right - frame.right) > 1
+    )
+      throw new Error('分栏简历的纸面与预览框左右边界不一致')
+
     const top = () => strip.getBoundingClientRect().top
     const start = top()
 
@@ -24,7 +33,6 @@ export async function checkPressMotion(
     await wait(600)
 
     const end = top()
-    const paper = figure.querySelector('.folio')!.getBoundingClientRect()
 
     if (
       !(start > middle && middle > end) ||

@@ -1,6 +1,7 @@
 import { randomSource } from '@/components/terrain-landscape/scene'
-import { roseSprig, seatedFox } from '../prince-sunrise/rose-garden'
+import { seatedFox } from '../prince-sunrise/seated-fox'
 import { birds } from '../prince-sunrise/sky'
+import { flower } from './garden-rose'
 import { line, oval, place, wash, shadow } from './studio'
 import { star, type Ink } from './prints'
 
@@ -201,7 +202,7 @@ function bell(c: Ink) {
     160,
     '#93846b',
   )
-  place(c, 0, 144, () => roseSprig(c, 1.89, -0.086, false, true), 5.69)
+  place(c, -6, 144, () => flower(c, 1), 1.56, -0.025)
   line(
     c,
     'M-93 62L-92 -46Q-93 -107 -54 -121M-94 109V85M81 -85q11 17 11 50',

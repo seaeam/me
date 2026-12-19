@@ -1,4 +1,4 @@
-.folio {
+.blog-post > .folio {
   width: 100cqw;
   margin-inline: calc(50% - 50cqw);
 }
