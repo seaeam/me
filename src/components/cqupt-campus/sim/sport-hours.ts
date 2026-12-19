@@ -6,7 +6,9 @@ import { hourOfDay } from './teaching-day'
 export function practiceEnd(id: string, seed?: string | null) {
   let date: number | undefined,
     opens = 7,
-    closes = 21
+    closes = 21,
+    breakStart = Infinity,
+    resume = Infinity
 
   return (civil: number) => {
     const day = Math.floor(civil / 24)
@@ -19,14 +21,24 @@ export function practiceEnd(id: string, seed?: string | null) {
       } else {
         const draw = (purpose: string) => dailySample(day, id, purpose, seed)
 
-        opens =
-          draw('rest day') < 0.14 ? Infinity : 7 + 2.4 * draw('practice starts')
+        const session = draw('training session')
+
+        opens = 7 + 2.4 * draw('practice starts')
+        breakStart = 11 + 1.45 * draw('lunch')
+        resume = 13.15 + 2.8 * draw('return')
+        if (session < 0.14) opens = resume = Infinity
+        else if (session < 0.37) resume = Infinity
+        else if (session < 0.7) opens = Infinity
+
         closes = 21 - 2.3 * draw('practice ends')
       }
     }
 
     const h = hourOfDay(civil)
 
-    return h >= opens && h < closes ? closes : 0
+    if (h >= opens && h < breakStart && h < closes)
+      return Math.min(breakStart, closes)
+
+    return h >= resume && h < closes ? closes : 0
   }
 }

@@ -40,6 +40,7 @@ export function roomSeats() {
 
         stations.set(seat, {
           deskTask: station.deskTask,
+          table: station.table,
           spine: spine && [...point(spine[0], spine[1]), spine[2]],
           trip: trip && {
             ...trip,
@@ -64,6 +65,17 @@ export function roomSeats() {
       ]
 
       beds.set(seat, {
+        ladderDelay:
+          berth.ladderDelay ??
+          (template.berths.some(
+            (other) =>
+              other !== berth &&
+              other.beside[0] === bx &&
+              other.beside[1] === by &&
+              other.foot[2] < height,
+          )
+            ? 3.4
+            : 0),
         foot: [...point(fx, fy), height],
         h: Math.PI / 2 + angle,
         approach: approach.map(([px, py]) => point(px, py)),

@@ -1,6 +1,26 @@
 import type { BilingualText } from './campus-language'
 
 export const interiorActivityNames: Partial<Record<string, BilingualText>> = {
+  audienceQuestion: ['向报告人提问', 'Asking the speaker a question'],
+  listeningQuestion: ['听取听众提问', 'Listening to a question'],
+  readingMessages: ['看手机消息', 'Reading messages'],
+  sippingWater: ['喝水', 'Taking a sip of water'],
+  restingSpoon: ['放下汤勺歇一会儿', 'Pausing between spoonfuls'],
+  usingSpoon: ['用勺子进餐', 'Eating with a spoon'],
+  checkingNotes: ['低头对照笔记', 'Checking notes'],
+  bedPhone: ['躺在床上看手机', 'Reading on a phone in bed'],
+  laptopGame: ['用笔记本电脑玩游戏', 'Playing a game on a laptop'],
+  watchingVideo: ['用电脑看视频', 'Watching a video'],
+  restingEyes: ['放松眼睛', 'Resting eyes'],
+  looseningShoulders: ['活动肩膀', 'Loosening shoulders'],
+  restingHands: ['坐着歇一会儿', 'Resting in the seat'],
+  lookingAroundSeat: ['坐着看看四周', 'Looking around'],
+  preparingServe: ['准备发球', 'Preparing to serve'],
+  receivingServe: ['准备接发球', 'Waiting to receive a serve'],
+  restingBetweenSets: ['放回杠铃，组间休息', 'Resting with the bar racked'],
+  recoveringStretch: ['放松手臂，调整呼吸', 'Resting between stretches'],
+  benchPress: ['杠铃卧推', 'Bench pressing'],
+  matStretch: ['在垫上拉伸', 'Stretching on a mat'],
   sortingCutlery: ['把餐具放入回收槽', 'Sorting used cutlery'],
   packingTakeaway: ['整理外带餐袋', 'Packing a takeaway bag'],
   shelvingReferences: [
@@ -59,6 +79,7 @@ export const interiorActivityNames: Partial<Record<string, BilingualText>> = {
   preparingColdBoxes: ['备好冷食盒', 'Preparing containers for cold dishes'],
   checkingHotPans: ['查看热食锅', 'Checking the hot pans'],
   stackingWrappers: ['整理包装纸', 'Stacking takeaway wrappers'],
+  awaitingOrder: ['等候下一位点餐', 'Waiting for an order'],
   checkingStock: ['核对备货清单', 'Checking the stock sheet'],
   servingHotDish: ['盛装热食', 'Serving a hot dish'],
   boxingColdDish: ['分装冷食', 'Packing a cold dish'],
@@ -72,6 +93,7 @@ export const interiorActivityNames: Partial<Record<string, BilingualText>> = {
 }
 
 const gestures: Partial<Record<string, string>> = {
+  awaitingOrder: 'relaxedStanding',
   sortingCutlery: 'returningTray',
   packingTakeaway: 'packingMeal',
   shelvingReferences: 'browsingShelves',
@@ -79,6 +101,8 @@ const gestures: Partial<Record<string, string>> = {
   watchingScreening: 'listeningInClass',
   packingExhibit: 'packingNotebook',
   plottingResults: 'consultingAtlas',
+  listeningQuestion: 'hearingAnswer',
+  audienceQuestion: 'answeringQuestion',
   discussingPaper: 'answeringQuestion',
   presentingTalk: 'explainingLesson',
   checkingAudioLevels: 'typingNotes',
@@ -130,6 +154,7 @@ const gestures: Partial<Record<string, string>> = {
 
 export function interiorGesture(task?: string | null) {
   if (task == null) return task
+  if (task === 'preparingServe' || task === 'receivingServe') return undefined
   if (task === 'changingPrepTask') return undefined
 
   return gestures[task] ?? task

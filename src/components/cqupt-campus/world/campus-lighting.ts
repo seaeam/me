@@ -63,9 +63,19 @@ export function litWindows(
     const delay = dormEveningDelay(place, civil)
     let lit = 0
 
-    for (let i = 0; i < count; i++)
-      if (roomBrightness(roomHours(place, i), hour, delay, lamps.includes(i)))
+    for (let i = 0; i < count; i++) {
+      const hours = roomHours(place, i)
+
+      if (
+        roomBrightness(
+          hours.onNight?.(day) ?? hours,
+          hour,
+          delay,
+          lamps.includes(i),
+        )
+      )
         lit++
+    }
 
     return lit
   }
@@ -112,7 +122,7 @@ function residenceLights({ mesh, panes, nightSlots }: Residence) {
 
   const indices = g.getIndex()!
 
-  return (hour: number, night: number, delay: number) => {
+  return (hour: number, night: number, delay: number, day: number) => {
     let changed = lastNight === undefined
 
     if (lastNight !== night) {
@@ -123,7 +133,12 @@ function residenceLights({ mesh, panes, nightSlots }: Residence) {
     }
 
     for (const [i, pane] of panes.entries()) {
-      pane.brightness = roomBrightness(pane, hour, delay, lamps.includes(i))
+      pane.brightness = roomBrightness(
+        pane.onNight?.(day) ?? pane,
+        hour,
+        delay,
+        lamps.includes(i),
+      )
 
       const tone = Math.round(255 * pane.brightness)
 
@@ -245,6 +260,7 @@ export function facadeLights(
       hourOfDay(civil),
       night,
       dormEveningDelay(building.place, civil),
+      day,
     )
     for (const { g, count, floor, first, group } of batches) {
       const n = litWindows(building.place, civil, day, count, floor)

@@ -1368,3 +1368,78 @@ it('同一校门多辆车等候时，已经开过一趟的车在等候车辆之�
 
   expect(arrivals.slice(0, 3)).toEqual([0, 1, 2])
 })
+
+it('到达交叉点前横向车已经驶离时，不在空路上刹停', () => {
+  const sim = trafficController([
+    {
+      ...actorLabels,
+      id: 'cross',
+      kind: 'car',
+      pose: (t) => ({
+        x: 0,
+        y: t * 5,
+        h: Math.PI / 2,
+        speed: 5,
+        activity: 'driving',
+      }),
+    },
+    {
+      ...actorLabels,
+      id: 'next',
+      kind: 'car',
+      pose: (t) => ({
+        x: -12 + 5 * t,
+        y: 0,
+        h: 0,
+        speed: 5,
+        activity: 'driving',
+      }),
+    },
+  ])
+
+  for (let i = 0; i < 60; i++) {
+    const [cross, next] = sim.at(i * 0.05)
+
+    expect(bodiesMeet(cross, [2.2, 1.02], next, [2.2, 1.02])).toBe(false)
+    expect(next.speed).toBeCloseTo(5)
+  }
+})
+
+it('相邻停车位都容得下完整车身时，后车能驶完最后一米并开始停车计时', () => {
+  const path = { length: 100, at: (x: number) => ({ x, y: 0, h: 0 }) }
+
+  const sim = trafficController([
+    {
+      ...actorLabels,
+      id: 'parked',
+      kind: 'car',
+      path,
+      pose: () => ({
+        ...path.at(53.7),
+        distance: 53.7,
+        speed: 0,
+        activity: 'parkedCar',
+      }),
+    },
+    {
+      ...actorLabels,
+      id: 'arriving',
+      kind: 'car',
+      path,
+      pose: (t) => ({
+        ...path.at(Math.min(48, 46 + t)),
+        distance: Math.min(48, 46 + t),
+        speed: t < 2 ? 1 : 0,
+        nextStopAlong: 48,
+        activity: t < 2 ? 'driving' : 'parkedCar',
+      }),
+    },
+  ])
+
+  for (let i = 0; i <= 100; i++) {
+    const [parked, arriving] = sim.at(i * 0.05)
+
+    expect(bodiesMeet(parked, [2.2, 1.02], arriving, [2.2, 1.02])).toBe(false)
+    if (i === 100) expect(arriving.activity).toBe('parkedCar')
+  }
+})

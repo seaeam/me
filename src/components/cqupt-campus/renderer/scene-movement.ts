@@ -19,6 +19,8 @@ import type {
 
 const breakGestures: Partial<Record<string, string>> = {
   checkingPhone: 'checkingShuttle',
+  shoulderBreak: 'shoulderBreak',
+  lookingAround: 'relaxedStanding',
   waterBreak: 'drinkingWater',
 }
 
@@ -170,12 +172,29 @@ export function sceneMovement(
             dailySample(date, o.place.id, 'waiting at stop', o.place.worldSeed)
         }
 
-        const t = (time + (o.waitingOffset ?? 0)) % 10
+        const clock = time + (o.waitingOffset ?? 0)
+        const slot = Math.floor(clock / 10)
+        const seed = o.place.worldSeed
+
+        const sample = seed
+          ? dailySample(date, o.place.id, 'phone ' + slot, seed)
+          : 0
+
+        // Not every wait warrants checking the timetable. Keep the motion
+        // phase continuous within each glance, including when seeking time.
+        const start = sample * 6
+        const duration = sample > 0.58 ? 0 : 4 - 3 * sample
+        const elapsed = clock - slot * 10 - start
+        const checking = elapsed >= 0 && elapsed < duration
+
+        const t = checking
+          ? (4 * elapsed) / duration
+          : 4 + (clock - slot * 10) * 0.6
 
         const detail =
           rain > 0.3
             ? 'waitingInRain'
-            : t < 4
+            : checking
               ? 'checkingShuttle'
               : 'watchingForShuttle'
 

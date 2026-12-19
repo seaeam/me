@@ -250,3 +250,19 @@ it('运动员在回宿舍的公共步道上提前绕过等候者，继续抵达�
   expect(early).toBe(true)
   expect(sessions.positions.get(0)!.activity).toBe('sheltering')
 })
+
+it('室外训练分早晚时段，队伍可以只到场一次，各自安排午休', async () => {
+  const { practiceEnd } =
+    await import('@/components/cqupt-campus/sim/sport-hours')
+
+  const teams = Array.from({ length: 48 }, (_, i) =>
+    practiceEnd('team-' + i, 'winter'),
+  )
+
+  expect(
+    teams.some((end) => end(10) > 10 && end(12.8) === 0 && end(17) > 17),
+  ).toBe(true)
+  expect(teams.some((end) => end(10) > 10 && !end(17))).toBe(true)
+  expect(teams.some((end) => !end(10) && end(17) > 17)).toBe(true)
+  expect(teams.every((end) => !end(6.9) && !end(21))).toBe(true)
+})

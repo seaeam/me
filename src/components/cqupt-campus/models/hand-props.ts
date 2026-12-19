@@ -3,6 +3,7 @@ import { diningImplement } from '../world/interiors/dining-tools'
 import { Part } from '@/pages/post/components/factory-yard/vendor/yard/kernel/part'
 
 let pen: Object3D | undefined,
+  spoon: Object3D | undefined,
   sticks: Object3D | undefined,
   ladle: Object3D | undefined,
   cloth: Object3D | undefined,
@@ -19,7 +20,7 @@ export function implementFor(task: string): Object3D | undefined {
 
   if (utensil) return utensil
 
-  if (task === 'drinkingWater') {
+  if (task === 'drinkingWater' || task === 'sippingWater') {
     bottle ??= new Part()
       .cylZ(0, 0, -0.09, 0.035, 0.15, 10, 'g')
       .cylZ(0, 0, 0.06, 0.022, 0.045, 10)
@@ -48,7 +49,7 @@ export function implementFor(task: string): Object3D | undefined {
 
     return notes
   }
-  if (task === 'checkingShuttle') {
+  if (['checkingShuttle', 'readingMessages', 'bedPhone'].includes(task)) {
     phone ??= new Part()
       .box(0, -0.037, -0.015, 0.012, 0.074, 0.147, 'k')
       .box(-0.002, -0.031, -0.008, 0.002, 0.062, 0.13, 'g')
@@ -77,6 +78,14 @@ export function implementFor(task: string): Object3D | undefined {
       .build('wrapped-meal')
 
     return wrapper
+  }
+  if (task === 'usingSpoon' || task === 'restingSpoon') {
+    spoon ??= new Part()
+      .box(-0.035, -0.009, -0.006, 0.17, 0.018, 0.012, 'k')
+      .cylZ(0.14, 0, -0.01, 0.032, 0.014, 10, 'g')
+      .build('soup-spoon')
+
+    return spoon
   }
   if (task === 'eatingMeal' || task === 'restingChopsticks') {
     if (!sticks) {

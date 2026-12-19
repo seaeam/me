@@ -1,7 +1,6 @@
 import { Part } from '@/pages/post/components/factory-yard/vendor/yard/kernel/part'
 import type { Bounds } from '../../kernel/footprint'
 import { openBook } from '../../models/book'
-import { mealTray } from '../../models/meal-tray'
 import type {
   AddRoom,
   Fits,
@@ -40,7 +39,10 @@ function bench(
   p.box(x - width / 2, y + sign * 0.24 - 0.06, 0.44, width, 0.12, 0.5)
   for (let dx = -width / 2 + 0.77; dx < width / 2 - 0.22; dx += 1.62) {
     seats.push([x + dx, y, (-sign * Math.PI) / 2, 0, 0.44])
-    tasks.push({ deskTask: detail })
+    tasks.push({
+      deskTask: detail,
+      table: width < 4 ? { height: 0.74, reach: 0.79 } : undefined,
+    })
   }
 }
 
@@ -64,7 +66,6 @@ function diningBay(windowSide: boolean): RoomLayout {
           { deskTask: 'eatingMeal' },
           tasks,
         )
-        mealTray(p, x + dx, -0.43, 0.76)
       }
     }
   } else {
@@ -75,7 +76,6 @@ function diningBay(windowSide: boolean): RoomLayout {
 
       p.cylZ(x, 0, 0.66, 0.78, 0.08, 16)
       p.cylZ(x, 0, 0, 0.19, 0.66, 10)
-      mealTray(p, x, 0, 0.74)
     }
   }
 
@@ -141,8 +141,6 @@ function studyBay(quiet: boolean, dining = false): RoomLayout {
               deskTask: 'turningPages',
               spine: studyBook(p, sign * 0.39, y, face),
             }
-
-        if (dining) mealTray(p, sign * 0.39, y, 0.76)
 
         seat(p, x, y, face, seats, task, tasks)
       }

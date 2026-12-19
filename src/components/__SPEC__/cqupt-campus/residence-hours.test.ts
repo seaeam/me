@@ -332,3 +332,58 @@ it.each([
     ).toBe(true)
   },
 )
+
+it('同一周几的不同夜晚有独立熄灯和起床时间，外窗和住户共享当天作息', async () => {
+  const { makeBuilding, openSection } =
+    await import('@/components/cqupt-campus/world/buildings/architecture')
+
+  const { facadeLights } =
+    await import('@/components/cqupt-campus/world/campus-lighting')
+
+  const { positionOccupant } =
+    await import('@/components/cqupt-campus/world/buildings/indoor-occupants')
+
+  const b = makeBuilding(
+    buildingFixture({
+      name: '明理苑5舍',
+      use: 'dormitory',
+      worldSeed: 'ridge',
+    }),
+    () => 0,
+  )
+
+  openSection(b, true)
+
+  const update = facadeLights(b)
+  const resident = b.section!.visitors.find((p) => p.bed && p.floor === 1)!
+  const pane = b.residence!.atDesk([resident.seat[0], resident.seat[1]], 1)!
+
+  const nights = new Set<number>(),
+    mornings = new Set<number>()
+
+  for (let n = 0; n < 6; n++) {
+    const day = 7 * n + 3
+
+    const at = (minute: number) => {
+      const civil = day * 24 + minute / 60
+
+      update(civil, day)
+
+      const state = positionOccupant(resident, b, 0, civil)
+
+      expect(state.activity === 'dorm').toBe(pane.brightness === 1)
+
+      return pane.brightness === 1
+    }
+
+    nights.add(
+      Array.from({ length: 110 }, (_, i) => i + 22 * 60).find((t) => !at(t))!,
+    )
+    mornings.add(
+      Array.from({ length: 120 }, (_, i) => i + 30 * 60).find((t) => at(t))!,
+    )
+  }
+
+  expect(nights.size).toBeGreaterThan(2)
+  expect(mornings.size).toBeGreaterThan(2)
+})

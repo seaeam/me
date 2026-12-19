@@ -62,6 +62,7 @@ function clearsAisle(
   half: number,
   centre: number,
   gap: number,
+  lecturer?: TrafficPath,
 ) {
   for (let step = -half; step <= half; step += 0.12) {
     const motion = chairWalk(
@@ -77,6 +78,16 @@ function clearsAisle(
     const p = path.at(motion.distance)
     const clock = centre + step
 
+    if (lecturer) {
+      const distance = Math.min(clock, gap - clock) * indoorPace
+
+      if (distance < lecturer.length) {
+        const q = lecturer.at(distance)
+
+        if (Math.hypot(p.x - q.x, p.y - q.y) < 0.57) return false
+      }
+    }
+
     for (const peer of peers) {
       const q = position(peer, Math.min(clock, gap - clock) - peer.delay)
 
@@ -89,7 +100,10 @@ function clearsAisle(
 
 // Try the trip against both waves of traffic already booked in this aisle.
 // No trip is scheduled when the student cannot return before the next class.
-export function scheduleWashroom(reservations: AisleReservation[]) {
+export function scheduleWashroom(
+  reservations: AisleReservation[],
+  lecturer?: TrafficPath,
+) {
   const candidates = reservations
     .filter((slot): slot is AisleReservation & { bathroomPath: TrafficPath } =>
       Boolean(slot.bathroomPath),
@@ -114,7 +128,7 @@ export function scheduleWashroom(reservations: AisleReservation[]) {
       const peers = reservations.filter((peer) => peer !== slot)
 
       for (let centre = half + 0.2; centre < gap - half; centre += 0.4) {
-        if (clearsAisle(path, peers, half, centre, gap))
+        if (clearsAisle(path, peers, half, centre, gap, lecturer))
           options[meal].push({ slot, midpoint: start + centre / 15 })
       }
     }

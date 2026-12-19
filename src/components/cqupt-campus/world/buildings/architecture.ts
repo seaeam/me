@@ -18,7 +18,7 @@ import {
 } from '../../models/actor-model'
 import { bookAtDesk } from '../../models/book'
 import { chalkboard } from '../../models/chalkboard'
-import { returnTray } from '../../models/meal-tray'
+import { returnTray, tableMeal } from '../../models/meal-tray'
 import { sittingDrop } from '../../sim/activities/chair-motion'
 import { classroomSchedule } from '../../sim/activities/classroom-walk'
 import { deskVisit } from '../../sim/activities/indoor-task'
@@ -207,6 +207,9 @@ export function makeBuilding(
 
   const top = base + height
   const historic = place.name?.includes('雨红莲')
+  const use = venueKind(place)
+  const residence = residentialKind(use)
+  const hall = use === 'gym'
   const glazed = place.name === '数字图书馆'
   const roof = glazed ? base + height * 0.68 : top
   const wallHeight = roof - base
@@ -271,12 +274,36 @@ export function makeBuilding(
         continue
       }
 
-      const cols = Math.floor(length / (glazed ? 3.5 : 4.1))
+      const pitch = glazed
+        ? 3.5
+        : use === 'dorm'
+          ? 4.6
+          : use === 'home'
+            ? 3.9
+            : hall
+              ? 5.8
+              : use === 'lab'
+                ? 3.7
+                : 4.1
+
+      const cols = Math.floor(length / pitch)
 
       for (let level = 0; level < levels; level++)
         for (let n = 0; n < cols; n++) {
-          const w = (length / cols) * (glazed ? 0.94 : 0.62),
-            h = (wallHeight / levels) * (historic ? 0.68 : 0.54)
+          const w =
+              (length / cols) *
+              (glazed
+                ? 0.94
+                : hall
+                  ? 0.83
+                  : use === 'lab'
+                    ? 0.74
+                    : residence
+                      ? 0.55
+                      : 0.62),
+            h =
+              (wallHeight / levels) *
+              (historic ? 0.68 : hall ? 0.32 : residence ? 0.48 : 0.54)
 
           const u = ((n + 0.5) * length) / cols - w / 2,
             v = ((level + 0.16) * wallHeight) / levels
@@ -295,10 +322,25 @@ export function makeBuilding(
             v,
             w,
             h,
-            (n * 3 + level + i) % 7 === 0 ? 'window' : 'glass',
+            residence || (n * 3 + level + i) % 7 === 0 ? 'window' : 'glass',
             lift,
           )
           shellPart.rect2(face, u, v, w, h, 'detail', lift * 1.2)
+          if (residence || hall || use === 'lab') {
+            shellPart.draw(
+              face,
+              [u + w * 0.5, v, u + w * 0.5, v + h],
+              'detail',
+              lift * 1.4,
+            )
+            if (hall || use === 'lab')
+              shellPart.draw(
+                face,
+                [u, v + h * 0.28, u + w, v + h * 0.28],
+                'detail',
+                lift * 1.4,
+              )
+          }
           if (historic)
             shellPart.draw(
               face,
@@ -443,13 +485,21 @@ function floorPlan(b: Building, entranceLevel = true, sharedStair?: StairBay) {
     {
       levels: b.levels,
       kind,
-      distinct: labels.includes(place.name ?? ''),
+      distinct: kind !== 'dorm' || labels.includes(place.name ?? ''),
       marketLevel: market?.level,
       opening: mezzanine?.corners,
       entranceServices: entranceLevel ? commonFacilities(kind, place) : [],
     },
     (floorKind, facility, services, opening, level) =>
-      roomInterior(b, floorKind, stairs, facility, services, opening, level),
+      roomInterior(
+        b,
+        floorKind,
+        stairs,
+        facility,
+        services,
+        opening,
+        (level ?? 1) + (place.tier === 'tower' ? 4 : 0),
+      ),
   )
 
   return { stairs, mezzanine, ...plan }
@@ -719,6 +769,10 @@ function furnishSingle(
         visitors.push({
           group: guest,
           seat,
+          meal:
+            station?.deskTask === 'eatingMeal' && !station.trip
+              ? tableMeal(layer, seat, z, station.table)
+              : undefined,
           moveTray:
             station?.trip?.task === 'returningTray'
               ? returnTray(layer, seat, station.trip, z)
@@ -748,9 +802,11 @@ function furnishSingle(
         })
       }
 
-      schedule?.finish()
-      if (people && cohort.instructor) {
-        const { seat, pose } = cohort.instructor()
+      const lecturer = people ? cohort.instructor?.() : undefined
+
+      schedule?.finish(lecturer?.path)
+      if (lecturer) {
+        const { seat, pose } = lecturer
 
         const teacher = occupantModel(
           'teacher',
@@ -818,6 +874,8 @@ function furnishSingle(
       }
 
       const start = performer.play(0, simulationStartHour)
+
+      if (performer.barbell) layer.add(performer.barbell)
 
       group.position.set(start.x, z + (start.altitude ?? start.z ?? 0), start.y)
       layer.add(group)

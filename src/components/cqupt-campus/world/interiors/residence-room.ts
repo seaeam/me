@@ -127,6 +127,8 @@ export function furnishSharedTableDorm(piece: RoomPiece, w: number, d: number) {
 
       table.box(chair - 0.2, y - 0.2, 0, 0.4, 0.4, 0.43)
       seats.push([chair, y, left ? 0 : Math.PI, 0, 0.43])
+      // The second chair is at the ladder. That occupant goes first.
+      bed.ladderDelay = i === 0 ? 3.4 : 0
       bed.approach = [
         [bx, y],
         [bx, by],
@@ -190,6 +192,10 @@ export function furnishDorm(
       [bx, by] = berth.beside
 
     const aisle = Math.sign(sx) * 0.76
+
+    // The cross aisle joins two desk rows. Send the nearest chair on
+    // each side first, so the middle bunk can be reached from either row.
+    if (capacity === 6) berth.ladderDelay = (i % 3) * 2.3
 
     berth.approach = [
       [aisle, sy],

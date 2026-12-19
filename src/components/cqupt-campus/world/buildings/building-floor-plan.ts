@@ -41,7 +41,7 @@ export function buildingFloorPlan<Room extends object>(
 
   const typical = distinct
     ? undefined
-    : furnish(upperFloor, undefined, floorServices, opening)
+    : furnish(upperFloor, undefined, floorServices, opening, 2)
 
   const teachingLevel = place.teachingLevel ?? 1
 

@@ -29,7 +29,7 @@ const lane = {
 
 interface ApproachingVehicle {
   clock: number
-  actor: { kind: string; path: typeof lane; cruise?: number }
+  actor: { kind: string; path: Road; cruise?: number }
   pose: RoadPose & { distance: number }
   size: Footprint
 }
@@ -580,4 +580,403 @@ it('相邻路口开场时，小车先让已进入下一路口的校车通过', (
   }
 
   for (const distance of moved) expect(distance).toBeGreaterThan(10)
+})
+
+it('有进出路段的路口，车头还在路口外十多米时可继续接近停车线', () => {
+  const first = approaching('car', [2.2, 1.02])
+  const cross = approaching('car', [2.2, 1.02])
+
+  const mapped = (entry: string) => [
+    { key: 'crossing', distance: 50, entry, movement: entry + '>exit' },
+  ]
+
+  first.actor.path = { ...lane, junctions: mapped('west') }
+  cross.actor.path = {
+    ...lane,
+    junctions: mapped('south'),
+    at: (d) => ({ x: 0, y: d - 50, h: Math.PI / 2 }),
+  }
+
+  const reserve = junctionReservations([first, cross], bodiesMeet)
+
+  Object.assign(first.pose, lane.at(48), { distance: 48 })
+  expect(reserve(first, first.pose)).toBeNull()
+  Object.assign(cross.pose, cross.actor.path.at(34), { distance: 34 })
+  expect(reserve(cross, cross.pose)).toBeNull()
+  Object.assign(cross.pose, cross.actor.path.at(43), { distance: 43 })
+  expect(reserve(cross, cross.pose)).toBe(first)
+})
+
+it('信科路弯道的对向停车线要留出校车前角扫过的整段距离', async () => {
+  const { approachDistance } =
+    await import('@/components/cqupt-campus/sim/traffic/junction-clearance')
+
+  const fleet = campusFleet('ridge')
+  const car = fleet.find((a) => a.id === 'car-17')!.path!
+  const shuttle = fleet.find((a) => a.id === 'shuttle-1')!
+
+  const inbound = Array.from({ length: 900 }, (_, i) =>
+    shuttle.pose(i / 2),
+  ).find((p) => p.inbound && p.road)!.road!
+
+  const turn = inbound.junctions!.find(
+    (g) => g.distance < 70 && car.junctions!.some((c) => c.key === g.key),
+  )!
+
+  const gate = car.junctions!.find((c) => c.key === turn.key)!
+  const stop = car.at(gate.distance - approachDistance(2.2, gate))
+
+  for (let d = -8; d <= 12; d += 0.15)
+    expect(
+      bodiesMeet(
+        stop,
+        [2.2, 1.02],
+        inbound.at(turn.distance + d),
+        [5.75, 1.38],
+      ),
+    ).toBe(false)
+})
+
+it('恢复到信科路口内的两辆车协商倒车后，原有预约不能让两车反复进退', () => {
+  const pair = campusFleet('ridge').filter((a) =>
+    ['shuttle-5', 'car-70', 'car-18'].includes(a.id),
+  )
+
+  // This tests the three original trips irrespective of daily dispatch.
+  for (const a of pair) if (a.kind === 'car') a.service = { rank: 0.1 }
+
+  const sim = trafficController(pair)
+  const first = sim.at(0)
+
+  expect(first.every((p) => !p.hidden)).toBe(true)
+
+  const end = sim.at(32)
+
+  for (const [i, p] of end.entries())
+    expect(Math.hypot(p.x - first[i].x, p.y - first[i].y)).toBeGreaterThan(15)
+})
+
+it('有明确走向的交叉路口，前车已越过相交车道时不占用整段出口', () => {
+  const owner = approaching('car', [2.2, 1.02])
+  const cross = approaching('car', [2.2, 1.02])
+
+  owner.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'crossing', distance: 50, entry: 'west', movement: 'west>east' },
+    ],
+  }
+  cross.actor.path = {
+    ...lane,
+    junctions: [
+      {
+        key: 'crossing',
+        distance: 50,
+        entry: 'south',
+        movement: 'south>north',
+      },
+    ],
+    at: (d) => ({ x: 0, y: d - 50, h: Math.PI / 2 }),
+  }
+
+  const reserve = junctionReservations([owner, cross], bodiesMeet)
+
+  Object.assign(owner.pose, lane.at(52), { distance: 52 })
+  Object.assign(cross.pose, cross.actor.path.at(41), { distance: 41 })
+  expect(reserve(owner, owner.pose)).toBeNull()
+  expect(reserve(cross, cross.pose)).toBe(owner)
+  Object.assign(owner.pose, lane.at(56), { distance: 56 })
+  expect(reserve(cross, cross.pose)).toBeNull()
+})
+
+it('多车互等时，停在另一条引道上的预约车让出空闲路口', () => {
+  const owner = approaching('car', [2.2, 1.02])
+  const cross = approaching('shuttle', [5.75, 1.38])
+
+  cross.actor.path = {
+    ...lane,
+    at: (d) => ({ x: 0, y: d - 50, h: Math.PI / 2 }),
+  }
+  Object.assign(cross.pose, cross.actor.path.at(cross.pose.distance))
+
+  const reserve = junctionReservations(
+    [owner, cross],
+    bodiesMeet,
+    (a, b) => a === owner && b === cross,
+  )
+
+  expect(reserve(owner, owner.pose)).toBeNull()
+  owner.pose.speed = 0
+  owner.pose.waitingFor = 'downstream'
+  expect(reserve(cross, cross.pose)).toBeNull()
+})
+
+it('校车在后方申请的转弯预约不会逼同车道的头车倒车', () => {
+  const bus = approaching('shuttle', [5.75, 1.38])
+  const car = approaching('car', [2.2, 1.02])
+
+  bus.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'crossing', distance: 50, entry: 'stop', movement: 'stop>north' },
+    ],
+  }
+  car.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'crossing', distance: 50, entry: 'west', movement: 'west>east' },
+    ],
+  }
+  Object.assign(bus.pose, lane.at(38), { distance: 38, speed: 0 })
+  Object.assign(car.pose, lane.at(48), { distance: 48, speed: 0 })
+
+  const reserve = junctionReservations([bus, car], bodiesMeet)
+
+  expect(reserve(bus, bus.pose)).toBeNull()
+  bus.pose.speed = 0.48
+  expect(reserve(car, car.pose)).toBeNull()
+  bus.pose.speed = 0
+  bus.pose.waitingFor = 'car'
+  expect(reserve(car, car.pose)).toBeNull()
+})
+
+it('一串缓弯不能把下游路口停车线推到五十米外', () => {
+  const car = approaching('car', [2.2, 1.02])
+
+  const road: Road = {
+    ...lane,
+    conflicts: [15, 30, 45, 60].map((distance, i) => ({
+      distance,
+      key: i === 3 ? 'crossing' : 'bend' + i,
+      bend: i < 3,
+      entry: 'west',
+      movement: 'west>east',
+    })),
+  }
+
+  const bus = approaching('shuttle', [5.75, 1.38])
+
+  bus.actor.path = {
+    ...lane,
+    at: (d) => ({ x: 10, y: d - 50, h: Math.PI / 2 }),
+  }
+  Object.assign(bus.pose, bus.actor.path.at(50), { distance: 50 })
+
+  const reserve = junctionReservations([bus, car], bodiesMeet)
+
+  expect(reserve(bus, bus.pose)).toBeNull()
+
+  const next = { ...lane.at(10), distance: 10, road, speed: 3 }
+
+  expect(reserve(car, next)).toBeNull()
+})
+
+it('校车车尾已经离开冲突点，后来预约的横向车不能把校车拦在出口', () => {
+  const bus = approaching('shuttle', [5.75, 1.38])
+  const car = approaching('car', [2.2, 1.02])
+
+  bus.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'turn', distance: 50, entry: 'west', movement: 'west>east' },
+    ],
+  }
+  car.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'turn', distance: 50, entry: 'south', movement: 'south>north' },
+    ],
+    at: (d) => ({ x: 0, y: d - 50, h: Math.PI / 2 }),
+  }
+  Object.assign(bus.pose, lane.at(61), { distance: 61 })
+  Object.assign(car.pose, car.actor.path.at(41), { distance: 41 })
+
+  const reserve = junctionReservations([bus, car], bodiesMeet)
+
+  expect(reserve(car, car.pose)).toBeNull()
+  expect(reserve(bus, bus.pose)).toBeNull()
+})
+
+it('完整校园货车在校车离开出口后右转，开场连续排队低于 15 秒', () => {
+  const actors = campusFleet('ridge')
+  const sim = trafficController(actors)
+  const i = actors.findIndex((a) => a.id === 'van-1')
+
+  let longest = 0,
+    streak = 0
+
+  for (let tick = 0; tick <= 735; tick++) {
+    const p = sim.at(tick * 0.15)[i]
+
+    streak = p.waitingFor && p.speed <= 0.1 ? streak + 1 : 0
+    longest = Math.max(longest, streak)
+  }
+
+  expect(longest * 0.15).toBeLessThan(15)
+}, 30000)
+
+it('同一引道的校车和小车地图顶点不同，也需在校车外摆范围外候车', async () => {
+  const { approachDistance } =
+    await import('@/components/cqupt-campus/sim/traffic/junction-clearance')
+
+  const fleet = campusFleet('ridge')
+  const car = fleet.find((a) => a.id === 'car-144')!.path!
+  const coach = fleet.find((a) => a.id === 'shuttle-5')!
+
+  const road = Array.from({ length: 160 }, (_, i) => coach.pose(i).road).find(
+    (r) =>
+      r?.junctions?.some(
+        (g) => g.key.startsWith('-233.62') && g.entry?.startsWith('-276.25'),
+      ),
+  )!
+
+  const gate = car.junctions!.find((g) => g.key.startsWith('-233.62'))!
+  const turn = road.junctions!.find((g) => g.key === gate.key)!
+  const stopped = car.at(gate.distance - approachDistance(2.2, gate))
+
+  for (let d = -8; d <= 14; d += 0.2)
+    expect(
+      bodiesMeet(
+        stopped,
+        [2.2, 1.02],
+        road.at(turn.distance + d),
+        [5.75, 1.38],
+      ),
+    ).toBe(false)
+})
+
+it('不占用右转出口的车辆沿另一条路离开，检查交叉时只比较双方剩下的车道', () => {
+  const through = approaching('car', [2.2, 1.02])
+  const turn = approaching('car', [2.2, 1.02])
+
+  through.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'gate', distance: 50, entry: 'west', movement: 'west>east' },
+    ],
+  }
+  turn.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'gate', distance: 50, entry: 'north', movement: 'north>west' },
+    ],
+    at: (d) => ({ x: -5, y: d - 50, h: Math.PI / 2 }),
+  }
+
+  const reserve = junctionReservations([through, turn], bodiesMeet)
+
+  Object.assign(through.pose, lane.at(49.8), { distance: 49.8 })
+  Object.assign(turn.pose, turn.actor.path.at(41), { distance: 41 })
+  expect(reserve(turn, turn.pose)).toBeNull()
+  expect(reserve(through, through.pose)).toBeNull()
+})
+
+it('路口内的校车等站位腾空时，不能把车头所在的车道又给对向车再逼它倒车', () => {
+  const bus = approaching('shuttle', [5.75, 1.38])
+  const car = approaching('car', [2.2, 1.02])
+
+  const crossing = {
+    ...lane,
+    junctions: [
+      { key: 'merge', distance: 50, entry: 'east', movement: 'east>west' },
+    ],
+  }
+
+  car.actor.path = crossing
+  bus.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'merge', distance: 50, entry: 'south', movement: 'south>north' },
+    ],
+    at: (d) => ({ x: 0, y: d - 50, h: Math.PI / 2 }),
+  }
+  Object.assign(bus.pose, bus.actor.path.at(45), {
+    distance: 45,
+    speed: 0,
+    waitingFor: 'occupied',
+  })
+  Object.assign(car.pose, crossing.at(41), { distance: 41 })
+
+  const reserve = junctionReservations([bus, car], bodiesMeet)
+
+  expect(reserve(car, car.pose)).toBe(bus)
+  bus.pose.hidden = true
+  expect(reserve(car, car.pose)).toBeNull()
+})
+
+it('右转车到达车角交叠位置前，对向车即使刹车也已离开，两车可以同时通过', () => {
+  const fleet = campusFleet('ridge')
+
+  function rightTurn(id: string, offset: number, speed: number) {
+    const path = fleet.find((a) => a.id === id)!.path!
+
+    const gate = path.junctions!.find(
+      (j) =>
+        Math.hypot(path.at(j.distance).x + 275, path.at(j.distance).y + 695) <
+        10,
+    )!
+
+    const distance = gate.distance + offset
+
+    const t = approaching(
+      id.split('-')[0],
+      id.startsWith('van') ? [2.65, 1.12] : [2.2, 1.02],
+    )
+
+    t.actor.path = path
+    t.actor.cruise = speed
+    t.pose = { ...path.at(distance), distance, speed }
+
+    return t
+  }
+
+  const car = rightTurn('car-178', -0.5, 4.5)
+  const van = rightTurn('van-1', -9.5, 3.45)
+  const reserve = junctionReservations([car, van], bodiesMeet)
+
+  expect(reserve(car, car.pose)).toBeNull()
+  car.pose.speed = 0.2
+  expect(reserve(van, van.pose)).toBe(car)
+  car.pose.speed = 4.5
+  expect(reserve(van, van.pose)).toBeNull()
+  expect(reserve(car, car.pose)).toBeNull()
+})
+
+it('刚越过预约线的货车被出口排队拦下，尚未到达交叠区就让其他方向先过', () => {
+  const van = approaching('van', [2.65, 1.12])
+  const other = approaching('car', [2.2, 1.02])
+
+  van.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'gate', distance: 50, entry: 'west', movement: 'west>east' },
+    ],
+  }
+  other.actor.path = {
+    ...lane,
+    junctions: [
+      { key: 'gate', distance: 50, entry: 'south', movement: 'south>north' },
+    ],
+    at: (d) => ({ x: 0, y: d - 50, h: Math.PI / 2 }),
+  }
+  Object.assign(van.pose, lane.at(41.68), { distance: 41.68 })
+  Object.assign(other.pose, other.actor.path.at(41), { distance: 41 })
+
+  const stopped = approaching('car', [2.2, 1.02])
+
+  Object.assign(stopped.pose, lane.at(60), {
+    distance: 60,
+    speed: 0,
+    hidden: true,
+  })
+
+  const reserve = junctionReservations([van, stopped, other], bodiesMeet)
+
+  expect(reserve(van, van.pose)).toBeNull()
+  stopped.pose.hidden = false
+  Object.assign(van.pose, { speed: 0, waitingFor: 'stopped' })
+  expect(reserve(van, van.pose)).toBe(stopped)
+  expect(reserve(other, other.pose)).toBeNull()
+  stopped.pose.hidden = true
+  expect(reserve(van, van.pose)).toBe(other)
 })

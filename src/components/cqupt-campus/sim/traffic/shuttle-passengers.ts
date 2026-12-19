@@ -92,9 +92,13 @@ function walkStep(
     if (d === p.distance && lateral === side) return null
 
     const margin =
-      activity === 'boardingShuttle' || activity === 'fromShuttle'
-        ? route.length - d
-        : Math.min(d, route.length - d)
+      // The campus boundary is a line, unlike the narrow bus door.
+      // Passengers can leave side by side without converging on one point.
+      activity === 'fromShuttle'
+        ? Math.max(0.95, route.length - d)
+        : activity === 'boardingShuttle'
+          ? route.length - d
+          : Math.min(d, route.length - d)
 
     if (Math.abs(lateral) > margin) return null
 

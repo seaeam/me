@@ -11,6 +11,7 @@ interface Server {
   specialty?: string
 }
 interface Shift {
+  seed?: string
   date: number
   offset: number
   interval: number
@@ -38,12 +39,13 @@ function shiftFor(person: Server, civil: number, worldSeed?: string) {
   const date = Math.floor(civil / 24)
   let shift = shifts.get(person)
 
-  if (shift?.date === date) return shift
+  if (shift?.date === date && shift.seed === worldSeed) return shift
 
   const floor = person.floor
   const id = person.seat[0] + '/' + person.seat[1] + '/' + floor
 
   shift = {
+    seed: worldSeed,
     date,
     offset: 48 * dailySample(date, id, 'prep-start', worldSeed),
     interval: 10 + 6 * dailySample(date, id, 'prep-duration', worldSeed),
@@ -54,6 +56,24 @@ function shiftFor(person: Server, civil: number, worldSeed?: string) {
   shifts.set(person, shift)
 
   return shift
+}
+
+function orderTask(shift: Shift, time: number, hour: number, serve: string) {
+  const phase = (time + shift.offset) / (shift.interval * 0.65)
+  const order = Math.floor(phase)
+  // A single open counter covers the quiet hours between meal rushes.
+  const busy = servingWindow(hour, 2)
+
+  const share =
+    (busy ? 0.72 : 0.2) +
+    0.12 * dailySample(shift.date, shift.offset, 'order ' + order, shift.seed)
+
+  const u = phase - order
+
+  if (u < share) return serve
+  if (u < share + (1 - share) * 0.48) return 'awaitingOrder'
+
+  return order % 2 ? 'checkingStock' : 'wipingCounter'
 }
 
 export function counterPose(
@@ -90,12 +110,19 @@ export function counterPose(
     }
   }
 
-  if (state.open && servingWindow(hour, counter))
+  if (state.open && servingWindow(hour, counter)) {
+    const serve = takeaway ? 'packingMeal' : (specialty ?? 'portioningFood')
+
+    const detail = worldSeed
+      ? orderTask(shiftFor(person, civil, worldSeed), time, hour, serve)
+      : serve
+
     return {
       ...at(0),
       activity: 'servingMeal',
-      detail: takeaway ? 'packingMeal' : (specialty ?? 'portioningFood'),
+      detail,
     }
+  }
 
   if (!state.open && state.action !== 'mealPrep')
     return { ...at(0), activity: state.action ?? 'closed' }

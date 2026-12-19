@@ -10,6 +10,7 @@ interface Occupant {
   climbing?: boolean
   name?: string
   play?: unknown
+  sessionId?: string
   standing?: boolean
   seatRank?: number
   deskIndex?: number
@@ -57,8 +58,10 @@ function programme(person: Occupant, building: Building, civil: number) {
     building.place.id + '/' + (person.climbing ? 'stairs' : person.floor)
 
   const id = room + '/' + (person.name ?? '') + '/' + seat[0] + '/' + seat[1]
+
   // The participants and the ball in a match run on one shared clock.
-  const clockId = person.play && !person.standing ? room : id
+  const clockId =
+    person.sessionId ?? (person.play && !person.standing ? room : id)
 
   schedule = {
     date,

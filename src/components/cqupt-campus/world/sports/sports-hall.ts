@@ -20,7 +20,12 @@ import {
   guihuaSupply,
   scorerTable,
 } from './basketball-amenities'
-import { basketballPractice, tablePractice } from './sports-practice'
+import {
+  basketballPractice,
+  tablePractice,
+  tableCentres,
+  exercises,
+} from './sports-practice'
 
 function seating(
   part: Part,
@@ -206,19 +211,18 @@ function tableTennisRoom() {
     benches = new Part(),
     seats: RoomSeat[] = []
 
-  for (const x of [-15, -5, 5, 15])
-    for (const y of [-7, 0, 7]) {
-      tops.box(x - 1.37, y - 0.7625, 0.71, 2.74, 1.525, 0.05, 'g')
-      tops.seg('line', W(x - 1.37, y, 0.761), W(x + 1.37, y, 0.761))
-      for (const dx of [-0.95, 0.95])
-        for (const dy of [-0.52, 0.52])
-          frames.box(x + dx - 0.04, y + dy - 0.04, 0, 0.08, 0.08, 0.71)
+  for (const [x, y] of tableCentres) {
+    tops.box(x - 1.37, y - 0.7625, 0.71, 2.74, 1.525, 0.05, 'g')
+    tops.seg('line', W(x - 1.37, y, 0.761), W(x + 1.37, y, 0.761))
+    for (const dx of [-0.95, 0.95])
+      for (const dy of [-0.52, 0.52])
+        frames.box(x + dx - 0.04, y + dy - 0.04, 0, 0.08, 0.08, 0.71)
 
-      for (const end of [-0.915, 0.915])
-        nets.box(x - 0.018, y + end - 0.018, 0.71, 0.036, 0.036, 0.2025)
+    for (const end of [-0.915, 0.915])
+      nets.box(x - 0.018, y + end - 0.018, 0.71, 0.036, 0.036, 0.2025)
 
-      nets.box(x - 0.01, y - 0.915, 0.76, 0.02, 1.83, 0.1525, 'g')
-    }
+    nets.box(x - 0.01, y - 0.915, 0.76, 0.02, 1.83, 0.1525, 'g')
+  }
 
   // Keep the waiting area outside the playing bays with an open side for access.
   partitions.box(-21, -11.7, 0, 42, 0.15, 1.25)
@@ -267,7 +271,9 @@ function tableTennisRoom() {
   }
 }
 
-function trainingRoom(weights: boolean) {
+function trainingRoom(weights: boolean): RoomLayout {
+  const bar = new Part()
+
   const walls = new Part(),
     kit = new Part(),
     benches = new Part(),
@@ -286,20 +292,22 @@ function trainingRoom(weights: boolean) {
       for (const side of [-1, 1]) {
         kit.box(x + side * 0.61 - 0.04, -0.67, 0, 0.08, 0.08, 1.15)
 
+        if (x !== 0) continue
+
         const plate = Array.from({ length: 16 }, (_, i) => {
           const angle = (i * Math.PI) / 8
 
           return [
             x + side * 0.84 - 0.035,
-            -0.64 + 0.2 * Math.cos(angle),
-            1.14 + 0.2 * Math.sin(angle),
+            0.2 * Math.cos(angle),
+            0.2 * Math.sin(angle),
           ]
         })
 
-        kit.extrude(plate, [0.07, 0, 0], 'k', { seams: false })
+        bar.extrude(plate, [0.07, 0, 0], 'k', { seams: false })
       }
 
-      kit.box(x - 1.04, -0.66, 1.12, 2.08, 0.045, 0.045)
+      if (x === 0) bar.box(-1.04, -0.0225, -0.0225, 2.08, 0.045, 0.045)
     }
   } else {
     for (let x = -7; x < 7; x += 2)
@@ -309,6 +317,8 @@ function trainingRoom(weights: boolean) {
   for (const x of [-4, 4]) seating(benches, seats, x, -6.6, 's')
 
   return {
+    practice: (point, place, angle) =>
+      exercises(point, place, angle, weights, () => bar.build('barbell')),
     parts: new Map([
       ['sports-room-walls', walls],
       [weights ? 'weight-training' : 'training-mats', kit],

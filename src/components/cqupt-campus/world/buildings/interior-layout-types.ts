@@ -68,6 +68,7 @@ export interface IndoorPose {
   tilt?: number
   swing?: number
   gestureTime?: number
+  restTime?: number
   handHeight?: number
   route?: TrafficPath | null
   distance?: number
@@ -92,6 +93,10 @@ export interface IndoorPose {
 }
 
 export interface IndoorActor {
+  id?: string
+  sessionId?: string
+  squad?: number
+  barbell?: Group
   name?: string
   english?: string
   seatHeight?: number
@@ -132,6 +137,7 @@ export interface RoomLayout {
     point: ToWorld,
     place: CampusBuilding,
     heading: number,
+    index: number,
   ) => IndoorActor[]
 }
 

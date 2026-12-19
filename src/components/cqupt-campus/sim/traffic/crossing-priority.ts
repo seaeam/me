@@ -1,3 +1,4 @@
+import { shiftedPose, type LaneChange } from './passing-lane'
 import type { Bounds } from '../../kernel/footprint'
 import type { Heading, RoadPose, Footprint } from './traffic-types'
 import type { bodiesMeet } from './traffic-bodies'
@@ -16,7 +17,14 @@ interface CrossingBody {
 export interface CrossingVehicle extends CrossingBody {
   actor: CrossingBody['actor'] & { pose(time: number): RoadPose }
   clock: number
-  prediction?: Bounds & { clock: number; path: RoadPose[] }
+  braking?: boolean
+  overtake?: LaneChange
+  prediction?: Bounds & {
+    overtake?: LaneChange
+    clock: number
+    speed?: number
+    path: RoadPose[]
+  }
 }
 
 interface Traveller extends CrossingVehicle {
@@ -28,13 +36,34 @@ interface Traveller extends CrossingVehicle {
 const shoulderClearance: Footprint = [0.41, 0.41]
 const leads = Array.from({ length: 21 }, (_, i) => (i + 1) * 0.15)
 
+export const takeoffAcceleration = 1.6
+
 function projected(t: CrossingVehicle) {
-  if (t.prediction?.clock === t.clock) return t.prediction
+  const speed =
+    t.braking && (!t.pose?.waitingFor || t.pose.speed === 0)
+      ? t.pose?.speed
+      : undefined
+
+  if (
+    t.prediction?.clock === t.clock &&
+    t.prediction.speed === speed &&
+    t.prediction.overtake === t.overtake
+  )
+    return t.prediction
+
+  // A vehicle restarting after a crossing needs time to regain road speed.
+  // Advance along its curved route by the distance it can cover in that time.
+  const cruise = speed == null ? 0 : t.actor.pose(t.clock).speed
+
+  const recovery =
+    speed == null ? 0 : Math.max(0, cruise - speed) / takeoffAcceleration
 
   const path: RoadPose[] = []
 
   const forecast = {
     clock: t.clock,
+    overtake: t.overtake,
+    speed,
     path,
     minX: Infinity,
     maxX: -Infinity,
@@ -43,7 +72,15 @@ function projected(t: CrossingVehicle) {
   }
 
   for (const lead of leads) {
-    const pose = t.actor.pose(t.clock + lead)
+    const accelerating = Math.min(recovery, lead)
+
+    const lost =
+      accelerating * takeoffAcceleration * (recovery - accelerating / 2)
+
+    const pose = shiftedPose(
+      t.overtake,
+      t.actor.pose(t.clock + lead - (cruise ? lost / cruise : 0)),
+    )
 
     path.push(pose)
     forecast.minX = Math.min(forecast.minX, pose.x)
@@ -100,11 +137,9 @@ export function pedestrianPriority(
     reserved.until > reserved.winner.clock &&
     !reserved.winner.pose.waitingFor
 
-  if (active && reserved.winner === walker) return true
-
   const drive = projected(vehicle)
 
-  if (!active && walkBounds) {
+  if (walkBounds) {
     const walk = walkBounds(leads[leads.length - 1])
 
     const reach =
@@ -136,7 +171,13 @@ export function pedestrianPriority(
     }
   }
 
-  if (last < 0 && !active) return null
+  // A detour or a change of pace can remove the conflict before the
+  // original reservation expires. Only arbitrate an actual encounter.
+  if (last < 0) {
+    if (reserved) walker.crossings?.delete(vehicle)
+
+    return null
+  }
 
   // The outer corner of a turning vehicle sweeps across the pavement. Allow
   // ten centimetres around the shoulders when deciding if waiting is safe.
@@ -146,7 +187,7 @@ export function pedestrianPriority(
     )
   )
     return true
-  if (active) return false
+  if (active) return reserved.winner === walker
 
   const pedestrianFirst = driveSpeed == null || walkSpeed >= driveSpeed
   const winner = pedestrianFirst ? walker : vehicle

@@ -52,7 +52,7 @@ export function gateAdmission(
 
       for (const gate of path.junctions ?? []) {
         const gap = gate.distance - along
-        const entry = gap - approachDistance(o.size[0])
+        const entry = gap - approachDistance(o.size[0], gate)
         const exit = gap + exitDistance(o.size[0])
 
         if (exit < 0) continue
@@ -99,7 +99,7 @@ export function gateAdmission(
     if (!path || !cruise) return true
 
     for (const gate of path.junctions ?? []) {
-      const from = (gate.distance - approachDistance(t.size[0])) / cruise
+      const from = (gate.distance - approachDistance(t.size[0], gate)) / cruise
       const until = (gate.distance + exitDistance(t.size[0])) / cruise
       const changes = []
 

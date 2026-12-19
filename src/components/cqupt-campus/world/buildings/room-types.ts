@@ -23,18 +23,21 @@ export interface RoomTrip {
 }
 
 export interface RoomStation {
+  table?: { height?: number; reach?: number }
   deskTask?: string
   spine?: PointAtHeight
   trip?: RoomTrip
 }
 
 export interface Berth {
+  ladderDelay?: number
   foot: PointAtHeight
   beside: PlanPoint
   approach?: PlanPoint[]
 }
 
 export interface InstalledBed {
+  ladderDelay?: number
   foot: PointAtHeight
   h: number
   approach: PlanPoint[]

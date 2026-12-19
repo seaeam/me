@@ -2289,13 +2289,15 @@ it('宿舍的亮窗随同层书桌作息逐间变化，清晨五点四十五仍�
   for (const guest of b.section!.visitors.filter((g) => g.bed)) {
     const [x, y] = guest.seat
 
-    const pane = desks
-      .filter((p) => p.floor === guest.floor)
-      .sort(
-        (a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
-      )[0]
+    // A shared bedroom uses one lighting circuit. The geometrically
+    // closest pane to a particular chair can belong to the next room.
+    const window = b.residence!.atDesk([x, y], guest.floor)!
+    const pane = desks[b.residence!.panes.indexOf(window)]
 
-    if (!pane || night.has(pane.pane)) continue
+    expect(pane.floor).toBe(guest.floor)
+    expect(pane.x).toBeCloseTo(window.x)
+    expect(pane.y).toBeCloseTo(window.y)
+    if (night.has(pane.pane)) continue
 
     compared++
     for (const hour of [5.75, 6.5, 6.75, 7.25, 22.5, 22.75, 23, 23.5]) {

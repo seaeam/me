@@ -1,6 +1,6 @@
 import type { Coordinate } from '../../kernel/geo-types'
 import type { CampusRoad, CampusBuilding } from '../../kernel/model-types'
-import type { Junction } from './traffic-types'
+import type { Junction, Road } from './traffic-types'
 
 export { campusExit } from './campus-exit'
 
@@ -125,7 +125,13 @@ function outgoingLane(
       })
   }
 
-  return { ...lane!, junctions, conflicts, streets }
+  return {
+    ...lane!,
+    junctions,
+    conflicts,
+    streets,
+    passingOffset: shuttleWalls ? undefined : -2.9,
+  }
 }
 
 // Adjacent mapped ways share their surveyed vertices. Drop edges without
@@ -233,4 +239,45 @@ export function campusDrives(
   }
 
   return { paths, metres, lane, accessPoints: terminals.map((n) => n.point) }
+}
+
+// A long coach can swing into the opposing lane as it leaves a turn.
+// Only that approach needs the extra setback. Other arms keep their own line.
+export function protectCoachTurns(
+  paths: readonly Road[],
+  coaches: readonly Road[],
+) {
+  const exits = new Map<string, number[]>()
+
+  for (const road of coaches) {
+    for (const gate of road.junctions ?? []) {
+      const exit = gate.movement?.split('>')[1]
+
+      if (!exit) continue
+
+      const before = road.at(Math.max(0, gate.distance - 7))
+      const after = road.at(Math.min(road.length, gate.distance + 7))
+
+      if (Math.cos(after.h - before.h) < 0.96) {
+        const angles = exits.get(gate.key) ?? []
+
+        angles.push(after.h)
+        exits.set(gate.key, angles)
+      }
+    }
+  }
+
+  for (const road of [...paths, ...coaches])
+    for (const gate of road.junctions ?? []) {
+      const angles = exits.get(gate.key)
+
+      if (!angles) continue
+
+      // A kerb stop can split the same road into different map edges.
+      // Match the physical direction of travel on the two approaches.
+      const incoming = road.at(Math.max(0, gate.distance - 7)).h
+
+      if (angles.some((h) => Math.cos(h - incoming) < -0.96))
+        gate.opposingCoachTurn = true
+    }
 }

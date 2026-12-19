@@ -44,7 +44,7 @@ export const startOfMorningWalks = 5.75
 // change can seek the timetable; ordinary motion finishes at a trip endpoint.
 const walkingDays = new WeakMap<
   ScheduledActor,
-  { date: number; scale: number }
+  { date: number; rank: number }
 >()
 
 function walkingRank(actor: ScheduledActor, civil: number, rank: number) {
@@ -55,16 +55,21 @@ function walkingRank(actor: ScheduledActor, civil: number, rank: number) {
   let shift = walkingDays.get(actor)
 
   if (shift?.date !== date) {
+    // Preserve the regular commuters. For other walkers the day, not
+    // their position in the roster, determines who goes out between bells.
+    const draw = dailySample(date, actor.id, 'walk demand', actor.worldSeed)
+    const regular = rank < 0.09 || !actor.worldSeed
+
     shift = {
       date,
-      scale:
-        0.92 +
-        0.16 * dailySample(date, actor.id, 'walk demand', actor.worldSeed),
+      rank: regular
+        ? rank + Math.min(rank, 1 - rank) * (0.16 * draw - 0.08)
+        : 0.09 + 0.91 * draw,
     }
     walkingDays.set(actor, shift)
   }
 
-  return rank + Math.min(rank, 1 - rank) * (shift.scale - 1)
+  return shift.rank
 }
 
 function walkingPool(civil: number) {
@@ -143,8 +148,33 @@ export function admits(
         ? (hour - startOfMorningWalks) / 1.25
         : 1
 
-  if (actor.kind === 'car')
-    return rank < evening * (campusDayType(civil) !== 'workday' ? 0.15 : 0.25)
+  if (actor.kind === 'car') {
+    const day = Math.floor(civil / 24)
+    const work = campusDayType(civil) === 'workday'
+
+    const peak = Math.max(
+      0,
+      1 - Math.min(Math.abs(hour - 8.25), Math.abs(hour - 17.25)) / 1.75,
+    )
+
+    // Keep regular commuters and rotate the remaining trips. A car already
+    // inside the gates always finishes its journey before changing shifts.
+    // Short shuttles between adjacent gates return much sooner. Meter them
+    // separately so that a quiet cul-de-sac does not fill with through cars.
+    const local = (actor.path?.length ?? Infinity) < 300
+    const demand = work ? (local ? 0.3 : 0.47) + 0.2 * peak : 0.28 + 0.08 * peak
+
+    const shift =
+      day && actor.id && rank >= 0.06
+        ? 0.06 +
+          ((rank -
+            0.06 +
+            0.94 * dailySample(day, 'car', 'arrivals', actor.worldSeed)) %
+            0.94)
+        : rank
+
+    return shift < evening * demand
+  }
 
   return rank < evening
 }

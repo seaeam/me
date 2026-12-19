@@ -36,6 +36,7 @@ interface PlannedWalk {
   approach?: number
   originPlace?: StopPlace
   destinationPlace?: StopPlace
+  alternative?: { walk: TrafficPath; destination?: string; place: StopPlace }
 }
 type Outline = { sidewalk: TrafficPath; weight?: number } & (
   | {
@@ -49,6 +50,7 @@ type Outline = { sidewalk: TrafficPath; weight?: number } & (
       visit?: undefined
       from: Stop
       to: Stop
+      alternative?: Stop
       origin?: string
       destination?: string
       phase: number
@@ -335,6 +337,7 @@ export function campusWalks(
   clear: ClearWalk,
   sample: number | undefined,
   crossesRoad: CrossesRoad,
+  seed?: string,
 ) {
   const placesAt = nearbyFootprints(
     [...buildings, ...fields].filter((place) => place.name),
@@ -383,6 +386,15 @@ export function campusWalks(
             from,
             to,
             weight: length,
+            alternative: seed
+              ? [stops[j + 1], stops[j - 2]].find(
+                  (s) =>
+                    s &&
+                    s.place.name !== to.place.name &&
+                    s.place.name !== from.place.name &&
+                    Math.abs(s.along - from.along) > 6,
+                )
+              : undefined,
             origin: from.place.name,
             destination: to.place.name,
             phase: ((i + j) * 0.61803398875) % 1,
@@ -554,18 +566,31 @@ export function campusWalks(
 
     const count = Math.round(covered * share) - Math.round(start * share)
 
-    return Array.from({ length: count }, (_, i) => ({
-      origin: trip.origin,
-      destination: trip.destination,
-      originPlace: trip.from.place,
-      destinationPlace: trip.to.place,
-      walk: betweenStops(
-        trip.sidewalk,
-        meetingPoint(spreadStop(trip.sidewalk, trip.from, clear, crossesRoad)),
-        meetingPoint(spreadStop(trip.sidewalk, trip.to, clear, crossesRoad)),
-      ),
-      phase: (trip.phase + i / count) % 1,
-    }))
+    return Array.from({ length: count }, (_, i) => {
+      const from = meetingPoint(
+        spreadStop(trip.sidewalk, trip.from, clear, crossesRoad),
+      )
+
+      const to = meetingPoint(
+        spreadStop(trip.sidewalk, trip.to, clear, crossesRoad),
+      )
+
+      const other = trip.alternative
+
+      return {
+        origin: trip.origin,
+        destination: trip.destination,
+        originPlace: trip.from.place,
+        destinationPlace: trip.to.place,
+        walk: betweenStops(trip.sidewalk, from, to),
+        alternative: other && {
+          walk: betweenStops(trip.sidewalk, from, meetingPoint(other)),
+          place: other.place,
+          destination: other.place.name,
+        },
+        phase: (trip.phase + i / count) % 1,
+      }
+    })
   })
 
   for (const door of entrances.values()) {

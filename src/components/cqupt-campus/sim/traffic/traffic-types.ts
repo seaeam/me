@@ -23,6 +23,7 @@ export interface Junction {
   entry?: string
   movement?: string
   bend?: boolean
+  opposingCoachTurn?: boolean
 }
 
 export interface ShuttleStation {
@@ -45,6 +46,7 @@ export interface TimedStop extends ServiceStop {
 }
 
 export interface Road extends TrafficPath {
+  passingOffset?: number
   approaches?: Coordinate[][]
   streets?: readonly { from: number; to: number; name: string }[]
   junctions?: readonly Junction[]

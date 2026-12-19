@@ -50,6 +50,7 @@ export function roomTemplate(
   capacity = 4,
   dormLayout?: string,
 ): RoomLayout {
+  const guest = kind.startsWith('home') || kind.startsWith('hotel')
   const balcony = dormLayout === 'balcony'
 
   const parts = new Map<string, Part>(),
@@ -90,10 +91,14 @@ export function roomTemplate(
 
   if (
     classroom ||
+    guest ||
     [
       'dorm',
-      'home',
-      'hotel',
+      'records',
+      'modelling',
+      'it-service',
+      'faculty-office',
+      'project-office',
       'lab',
       'office',
       'case-office',
@@ -123,24 +128,37 @@ export function roomTemplate(
 
     const materials = piece('study-materials')
 
-    for (const [sx, sy, h] of dorm.seats) {
+    for (const [index, [sx, sy, h]] of dorm.seats.entries()) {
       const dx = Math.cos(h)
 
-      materials.box(
-        sx + dx * 0.77 - 0.095,
-        sy - 0.14,
-        dormLayout === 'shared-table' ? 0.81 : 0.8,
-        0.19,
-        0.28,
-        0.024,
-      )
+      const z = dormLayout === 'shared-table' ? 0.81 : 0.8
+
+      if (index === 0 || index === 3 || index === 5) {
+        const laptop = piece('student-laptops')
+        const x = sx + dx * (dormLayout === 'shared-table' ? 0.72 : 0.77)
+
+        laptop.box(x - 0.14, sy - 0.18, z, 0.28, 0.36, 0.017, 'k')
+        laptop.box(
+          x + dx * 0.13 - 0.01,
+          sy - 0.18,
+          z + 0.017,
+          0.02,
+          0.36,
+          0.23,
+          'g',
+        )
+        tasks.push({ deskTask: 'typingNotes' })
+        continue
+      }
+
+      materials.box(sx + dx * 0.77 - 0.095, sy - 0.14, z, 0.19, 0.28, 0.024)
       tasks.push({ deskTask: 'takingNotes' })
     }
 
     seats.push(...dorm.seats)
     berths.push(...dorm.berths)
-  } else if (kind === 'home' || kind === 'hotel') {
-    furnishGuestRoom(piece, w, d, kind === 'hotel', seats, tasks, berths)
+  } else if (guest) {
+    furnishGuestRoom(piece, w, d, kind, seats, tasks, berths)
   } else if (kind === 'team-seminar') {
     teamSeminar(piece, w, d, seats, tasks, exits!)
   } else if (kind === 'paired-class') {
@@ -206,7 +224,7 @@ export function roomTemplate(
       tasks.push({ deskTask: 'eatingMeal' })
     }
 
-    mealSettings(piece, seats, seats[1])
+    mealSettings(piece, seats)
     trayReturn(piece, w, seats, tasks)
   } else if (
     ['lunch', 'two-top', 'sharing-table', 'meeting-room'].includes(kind)

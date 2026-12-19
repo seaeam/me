@@ -22,6 +22,8 @@ interface Booking {
   end: number
   confirmed: boolean
   seats: boolean[]
+  question: number
+  speaker: number
 }
 
 // The example talks use simulation time. A seat's departure walk is also
@@ -95,6 +97,9 @@ export function forumParticipants(
 
     const attendance = seed == null ? 1 : 0.4 + 0.6 * draw('audience')
 
+    const present = listeners.map((_, index) => draw(index) < attendance)
+    const pool = present.flatMap((yes, index) => (yes ? [index + 1] : []))
+
     booking = {
       day,
       afternoon,
@@ -103,7 +108,12 @@ export function forumParticipants(
         start + (seed == null ? 1.5 : 1 + Math.floor(draw('length') * 3) / 4),
       confirmed:
         isTeachingDay(civil) && (seed == null || draw('booked') < 0.78),
-      seats: listeners.map((_, index) => draw(index) < attendance),
+      seats: present,
+      question: start + 0.44 + 0.27 * draw('question'),
+      speaker:
+        seed && pool.length && draw('discussion') < 0.73
+          ? pool[Math.floor(draw('speaker') * pool.length)]
+          : -1,
     }
 
     return booking
@@ -149,14 +159,33 @@ export function forumParticipants(
       english: i ? 'Audience member ' + i : 'Speaker',
       play(time: number, civil: number) {
         const hour = hourOfDay(civil)
-        const { start, end, confirmed, seats } = session(civil)
+
+        const { start, end, confirmed, seats, question, speaker } =
+          session(civil)
+
         const returning = hour < start
         const t = Math.max(start - hour, hour - end) * 15 - person.delay
 
         if (!confirmed || (i && !seats[i - 1]) || t >= duration)
           return { ...rest, hidden: true, activity: 'offDuty', speed: 0 }
-        if (t <= 0)
+        if (t <= 0) {
+          const elapsed = (hour - question) * 15
+          const discussion = speaker > 0 && elapsed >= 0 && elapsed < 3.6
+
+          const detail = discussion
+            ? i === speaker
+              ? elapsed < 1.2
+                ? 'raisingHand'
+                : 'audienceQuestion'
+              : i
+                ? 'listeningToTalk'
+                : 'listeningQuestion'
+            : undefined
+
           return {
+            detail,
+            gestureTime:
+              detail === 'raisingHand' ? (elapsed * 2) / 1.2 : undefined,
             ...rest,
             h: facing,
             z: rise,
@@ -165,6 +194,7 @@ export function forumParticipants(
             activity: i ? 'inAudience' : 'presenting',
             swing: i ? undefined : 0.45 + 0.17 * Math.sin(time * 1.7),
           }
+        }
 
         const motion = i
           ? chairWalk(path, person.facing, t, returning, pace)

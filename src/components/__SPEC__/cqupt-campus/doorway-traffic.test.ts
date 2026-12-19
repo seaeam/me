@@ -161,3 +161,65 @@ it('两队从不同球场回明志苑，与绕行的学生先后进门，次晨�
   expect(arrived).toEqual(players)
   expect(resumed).toEqual(players)
 }, 30000)
+
+it('明志苑门内的来访者与归寝者可以错身而过', () => {
+  const campus = makeCampus(
+    readCampusGeometry('campus'),
+    readFileSync('src/components/cqupt-campus/data/terrain.csv', 'utf8'),
+    readCampusGeometry('atlas'),
+    'winter',
+  )
+
+  const people = makeTraffic(campus)
+  const sim = trafficController(people)
+  const index = people.findIndex((a) => a.id === 'student-596')
+  const pose = sim.at(185)[index]
+  const next = sim.at(210)[index]
+
+  expect(Math.hypot(pose.x - next.x, pose.y - next.y)).toBeGreaterThan(2)
+}, 30000)
+
+it('短门前通道两侧同时并入一列时能依次进门', () => {
+  const v = { ...visitFixture({ name: '明理苑9舍' }).visitor.visit, run: 0 }
+
+  const trips = [-1, 1].map((side) => {
+    const [x, y] = v.local(0.74 + side * 0.97, -v.run - 0.78)
+
+    return venueStopover(
+      { x, y, h: 0, speed: 0 },
+      v,
+      () => true,
+      () => false,
+      10,
+    )!
+  })
+
+  const people = trips.map((t) => t.pose)
+
+  for (let tick = 0; tick < 90; tick++) {
+    for (const [i, trip] of trips.entries()) {
+      const current = people[i],
+        other = people[1 - i]
+
+      if (current.hidden) continue
+
+      const p = trip.step(0.15, false, (next, moving) => {
+        if (
+          other.hidden ||
+          Math.hypot(next.x - other.x, next.y - other.y) > 0.68
+        )
+          return true
+        if (moving) trips[1 - i].yieldPassage?.(current, next, 0.32)
+
+        return false
+      })
+
+      if (!p) continue
+
+      expect(Math.hypot(p.x - current.x, p.y - current.y)).toBeLessThan(0.21)
+      people[i] = p
+    }
+  }
+
+  expect(people.map((p) => p.hidden)).toEqual([true, true])
+})

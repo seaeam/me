@@ -77,6 +77,7 @@ export function forecourtWait(
   crossings: Crossings,
   canStand = crossings.canStand,
   variation = 0.5,
+  positionDraw = variation,
 ): Stopover {
   let position = arrival,
     target: RestTarget | undefined,
@@ -87,7 +88,11 @@ export function forecourtWait(
     finished: CampusPose | undefined
 
   const duration = 9 + 5 * variation
-  const phone = variation < 0.5
+  const phone = variation < 0.42
+  const stretch = positionDraw > 0.52 && variation > 0.65
+  const first = Math.floor(positionDraw * directions.length)
+  const preferred = [...directions.slice(first), ...directions.slice(0, first)]
+  const putAway = 4.4 + 3 * variation
 
   function resting() {
     return {
@@ -95,8 +100,19 @@ export function forecourtWait(
       activity: 'arrived',
       waiting: true,
       speed: 0,
-      detail: phone ? 'checkingPhone' : 'waterBreak',
-      gestureTime: elapsed % (phone ? 4 : 3.5),
+      detail:
+        elapsed < putAway
+          ? phone
+            ? 'checkingPhone'
+            : 'waterBreak'
+          : stretch && elapsed < putAway + 3.6
+            ? 'shoulderBreak'
+            : 'lookingAround',
+      h: position.h + 0.5 * Math.sin(Math.max(0, elapsed - putAway) * 1.25),
+      gestureTime:
+        elapsed < putAway
+          ? (elapsed / putAway) * (phone ? 4 : 2.5)
+          : elapsed - putAway,
       opacity: Math.min(1, duration - elapsed),
     }
   }
@@ -213,7 +229,7 @@ export function forecourtWait(
                 ...yieldDirections.map((a) => pass.h + a),
                 ...directions.map((a) => a + position.h),
               ]
-            : directions.map((a) => a + arrival.h)
+            : preferred.map((a) => a + arrival.h)
 
           const spot = freeSpot(position, headings, canStep, pass)
 

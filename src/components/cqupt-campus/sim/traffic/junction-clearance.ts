@@ -1,5 +1,6 @@
 import {
   followingSpeed,
+  normalBraking,
   limitPace,
   safeSpeed,
   standstillGap,
@@ -22,6 +23,42 @@ interface CrossingBody extends RoadBody {
     pose?(time: number): RoadPose
   }
   clock: number
+  yieldTo?: { vehicle: unknown } | null
+}
+
+interface Contact {
+  first: number
+  last: number
+}
+
+// Progress is measured along each vehicle's own lane. Release a turning
+// corner early only when even normal braking can't leave the first car
+// in it by the time the second can arrive at full speed.
+function clearsFirst(
+  a: CrossingBody,
+  at: number,
+  contact: Contact,
+  b: CrossingBody,
+  bt: number,
+  next: Contact,
+) {
+  if (a.pose.waitingFor || a.pose.nextStopAlong != null || !Number.isFinite(at))
+    return false
+
+  const speed = a.pose.speed
+  const remaining = speed * speed - 2 * normalBraking * (contact.last - at)
+
+  if (remaining <= 0 || bt >= next.first) return false
+
+  const clear = (speed - Math.sqrt(remaining)) / normalBraking
+
+  const cruise = Math.max(
+    b.pose.speed,
+    b.actor.cruise ?? 0,
+    b.actor.pose?.(b.clock).speed ?? 0,
+  )
+
+  return cruise > 0 && (next.first - bt) / cruise > clear + 0.5
 }
 
 interface Area {
@@ -51,25 +88,37 @@ const farEdge = 7
 
 // Distance is measured at the centre of the vehicle. Keep its nose outside
 // the turning area until the junction has room for it.
-export const approachDistance = (halfLength: number) => 15 + halfLength
+// The mapped entry and exit identify the turn. Stop at the near edge of
+// that crossing. Keep the wider margin for an unspecified turn or blind bend.
+export const approachDistance = (halfLength: number, gate?: Junction) =>
+  (gate?.movement && !gate.bend && !gate.opposingCoachTurn ? farEdge : 15) +
+  halfLength
 
 export const exitDistance = (halfLength: number) => farEdge + halfLength
 
 // If a bus cannot stop between a bend and the next crossing, both must be
 // clear before it enters either one. Keep each movement's own swept box.
 function reservationRanges(gates: readonly Junction[], halfLength: number) {
-  const entry = approachDistance(halfLength)
   const ranges = []
   let area: Area | undefined
+  let previous: Junction | undefined
 
   for (const gate of gates) {
-    const start = gate.distance - entry,
+    const start = gate.distance - approachDistance(halfLength, gate),
       end = gate.distance + exitDistance(halfLength)
 
-    if (!area || start > area.end) area = { start, end }
+    // A long string of curve samples is not one giant intersection.
+    // Split where the vehicle can fit between consecutive bends.
+    const refuge =
+      previous &&
+      (previous.bend || gate.bend) &&
+      gate.distance - previous.distance > 2 * halfLength + standstillGap + 6
+
+    if (!area || start > area.end || refuge) area = { start, end }
     else area.end = Math.max(area.end, end)
 
     ranges.push({ gate, area })
+    previous = gate
   }
 
   return ranges
@@ -165,7 +214,7 @@ function turningAhead(
         turn.entry === gate.entry &&
         turn.movement !== gate.movement &&
         along <= turn.distance &&
-        along >= turn.distance - approachDistance(other.size[0]),
+        along >= turn.distance - approachDistance(other.size[0], turn),
     )
   )
 }
@@ -184,7 +233,7 @@ export function junctionReservations<B, T extends B & CrossingBody>(
     Map<Footprint, ReturnType<typeof reservationRanges>>
   >()
 
-  const movementConflicts = new WeakMap<SweptBox, WeakMap<SweptBox, boolean>>()
+  const movementConflicts = new WeakMap<SweptBox, WeakMap<SweptBox, Contact>>()
 
   function crossingBox(gate: Junction, path: Road, size: Footprint) {
     let lane = laneBoxes.get(path)
@@ -205,13 +254,13 @@ export function junctionReservations<B, T extends B & CrossingBody>(
     return box
   }
 
-  function movementsOverlap(
+  function contactInterval(
     box: SweptBox,
     size: Footprint,
     held: SweptBox,
     otherSize: Footprint,
   ) {
-    if (!bodiesMeet(box, box.size, held, held.size)) return false
+    if (!bodiesMeet(box, box.size, held, held.size)) return
 
     // The outer box can cover both lanes of a bend. Reserve it only when
     // the two swept vehicle bodies can actually touch.
@@ -219,15 +268,32 @@ export function junctionReservations<B, T extends B & CrossingBody>(
 
     if (!pairs) movementConflicts.set(box, (pairs = new WeakMap()))
 
-    if (!pairs.has(held))
-      pairs.set(
-        held,
-        box.samples.some((a) =>
-          held.samples.some((b) => bodiesMeet(a, size, b, otherSize)),
-        ),
-      )
+    // Pad each end of the contact interval by one half-metre sample.
+    let contact = pairs.get(held)
 
-    return pairs.get(held)
+    if (!contact) {
+      let first = Infinity,
+        last = -Infinity
+
+      const origin = Math.ceil(approachDistance(otherSize[0]))
+
+      for (let i = 0; i < held.samples.length; i++) {
+        if (
+          !box.samples.some((a) =>
+            bodiesMeet(a, size, held.samples[i], otherSize),
+          )
+        )
+          continue
+
+        first = Math.min(first, (i - 1) * 0.5 - origin)
+        last = (i + 1) * 0.5 - origin
+      }
+
+      contact = { first, last }
+      pairs.set(held, contact)
+    }
+
+    return contact.last === -Infinity ? undefined : contact
   }
 
   function sharesMovement(path: Road, gate: Junction, held: Movement) {
@@ -237,7 +303,11 @@ export function junctionReservations<B, T extends B & CrossingBody>(
     )
   }
 
-  function clearanceBlocker(vehicle: T, { exit }: SweptBox, gate: Junction) {
+  function clearanceBlocker(
+    vehicle: T,
+    { exit, samples }: SweptBox,
+    gate: Junction,
+  ) {
     return atExit(exit).find((other) => {
       const p = other.pose
 
@@ -249,6 +319,39 @@ export function junctionReservations<B, T extends B & CrossingBody>(
       const along = p.roadAlong ?? p.distance
 
       if (turningAhead(vehicle, gate, other, lane, along)) return true
+      // A vehicle already inside the crossing can be waiting for a berth
+      // downstream. Its footprint still blocks turns even without a booking.
+      if (
+        p.speed < 0.1 &&
+        p.waitingFor &&
+        !occupied &&
+        gate.movement &&
+        other.actor.kind !== 'student' &&
+        along != null &&
+        lane?.junctions?.some(
+          (j) =>
+            j.key === gate.key &&
+            Math.abs(j.distance - along) < exitDistance(other.size[0]),
+        )
+      ) {
+        const at = vehicle.pose.roadAlong ?? vehicle.pose.distance
+
+        const first =
+          at == null
+            ? 0
+            : Math.max(
+                0,
+                Math.floor(
+                  (at -
+                    gate.distance +
+                    Math.ceil(approachDistance(vehicle.size[0]))) *
+                    2,
+                ),
+              )
+
+        for (let i = first; i < samples.length; i++)
+          if (bodiesMeet(samples[i], vehicle.size, p, other.size)) return true
+      }
       if (p.speed < 0.1 || inReverse(p.activity)) return occupied
       if (other.actor.kind === 'student' || !lane || along == null) return false
 
@@ -271,7 +374,7 @@ export function junctionReservations<B, T extends B & CrossingBody>(
       if (!(speed > 0)) return occupied
 
       const at = vehicle.pose.roadAlong ?? vehicle.pose.distance
-      const entry = gate.distance - approachDistance(vehicle.size[0])
+      const entry = gate.distance - approachDistance(vehicle.size[0], gate)
       const clear = gate.distance + exitDistance(vehicle.size[0])
       const seconds = (clear - Math.max(at ?? NaN, entry)) / speed
 
@@ -327,6 +430,30 @@ export function junctionReservations<B, T extends B & CrossingBody>(
     for (const { gate, area } of ranges) {
       const gap = gate.distance - along
 
+      // A vehicle ahead can turn across our line before we reach the
+      // crossing. Preserve its place in the approach queue.
+      if (
+        !restoring &&
+        !pace &&
+        gate.entry &&
+        along + look < area.start &&
+        gap <= approachDistance(t.size[0])
+      ) {
+        const leader = atExit(next).find(
+          (other) =>
+            other !== t &&
+            !other.pose.hidden &&
+            turningAhead(
+              t,
+              gate,
+              other,
+              other.pose.road ?? other.actor.path,
+              other.pose.roadAlong ?? other.pose.distance,
+            ),
+        )
+
+        if (leader) return leader
+      }
       if (
         (restoring && Math.abs(gap) > exitDistance(t.size[0])) ||
         along + look < area.start ||
@@ -356,6 +483,15 @@ export function junctionReservations<B, T extends B & CrossingBody>(
         // An opposing turn must leave room for its nose to move off again.
         if (
           p.hidden ||
+          // A negotiated retreat transfers the reservation to the vehicle
+          // being let through. Contact checks still protect both bodies.
+          other.yieldTo?.vehicle === t ||
+          (p.waitingFor &&
+            p.speed < 0.1 &&
+            waitChain?.(other, t) &&
+            !box.samples.some((sample) =>
+              bodiesMeet(sample, t.size, p, other.size),
+            )) ||
           (p.road ?? other.actor.path) !== held.path ||
           position > held.gate.distance + exitDistance(other.size[0]) ||
           position < held.area.start - 1
@@ -366,6 +502,16 @@ export function junctionReservations<B, T extends B & CrossingBody>(
         // A convoy using the same directed road edges is already separated by
         // its bumper gaps. Crossing and merging movements still need the box.
         if (sharesMovement(path, gate, held)) continue
+        // A longer bus can reach its reservation line before the smaller
+        // vehicle in front. Let the head of that queue finish the turn.
+        if (
+          position <= held.gate.distance &&
+          (followingSpeed(other, t) != null ||
+            (gate.entry &&
+              gate.entry === held.gate.entry &&
+              held.gate.distance - position > gap + t.size[0] + other.size[0]))
+        )
+          continue
         // A snapshot can start mid-merge. Once the leading vehicle has
         // joined the shared exit, both cars form one queue. Keep their
         // crossing clear of other turns while normal following sets the gap.
@@ -377,10 +523,56 @@ export function junctionReservations<B, T extends B & CrossingBody>(
             (position > held.gate.distance && followingSpeed(t, other) != null))
         )
           continue
-        if (movementsOverlap(box, t.size, held.box, other.size)) {
-          conflict = other
-          break
+
+        const progress =
+          gate.movement && held.gate.movement && !inReverse(p.activity)
+            ? position - held.gate.distance
+            : -Infinity
+
+        // A later arrival can reserve a crossing behind a departing coach.
+        // Clip BOTH sweeps at the current axles before stopping either vehicle.
+        const own =
+          (t.pose.roadAlong ?? t.pose.distance ?? along) - gate.distance
+
+        const theirs = contactInterval(box, t.size, held.box, other.size)
+
+        if (!theirs || progress > theirs.last) continue
+
+        if (
+          gate.movement &&
+          held.gate.movement &&
+          !inReverse(t.pose.activity)
+        ) {
+          const ours = contactInterval(held.box, other.size, box, t.size)
+
+          if (!ours || own > ours.last) continue
+
+          // A downstream queue can stop a vehicle just beyond its booking
+          // line. Do not hold another arm while the exit remains blocked.
+          if (
+            p.waitingFor &&
+            p.speed < 0.1 &&
+            Number.isFinite(progress) &&
+            progress < theirs.first &&
+            clearanceBlocker(other, held.box, held.gate)
+          ) {
+            owners.delete(other)
+            continue
+          }
+
+          if (
+            Number.isFinite(progress) &&
+            [t, other].every(
+              (v) => v.actor.kind === 'car' || v.actor.kind === 'van',
+            ) &&
+            (clearsFirst(other, progress, theirs, t, own, ours) ||
+              clearsFirst(t, own, ours, other, progress, theirs))
+          )
+            continue
         }
+
+        conflict = other
+        break
       }
 
       // A stream of cars must leave a gap for a conflicting movement that
@@ -410,7 +602,7 @@ export function junctionReservations<B, T extends B & CrossingBody>(
           }
           if (
             !sharesMovement(path, gate, request) &&
-            movementsOverlap(box, t.size, request.box, other.size) &&
+            contactInterval(box, t.size, request.box, other.size) &&
             !waitChain?.(other, t) &&
             !clearanceBlocker(other, request.box, request.gate)
           ) {
@@ -486,7 +678,7 @@ export function junctionReservations<B, T extends B & CrossingBody>(
   ) {
     if (sharesMovement(path, gate, other)) return true
 
-    return movementsOverlap(
+    return !!contactInterval(
       crossingBox(gate, path, size),
       size,
       crossingBox(other.gate, other.path, other.size),

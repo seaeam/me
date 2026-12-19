@@ -160,11 +160,11 @@ it('每间有课的教室有一名面向学生、站在讲台上的教师，课�
     })
 
     expect(ahead.length).toBeGreaterThan(2)
-    for (const civil of [10, 12.5])
-      expect(positionOccupant(teacher, b, 1, civil)).toMatchObject({
-        activity: 'lessonPrep',
-        hidden: false,
-      })
+    expect(positionOccupant(teacher, b, 1, 12.98).hidden).toBe(true)
+    expect(positionOccupant(teacher, b, 1, 10)).toMatchObject({
+      activity: 'lessonPrep',
+      hidden: false,
+    })
 
     const bell = 20 + 40 / 60
     const first = positionOccupant(teacher, b, 0, bell + 0.02)

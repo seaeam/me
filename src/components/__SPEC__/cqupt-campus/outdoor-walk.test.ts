@@ -806,3 +806,56 @@ it('长波楼与实验楼B栋从背面绕行时能避开相邻楼体，到达自
     }
   }
 })
+
+it('同一人从同一栋楼出发能换目的地，变化发生在回到起点之后', () => {
+  const actors = makeTraffic({
+    worldSeed: 'hills',
+    studentSample: 30,
+    roads: [
+      {
+        kind: 'road',
+        id: 'road',
+        use: 'footway',
+        points: [
+          [0, 0],
+          [260, 0],
+        ],
+      },
+    ],
+    fields: [],
+    buildings: [
+      hall('食堂', 12),
+      hall('图书馆', 90),
+      hall('宿舍', 170),
+      hall('教学楼', 220),
+    ],
+  })
+
+  const walkers = actors.filter((a) => a.kind === 'student' && !a.visit)
+
+  const routes = walkers.map(
+    (a) =>
+      new Set(
+        Array.from({ length: 200 }, (_, i) => a.pose(i * 6))
+          .filter((p) => !p.returning && p.destination)
+          .map((p) => p.destination),
+      ),
+  )
+
+  expect(routes.some((r) => r.size > 1)).toBe(true)
+
+  const actor = walkers[routes.findIndex((r) => r.size > 1)]
+  const initial = actor.pose(0)
+  let last = initial
+
+  for (let i = 1; i < 3000; i++) {
+    const p = actor.pose(i / 5)
+
+    expect(Math.hypot(p.x - last.x, p.y - last.y)).toBeLessThan(0.4)
+    if (p.route !== last.route) expect(p.distance).toBeCloseTo(0)
+
+    last = p
+  }
+
+  expect(actor.pose(0)).toEqual(initial)
+})

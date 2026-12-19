@@ -1,3 +1,4 @@
+import { benchReach } from './bench-press'
 import { joint } from './actor-rig'
 import type { Group, Object3D } from 'three'
 import { implementFor } from './hand-props'
@@ -20,6 +21,41 @@ function handTarget(
   const reach = (1 - Math.cos(t)) / 2
 
   switch (task) {
+    case 'relaxedStanding':
+      return right ? [0.075 + 0.03 * wave, 0.62] : [0.045 - 0.03 * wave, 0.63]
+    case 'shoulderBreak': {
+      const u = Math.sin(Math.PI * Math.min(1, time / 3.6))
+
+      return [
+        0.08 + 0.28 * u,
+        0.62 - 0.63 * u + (right ? -0.09 : 0.09) * wave * u,
+      ]
+    }
+    case 'looseningShoulders':
+      return [0.2 + 0.19 * reach, 0.32 - 0.72 * reach]
+    case 'stretchingBySeat':
+      return [0.12 + 0.15 * reach, 0.58 - 0.98 * reach]
+    case 'checkingNotes':
+      return right ? [0.46 + 0.04 * wave, 0.26] : [0.39, 0.28]
+    case 'restingEyes':
+      return right ? [0.32 - 0.13 * reach, 0.33 - 0.54 * reach] : [0.35, 0.34]
+    case 'restingHands':
+    case 'lookingAroundSeat':
+    case 'watchingVideo':
+      return [right ? 0.27 + 0.03 * wave : 0.31, 0.37 + 0.015 * reach]
+    case 'laptopGame':
+      return right
+        ? [0.5 + 0.065 * wave, 0.25]
+        : [0.54, 0.26 + 0.025 * Math.sin(t * 5)]
+    case 'bedPhone':
+    case 'readingMessages': {
+      const up = Math.max(0, Math.min(1, time / 0.65, (4 - time) / 0.65))
+      const bed = task === 'bedPhone'
+
+      return right
+        ? [0.24 + 0.12 * up, 0.36 - (bed ? 0.51 : 0.39) * up + 0.018 * wave]
+        : [0.27 + 0.05 * up, 0.36 - 0.26 * up]
+    }
     case 'readingPassage':
     case 'readingNotes':
       return [right ? 0.52 : 0.48, 0.28]
@@ -28,9 +64,12 @@ function handTarget(
       return [0.39, 0.28]
     case 'checkingConnections':
       return right ? [0.53, 0.26] : [0.46, 0.3]
+    case 'restingSpoon':
     case 'restingChopsticks':
+      return right ? [0.52, 0.27] : [0.5, 0.29]
     case 'studyingStillLife':
       return right ? [0.29, 0.2] : [0.39, 0.33]
+    case 'sippingWater':
     case 'drinkingWater': {
       const lift = Math.max(0, Math.min(1, time / 0.65, (2.5 - time) / 0.65))
 
@@ -116,6 +155,7 @@ function handTarget(
         0.54 + 0.025 * wave,
         0.29 + 0.025 * Math.sin(3 * t + (right ? 0 : 2)),
       ]
+    case 'usingSpoon':
     case 'eatingMeal':
       return right ? [0.52 - 0.33 * reach, 0.27 - 0.48 * reach] : [0.5, 0.29]
     case 'choosingGroceries':
@@ -124,6 +164,20 @@ function handTarget(
       return right ? [0.42 + 0.16 * reach, 0.18 - 0.36 * reach] : [0.21, 0.38]
     case 'testingBoard':
       return right ? [0.54 + 0.04 * wave, 0.29] : [0.51, 0.29]
+    case 'restingBetweenSets': {
+      const u = Math.sin(time) ** 2
+
+      return [0.48 - 0.28 * u, 0.29 * u]
+    }
+    case 'recoveringStretch': {
+      const u = Math.sin(time) ** 2
+
+      return [0.26 - 0.17 * u, 0.34 + 0.28 * u]
+    }
+    case 'benchPress':
+      return [handHeight, benchReach(handHeight)]
+    case 'matStretch':
+      return [0.26 + 0.12 * wave, 0.34 - 0.88 * reach]
     case 'stretching':
       return [0.18 + 0.29 * reach, 0.35 - 0.92 * reach]
     case 'carryingTray':

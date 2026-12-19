@@ -449,3 +449,64 @@ it.each([true, false])(
     expect(stop.step(0.1, true, () => true)!.hidden).toBeFalsy()
   },
 )
+
+it('宽阔门前会选择不同的休息位置，停留期间也会放下手机', async () => {
+  const { forecourtWait } =
+    await import('@/components/cqupt-campus/sim/traffic/forecourt-wait')
+
+  const stops = [0.03, 0.23, 0.42, 0.62, 0.83].map((v) => {
+    const stop = forecourtWait(
+      { x: 0, y: 0, h: 0, speed: 0 },
+      () => true,
+      { canStand: () => true, blocksApproach: () => false },
+      () => true,
+      v,
+    )
+
+    return Array.from({ length: 85 }, () => stop.step(0.1, false, () => true)!)
+  })
+
+  expect(
+    new Set(stops.map((s) => s[40].x.toFixed(2) + ',' + s[40].y.toFixed(2)))
+      .size,
+  ).toBeGreaterThan(3)
+  expect(
+    stops.some(
+      (s) =>
+        s.some((p) => p.detail === 'checkingPhone') &&
+        s.slice(55).some((p) => p.detail !== 'checkingPhone' && !p.speed),
+    ),
+  ).toBe(true)
+})
+
+it('前院驻足时同一次看手机不会反复收起又马上掏出，等待中能活动肩膀', async () => {
+  const { forecourtWait } =
+    await import('@/components/cqupt-campus/sim/traffic/forecourt-wait')
+
+  const seen = new Set()
+
+  for (const v of [0.31, 0.72, 0.91]) {
+    const stop = forecourtWait(
+      { x: 1, y: 2, h: 0, speed: 0 },
+      () => true,
+      { canStand: () => true, blocksApproach: () => false },
+      () => true,
+      v,
+      0.78,
+    )
+
+    let last = 0
+
+    for (let i = 0; i < 125; i++) {
+      const p = stop.step(0.1, false, () => true)!
+
+      seen.add(p.detail)
+      if (p.detail === 'checkingPhone') {
+        expect(p.gestureTime!).toBeGreaterThanOrEqual(last)
+        last = p.gestureTime!
+      }
+    }
+  }
+
+  expect(seen.has('shoulderBreak')).toBe(true)
+})

@@ -278,12 +278,6 @@ function stall(kind: string, hasCustomer: boolean): RoomLayout {
   for (const spot of spots.dine) {
     if (spot === reservedSeat) continue
 
-    mealTray(
-      tables,
-      spot.at[0],
-      tableY + Math.sign(spot.at[1] - tableY) * 0.29,
-      0.76,
-    )
     seats.push([...spot.at, spot.h, 0])
     tasks.push({ deskTask: 'eatingMeal' })
   }

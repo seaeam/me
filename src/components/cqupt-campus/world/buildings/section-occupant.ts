@@ -40,7 +40,8 @@ export interface SectionOccupant extends Partial<IndoorActor> {
   instructor?: ReturnType<typeof instructorWalk>['pose']
   classWalk?: ReturnType<typeof classroomWalk>
   excursion?: ReturnType<typeof deskVisit>
-  routine?: (hour: number, delay: number) => IndoorPose | null
+  routine?: (hour: number, delay: number, night: number) => IndoorPose | null
+  meal?: (dish?: import('../../models/meal-tray').Dish) => void
   moveTray?: (pose: IndoorPose, phase: number) => void
   turnPage?: (reading: boolean, time: number) => void
   drawChalk?: (amount?: number) => void

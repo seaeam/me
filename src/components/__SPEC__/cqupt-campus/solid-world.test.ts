@@ -1209,6 +1209,15 @@ it('候车时取出手机看一眼再收起，雨中腾出手撑伞，上车时�
     expect(frame(2, 0.8)).toContain('umbrella')
     expect(passenger.pose!.detail).toBe('waitingInRain')
     expect(frame(2, 0.8)).not.toContain('phone')
+    passenger.place.worldSeed = 'airport'
+
+    const gestures = Array.from({ length: 8 }, (_, i) => {
+      frame(12 + i * 10)
+
+      return passenger.pose!.detail
+    })
+
+    expect(new Set(gestures).size).toBeGreaterThan(1)
     activity = 'boardingShuttle'
     expect(frame(11, 0.8)).not.toContain('phone')
     expect(frame(11, 0.8)).not.toContain('umbrella')

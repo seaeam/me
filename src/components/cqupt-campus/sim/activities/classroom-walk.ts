@@ -33,7 +33,7 @@ interface ClassSchedule {
     earliest: number,
     studySeat: boolean,
   ): AisleReservation
-  finish(): void
+  finish(teacher?: TrafficPath): void
 }
 type Aisle = { slots: Heading[][]; duration: number }
 
@@ -97,7 +97,18 @@ export function classroomSchedule(
 
       return reservation
     },
-    finish() {
+    finish(teacher) {
+      // The instructor is already standing. Reserve their aisle before
+      // assigning any chair departures. Reverse the same order at entry.
+      if (teacher) {
+        const slots = lessons.slots
+
+        for (let i = 0; i * 0.1 * pace < teacher.length; i++)
+          slots.push([teacher.at(i * 0.1 * pace)])
+
+        lessons.duration = slots.length * 0.1
+      }
+
       // The students nearest the exit can complete even a short recess.
       reservations.sort(
         (a, b) => a.path.length - b.path.length || a.earliest - b.earliest,
@@ -107,7 +118,7 @@ export function classroomSchedule(
         slot.studyDelay = slot.studySeat ? reserveAisle(study, slot.path) : 0
       }
 
-      scheduleWashroom(reservations)
+      scheduleWashroom(reservations, teacher)
       reservations.length = 0
 
       const bell = lastBell(place, floor)
@@ -317,6 +328,7 @@ export function instructorWalk(
   const facing = bearing + Math.PI / 2
 
   return {
+    path,
     seat: [...world(x, y), facing, height] satisfies RoomSeat,
     pose(
       time: number,
@@ -326,11 +338,20 @@ export function instructorWalk(
       action: string | null,
     ) {
       const hour = hourOfDay(civil)
-      const returning = hour < 8
+      const recess = lessonRecess(civil, place, floor)
 
-      const seconds = returning
-        ? (8 - hour) * 15
-        : (hour - lastBell(place, floor)) * 15
+      const meal =
+        recess &&
+        Number.isFinite(recess.since + recess.until) &&
+        recess.since + recess.until > Math.max(14, (2 * path.length) / pace)
+
+      const returning = meal ? recess.until < recess.since : hour < 8
+
+      const seconds = meal
+        ? Math.min(recess.until, recess.since)
+        : returning
+          ? (8 - hour) * 15
+          : (hour - lastBell(place, floor)) * 15
 
       const distance = Math.min(path.length, Math.max(0, seconds * pace))
       const p = route.at(distance)

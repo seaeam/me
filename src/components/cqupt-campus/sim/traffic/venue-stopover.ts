@@ -70,6 +70,8 @@ export function venueStopover(
   let exiting = false
   let detour: ReturnType<typeof forecourtDetour> = null
   let retry = 0
+  let giveWay = 0
+  const merge = route.threshold - entry.run - 0.65
 
   function position(at: number, leaving: boolean, speed: number): CampusPose {
     const p = route.at(at)
@@ -77,7 +79,7 @@ export function venueStopover(
     const forward =
       (p.x - entry.door[0]) * entry.n[0] + (p.y - entry.door[1]) * entry.n[1]
 
-    const onApproach = at >= route.threshold - entry.run - 0.65
+    const onApproach = at >= merge
     const home = at >= route.length
 
     return {
@@ -191,15 +193,64 @@ export function venueStopover(
       return position(distance, exiting, 0)
     },
     open: (clock) => dorm || venueOpen(clock, entry.place, 1),
+    yieldPassage(from, next) {
+      if (exiting || (!detour && distance >= merge)) return
+
+      // Two short approaches can converge from opposite sides with too little
+      // space to detour. Give the inbound side of the door priority.
+      const here = detour ? detour.path.at(detour.along) : route.at(distance)
+      const foot = route.at(detour?.rejoin ?? merge)
+      const dx = here.x - foot.x
+      const dy = here.y - foot.y
+      const x = from.x - foot.x
+      const y = from.y - foot.y
+
+      if (
+        Math.hypot(dx, dy) > 1 ||
+        dx * x + dy * y >= 0 ||
+        dx * entry.u[0] + dy * entry.u[1] >= 0
+      )
+        return
+      if (Math.hypot(next.x - foot.x, next.y - foot.y) >= Math.hypot(x, y))
+        return
+
+      giveWay = 1
+    },
     step(dt, leaving, canStep) {
+      if (giveWay > 0) {
+        giveWay -= dt
+
+        const along = detour?.along ?? distance
+
+        if (giveWay < 0.55 || along === 0) return null
+
+        const back = Math.max(0, along - dt)
+        const path = detour ? detour.path : route
+
+        const p = {
+          ...path.at(back),
+          ...inward,
+          route: path,
+          distance: back,
+          speed: (along - back) / dt,
+          activity: 'yielding',
+          venue: entry.place.name,
+          venueEnglish: destinationEnglish,
+        }
+
+        if (!canStep(p)) return null
+
+        if (detour) detour.along = back
+        else distance = back
+
+        return p
+      }
       if (detour) return bypass(dt, canStep)
       // Once on the steps, finish the crossing before reacting to a new bell.
       // Someone already outside can turn back before reaching the first tread.
       if (
         leaving &&
-        (distance === route.length ||
-          distance < route.threshold - entry.run - 0.65 ||
-          distance === 0)
+        (distance === route.length || distance < merge || distance === 0)
       )
         exiting = true
       // After a completed stay, start the next journey on the public walk.

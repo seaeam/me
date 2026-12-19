@@ -1,7 +1,6 @@
 import { W } from '@/pages/post/components/factory-yard/vendor/yard/kernel/iso'
 import { Part } from '@/pages/post/components/factory-yard/vendor/yard/kernel/part'
 import { dining } from '@/pages/post/components/factory-yard/vendor/yard/world/interiors'
-import { mealTray } from '../../models/meal-tray'
 import type { RoomLayout } from '../buildings/interior-layout-types'
 import type {
   DiningSpots,
@@ -30,8 +29,6 @@ export function marketSeating(type: string): RoomLayout {
   function seat(x: number, y: number, facing: number, height = 0.45) {
     seats.push([x, y, facing, 0, height])
     tasks.push({ deskTask: 'eatingMeal' })
-    if (seats.length % 3 !== 0)
-      mealTray(tables, x, y + Math.sin(facing) * 0.71, 0.76)
   }
 
   if (booth) {
@@ -248,7 +245,6 @@ export function cafeSeating(window: boolean): RoomLayout {
       furniture.cylZ(x, 0.46, 0.07, 0.065, 0.38, 10)
       furniture.cylZ(x, 0.46, 0.4, 0.29, 0.08, 16, 'k')
       seats.push([x, 0.46, -Math.PI / 2, 0, 0.48])
-      if (x > 0) mealTray(settings, x, -0.32, 0.775)
     }
   } else {
     for (const [x, y] of [
@@ -285,7 +281,10 @@ export function cafeSeating(window: boolean): RoomLayout {
       ['cafe-table-settings', settings],
     ],
     seats,
-    tasks: seats.map(() => ({ deskTask: 'eatingMeal' })),
+    tasks: seats.map(() => ({
+      deskTask: 'eatingMeal',
+      table: { height: 0.775, reach: window ? 0.75 : 0.63 },
+    })),
     berths: [],
   }
 }

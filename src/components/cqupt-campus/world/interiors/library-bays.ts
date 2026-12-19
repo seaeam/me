@@ -379,6 +379,29 @@ export function libraryFloor(
     )
       if (fits(x, y, w, d)) bays.push({ x, y })
 
+  // A doorway can split the first row of a small branch. Try the other
+  // end of that row before dropping a whole collection from the floor.
+  if (bays.length > 0 && bays.length < 7) {
+    for (
+      let y = bounds.minY + 0.45 + d / 2;
+      y < bounds.maxY - d / 2 - 0.29;
+      y += 0.4
+    )
+      for (
+        let x = bounds.maxX - 0.45 - w / 2;
+        x > bounds.minX + w / 2 + 0.29;
+        x -= 0.4
+      ) {
+        if (
+          bays.some(
+            (b) => Math.abs(x - b.x) < w + 0.34 && Math.abs(y - b.y) < d + 1.27,
+          )
+        )
+          continue
+        if (fits(x, y, w, d)) bays.push({ x, y })
+      }
+  }
+
   const distance = ({ x, y }: { x: number; y: number }) =>
     Math.hypot(x - door[0], y - door[1])
 
@@ -429,6 +452,16 @@ export function libraryFloor(
           : digitalLibrary && bays.length < 12
             ? (compact[i] ?? 'reading')
             : (zones.find(([end]) => i / bays.length <= end)?.[1] ?? 'reading')
+
+    if (!digitalLibrary && bays.length >= 5 && bays.length < 7)
+      kind = [
+        'catalogue',
+        'periodicals',
+        'stacks',
+        'reading',
+        'carrels',
+        'reading',
+      ][i]
 
     if (bays.length >= 20 && i >= start && i < start + count)
       kind = 'library-' + collection[index]

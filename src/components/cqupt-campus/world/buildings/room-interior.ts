@@ -34,6 +34,7 @@ import {
   placeBalconyRooms,
   zhixingRooms,
 } from '../interiors/residence-room'
+import { roomMix } from '../interiors/room-mix'
 import { placeSupermarket } from '../interiors/supermarket-floor'
 import { addTableLights } from '../interiors/table-lighting'
 import {
@@ -95,14 +96,21 @@ export function roomInterior(
   const supermarket =
     place.name === '莘莘美食城' && kind === 'shop' && level === 1
 
-  const doorway =
-    visit ??
-    (((academic || largePublic) && level === 1) || supermarket
-      ? b.entrance
-      : null)
+  // Only the entrance storey has a lobby. Even buildings with no
+  // simulated visitor need space on the inside of the exterior doors.
+  const doorway = level === 1 ? (visit ?? b.entrance) : null
+
+  const compact =
+    !visit && (bnd.maxX - bnd.minX < 16 || (kind === 'reading' && !largePublic))
 
   const good = (p: PlanPoint) =>
-    walkable(p) && !(doorway && byDoor(doorway, ...p))
+    walkable(p) &&
+    !(
+      doorway &&
+      byDoor(doorway, ...p) &&
+      (!compact ||
+        Math.hypot(p[0] - doorway.door[0], p[1] - doorway.door[1]) < 2.4)
+    )
 
   const circuits = new Map<string, CeilingCircuit>()
   const bedrooms: BedroomLayout[] = []
@@ -111,6 +119,7 @@ export function roomInterior(
 
   const { seats, beds, stations, install } = roomSeats()
   const players: IndoorActor[] = []
+  let practiceIndex = 0
 
   function add(template: RoomLayout, x: number, y: number, sign = 1) {
     const angle = sign === 1 ? h : h + Math.PI
@@ -141,8 +150,8 @@ export function roomInterior(
         orderWindow: counters.length + 1,
       })
 
-    if (template.practice && !players.length)
-      players.push(...template.practice(point, place, angle))
+    if (template.practice)
+      players.push(...template.practice(point, place, angle, practiceIndex++))
 
     if (template.tableLight) {
       const { kind, length, y: offset } = template.tableLight
@@ -220,10 +229,16 @@ export function roomInterior(
 
   const fits = roomClearance(reserved, toWorld, good, sports ? 1.5 : 0)
 
+  const communal =
+    kind === 'dorm' &&
+    b.entrance &&
+    !loftDesks &&
+    !services.includes('shared-washroom')
+
   const { placed, serviceUsers, kioskBay, shopCorners } = placeFloorServices({
     kind,
     facility,
-    services,
+    services: communal ? [...services, 'shared-washroom'] : services,
     supermarket,
     doorway,
     visit,
@@ -451,16 +466,31 @@ export function roomInterior(
     limit = Infinity,
   ) {
     for (
-      let y =
+      let row =
         (serviceY ?? bnd.minY) + (serviceY === undefined ? 0.45 : 2.9) + d / 2;
-      y < bnd.maxY - d / 2 - 0.29;
-      y += dy
+      row < bnd.maxY - d / 2 - 0.29;
+      row += dy
     )
       for (
         let x = bnd.minX + 0.45 + w / 2;
         x < bnd.maxX - w / 2 - 0.29;
         x += dx
       ) {
+        // Put the far row against its own facade. A regular grid leaves
+        // the extra depth behind the beds, beyond the reach of the windows.
+        const far = bnd.maxY - d / 2 - 0.45
+
+        const residential =
+          kind === 'dorm' || kind === 'hotel' || kind === 'home'
+
+        const align =
+          residential &&
+          row > (bnd.minY + bnd.maxY) / 2 &&
+          row + dy > far &&
+          far > row
+
+        const y = align && fits(x, far, w, d) ? far : row
+
         if (
           taken.some(
             (r) =>
@@ -503,7 +533,11 @@ export function roomInterior(
 
         const start = seats.length
 
-        add(layout, x, y)
+        const faceAisle =
+          ['lab', 'home', 'hotel', 'clinic', 'dorm'].includes(kind) &&
+          y > (bnd.minY + bnd.maxY) / 2
+
+        add(layout, x, y, faceAisle ? -1 : 1)
         if (kind === 'class' && !layout.instructor && layout.seats.length) {
           const seat = seats[start]
           const station = stations.get(seat)
@@ -744,7 +778,11 @@ export function roomInterior(
   } else if (kind === 'foyer' && !facility) {
     const layouts =
       place.name === '综合服务中心'
-        ? ['forms', 'notice-foyer', 'forms', 'foyer']
+        ? level === 1
+          ? ['forms', 'notice-foyer', 'forms', 'foyer']
+          : level === 2
+            ? ['device-intake', 'it-service', 'forms', 'notice-foyer']
+            : ['records', 'office', 'project-office', 'case-office']
         : ['foyer', 'notice-foyer', 'foyer']
 
     arrangePublicHall(
@@ -819,8 +857,11 @@ export function roomInterior(
     furnishRows([room('lunch', 4.2, 3.3)], 4.2, 3.3, 1.4, 1.25, 2)
     furnishRows([layout], w, d, dx, dy)
   } else if (kind !== 'shop' && !foodStreet) {
-    const templates =
-      kind === 'lunch'
+    const mix = roomMix(place, kind, level)
+
+    const templates = mix
+      ? mix.map((use) => room(use, w, d))
+      : kind === 'lunch'
         ? ['lunch', 'two-top', 'lunch', 'sharing-table', 'two-top'].map(
             (type) => room(type, w, d),
           )

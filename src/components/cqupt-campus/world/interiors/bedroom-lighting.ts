@@ -1,15 +1,14 @@
+import type { RoomHours } from '../../sim/residence-hours'
 import { Part } from '@/pages/post/components/factory-yard/vendor/yard/kernel/part'
 import { BoxGeometry, Group, Mesh } from 'three'
 import type { BedroomLayout } from '../buildings/interior-layout-types'
 import { lightPools, setPoolLight } from '../campus-lighting'
 import { litLens, unlitLens } from './fixture-materials'
 
-export interface WindowPane {
+export interface WindowPane extends RoomHours {
   x: number
   y: number
   floor: number
-  rise: number
-  bedtime: number
   brightness?: number
 }
 
@@ -27,7 +26,11 @@ export interface BedroomResidence {
 
 // A window beside a partition belongs to just one room. Ignore panes beyond
 // the modelled bedroom and its wall recess, such as those along a stairwell.
-function roomByWindow(pane: WindowPane, rooms: BedroomRoom[]) {
+function nearestRoom(
+  pane: { x: number; y: number },
+  rooms: BedroomRoom[],
+  margin: number,
+) {
   let nearest
   let distance = Infinity
 
@@ -41,7 +44,7 @@ function roomByWindow(pane: WindowPane, rooms: BedroomRoom[]) {
     const u = Math.max(0, Math.abs(dx * c + dy * s) - room.w / 2)
     const v = Math.max(0, Math.abs(dy * c - dx * s) - room.d / 2)
 
-    if (u * u + v * v > 1.5 ** 2) continue
+    if (u * u + v * v > margin ** 2) continue
 
     const metres = Math.hypot(dx, dy)
 
@@ -67,7 +70,7 @@ export function connectBedroomWindows(
     }))
 
     for (const pane of residence.panes)
-      if (pane.floor === i + 1) roomByWindow(pane, rooms)?.panes.push(pane)
+      if (pane.floor === i + 1) nearestRoom(pane, rooms, 1.5)?.panes.push(pane)
 
     for (const room of rooms) {
       const distance = (p: WindowPane) =>
@@ -85,6 +88,7 @@ export function connectBedroomWindows(
       // Roommates share the ceiling switch. Only the window nearest to the
       // desk can transmit the smaller lamp's light once the main light is off.
       for (const pane of room.panes) {
+        pane.onNight = nearest.onNight
         pane.rise = nearest.rise
         pane.bedtime = nearest.bedtime
       }
@@ -94,6 +98,20 @@ export function connectBedroomWindows(
 
     return rooms
   })
+
+  // A desk beside an internal partition may be physically closer to a
+  // neighbour's window. Resolve the actual room before looking outside.
+  const nearestPane = residence.atDesk
+
+  residence.atDesk = (point, floor) => {
+    const room = nearestRoom(
+      { x: point[0], y: point[1] },
+      residence.rooms?.[floor - 1] ?? [],
+      0,
+    )
+
+    return room?.near ?? nearestPane(point, floor)
+  }
 
   residence.nightSlots = residence.panes.flatMap((p, i) =>
     candidates.has(p) ? [i] : [],

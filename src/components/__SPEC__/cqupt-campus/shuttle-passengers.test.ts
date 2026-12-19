@@ -1193,3 +1193,55 @@ it('后门外步道贴墙无法并行时，乘客先让迎面走来的学生通�
     }).activity,
   ).toBe('alighting')
 })
+
+it('校门出口正中有人，已下车的乘客能沿旁边的空位跨过出口线', () => {
+  const path = { length: 12, at: (x: number) => ({ x, y: 0, h: 0 }) }
+
+  const rider = travellerFixture({
+    actor: {
+      ...actorLabels,
+      kind: 'rider',
+      id: 'r',
+      vehicleId: 'bus',
+      shuttleTrip: tripFixture(),
+      pose: () => ({
+        x: 10,
+        y: 0.8,
+        h: 0,
+        lateral: 0.8,
+        speed: 1.3,
+        distance: 10,
+        route: path,
+        activity: 'fromShuttle',
+      }),
+    },
+  })
+
+  const bus = travellerFixture({ actor: { id: 'bus' }, pose: {}, clock: 0 })
+
+  const waiting = travellerFixture({
+    actor: { id: 'waiting', kind: 'student' },
+    pose: { x: 12, y: 0, h: 0, speed: 0 },
+    size: [0.31, 0.31],
+  })
+
+  const space = walkingSpace(
+    [rider],
+    [waiting],
+    new Map([['bus', bus]]),
+    bodiesMeet,
+  )
+
+  space.board(0)
+  for (let i = 0; i < 60; i++) {
+    space.board(0.1)
+
+    const p = requiredFixture(space.pose(rider))
+
+    if (p.hidden) return
+
+    expect(bodiesMeet(p, [0.31, 0.31], waiting.pose, waiting.size)).toBe(false)
+  }
+
+  throw Error('乘客停在了校门中央')
+})

@@ -12,11 +12,13 @@ export function furnishGuestRoom(
   piece: RoomPiece,
   w: number,
   d: number,
-  hotel: boolean,
+  kind: string,
   seats: RoomSeat[],
   tasks: RoomStation[],
   berths: Berth[],
 ) {
+  const hotel = kind.startsWith('hotel')
+
   const x = -w / 2,
     y = -d / 2
 
@@ -56,9 +58,39 @@ export function furnishGuestRoom(
 
   bedsideSupplies(piece, d, hotel)
 
-  const spine = openBook(piece('desk-book'), 0, 0.48, 0.8)
+  // Keep a clear path from the central door to the chair. The wet room
+  // occupies the corner beyond the foot of the bed, with a side opening.
+  const bath = piece('guest-bathroom')
 
-  tasks.push({ deskTask: 'turningPages', spine })
+  bath.box(x + 0.15, 0.2, 0, 1.41, 0.09, 1.48)
+  bath.box(x + 1.47, 0.25, 0, 0.09, 1.04, 1.48)
+  bath.box(x + 0.23, 0.37, 0, 0.45, 0.64, 0.41)
+  bath.box(x + 0.23, 1.57, 0, 0.54, 0.59, 0.81)
+  bath.box(x + 0.28, 1.63, 0.81, 0.44, 0.47, 0.09, 'g')
+  bath.cylZ(x + 0.32, 1.83, 0.9, 0.03, 0.2, 8)
+  if (!hotel) {
+    const kitchen = piece('kitchenette')
+
+    kitchen.box(-x - 0.84, 0.39, 0, 0.64, 1.71, 0.86)
+    kitchen.box(-x - 0.77, 0.5, 0.86, 0.5, 0.55, 0.035, 'g')
+    for (const v of [1.37, 1.84])
+      kitchen.cylZ(-x - 0.52, v, 0.86, 0.18, 0.035, 12, 'k')
+  }
+  if (kind.endsWith('-study')) {
+    const laptop = piece('laptop')
+
+    laptop.box(-0.14, 0.19, 0.8, 0.54, 0.34, 0.026, 'k')
+    laptop.box(-0.14, 0.17, 0.826, 0.54, 0.03, 0.34, 'g')
+    tasks.push({ deskTask: 'typingNotes' })
+  } else if (kind.endsWith('-writing')) {
+    piece('writing-pad').box(-0.14, 0.21, 0.8, 0.43, 0.31, 0.024)
+    tasks.push({ deskTask: 'takingNotes' })
+  } else {
+    const spine = openBook(piece('desk-book'), 0, 0.48, 0.8)
+
+    tasks.push({ deskTask: 'turningPages', spine })
+  }
+
   desk(piece('study-desks'), 0, 0.32)
   seats.push([0, 1.12, -Math.PI / 2, 0, 0.47])
 }

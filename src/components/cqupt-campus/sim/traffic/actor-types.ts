@@ -7,6 +7,7 @@ import type {
   TrafficPath,
   TrafficPoint,
 } from './traffic-types'
+import type { LaneChange } from './passing-lane'
 import type { Visit, ClearWalk } from './visit-types'
 import type { Trip } from './shuttle-journey'
 import type { Coordinate } from '../../kernel/geo-types'
@@ -128,6 +129,7 @@ export interface Traveller extends WalkingBody {
   awaitingEntry?: boolean
   offDuty?: boolean
   classVisit?: boolean
+  overtake?: LaneChange
   aheadClock?: number
   ahead?: CampusPose[]
   passengerReady?: boolean

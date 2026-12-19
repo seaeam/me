@@ -23,7 +23,13 @@ export function facilityRows(
 
   if (p.sportsFloors)
     rows.push(
-      [floorLabel(1), words('乒乓球馆', 'Table tennis hall')],
+      [
+        floorLabel(1),
+        words(
+          '乒乓球、力量训练、垫上训练',
+          'Table tennis, weights and mat exercises',
+        ),
+      ],
       [
         floorLabel(2),
         words('篮球馆 · 三块球场', 'Basketball hall · three courts'),

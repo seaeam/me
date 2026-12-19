@@ -162,16 +162,32 @@ export function followingSpeed(follower: RoadBody, other: RoadBody) {
 
   const gap = ahead - follower.size[0] - other.size[0]
 
+  // At walking speed the assigned bay, not a moving traffic queue,
+  // determines the final parking gap. Keep clearance at both bumpers.
+  const remaining =
+    p.nextStopAlong != null && along != null
+      ? p.nextStopAlong - along
+      : Infinity
+
+  const parking =
+    q.activity === 'parkedCar' &&
+    p.speed <= 2.5 &&
+    remaining >= 0 &&
+    remaining < 3 &&
+    gap - remaining >= 0.5
+
   return safeSpeed(
-    gap - standstillGap,
+    gap - (parking ? 0.35 : standstillGap),
     q.activity === 'givingWay' ? 0 : q.speed,
   )
 }
 
+export const normalBraking = 2.5
+
 // One second of headway plus room to brake if the obstruction brakes now:
 // v + v²/(2b) <= room + u²/(2b). A fixed stop line has u = 0.
 export function safeSpeed(room: number, leadSpeed: number) {
-  const braking = 2.5
+  const braking = normalBraking
 
   const speed =
     Math.sqrt(Math.max(0, braking ** 2 + leadSpeed ** 2 + 2 * braking * room)) -

@@ -2,7 +2,6 @@ import { Part } from '@/pages/post/components/factory-yard/vendor/yard/kernel/pa
 import { floorProgramme } from '../../data/floor-programmes'
 import type { CampusBuilding } from '../../kernel/model-types'
 import { openBook } from '../../models/book'
-import { mealTray } from '../../models/meal-tray'
 import { standingVisit } from '../../sim/activities/indoor-task'
 import type {
   DiningZone,
@@ -28,9 +27,16 @@ function banquettes(piece: RoomPiece, seats: RoomSeat[], tasks: RoomStation[]) {
   for (const x of [-2.3, 0, 2.3]) {
     table(tables, x, -0.38, 1.48, 0.77)
     seats.push([x, -1.14, Math.PI / 2, 0, 0.44])
-    tasks.push({ deskTask: 'eatingMeal' })
-    seat(bench, x, 0.43, -Math.PI / 2, seats, { deskTask: 'eatingMeal' }, tasks)
-    mealTray(tables, x, -0.24, 0.76)
+    tasks.push({ deskTask: 'eatingMeal', table: { reach: 0.59 } })
+    seat(
+      bench,
+      x,
+      0.43,
+      -Math.PI / 2,
+      seats,
+      { deskTask: 'eatingMeal', table: { reach: 0.62 } },
+      tasks,
+    )
   }
 }
 
@@ -75,8 +81,15 @@ function roundTables(
       const x = cx + Math.cos(h) * 1.3
       const y = Math.sin(h) * 1.3
 
-      seat(tables, x, y, h + Math.PI, seats, { deskTask: 'eatingMeal' }, tasks)
-      mealTray(tables, cx + Math.cos(h) * 0.63, Math.sin(h) * 0.63, 0.77)
+      seat(
+        tables,
+        x,
+        y,
+        h + Math.PI,
+        seats,
+        { deskTask: 'eatingMeal', table: { height: 0.77, reach: 0.67 } },
+        tasks,
+      )
     }
   }
 }
@@ -354,10 +367,6 @@ export function diningRoomRows(name: string, level: number) {
           { deskTask: 'eatingMeal' },
           tasks,
         )
-        if (university) {
-          p.cylZ(x, sign * 0.33, 0.76, 0.145, 0.12, 10)
-          p.cylZ(x, sign * 0.33, 0.88, 0.128, 0.012, 10, 'g')
-        } else mealTray(p, x, sign * 0.4, 0.76)
       }
 
     if (university) {

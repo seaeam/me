@@ -9,7 +9,8 @@ import type { TrafficPoint, Footprint } from './traffic-types'
 import type { Pace } from './car-following'
 import { admits, canDepart, firstDepartureClock } from '../attendance'
 import { followingSpeed, limitPace } from './car-following'
-import { yieldsAtCrossing } from './crossing-priority'
+import { yieldsAtCrossing, takeoffAcceleration } from './crossing-priority'
+import { planPass, shiftedPose } from './passing-lane'
 import { gateAdmission } from './gate-admission'
 import { pedestrianPassing } from './pedestrian-passing'
 import { trafficNeighbours } from './traffic-neighbours'
@@ -197,6 +198,7 @@ export function trafficController(actors: CampusActor[]) {
       )
         return other
       if (blocksBody(t, next, other)) return other
+      if (t.overtake?.leader === other) continue
       // At a junction the traveller already waiting for us has ceded passage.
       // Its occupied body still wins the contact test above.
       if (
@@ -229,13 +231,35 @@ export function trafficController(actors: CampusActor[]) {
         if (t.aheadClock !== t.clock) {
           t.aheadClock = t.clock
           t.ahead = Array.from({ length: 8 }, (_, i) =>
-            t.actor.pose(t.clock + (i + 1) * 0.3),
+            shiftedPose(t.overtake, t.actor.pose(t.clock + (i + 1) * 0.3)),
           )
         }
         if (
-          t.ahead?.some((ahead) =>
-            bodiesMeet(ahead, t.size, other.pose, other.size),
-          )
+          t.ahead?.some((ahead, i) => {
+            if (
+              ahead.hidden ||
+              !bodiesMeet(ahead, t.size, other.pose, other.size)
+            )
+              return false
+            if (
+              other.pose.speed < 0.2 ||
+              other.pose.waitingFor ||
+              other.braking ||
+              other.yieldTo
+            )
+              return true
+
+            // A crossing car may have left before our nose gets there. Allow
+            // for slower progress, but never clear an occupied next step.
+            const future = shiftedPose(
+              other.overtake,
+              other.actor.pose(other.clock + (i + 1) * 0.24),
+            )
+
+            return (
+              !future.hidden && bodiesMeet(ahead, t.size, future, other.size)
+            )
+          })
         )
           return other
       }
@@ -289,6 +313,7 @@ export function trafficController(actors: CampusActor[]) {
   function safeStep(t: Traveller, p: CampusPose, actualFootstep = false) {
     if (
       !p.entrance &&
+      !p.indoor &&
       t.actor.clearSidewalk &&
       !t.actor.clearSidewalk(p.x, p.y)
     )
@@ -329,7 +354,15 @@ export function trafficController(actors: CampusActor[]) {
   function stepAside(t: Traveller, blocker: WalkingBody, dt: number) {
     const nominal = t.actor.pose(t.clock)
 
-    if (nominal.indoor) return false
+    // The first part of the lobby is still the two-way doorway. A visitor
+    // leaving the desk can move aside for an incoming resident here.
+    if (
+      nominal.indoor &&
+      (!t.actor.visit ||
+        !nominal.returning ||
+        (nominal.distance ?? Infinity) > t.actor.visit.gate + 1.7)
+    )
+      return false
     if ((nominal.ramp ?? 0) > 0) {
       const door = t.actor.visit
 
@@ -365,7 +398,7 @@ export function trafficController(actors: CampusActor[]) {
         activity: 'yielding',
       }
 
-      if (depth >= -door.run && depth <= 0 && Math.abs(across + dx) <= 0.82) {
+      if (depth >= -door.run && depth <= 1.7 && Math.abs(across + dx) <= 0.82) {
         p.entrance = door.place.id
         p.entranceDistance = door.gate + depth
       }
@@ -516,6 +549,28 @@ export function trafficController(actors: CampusActor[]) {
         return true
       }
     }
+    // On a tight S-bend the chosen car may be unable to reverse at all:
+    // its front corner would sweep through the other vehicle. Exchange
+    // roles only on a mutual standstill, keeping all rear contact tests.
+    if (
+      turn.wait > 1.8 &&
+      turn.backed < 1 &&
+      !onFoot(t) &&
+      !onFoot(turn.vehicle) &&
+      turn.vehicle.pose.waitingFor === t.actor.id &&
+      !turn.vehicle.pose.speed &&
+      !turn.vehicle.pose.atStopNumber
+    ) {
+      const other = byId.get(turn.vehicle.actor.id)
+
+      if (other && hasBody(other) && !other.yieldTo) {
+        other.yieldTo = { vehicle: t, clock: t.clock, backed: 0, wait: 0 }
+        t.yieldTo = null
+        t.waited = 0
+
+        return false
+      }
+    }
     if (turn.wait > 8) {
       t.yieldTo = null
 
@@ -648,7 +703,7 @@ export function trafficController(actors: CampusActor[]) {
 
     const free = pedestrian
       ? Math.max(0, before - crossingBrake(t, blocker, next.speed, before) * dt)
-      : Math.min(next.speed, before + 1.6 * dt)
+      : Math.min(next.speed, before + takeoffAcceleration * dt)
 
     const speed = Math.min(
       next.speed,
@@ -672,7 +727,7 @@ export function trafficController(actors: CampusActor[]) {
     )
 
     const step = Math.min(dt, (2 * distance) / (initial + endSpeed))
-    const p = t.actor.pose(t.clock + step)
+    const p = shiftedPose(t.overtake, t.actor.pose(t.clock + step))
 
     if (pedestrian && (!safeStep(t, p) || junctionBlocker(t, p))) return false
     // The timetable's next pose can be clear beyond a bend while a slower
@@ -934,7 +989,23 @@ export function trafficController(actors: CampusActor[]) {
               t.clock += t.actor.returnDelay?.(t.pose) ?? 0
           }
 
-          const proposed = t.actor.pose(t.clock + dt)
+          if (t.actor.kind === 'car') {
+            const roadAt = t.pose.roadAlong ?? t.pose.distance
+
+            if (
+              t.overtake &&
+              (t.pose.hidden ||
+                roadAt == null ||
+                roadAt >= t.overtake.end ||
+                roadAt < t.overtake.start - 4 ||
+                (t.pose.road ?? t.actor.path) !== t.overtake.road)
+            )
+              t.overtake = undefined
+            if (!t.overtake && !t.pose.hidden)
+              t.overtake = planPass(t, road, neighbours.vehicles(t.pose))
+          }
+
+          const proposed = shiftedPose(t.overtake, t.actor.pose(t.clock + dt))
 
           if (
             t.actor.service &&

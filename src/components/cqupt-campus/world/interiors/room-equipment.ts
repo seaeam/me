@@ -1,5 +1,4 @@
 import { openBook } from '../../models/book'
-import { mealTray } from '../../models/meal-tray'
 import type { RoomPiece, RoomSeat, RoomStation } from '../buildings/room-types'
 
 // The backs of the office and lab share a worktop. Leave a clear path around
@@ -122,19 +121,13 @@ export function clinicalEquipment(
   }
 }
 
-export function mealSettings(
-  piece: RoomPiece,
-  seats: RoomSeat[],
-  movable?: RoomSeat,
-) {
+export function mealSettings(piece: RoomPiece, seats: RoomSeat[]) {
   const trays = piece('meal-trays')
 
   for (const [x, y] of seats) {
     const near = Math.sign(y) * 0.29
 
-    if (y !== movable?.[1] || x !== movable?.[0]) mealTray(trays, x, near, 0.76)
-
-    trays.cylZ(x + 0.185, near - Math.sign(y) * 0.17, 0.76, 0.052, 0.12, 8)
+    trays.cylZ(x + 0.25, near - Math.sign(y) * 0.18, 0.76, 0.04, 0.1, 8)
   }
 }
 

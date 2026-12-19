@@ -1,3 +1,4 @@
+import { dailySample } from '../kernel/daily-variation'
 import { weekday } from './teaching-day'
 
 interface Hall {
@@ -9,7 +10,8 @@ interface WindowSchedule extends Hall {
   worldSeed?: string
 }
 
-interface RoomHours {
+export interface RoomHours {
+  onNight?: (night: number) => { rise: number; bedtime: number }
   rise: number
   bedtime: number
 }
@@ -57,7 +59,34 @@ export function roomHours(place: WindowSchedule, index: number): RoomHours {
 
   const spread = undergraduateHall(place) ? 1.1 : 0.8
 
-  // The facade and the room change on the same five-minute clock tick.
+  // A room keeps its habits, but a late night need not mean a late start.
+  // Key both sides of midnight to the evening when this sleep began.
+  if (place.worldSeed) {
+    const key = place.worldSeed + '/' + place.id + '/' + index
+    let last: number | undefined
+    let hours: { rise: number; bedtime: number }
+
+    function onNight(night: number) {
+      if (night !== last) {
+        const bedtime = windowSeed(key + '/bed', night) / 2 ** 32
+        const wake = windowSeed(key + '/rise', night) / 2 ** 32
+
+        hours = {
+          rise: Math.round((6.25 + 0.23 * phase + 0.72 * wake) * 60) / 60,
+          bedtime:
+            Math.round(
+              (22.05 + (0.3 * phase + 0.7 * bedtime) * (spread + 0.35)) * 60,
+            ) / 60,
+        }
+        last = night
+      }
+
+      return hours
+    }
+
+    return { ...onNight(0), onNight }
+  }
+
   return {
     rise: Math.round((6.45 + phase * 0.6) * 12) / 12,
     bedtime: Math.round((22.4 + phase * spread) * 12) / 12,
@@ -66,14 +95,15 @@ export function roomHours(place: WindowSchedule, index: number): RoomHours {
 
 export function nightWindows(count: number, night: number) {
   const lit = Math.min(count, night % 4)
-  const panes = []
+  const panes: number[] = []
 
-  // Draw one window per interval, then rotate the intervals each night.
+  // Draw without replacement. Adjacent buffer slots are often vertical
+  // stacks on one wall, so fixed intervals bias lights towards that wall.
   for (let i = 0; i < lit; i++) {
-    const start = Math.floor((i * count) / lit)
-    const span = Math.floor(((i + 1) * count) / lit) - start
+    let index = Math.floor(dailySample(night, i, 'desk lamp') * count)
 
-    panes.push((start + (windowSeed(night, i) % span) + night) % count)
+    while (panes.includes(index)) index = (index + 1) % count
+    panes.push(index)
   }
 
   return panes

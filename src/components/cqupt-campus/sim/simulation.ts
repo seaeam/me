@@ -28,6 +28,7 @@ import {
   kmh,
 } from '@/pages/post/components/factory-yard/vendor/yard/kernel/road-readout'
 import { visitPose } from './traffic/visits'
+import { walkingItinerary } from './traffic/walking-itinerary'
 import { campusWalks } from './traffic/outdoor-walk'
 import { clearResidencePorch } from '../world/landmarks/residence-porch'
 import { forecourtStanding, forecourtWait } from './traffic/forecourt-wait'
@@ -37,7 +38,11 @@ import { squareObstacles } from '../world/landmarks/spring-square-layout'
 import { entranceJourney } from './traffic/entrance-walk'
 import { clearRuns, walkingClearance } from '../kernel/clearance'
 import { campusAccessPoints } from './traffic/campus-exit'
-import { campusDrives, campusExit } from './traffic/road-network'
+import {
+  campusDrives,
+  campusExit,
+  protectCoachTurns,
+} from './traffic/road-network'
 import { roadCars, roadCircuit, throughService } from './traffic/motor-traffic'
 import { roundTrip } from './traffic/round-trip'
 import { campusParking } from './traffic/car-parking'
@@ -225,6 +230,7 @@ const activityNames: Record<string, readonly string[]> = {
   offball: ['跑位接应', 'Moving off the ball'],
   yielding: ['让行', 'Giving way'],
   queued: ['排队等候', 'Waiting in traffic'],
+  overtaking: ['借道超越', 'Overtaking'],
   givingWay: ['倒车让行', 'Reversing to give way'],
   reverseWait: ['倒车让行中 · 停等', 'Stopped while reversing'],
   dorm: ['寝室自习', 'Studying in residence'],
@@ -304,6 +310,8 @@ const activityNames: Record<string, readonly string[]> = {
   parkedCar: ['已停车', 'Parked'],
   resting: ['休息', 'Resting'],
   arrived: ['短暂停留', 'Brief stop'],
+  shoulderBreak: ['转动肩膀放松', 'Rolling the shoulders'],
+  lookingAround: ['环顾四周', 'Looking around'],
   checkingPhone: ['看手机', 'Checking phone'],
   umbrellaBreak: ['撑伞稍候', 'Waiting under an umbrella'],
   waterBreak: ['喝水', 'Drinking water'],
@@ -577,6 +585,11 @@ export function makeTraffic({
 
   services.push(...(shuttleSections.length ? returning : localServices))
   services.push(...extraServices)
+
+  protectCoachTurns(
+    network.paths,
+    services.flatMap((run) => run.lanes ?? []),
+  )
 
   const nextDeparture = new Map<string, number>()
 
@@ -880,6 +893,7 @@ export function makeTraffic({
     clearSidewalk,
     studentSample,
     crossings.blocksApproach,
+    worldSeed,
   )
 
   const canWaitAt = forecourtStanding(entrances.values(), crossings)
@@ -903,6 +917,7 @@ export function makeTraffic({
     approach,
     originPlace,
     destinationPlace,
+    alternative,
   } of walks) {
     const speed = 1.52,
       dwell = visit ? 13 : 0.6
@@ -923,24 +938,46 @@ export function makeTraffic({
       ? Math.max(0, ((approach ?? 0) - 12) / speed + dwell)
       : initialPhase * 2 * legTime
 
+    const itinerary =
+      worldSeed && !visit
+        ? walkingItinerary(
+            origin,
+            alternative
+              ? [{ walk, destination }, alternative]
+              : [{ walk, destination }],
+            walkerId,
+            worldSeed,
+            initialPhase,
+          )
+        : null
+
     const sample = roundTrip(walk, speed, dwell, profiles)
 
-    const actor = add('student', walk, (t) => {
-      const p = sample(t + offset)
+    const actor = add(
+      'student',
+      walk,
+      itinerary?.pose ??
+        ((t) => {
+          const p = sample(t + offset)
 
-      return visit
-        ? {
-            ...visitPose(p, visit),
-            secondsToSeat: p.returning ? 0 : legTime - (p.atStop ?? 0),
-          }
-        : {
-            ...p,
-            activity: p.waiting ? 'arrived' : 'walking',
-            secondsToDestination: legTime - (p.atStop ?? 0),
-            venue: p.waiting ? (p.returning ? destination : origin) : null,
-            destination: p.waiting ? null : p.returning ? origin : destination,
-          }
-    })
+          return visit
+            ? {
+                ...visitPose(p, visit),
+                secondsToSeat: p.returning ? 0 : legTime - (p.atStop ?? 0),
+              }
+            : {
+                ...p,
+                activity: p.waiting ? 'arrived' : 'walking',
+                secondsToDestination: legTime - (p.atStop ?? 0),
+                venue: p.waiting ? (p.returning ? destination : origin) : null,
+                destination: p.waiting
+                  ? null
+                  : p.returning
+                    ? origin
+                    : destination,
+              }
+        }),
+    )
 
     actor.pauseOutside = (p, civil) =>
       forecourtWait(
@@ -951,12 +988,25 @@ export function makeTraffic({
         dailySample(
           Math.floor(civil / 24),
           actor.id,
-          'forecourt break',
+          'forecourt break ' + (p.lap ?? 0) + '/' + p.venue,
           actor.worldSeed,
         ),
+        actor.worldSeed
+          ? dailySample(
+              Math.floor(civil / 24),
+              actor.id,
+              'rest spot ' + p.lap,
+              actor.worldSeed,
+            )
+          : 0,
       )
     actor.stopover = (p, civil) => {
-      const place = p.returning && !visit ? destinationPlace : originPlace
+      const place =
+        p.returning && !visit
+          ? alternative && p.route === alternative.walk
+            ? alternative.place
+            : destinationPlace
+          : originPlace
 
       return (
         venueStopover(
@@ -978,7 +1028,7 @@ export function makeTraffic({
         actor.pauseOutside!(p, civil)
       )
     }
-    actor.entryClock = 2 * legTime + dwell - offset
+    actor.entryClock = itinerary?.entryClock ?? 2 * legTime + dwell - offset
     actor.clearSidewalk = clearSidewalk
     actor.canWaitAt = canWaitAt
     if (visit) {
