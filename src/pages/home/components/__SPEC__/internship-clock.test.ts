@@ -36,20 +36,24 @@ it('点阵跨天进位，切换后保留原来的点并逐秒更新', async () =
 })
 
 it.each([
-  [0, 60],
-  [24 * 60 - 1, 60],
-  [24 * 60, 59],
+  [0, 0],
+  [24 * 60 - 1, 0],
+  [24 * 60, 1],
   [12 * 3600, 30],
-  [18 * 3600, 15],
-  [86_399, 1],
-  [86_400, 60],
-])('当天过去 %i 秒时，波浪保留 %i 颗亮点', (seconds, remaining) => {
+  [18 * 3600, 45],
+  [86_399, 59],
+  [86_400, 0],
+])('当天过去 %i 秒时，波浪从左向右点亮 %i 颗', (seconds, count) => {
   const clock = mount(InternshipClock, {
     props: { seconds: 26 * 86_400 + seconds },
   })
 
-  expect(clock.findAll('.wave')).toHaveLength(60)
-  expect(clock.findAll('.wave.lit')).toHaveLength(remaining)
+  const wave = clock.findAll('.wave')
+
+  expect(wave).toHaveLength(60)
+  expect(wave.map((dot) => dot.classes('lit'))).toEqual(
+    wave.map((_, index) => index < count),
+  )
 })
 
 it('秒数位的点数改变时，单位 s 留在原地', async () => {
@@ -64,18 +68,27 @@ it('秒数位的点数改变时，单位 s 留在原地', async () => {
   expect(suffix()).toBe(dot)
 })
 
-it('悬停与读屏可查今天剩余的时分，展开后只读累计时长', async () => {
+it('每颗点在对应的 24 分钟内逐渐变亮，最后一颗也参与计时', () => {
+  const clock = mount(InternshipClock, { props: { seconds: 86_400 - 12 * 60 } })
+  const last = clock.findAll<SVGElement>('.wave').at(-1)!
+
+  expect(last.element.style.getPropertyValue('--progress')).toBe('0.5')
+})
+
+it('悬停与读屏可查今天已过的时分，展开后只读累计时长', async () => {
   const clock = mount(InternshipClock, {
-    props: { seconds: 18 * 3600 + 15 * 60 },
+    props: { seconds: 42 * 3600 + 15 * 60 },
   })
 
   const button = clock.get('button')
 
-  expect(button.attributes('title')).toBe('今天还剩 5 小时 45 分钟（北京时间）')
-  expect(button.attributes('aria-label')).toContain('今天还剩 5 小时 45 分钟')
+  expect(button.attributes('title')).toBe(
+    '今天已过 18 小时 15 分钟（北京时间）',
+  )
+  expect(button.attributes('aria-label')).toContain('今天已过 18 小时 15 分钟')
   await button.trigger('click')
   expect(button.attributes('title')).toBeUndefined()
   expect(button.attributes('aria-label')).toContain(
-    '已实习 18 小时 15 分 00 秒',
+    '已实习 42 小时 15 分 00 秒',
   )
 })

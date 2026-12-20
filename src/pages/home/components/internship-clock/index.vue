@@ -16,26 +16,22 @@ const seconds = computed(() => String(props.seconds % 60).padStart(2, '0'))
 // 入职时间为北京时间零点，取余即可得到今天已过的时间。
 const dayMinutes = 24 * 60
 
-const minutesLeft = computed(
-  () => dayMinutes - (Math.floor(props.seconds / 60) % dayMinutes),
-)
+const minutesToday = computed(() => Math.floor(props.seconds / 60) % dayMinutes)
 
-const litDots = computed(() =>
-  Math.ceil((minutesLeft.value * waveSize) / dayMinutes),
-)
+const litDots = computed(() => (minutesToday.value * waveSize) / dayMinutes)
 
-const remaining = computed(() => {
-  const h = Math.floor(minutesLeft.value / 60)
-  const m = minutesLeft.value % 60
-  const time = [h && `${h} 小时`, m && `${m} 分钟`].filter(Boolean).join(' ')
+const progress = computed(() => {
+  const h = Math.floor(minutesToday.value / 60)
+  const m = minutesToday.value % 60
+  const time = h ? `${h} 小时 ${m} 分钟` : `${m} 分钟`
 
-  return `今天还剩 ${time}（北京时间）`
+  return `今天已过 ${time}（北京时间）`
 })
 
 const label = computed(() =>
   detailed.value
     ? `已实习 ${hours.value} 小时 ${minutes.value} 分 ${seconds.value} 秒，查看天数`
-    : `实习第 ${day.value} 天，${remaining.value}，查看累计时长`,
+    : `实习第 ${day.value} 天，${progress.value}，查看累计时长`,
 )
 
 const face = computed(() =>
@@ -52,7 +48,7 @@ const matrix = computed(() => clockDots(face.value))
     type="button"
     class="internship-clock"
     :aria-label="label"
-    :title="detailed ? undefined : remaining"
+    :title="detailed ? undefined : progress"
     @click="detailed = !detailed">
     <svg
       aria-hidden="true"
@@ -69,7 +65,11 @@ const matrix = computed(() => clockDots(face.value))
         }"
         :cx="dot.x"
         :cy="dot.y"
-        :style="{ animationDelay: dot.phase }"
+        :style="{
+          animationDelay: dot.phase,
+          '--progress':
+            dot.position === Math.floor(litDots) + 1 ? litDots % 1 : undefined,
+        }"
         r=".88" />
     </svg>
   </button>
@@ -103,7 +103,7 @@ svg {
   opacity: 0.64;
 }
 .wave {
-  opacity: 0.19;
+  opacity: calc(0.19 + 0.57 * var(--progress, 0));
 }
 .lit {
   opacity: 0.76;
@@ -116,7 +116,7 @@ svg {
     opacity: 1;
   }
   .internship-clock:hover .wave:not(.lit) {
-    opacity: 0.36;
+    opacity: calc(0.36 + 0.4 * var(--progress, 0));
   }
 }
 @media (max-width: 359px) {

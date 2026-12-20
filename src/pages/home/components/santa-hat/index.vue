@@ -4,13 +4,21 @@ import peak from './peak.webp'
 import village from './village.webp'
 
 const downhill = ref(true)
-const fleece = useId()
+const snow = useId()
 
-const flakes = Array.from({ length: 24 }, (_, i) => ({
-  x: 104 + ((i * 47) % 132),
-  size: 1 + (i % 3) * 0.6,
-  delay: (i * 0.37) % 1.8,
-}))
+const flakes = Array.from({ length: 18 }, (_, i) => {
+  const duration = 3.2 + ((i * 7) % 13) * 0.16
+
+  return {
+    x: 99 + ((i * 47) % 134),
+    size: 1.1 + (i % 3) * 0.4,
+    style: {
+      '--fall': duration + 's',
+      '--start': -duration * ((i * 0.618) % 1) + 's',
+      '--sway': 1.3 + (i % 5) * 0.33 + 's',
+    },
+  }
+})
 </script>
 
 <template>
@@ -26,15 +34,12 @@ const flakes = Array.from({ length: 24 }, (_, i) => ({
       stroke-linecap="round"
       stroke-linejoin="round">
       <defs>
-        <!-- 字母上的积雪沿用帽檐的绒面。 -->
-        <pattern
-          :id="fleece"
-          width="1"
-          height="1"
-          viewBox="50 87 36 12"
-          preserveAspectRatio="none">
-          <image :href="peak" width="124" height="116" />
-        </pattern>
+        <linearGradient :id="snow" x1="0" x2="0" y1="0" y2="1">
+          <stop stop-color="#fff" />
+          <stop offset=".46" stop-color="#f8fcff" />
+          <stop offset=".8" stop-color="#d5e7f5" />
+          <stop offset="1" stop-color="#a7bdd3" />
+        </linearGradient>
       </defs>
       <g stroke="currentColor">
         <path d="M73 21L217 57" stroke-width="1.7" />
@@ -46,14 +51,24 @@ const flakes = Array.from({ length: 24 }, (_, i) => ({
       <svg x="131" y="76" width="34" height="33" viewBox="186 16 158 152">
         <image :href="village" width="352" height="176" />
       </svg>
-      <g :fill="`url(#${fleece})`" transform="translate(0 1.5)">
+      <g
+        :fill="`url(#${snow})`"
+        stroke="#9db9cd"
+        stroke-opacity=".62"
+        stroke-width=".95">
         <path
-          d="M92 107Q95 101 101 100Q110 96 118 103Q120 106 116 106
-          Q109 104 104 107L101 111Q100 106 96 109Q91 112 92 107Z" />
+          d="M92 108Q94 103 99 103Q104 97 113 101Q119 101 121 107
+          Q122 111 118 110Q115 107 111 108Q106 106 102 110
+          Q100 115 98 111Q97 109 95 111Q91 112 92 108Z" />
         <path
-          d="M181 105Q187 98 197 102Q203 104 210 99Q220 96 226 104
-          Q228 109 224 108Q216 103 210 108Q205 109 204 113L201 109
-          Q190 104 184 108Q179 110 181 105Z" />
+          d="M133 107Q134 102 140 102Q144 99 149 101Q156 98 161 103
+          Q168 105 165 110Q163 112 159 109Q154 106 150 109
+          Q146 106 139 110Q132 113 133 107Z" />
+        <path
+          d="M177 107Q178 102 184 103Q191 98 197 102Q204 106 209 101
+          Q213 97 220 100Q228 100 229 108Q228 112 223 109
+          Q218 106 212 109Q208 109 205 114Q202 117 200 111
+          Q196 108 192 109Q188 106 182 110Q176 112 177 107Z" />
       </g>
       <g class="carrier" :class="{ downhill }">
         <g class="gondola">
@@ -75,13 +90,10 @@ const flakes = Array.from({ length: 24 }, (_, i) => ({
         class="windows"
         fill="#ffe994"
         d="M69 66.5H74V72.5H69ZM79.2 66.5H84V72.5H79.2Z" />
-      <g :key="Number(downhill)" class="snowfall">
-        <circle
-          v-for="flake in flakes"
-          :key="flake.x"
-          :cx="flake.x"
-          :r="flake.size"
-          :style="{ animationDelay: flake.delay + 's' }" />
+      <g class="snowfall">
+        <g v-for="flake in flakes" :key="flake.x" :style="flake.style">
+          <circle :cx="flake.x" :r="flake.size" />
+        </g>
       </g>
     </svg>
   </button>
@@ -114,9 +126,9 @@ const flakes = Array.from({ length: 24 }, (_, i) => ({
 .downhill {
   transform: translate(185px, 49px);
 }
-.snowfall circle {
+.snowfall > g {
   opacity: 0;
-  fill: light-dark(#92a6b3, #f5faff);
+  fill: light-dark(#92aabd, #f5faff);
 }
 .smoke circle {
   opacity: 0;
@@ -126,9 +138,6 @@ const flakes = Array.from({ length: 24 }, (_, i) => ({
   filter: blur(0.85px);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .santa-hat:active svg {
-    transform: translateY(1px);
-  }
   .smoke circle {
     animation: smoke 2.8s linear infinite;
   }
@@ -159,24 +168,31 @@ const flakes = Array.from({ length: 24 }, (_, i) => ({
       opacity: 0.67;
     }
   }
-  .snowfall circle {
-    animation: flurry 2.15s ease-in-out backwards;
+  /* 横向随风折返，纵向始终匀速。每片雪在不可见时回到上方。 */
+  .snowfall > g {
+    animation: fall var(--fall) linear var(--start) infinite;
   }
-  @keyframes flurry {
+  .snowfall circle {
+    animation: drift var(--sway) ease-in-out var(--start) infinite alternate;
+  }
+  @keyframes fall {
     from {
-      transform: translate(-32px, 8px);
+      transform: translateY(2px);
     }
-    30% {
-      opacity: 0.7;
-      transform: translate(-2px, 39px);
-    }
-    79% {
-      opacity: 0.75;
-      transform: translate(-9px, 82px);
+    18%,
+    82% {
+      opacity: 0.72;
     }
     to {
-      opacity: 0;
-      transform: translate(0, 102px);
+      transform: translateY(105px);
+    }
+  }
+  @keyframes drift {
+    from {
+      transform: translateX(-6px);
+    }
+    to {
+      transform: translateX(6px);
     }
   }
   .carrier {
