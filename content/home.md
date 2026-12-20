@@ -1,6 +1,6 @@
 Hey！It's seam，重邮研三小前端，转全栈<span class="mono">ing</span>
 
-在 [![](/media/brands/converge.png) Converge.AI](https://convergeai.com/) 实习
+在 [![](/media/brands/converge.png) Converge.AI](https://convergeai.com/) 实习<span data-internship></span>
 
 <ProductKeyboard>
 

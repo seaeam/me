@@ -1,22 +1,67 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
 import home from '@content/home.md?live-issues'
 import MarkdownBody from '@/components/markdown-body/index.vue'
 import { site } from '@/lib/site'
+import InternshipClock from './components/internship-clock/index.vue'
 import ProductKeyboard from './components/product-keyboard/index.vue'
+import SantaHat from './components/santa-hat/index.vue'
+
+const internshipStart = Date.parse('2026-11-24T00:00:00+08:00')
+
+const article = useTemplateRef('article')
+const clockAnchor = shallowRef<HTMLElement | null>(null)
+const christmas = ref(false)
+const elapsed = ref(-1)
+let timer: number
+
+function tick() {
+  window.clearTimeout(timer)
+  if (document.hidden) return
+
+  const now = Date.now()
+  const beijing = now + 8 * 3_600_000
+  const monthDay = new Date(beijing).toISOString().slice(5, 10)
+
+  christmas.value = monthDay >= '12-18' || monthDay === '01-01'
+
+  elapsed.value = Math.floor((now - internshipStart) / 1000)
+  timer = window.setTimeout(tick, 1000 - (now % 1000))
+}
+
+onMounted(() => {
+  clockAnchor.value = article.value!.querySelector('[data-internship]')
+  tick()
+  document.addEventListener('visibilitychange', tick)
+})
+
+onUnmounted(() => {
+  window.clearTimeout(timer)
+  document.removeEventListener('visibilitychange', tick)
+})
 </script>
 
 <template>
-  <article class="home-page reading-column">
-    <h1 class="slide-enter">{{ site.name }}</h1>
+  <article ref="article" class="home-page reading-column">
+    <h1 class="slide-enter" :aria-label="site.name">
+      {{ site.name }}
+      <SantaHat v-if="christmas" />
+    </h1>
     <MarkdownBody :content="home" live-issues>
       <template #productKeys="{ html }">
         <ProductKeyboard :html="html" />
       </template>
     </MarkdownBody>
+    <Teleport v-if="clockAnchor && elapsed >= 0" :to="clockAnchor">
+      <InternshipClock :seconds="elapsed" />
+    </Teleport>
   </article>
 </template>
 
 <style>
+.home-page > h1 {
+  position: relative;
+}
 :where(.home-page) .markdown-section > :nth-child(1) {
   --stage: 1;
 }
@@ -28,6 +73,29 @@ import ProductKeyboard from './components/product-keyboard/index.vue'
 }
 :where(.home-page) .markdown-section p {
   line-height: 1.95;
+}
+.home-page p:has([data-internship]:not(:empty)) {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  white-space: nowrap;
+}
+.home-page p:has([data-internship]) a {
+  flex: none;
+}
+.home-page [data-internship] {
+  display: flex;
+  min-width: 0;
+}
+@media (max-width: 359px) {
+  .home-page [data-internship]:not(:empty) {
+    margin-right: -0.75rem;
+  }
+}
+@media (max-width: 319px) {
+  .home-page p:has([data-internship]:not(:empty)) {
+    flex-wrap: wrap;
+  }
 }
 :where(.home-page) .markdown-section .home-label {
   white-space: nowrap;
