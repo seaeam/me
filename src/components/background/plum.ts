@@ -67,7 +67,6 @@ export function startPlum(
   context.lineWidth = 1
   context.strokeStyle = '#88888825'
   step(middle() * width, 0, Math.PI / 2, { count: 0 }, topDepth)
-  pending.push(() => step(middle() * width, height + 5, -Math.PI / 2))
   if (width >= 500) {
     pending.push(() => step(-5, middle() * height, 0))
     pending.push(() => step(width + 5, middle() * height, Math.PI))

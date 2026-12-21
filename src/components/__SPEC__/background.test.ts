@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { startPlum } from '../background/plum'
 
-it.each([360, 800])(
-  '按 %i 像素画布宽度选择生长边缘，并在最后一帧停止',
+it.each([360, 499, 500, 800])(
+  '%i 像素画布从顶部生长，宽屏增加左右两侧，底部不生成',
   (width) => {
     const context = {
       beginPath: vi.fn(),
@@ -28,7 +28,7 @@ it.each([360, 800])(
 
     expect(frames).toBeLessThan(100)
     expect(starts.some(([, y]) => y === 0)).toBe(true)
-    expect(starts.some(([, y]) => y > height)).toBe(true)
+    expect(starts.some(([, y]) => y > height)).toBe(false)
     expect(starts.some(([x]) => x < 0)).toBe(width >= 500)
     expect(starts.some(([x]) => x > width)).toBe(width >= 500)
 
