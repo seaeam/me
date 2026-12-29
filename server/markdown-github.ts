@@ -1,6 +1,6 @@
 import type MarkdownIt from 'markdown-it'
 import type Token from 'markdown-it/lib/token.mjs'
-import { parse } from 'vue/compiler-sfc'
+import { parse } from '@vue/compiler-sfc'
 import {
   normalizeRepository,
   parseIssueLink,
