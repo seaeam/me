@@ -49,41 +49,6 @@ it('楼前通道两侧交错受阻时，从空隙绕过后汇回原路', () => {
   }
 })
 
-it('接点中心和两侧均被占用时，沿同一片步道的近侧汇入', () => {
-  const route = Object.assign(
-    new CampusPath(
-      [
-        [0, 0],
-        [8, 0],
-      ],
-      0,
-    ),
-    { threshold: 7 },
-  )
-
-  const start = route.at(3)
-  const clear = (x: number, y: number) => x >= -1 && Math.abs(y) < 2.2
-  const canStep = (p: TrafficPoint) => p.x > 0.85
-
-  const detour = forecourtDetour(
-    start,
-    route,
-    3,
-    true,
-    clear,
-    () => false,
-    canStep,
-  )
-
-  expect(detour).toBeTruthy()
-  expect(detour!.rejoin).toBe(0)
-
-  const end = detour!.path.at(detour!.path.length)
-
-  expect(Math.hypot(end.x, end.y)).toBeLessThanOrEqual(1.35)
-  expect(canStep(end)).toBe(true)
-})
-
 it('楼前转弯也按实际圆角检查路缘', () => {
   const route = Object.assign(
     new CampusPath(

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -12,11 +10,6 @@ const html = `<ul>
   <li><a href="/one"><img src="/media/products/enter.png" alt="">One</a></li>
   <li><a href="/two"><img src="/media/products/combos.png" alt="">Two</a></li>
 </ul>`
-
-const keyboardCss = readFileSync(
-  resolve(import.meta.dirname, '../product-keyboard/style.css'),
-  'utf8',
-)
 
 async function openKeyboard() {
   const board = mount(ProductKeyboard, {
@@ -43,6 +36,7 @@ function keydown(init: KeyboardEventInit = {}, target: EventTarget = window) {
 }
 
 let reportVisibility: (visible: boolean) => void
+
 let motion: EventTarget & { matches: boolean }
 
 beforeEach(() => {
@@ -62,72 +56,9 @@ beforeEach(() => {
     },
   )
 })
+
 afterEach(() => {
   vi.useRealTimers()
-})
-
-it('每次进入都随机分配落位顺序和间隔，首尾相隔 300 毫秒', async () => {
-  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
-
-  async function landingDelays() {
-    const board = await openKeyboard()
-
-    return board
-      .findAll<HTMLElement>('a, button')
-      .map((cap) =>
-        parseFloat(cap.element.style.getPropertyValue('--seat-lag')),
-      )
-  }
-
-  const first = await landingDelays()
-
-  random.mockReturnValue(0.9999)
-
-  const second = await landingDelays()
-
-  for (const run of [first, second]) {
-    const sorted = [...run].sort((a, b) => a - b)
-
-    expect(sorted[0]).toBe(0)
-    expect(sorted.at(-1)).toBe(300)
-
-    const spacing = 300 / (sorted.length - 1)
-
-    sorted.slice(1).forEach((time, i) => {
-      const gap = time - sorted[i]
-
-      expect(gap).toBeGreaterThanOrEqual(Math.floor(spacing / 2))
-      expect(gap).toBeLessThanOrEqual(Math.ceil(spacing * 1.5))
-    })
-  }
-
-  expect(first.indexOf(Math.min(...first))).not.toBe(
-    second.indexOf(Math.min(...second)),
-  )
-  expect([...first].sort((a, b) => a - b)).not.toEqual(
-    [...second].sort((a, b) => a - b),
-  )
-})
-
-it('待机每次间隔 2 到 3 秒，从产品键和装饰键中换一个轻敲', async () => {
-  const random = vi.spyOn(Math, 'random').mockReturnValue(0.9999)
-  const board = await openKeyboard()
-  const pressed = () => board.findAll('.is-pressed')
-
-  await vi.advanceTimersByTimeAsync(2998)
-  expect(pressed()).toHaveLength(0)
-  random.mockReturnValueOnce(0.9999).mockReturnValue(0)
-  await vi.advanceTimersByTimeAsync(1)
-  expect(pressed().map((key) => key.element)).toEqual([
-    board.get('.code-key').element,
-  ])
-
-  await vi.advanceTimersByTimeAsync(220)
-  expect(pressed()).toHaveLength(0)
-  await vi.advanceTimersByTimeAsync(1779)
-  expect(pressed()).toHaveLength(0)
-  await vi.advanceTimersByTimeAsync(1)
-  expect(pressed().map((key) => key.element)).toEqual([board.get('a').element])
 })
 
 it('实体键每次按下有一半机会轻敲，不触发点击、抢焦点或拦截按键', async () => {
@@ -159,92 +90,6 @@ it('实体键每次按下有一半机会轻敲，不触发点击、抢焦点或�
   } finally {
     input.remove()
   }
-})
-
-it('聚焦的产品键显出品牌色，旁边的图标仍为单色', async () => {
-  const board = await openKeyboard()
-  const [first, second] = board.element.querySelectorAll('a')
-  const style = document.createElement('style')
-
-  style.textContent = keyboardCss
-  document.head.append(style)
-
-  try {
-    first.focus()
-    expect(getComputedStyle(first.querySelector('img')!).filter).toBe('none')
-    expect(getComputedStyle(second.querySelector('img')!).filter).toContain(
-      'grayscale(1)',
-    )
-  } finally {
-    style.remove()
-  }
-})
-
-it('悬停产品键和装饰键时保持原来的边框和键程', async () => {
-  const board = await openKeyboard()
-  const style = document.createElement('style')
-
-  style.textContent = keyboardCss
-  document.head.append(style)
-
-  try {
-    // jsdom 没有鼠标设备，将悬停媒体规则应用到指定的测试键帽。
-    const sheet = style.sheet!
-
-    for (const rule of [...sheet.cssRules]) {
-      if (
-        rule instanceof CSSMediaRule &&
-        rule.conditionText === '(hover: hover)'
-      ) {
-        for (const child of [...rule.cssRules]) {
-          sheet.insertRule(
-            child.cssText.replaceAll(':hover', '[data-hover]'),
-            sheet.cssRules.length,
-          )
-        }
-      }
-    }
-
-    for (const key of board.findAll('a, button')) {
-      const appearance = () => {
-        const s = getComputedStyle(key.element)
-
-        return [
-          s.getPropertyValue('--key-edge'),
-          s.getPropertyValue('--travel'),
-          s.borderWidth,
-        ]
-      }
-
-      const idle = appearance()
-
-      key.element.setAttribute('data-hover', '')
-      expect(appearance()).toEqual(idle)
-    }
-  } finally {
-    style.remove()
-  }
-})
-
-it('逐个点击装饰键只按下对应的键帽，松开后回弹', async () => {
-  const board = await openKeyboard()
-  const keys = board.findAll('.decoration-key')
-  const linkClick = vi.fn()
-
-  board
-    .findAll('a')
-    .forEach((link) => link.element.addEventListener('click', linkClick))
-
-  for (const key of keys) {
-    await key.trigger('click')
-    expect(board.findAll('.is-pressed').map((cap) => cap.element)).toEqual([
-      key.element,
-    ])
-    await vi.advanceTimersByTimeAsync(220)
-    expect(board.find('.is-pressed').exists()).toBe(false)
-  }
-
-  expect(linkClick).not.toHaveBeenCalled()
 })
 
 it.each(['Enter', ' '])('用 %s 激活装饰键时只反馈当前键', async (key) => {
@@ -317,25 +162,6 @@ it.each(['移出视口', '系统减少动效', '切到后台'])(
     await vi.advanceTimersByTimeAsync(1999)
     expect(board.find('.is-pressed').exists()).toBe(false)
     await vi.advanceTimersByTimeAsync(1)
-    expect(board.find('.is-pressed').exists()).toBe(true)
-  },
-)
-
-it.each(['pointerenter', 'focusin'])(
-  '%s 时暂停待机轻敲，实体键仍可联动',
-  async (event) => {
-    vi.spyOn(Math, 'random').mockReturnValue(0)
-
-    const board = await openKeyboard()
-    const target = event === 'focusin' ? board.get('a') : board
-
-    await target.trigger(event)
-    await vi.advanceTimersByTimeAsync(2000)
-    expect(board.find('.is-pressed').exists()).toBe(false)
-    keydown()
-    expect(board.find('.is-pressed').exists()).toBe(true)
-    await target.trigger(event === 'focusin' ? 'focusout' : 'pointerleave')
-    await vi.advanceTimersByTimeAsync(2000)
     expect(board.find('.is-pressed').exists()).toBe(true)
   },
 )

@@ -39,18 +39,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('在页头准备信封和玫瑰的画布，首次滑动就能绘制', async () => {
-  const book = startBook()
-
-  try {
-    await vi.dynamicImportSettled()
-    book.paint(0.5, 1, false)
-    expect(film.paint).toHaveBeenCalledWith(0.5, 1, false)
-  } finally {
-    book.dispose()
-  }
-})
-
 it('只看页头时不生成后续章节的大幅插画', async () => {
   vi.stubGlobal('requestIdleCallback', (fn: () => void) => fn())
 

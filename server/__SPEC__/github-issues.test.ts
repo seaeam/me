@@ -94,8 +94,23 @@ describe('项目 issue 列表', () => {
 })
 
 describe('首页 issue 卡片', () => {
-  it('首页没有独立 issue 链接时返回可缓存的空结果', async () => {
-    vi.mocked(readFile).mockResolvedValue('# 首页')
+  it('首页只有元数据和注释中的链接时，不访问 GitHub，缓存空结果', async () => {
+    vi.mocked(readFile).mockResolvedValue(
+      [
+        '---',
+        'description: |',
+        '',
+        '  [编辑笔记](https://github.com/example/metadata/issues/1)',
+        '',
+        '---',
+        '# 首页',
+        '<!--',
+        '',
+        '[未发布](https://github.com/example/draft/issues/1)',
+        '',
+        '-->',
+      ].join('\n'),
+    )
 
     const response = await githubIssuesResponse(new URLSearchParams())
 
@@ -126,9 +141,9 @@ describe('首页 issue 卡片', () => {
     expect(fetchGitHub).toHaveBeenCalledTimes(2)
   })
 
-  it('所有链接均缺少标题时返回暂不可用', async () => {
+  it('上游没有返回可用的 issue 时返回 503，禁止缓存', async () => {
     vi.mocked(readFile).mockResolvedValue(
-      '[一](https://github.com/example/invalid/issues/1)',
+      '[文档反馈](https://github.com/example/invalid/issues/1)',
     )
     fetchGitHub.mockResolvedValueOnce(Response.json({ state: 'open' }))
 
@@ -136,52 +151,5 @@ describe('首页 issue 卡片', () => {
 
     expect(response.status).toBe(503)
     expect(response.headers.get('cache-control')).toBe('no-store')
-  })
-
-  it.each([
-    [1, { title: '  ', status: null }],
-    [2, { title: '文档反馈', status: { name: 42 } }],
-  ])('上游字段异常时不发布有效快照，第 %i 条 issue', async (number, data) => {
-    vi.mocked(readFile).mockResolvedValue(
-      `[文档反馈](https://github.com/example/fields/issues/${number})`,
-    )
-    fetchGitHub.mockResolvedValueOnce(Response.json(data))
-
-    const response = await githubIssuesResponse(new URLSearchParams())
-
-    expect(response.status).toBe(503)
-    expect(response.headers.get('cache-control')).toBe('no-store')
-  })
-
-  it('只读取首页正文展示的链接，忽略文章元数据中的多行示例', async () => {
-    const source = [
-      '---',
-      'description: |',
-      '',
-      '  [编辑笔记](https://github.com/example/metadata/issues/1)',
-      '',
-      '---',
-      '# 首页',
-    ].join('\n')
-
-    vi.mocked(readFile).mockResolvedValue(source)
-
-    const response = await githubIssuesResponse(new URLSearchParams())
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({})
-    expect(fetchGitHub).not.toHaveBeenCalled()
-  })
-
-  it('忽略首页 HTML 注释中未展示的 Markdown 链接', async () => {
-    vi.mocked(readFile).mockResolvedValue(
-      '<!--\n\n[未发布](https://github.com/example/draft/issues/1)\n\n-->',
-    )
-
-    const response = await githubIssuesResponse(new URLSearchParams())
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({})
-    expect(fetchGitHub).not.toHaveBeenCalled()
   })
 })

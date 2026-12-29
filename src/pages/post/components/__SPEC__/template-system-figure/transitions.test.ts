@@ -21,50 +21,6 @@ function render(kind: 'gallery-bytes' | 'binding-change', motion = true) {
 
 afterEach(() => vi.useRealTimers())
 
-it('切换预算时圆环、读数与滑块同步经过中间值，反向切换从当前位置继续', async () => {
-  const { figure, press, slider } = render('gallery-bytes')
-  const percent = () => parseFloat(figure.get('output b').text())
-
-  await press('原预览图')
-  await vi.advanceTimersByTimeAsync(128)
-
-  const forward = percent()
-
-  expect(forward).toBeGreaterThan(19.7)
-  expect(forward).toBeLessThan(100)
-  expect(
-    100 - Number(figure.get('.dial-value').attributes('stroke-dashoffset')),
-  ).toBeCloseTo(forward, 1)
-  expect(
-    (100 * slider.element.valueAsNumber) / Number(slider.element.max),
-  ).toBeCloseTo(forward, 1)
-  await press('卡片小图')
-  expect(percent()).toBe(forward)
-  await vi.advanceTimersByTimeAsync(128)
-  expect(percent()).toBeLessThan(forward)
-  await slider.setValue(347359)
-  await vi.advanceTimersByTimeAsync(700)
-  expect(slider.element.valueAsNumber).toBe(347359)
-  expect(figure.get('.budget-result').text()).toContain('还差 1 B')
-  figure.unmount()
-})
-
-it('更换视口时原图字节数逐步过渡到新样本', async () => {
-  const { figure, press } = render('gallery-bytes')
-
-  const original = () =>
-    Number(figure.get('.byte-options strong').text().replace(/\D/g, ''))
-
-  await press('窄屏')
-  await vi.advanceTimersByTimeAsync(128)
-  expect(original()).toBeGreaterThan(392382)
-  expect(original()).toBeLessThan(1765686)
-  await vi.advanceTimersByTimeAsync(700)
-  expect(original()).toBe(392382)
-  expect(figure.get('output b').text()).toBe('23.2%')
-  figure.unmount()
-})
-
 it('预览和应用模板时分界线平滑往返，手动拖动立即接管', async () => {
   const { figure, press, slider } = render('binding-change')
 

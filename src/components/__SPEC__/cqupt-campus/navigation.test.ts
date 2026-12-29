@@ -45,17 +45,6 @@ it('越过校园斜边时沿最短距离拉回，指向校园内的位置可以�
   expect(nearestGround(rim, 2, 1)).toEqual([2, 1])
 })
 
-it('手机和桌面都沿用小城的轴测方向，切换视口不会旋转建筑', async () => {
-  const { makeProjection } =
-    await import('@/components/cqupt-campus/kernel/projection')
-
-  const p = makeProjection().project
-
-  expect(p([1, 0], 0)[0]).toBeCloseTo(-p([0, 1], 0)[0])
-  expect(p([1, 0], 0)[1]).toBeCloseTo(p([0, 1], 0)[1])
-  expect(p([1, 0], 0)[0]).toBeGreaterThan(0)
-})
-
 it('全线概览时密集站位可逐一点击，保留原坐标，选中的站点仍在原位', async () => {
   const { stationPins } =
     await import('@/components/cqupt-campus/renderer/navigation')

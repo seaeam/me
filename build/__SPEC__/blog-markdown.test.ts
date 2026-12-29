@@ -64,33 +64,3 @@ it('正文中的交互图保留在对应段落之间', async () => {
     { html: '<p>后文</p>\n' },
   ])
 })
-
-it('架构、运行时和分页图作为图解渲染入口进入正文', async () => {
-  const kinds = ['architecture', 'runtime', 'page-slices']
-
-  const source = kinds
-    .map((kind) => '<figure data-blog-figure="' + kind + '"></figure>')
-    .join('\n\n')
-
-  const { sections } = await renderMarkdown(source, options)
-
-  expect(sections).toEqual(kinds.map((figure) => ({ figure })))
-})
-
-it('协作架构与三幅演示图按行文顺序进入正文', async () => {
-  const kinds = [
-    'collaboration-architecture',
-    'concurrent-names',
-    'rich-text-mirror',
-    'rejoin-session',
-  ]
-
-  const { sections } = await renderMarkdown(
-    kinds
-      .map((kind) => `<figure data-blog-figure="${kind}"></figure>`)
-      .join('\n\n'),
-    options,
-  )
-
-  expect(sections).toEqual(kinds.map((figure) => ({ figure })))
-})

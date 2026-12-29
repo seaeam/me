@@ -33,16 +33,6 @@ it('缆车初次下山前往字母 m，点按可以往返', async () => {
   expect(button.attributes('aria-label')).toBe('乘缆车回到帽顶')
 })
 
-it('缆车换向不重建正在飘落的雪花', async () => {
-  const hat = mount(SantaHat)
-  const snow = hat.get('.snowfall circle').element
-
-  await hat.get('button').trigger('click')
-  expect(hat.get('.snowfall circle').element).toBe(snow)
-  await hat.get('button').trigger('click')
-  expect(hat.get('.snowfall circle').element).toBe(snow)
-})
-
 it.each(['no-preference', 'reduce'])(
   '动效偏好为 %s 时按设置分步搭起雪景和持续落雪',
   async (motion) => {

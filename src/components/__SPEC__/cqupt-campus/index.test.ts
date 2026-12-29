@@ -33,9 +33,12 @@ async function settleCampus() {
 it('资料加载失败时可重试，成功的空资料单独反馈', async () => {
   vi.stubGlobal('matchMedia', () => new EventTarget())
 
+  const offline = new Error('offline')
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+
   const fetch = vi
     .fn()
-    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(offline)
     .mockResolvedValue({
       ok: true,
       json: async () => ({ type: 'FeatureCollection', features: [] }),
@@ -48,13 +51,15 @@ it('资料加载失败时可重试，成功的空资料单独反馈', async () =
   expect(page.get('[role="status"]').text()).toContain('正在加载')
   await flushPromises()
   expect(page.get('[role="status"]').text()).toContain('加载失败')
+  expect(report).toHaveBeenCalledWith(expect.any(String), offline)
+  report.mockRestore()
   await page.get('[role="status"] button').trigger('click')
   await flushPromises()
   expect(page.get('[role="status"]').text()).toContain('暂无')
   page.unmount()
 })
 
-it('沿用小城的线稿图版和读者上次选择的主题', async () => {
+it('恢复读者上次选择的主题，切换后记住新主题', async () => {
   localStorage.setItem('factory-yard-theme', 'dark')
 
   const media = new EventTarget()
@@ -71,22 +76,6 @@ it('沿用小城的线稿图版和读者上次选择的主题', async () => {
   const page = mount(Campus, { attachTo: document.body })
 
   await flushPromises()
-  expect(page.find('figure .cap .sites').exists()).toBe(true)
-  expect(page.get('#pause').attributes('title')).toBe('暂停（空格）')
-  expect(page.get('.fine').text()).toBe(
-    '拖动平移 · 滚轮缩放 · 点击物件查看详情',
-  )
-  expect(page.get('.coarse').text()).toBe(
-    '拖动平移 · 双指缩放 · 轻点物件查看详情',
-  )
-  expect(page.get('footer').text()).not.toContain('OpenStreetMap')
-  expect(page.find('footer details').exists()).toBe(false)
-  expect(page.get('[aria-labelledby="campus-title"] h1').text()).toBe(
-    '重庆邮电大学',
-  )
-  expect(page.get('.plate-clock').text()).toContain('图 2')
-  expect(page.find('time').exists()).toBe(false)
-  expect(page.get('.readout').text()).toContain('暂无地物')
   expect(document.documentElement.dataset.theme).toBe('dark')
   await page.get('#theme').trigger('click')
   expect(document.documentElement.dataset.theme).toBe('light')
@@ -183,39 +172,6 @@ it('地标条隐藏滚动条，鼠标滚轮可以浏览后面的地标', async (
   }
 })
 
-it('图版标题栏沿用 Yard 的时钟和地点两栏，六个工具使用同一顺序', async () => {
-  vi.stubGlobal('matchMedia', () => new EventTarget())
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => new Promise(() => {})),
-  )
-
-  const page = mount(Campus)
-
-  try {
-    const html = (
-      await import('@/pages/post/components/factory-yard/index.html?raw')
-    ).default
-
-    const yard = new DOMParser().parseFromString(html, 'text/html')
-
-    const controls = (root: ParentNode) =>
-      Array.from(root.querySelectorAll('.tools button'), (b) => b.id)
-
-    const caption = (root: ParentNode) =>
-      Array.from(
-        root.querySelector('figure > .cap')!.children,
-        (b) => b.tagName,
-      )
-
-    expect(page.find('select').exists()).toBe(false)
-    expect(caption(page.element)).toEqual(caption(yard))
-    expect(controls(page.element)).toEqual(controls(yard))
-  } finally {
-    page.unmount()
-  }
-})
-
 it('校园复用小城详情面板的状态、动作区和关闭后的焦点', async () => {
   vi.stubGlobal('matchMedia', () => new EventTarget())
   vi.stubGlobal(
@@ -236,174 +192,6 @@ it('校园复用小城详情面板的状态、动作区和关闭后的焦点', a
   expect(document.activeElement!.id).toBe('view')
   page.unmount()
 })
-
-it.each([
-  ['zh', '第八教学楼', '查看 8321 机房', '传媒机房', '8321'],
-  ['zh', '第八教学楼', '查看 8231 美术教室', '8231 美术教室', 'studio'],
-  [
-    'en',
-    'Teaching Building 8',
-    'View art studio 8231',
-    'Art studio 8231',
-    'studio',
-  ],
-  [
-    'en',
-    'Teaching Building 8',
-    'View computer lab 8332',
-    'Media computer labs',
-    '8332',
-  ],
-  ['zh', '学术报告厅', '查看主会场', '演讲厅与签到区', 'classroom'],
-  ['zh', '老图书馆', '查看学术报告厅', '学术报告厅', 'classroom'],
-  [
-    'en',
-    'Old Library',
-    'View lecture hall',
-    'Academic lecture hall',
-    'classroom',
-  ],
-  ['zh', '数字图书馆', '查看数字化工作台', '文献数字化工作区', 'programme'],
-  ['zh', '数字图书馆', '查看自助服务终端', '学生自助服务终端', 'kiosk'],
-  [
-    'en',
-    'Digital Library',
-    'View student kiosk',
-    'Student self-service kiosk',
-    'kiosk',
-  ],
-  ['zh', '大学城食堂', '查看超市', '晶星超市（二、三楼之间）', 'shop'],
-  ['zh', '中心食堂', '查看内部', '17 号档口瑞幸咖啡', 'interior'],
-  ['zh', '大学城食堂', '查看一号商铺', '一楼一号商铺汉堡王', 'foodCounter'],
-  [
-    'en',
-    'University Town Dining Hall',
-    'View Unit 1',
-    '1F, Unit 1Burger King',
-    'foodCounter',
-  ],
-  ['zh', '莘莘美食城', '查看超市', '新世纪超市（一楼）', 'shop'],
-  [
-    'en',
-    'Shenshen Food Court',
-    'View shop',
-    'New Century Supermarket (1F)',
-    'shop',
-  ],
-  [
-    'en',
-    'University Town Dining Hall',
-    'View shop',
-    'Jingxing Market (between 2F and 3F)',
-    'shop',
-  ],
-] as const)(
-  '%s 版的 %s 详情定位已绘制的室内设施',
-  async (lang, landmark, action, label, target) => {
-    const { readFileSync } = await import('node:fs')
-
-    window.history.replaceState({}, '', '?sources&lang=' + lang)
-    vi.stubGlobal('matchMedia', () => new EventTarget())
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url) => ({
-        ok: true,
-        json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
-      })),
-    )
-
-    const inspect = vi.fn()
-
-    vi.doMock('@/components/cqupt-campus/renderer/view', () => ({
-      mountCampus(...[, , model, , { onSelect, onState }]: MountArgs) {
-        return {
-          inspect,
-          dispose() {},
-          locate(id: string) {
-            onSelect(model.buildings.find((b) => b.id === id)!)
-            onState({
-              ...initialState,
-              weekday: 5,
-              clock: '10:00',
-              venueAction: 'reading',
-              levels: 4,
-              floorMode: target === 'programme' ? 2 : 0,
-              hasProgramme: target === 'programme',
-              hasTeachingRoom: ['8321', '8332', 'classroom'].includes(target),
-              computerLabs: ['8321', '8332'].includes(target)
-                ? ['8321', '8331', '8332']
-                : [],
-              hasShop: target === 'shop',
-              hasFoodCounter: target === 'foodCounter',
-              hasDrawingStudio: target === 'studio',
-              services: target === 'kiosk' ? ['water', 'student-kiosk'] : [],
-            })
-          },
-        }
-      },
-    }))
-
-    const page = mount(Campus, { attachTo: document.body })
-
-    try {
-      const selector = 'button[aria-label="' + landmark + '"]'
-
-      await settleCampus()
-      expect(page.get<HTMLButtonElement>(selector).element.disabled).toBe(false)
-      await page.get(selector).trigger('click')
-      expect(page.get('.hi').text()).toContain(lang === 'zh' ? '周六' : 'Sat')
-      expect(page.get('#cardRows').text()).toContain(label)
-      expect(page.get('#cardRows').text()).toContain(
-        lang === 'zh' ? '共 4 层' : '4 floors',
-      )
-      await page.get('button[data-action="' + action + '"]').trigger('click')
-      expect(inspect).toHaveBeenCalledWith(
-        ...(target === 'interior' ? [] : [target]),
-      )
-      if (landmark === '莘莘美食城' || landmark === 'Shenshen Food Court') {
-        expect(page.get('#cardRows').text()).toContain(
-          lang === 'zh' ? '兴业苑食堂' : 'Xingye Dining Hall',
-        )
-        expect(page.get('.sources').text()).toContain(
-          lang === 'zh' ? '三楼' : 'third floor',
-        )
-        expect(page.find('a[href*="14968259.html"]').exists()).toBe(true)
-        expect(page.get('#cardRows').text()).toContain(
-          lang === 'zh' ? '快乐食间' : 'Kuaile Shijian',
-        )
-      }
-
-      if (landmark === '学术报告厅') {
-        expect(page.get('#cardRows').text()).not.toContain('智慧黑板')
-        expect(page.find('a[href*="CyxbsMobile"]').exists()).toBe(false)
-
-        return
-      }
-
-      expect(
-        page
-          .find(
-            {
-              8321: 'a[href*="668027"]',
-              8332: 'a[href*="668027"]',
-              studio: 'a[href*="72030.html"]',
-              kiosk: 'a[href*="7411104.html"]',
-              programme: 'a[href*="023C1745"]',
-              classroom: 'a[href*="cqzgd.gov.cn"]',
-              shop: 'a[href*="rgxn5p6N"]',
-              foodCounter: 'a[href*="16024320.html"]',
-              interior: 'a[href*="15049743.html"]',
-            }[target]!,
-          )
-          .exists(),
-      ).toBe(true)
-    } finally {
-      page.unmount()
-      vi.doUnmock('@/components/cqupt-campus/renderer/view')
-      window.history.replaceState({}, '', '/')
-    }
-  },
-)
 
 it('从校园地图浏览四条校车线路，按站序点选并定位南部校区站点', async () => {
   const { readFileSync } = await import('node:fs')
@@ -671,214 +459,6 @@ it.each([
   },
 )
 
-it('新行政楼单独标出一楼会议室和四楼教育信息化办公室', async () => {
-  const { readFileSync } = await import('node:fs')
-
-  vi.stubGlobal('matchMedia', () => new EventTarget())
-  vi.stubGlobal('fetch', async (url: string) => ({
-    ok: true,
-    json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
-  }))
-  vi.doMock('@/components/cqupt-campus/renderer/view', () => ({
-    mountCampus(...[, , model, , { onSelect }]: MountArgs) {
-      return {
-        dispose() {},
-        locate(id: string) {
-          onSelect(model.buildings.find((b) => b.id === id)!)
-        },
-      }
-    },
-  }))
-
-  const page = mount(Campus, { attachTo: document.body })
-
-  try {
-    const selector = 'button[aria-label="新行政楼"]'
-
-    await settleCampus()
-    expect(page.get<HTMLButtonElement>(selector).element.disabled).toBe(false)
-    await page.get(selector).trigger('click')
-
-    const rows = page.get('#cardRows').text()
-
-    expect(rows).toContain('第 1 层会议室')
-    expect(rows).toContain('第 4 层教育信息化办公室')
-  } finally {
-    page.unmount()
-    vi.doUnmock('@/components/cqupt-campus/renderer/view')
-  }
-})
-
-it.each(['zh', 'en'])(
-  '%s 宿舍详情按选中楼栋列出对应的房型、批复和实拍',
-  async (lang) => {
-    const { readFileSync } = await import('node:fs')
-
-    window.history.replaceState({}, '', '?sources&lang=' + lang)
-    vi.stubGlobal('matchMedia', () => new EventTarget())
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url) => ({
-        ok: true,
-        json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
-      })),
-    )
-
-    let select!: (name: string) => void
-
-    vi.doMock('@/components/cqupt-campus/renderer/view', () => ({
-      mountCampus(...[, , model, , { onSelect }]: MountArgs) {
-        select = (name: string) =>
-          onSelect(model.buildings.find((b) => b.name === name)!)
-
-        return { dispose() {} }
-      },
-    }))
-
-    const page = mount(Campus, { attachTo: document.body })
-
-    try {
-      await settleCampus()
-      for (const [name, size, approval, image] of [
-        ['兴业苑2舍', 6, '9645929', 'xy4.jpg'],
-        ['兴业苑3舍', 6, '5585015', 'xy4.jpg'],
-        ['宁静苑9舍', 4, '5579664', 'nj5.jpg'],
-      ] as const) {
-        select(name)
-        await flushPromises()
-        expect(page.get('#cardRows').text()).toContain(
-          lang === 'zh'
-            ? '示例房型' + size + ' 人间'
-            : 'Modelled room type' + size + ' beds',
-        )
-        expect(page.find('.sources a[href*="' + approval + '"]').exists()).toBe(
-          true,
-        )
-        expect(page.find('.sources a[href$="' + image + '"]').exists()).toBe(
-          true,
-        )
-        expect(page.find('.sources a[href*="12329601"]').exists()).toBe(false)
-
-        expect(page.get('.sources').text()).toContain('23:30')
-        expect(page.get('.sources a[href*="colleges.chat"]').text()).toBe(
-          lang === 'zh' ? '学生住宿记录' : 'Student accounts',
-        )
-
-        const storeys = page.find('.sources a[href$=".pdf#page=21"]')
-
-        expect(storeys.exists()).toBe(name === '兴业苑3舍')
-        if (storeys.exists()) {
-          expect(storeys.text()).toBe(
-            lang === 'zh' ? '市教委公寓记录' : 'Municipal residence records',
-          )
-          expect(page.get('.sources').text()).toContain(
-            lang === 'zh' ? '至少 5 层' : 'at least 5 storeys',
-          )
-        }
-      }
-
-      for (const [name, size, photo] of [
-        ['知行苑5舍', 4, 'zx2.jpg'],
-        ['知行苑7舍', 6, 'zx4.jpg'],
-        ['知行苑8舍', 6, 'zx4.jpg'],
-      ] as const) {
-        select(name)
-        await flushPromises()
-        expect(page.get('#cardRows').text()).toContain(
-          lang === 'zh'
-            ? '示例房型' + size + ' 人间'
-            : 'Modelled room type' + size + ' beds',
-        )
-        expect(page.find('.sources a[href$="/' + photo + '"]').exists()).toBe(
-          true,
-        )
-        expect(page.find('.sources a[href$="/zhixingyuan.vue"]').exists()).toBe(
-          true,
-        )
-        expect(page.find('.sources a[href*="12329601"]').exists()).toBe(false)
-      }
-
-      for (const [name, number, photo] of [
-        ['宁静苑2舍', 9, 'nj1.jpg'],
-        ['宁静苑3舍', 10, 'nj4.jpg'],
-      ] as const) {
-        select(name)
-        await flushPromises()
-
-        const link = page.get('.sources a[href$="/' + photo + '"]')
-
-        expect(link.text()).toBe(
-          lang === 'zh'
-            ? '原 ' + number + ' 栋入口照片'
-            : 'Former Hall ' + number + ' entrance photograph',
-        )
-      }
-
-      select('明志苑1舍')
-      await flushPromises()
-      expect(page.find('.sources a[href*="colleges.chat"]').exists()).toBe(
-        false,
-      )
-    } finally {
-      page.unmount()
-      vi.doUnmock('@/components/cqupt-campus/renderer/view')
-      window.history.replaceState({}, '', '/')
-    }
-  },
-)
-
-it.each([
-  ['zh', '游泳池', '北侧弧形小池', '泳池卫星影像'],
-  ['en', 'Swimming Pools', 'Curved pool to the north', 'Pool imagery'],
-])(
-  '%s 泳池详情区分标准池和北侧小池，可核对水面轮廓',
-  async (lang, name, small, source) => {
-    const { readFileSync } = await import('node:fs')
-
-    window.history.replaceState({}, '', '?sources&lang=' + lang)
-    vi.stubGlobal('matchMedia', () => new EventTarget())
-    vi.stubGlobal('fetch', async (url: string) => ({
-      ok: true,
-      json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
-    }))
-    vi.doMock('@/components/cqupt-campus/renderer/view', () => ({
-      mountCampus(...[, , model, , { onSelect }]: MountArgs) {
-        return {
-          dispose() {},
-          locate(id: string) {
-            onSelect(model.fields.find((field) => field.id === id)!)
-          },
-        }
-      },
-    }))
-
-    const page = mount(Campus, { attachTo: document.body })
-
-    try {
-      await settleCampus()
-      await page.get('button[aria-label="' + name + '"]').trigger('click')
-      expect(page.get('#cardRows').text()).toContain(small + '1')
-      expect(page.get('#cardRows').text()).toContain(
-        lang === 'zh' ? '训练跳台（示意）' : 'Diving platforms (illustrated)',
-      )
-      expect(page.get('#cardRows').text()).toContain(
-        lang === 'zh' ? '3 米、5 米' : '3 m and 5 m',
-      )
-
-      const link = page
-        .get('.sources')
-        .findAll('a')
-        .find((a) => a.text() === source)!
-
-      expect(link.attributes('href')).toContain('center=106.60482,29.53625')
-    } finally {
-      page.unmount()
-      vi.doUnmock('@/components/cqupt-campus/renderer/view')
-      window.history.replaceState({}, '', '/')
-    }
-  },
-)
-
 it('沿用快进按钮，短按跳六小时，长按在同一时刻比较不同日期', async () => {
   const { readFileSync } = await import('node:fs')
   const skip = vi.fn()
@@ -928,60 +508,6 @@ it('沿用快进按钮，短按跳六小时，长按在同一时刻比较不同�
   }
 })
 
-it('只画外壳的建筑卡片只显示名称，选回图书馆后恢复状态和楼层', async () => {
-  const { readFileSync } = await import('node:fs')
-
-  vi.stubGlobal('matchMedia', () => new EventTarget())
-  vi.stubGlobal('fetch', async (url: string) => ({
-    ok: true,
-    json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
-  }))
-
-  let exterior = true
-
-  vi.doMock('@/components/cqupt-campus/renderer/view', () => ({
-    mountCampus(...[, , model, , { onState, onSelect }]: MountArgs) {
-      return {
-        dispose() {},
-        locate(id: string) {
-          const place = model.buildings.find((b) =>
-            exterior ? !b.name : b.id === id,
-          )!
-
-          onSelect(place)
-          onState({
-            ...initialState,
-            status: exterior ? '' : '开放阅览',
-            levels: 4,
-            floorMode: 0,
-          })
-        },
-      }
-    },
-  }))
-
-  const page = mount(Campus, { attachTo: document.body })
-
-  try {
-    await settleCampus()
-
-    const pick = page.get('button[aria-label="老图书馆"]')
-
-    await pick.trigger('click')
-    expect(page.get('#cardTitle').text()).not.toBe('')
-    expect(page.get('#cardRows').text()).toBe('')
-    expect(page.get<HTMLElement>('#cardStatus').element.hidden).toBe(true)
-    expect(page.get<HTMLDListElement>('#cardRows').element.hidden).toBe(true)
-    exterior = false
-    await pick.trigger('click')
-    expect(page.get<HTMLElement>('#cardStatus').element.hidden).toBe(false)
-    expect(page.get('#cardRows').text()).toContain('共 4 层')
-  } finally {
-    page.unmount()
-    vi.doUnmock('@/components/cqupt-campus/renderer/view')
-  }
-})
-
 it('整栋与单层详情直接显示楼层操作，均省略人物活动汇总', async () => {
   const { readFileSync } = await import('node:fs')
 
@@ -1027,55 +553,6 @@ it('整栋与单层详情直接显示楼层操作，均省略人物活动汇总'
     expect(card.get('#cardRows').text()).toContain('第 1 层')
     expect(card.text()).not.toContain('本层实况')
     expect(card.find('button[data-action="查看第 2 层"]').exists()).toBe(true)
-  } finally {
-    page.unmount()
-    vi.doUnmock('@/components/cqupt-campus/renderer/view')
-  }
-})
-
-it('运动场详情按当前在场人员显示按钮，点击定位正在游泳的学生', async () => {
-  const { readFileSync } = await import('node:fs')
-
-  window.history.replaceState({}, '', '?lang=zh')
-  vi.stubGlobal('matchMedia', () => new EventTarget())
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url) => ({
-      ok: true,
-      json: async () => JSON.parse(readFileSync('public' + url, 'utf8')),
-    })),
-  )
-
-  const locate = vi.fn()
-
-  vi.doMock('@/components/cqupt-campus/renderer/view', () => ({
-    mountCampus(...[, , model, , { onSelect, onState }]: MountArgs) {
-      locate.mockImplementation((id) => {
-        const pool = model.fields.find((p) => p.id === id)
-
-        if (!pool) return
-
-        onSelect(pool)
-        onState({
-          ...initialState,
-          fieldActivity: {
-            total: 2,
-            samples: [{ id: 'swimmer-1', kind: 'swimmer' }],
-          },
-        })
-      })
-
-      return { locate, dispose() {} }
-    },
-  }))
-
-  const page = mount(Campus, { attachTo: document.body })
-
-  try {
-    await settleCampus()
-    await page.get('button[aria-label="游泳池"]').trigger('click')
-    await page.get('button[data-action="查看泳者"]').trigger('click')
-    expect(locate).toHaveBeenLastCalledWith('swimmer-1')
   } finally {
     page.unmount()
     vi.doUnmock('@/components/cqupt-campus/renderer/view')

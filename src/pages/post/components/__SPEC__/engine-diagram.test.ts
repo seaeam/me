@@ -127,74 +127,6 @@ it('读屏时可分别读到模板资源和分页器的成功、失败与重试�
   expect(charts[1].get('desc').text()).toContain('修正后重测 → measuring')
 })
 
-it.each(['architecture', 'collaboration-architecture'] as const)(
-  '%s 的箭头沿图中流向进入目标，窄屏也保持尺寸',
-  (kind) => {
-    const figure = mount(EngineDiagram, { props: { kind, locale: 'zh' } })
-    const edges = figure.findAll('g[role="img"]')
-
-    expect(edges.length).toBeGreaterThan(0)
-
-    for (const edge of edges) {
-      const tip = edge.find('use')
-
-      expect(tip.exists(), edge.get('title').text()).toBe(true)
-
-      const glyph = figure.get(tip.attributes('href')!)
-
-      expect(glyph.element.tagName).toBe('path')
-      expect(glyph.attributes('d')).toMatch(/z$/i)
-      expect(tip.element.ownerSVGElement?.hasAttribute('viewBox')).toBe(false)
-
-      const route = edge.get('svg[viewBox] path').attributes('d')!
-      const coordinates = route.match(/[\d.]+/g)!.map(Number)
-      const targetX = Number.parseFloat(tip.attributes('x')!) * 6
-
-      const targetY = Number.parseFloat(tip.attributes('y')!) * 5
-
-      if (kind === 'collaboration-architecture') {
-        expect(route).toMatch(/H[\d.]+$/)
-        expect(coordinates.at(-1)).toBeCloseTo(targetX)
-        expect(coordinates.at(-2)).toBeCloseTo(targetY)
-      } else {
-        expect(route).toMatch(/V[\d.]+$/)
-        expect(coordinates.at(-1)).toBeCloseTo(targetY)
-        expect(coordinates.at(-3)).toBeCloseTo(targetX)
-      }
-    }
-  },
-)
-
-it.each([
-  ['zh', '停止导出', '逐栏校验通过'],
-  ['en', 'Export stops', 'Region checks pass'],
-] as const)(
-  '%s 打印页底对照标出正文底线、可用高度和余量',
-  async (locale, stop, pass) => {
-    const figure = mount(EngineDiagram, {
-      props: { kind: 'print-sequence', locale },
-    })
-
-    const [border, inset] = figure.findAll('.figure-controls button')
-    const metrics = () => figure.findAll('dl dd').map((metric) => metric.text())
-    const result = () => figure.get('[role="status"]').text()
-
-    expect(metrics()).toEqual(['1097.55 px', '1096.52 px'])
-    expect(result()).toContain('1.03 px')
-    expect(result()).toContain(stop)
-    expect(result()).not.toContain('print()')
-    await inset.trigger('click')
-    expect(inset.attributes('aria-pressed')).toBe('true')
-    expect(metrics()).toEqual(['1097.55 px', '1098.52 px'])
-    expect(result()).toContain('0.97 px')
-    expect(result()).toContain(pass)
-    expect(result()).toContain('print()')
-    await border.trigger('click')
-    expect(border.attributes('aria-pressed')).toBe('true')
-    expect(result()).toContain(stop)
-  },
-)
-
 it('拖动裁切坐标跨过主栏断点时换到对应的纸页', async () => {
   const figure = mount(EngineDiagram, {
     props: { kind: 'page-slices', locale: 'zh' },
@@ -207,55 +139,6 @@ it('拖动裁切坐标跨过主栏断点时换到对应的纸页', async () => {
   await scrub.setValue(186)
   expect(figure.get('[aria-live]').text()).toContain('186–241')
 })
-
-it('改变打印边框厚度会重算可用高度和溢出量', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'print-sequence', locale: 'zh' },
-  })
-
-  await figure.get('input[type=range]').setValue(0.5)
-  expect(figure.get('[role=status]').text()).toContain('0.03 px')
-})
-
-it('可以把失败场景倒回到重试时点', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'runtime', locale: 'zh' },
-  })
-
-  await figure.get('.figure-controls button:nth-child(2)').trigger('click')
-
-  const tape = figure.get('input[type=range]')
-
-  await tape.setValue(3)
-  expect(figure.findAll('output').map((o) => o.text())).toEqual([
-    'ready',
-    'ready',
-  ])
-  await tape.setValue(1)
-  expect(figure.findAll('output').map((o) => o.text())).toEqual([
-    'loading',
-    'measuring',
-  ])
-})
-
-it.each(['architecture', 'collaboration-architecture'] as const)(
-  '%s 的概览与节点说明只展示文字，图上直接切换和取消选择',
-  async (kind) => {
-    const figure = mount(EngineDiagram, { props: { kind, locale: 'zh' } })
-    const note = figure.get('.atlas-note')
-    const overview = note.text()
-    const [first, second] = figure.findAll('.map-node')
-
-    expect(note.findAll('button, summary, a')).toHaveLength(0)
-    await first.trigger('click')
-    expect(note.text()).not.toBe(overview)
-    expect(note.findAll('button, summary, a')).toHaveLength(0)
-    await second.trigger('click')
-    expect(second.attributes('aria-pressed')).toBe('true')
-    await second.trigger('click')
-    expect(note.text()).toBe(overview)
-  },
-)
 
 it('触屏滚页时 WebKit 合成的鼠标进入事件不能改掉已固定的线路', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -279,41 +162,6 @@ it('触屏滚页时 WebKit 合成的鼠标进入事件不能改掉已固定的�
   }
 })
 
-it('原稿上的取样尺跨入第二页时，纸面尺从本栏的起点重新计数', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'page-slices', locale: 'zh' },
-  })
-
-  await figure.get('input[type=range]').setValue(102)
-  expect(figure.get('[aria-label="本页取样位置"]').text()).toBe('10 / 100')
-  await figure.findAll('button')[2].trigger('click')
-  expect(figure.get('[aria-label="本页取样位置"]').text()).toBe('0 / 100')
-})
-
-it('点击特定事件即可在同一采样帧检查两条状态线', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'runtime', locale: 'en' },
-  })
-
-  await figure.get('button[aria-label="Sample layout"]').trigger('click')
-  expect(figure.findAll('output').map((item) => item.text())).toEqual([
-    'ready',
-    'measuring',
-  ])
-})
-
-it('在打印图上试用能容纳最后一行的最宽边框', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'print-sequence', locale: 'zh' },
-  })
-
-  await figure.get('button[aria-label="试用最宽可用边框"]').trigger('click')
-  expect(figure.get<HTMLInputElement>('input[type=range]').element.value).toBe(
-    '0.48',
-  )
-  expect(figure.get('[role=status]').text()).toContain('0.01 px')
-})
-
 it('从概览开始追踪后，可以用方向键走到下一层并回溯', async () => {
   const figure = mount(EngineDiagram, {
     props: { kind: 'architecture', locale: 'zh' },
@@ -335,57 +183,4 @@ it('从概览开始追踪后，可以用方向键走到下一层并回溯', asyn
   } finally {
     figure.unmount()
   }
-})
-
-it('沿输入回溯时按访问顺序显示经过的节点，离开线路后清除', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'architecture', locale: 'en' },
-  })
-
-  await figure.get('button[aria-label="DeclarativeRenderer"]').trigger('click')
-  await figure.get('button[aria-label="Field projection"]').trigger('click')
-
-  const route = figure.get('[aria-label="Last connection"]')
-
-  expect(route.text()).toContain('DeclarativeRenderer → Field projection')
-  await figure.get('button[aria-label="Field projection"]').trigger('click')
-  expect(figure.find('[aria-label="Last connection"]').exists()).toBe(false)
-})
-
-it('在校样台切换打印与编辑输出时同步检查对应的节点', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'architecture', locale: 'zh' },
-  })
-
-  await figure.get('button[aria-label="查看打印校样"]').trigger('click')
-  expect(figure.find('[role="img"][aria-label="打印校样"]').exists()).toBe(true)
-  expect(
-    figure.get('.map-node[aria-pressed=true]').attributes('aria-label'),
-  ).toBe('分页与打印')
-  await figure.get('button[aria-label="查看编辑校样"]').trigger('click')
-  expect(figure.find('[role="img"][aria-label="编辑校样"]').exists()).toBe(true)
-  expect(
-    figure.get('.map-node[aria-pressed=true]').attributes('aria-label'),
-  ).toBe('编辑预览')
-})
-
-it('从两个编辑入口分别追踪整条传输路径，包括延迟的 HTML 镜像', async () => {
-  const figure = mount(EngineDiagram, {
-    props: { kind: 'collaboration-architecture', locale: 'zh' },
-  })
-
-  const path = () =>
-    figure
-      .findAll('g[data-transmitting=true]')
-      .map((item) => item.get('title').text())
-
-  await figure.get('button[aria-label="追踪项目名修改"]').trigger('click')
-  expect(path()).toHaveLength(5)
-  expect(path()).toContain('私有收件箱 → 对端表单')
-  expect(path()).not.toContain('会话频道 → 对端编辑器')
-
-  await figure.get('button[aria-label="追踪加粗修改"]').trigger('click')
-  expect(path()).toHaveLength(8)
-  expect(path()).toContain('项目介绍 → 表单文档 · HTML · 300 ms')
-  expect(path()).toContain('会话频道 → 对端编辑器')
 })

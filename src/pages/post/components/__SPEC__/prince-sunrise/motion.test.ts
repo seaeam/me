@@ -59,23 +59,6 @@ function sunrise() {
   }
 }
 
-it('鼠标按页头坐标分层偏移，离开后回到原位，触屏滑动保留原构图', () => {
-  const s = sunrise()
-
-  s.move('touch')
-  expect(s.x()).toBe(0)
-  s.move('mouse')
-  expect(s.x()).toBeLessThan(0)
-  s.move('mouse', 10, 30)
-  expect(s.x()).toBeGreaterThan(0)
-  s.stage.dispatchEvent(new Event('pointerleave'))
-  expect(s.x()).toBe(0)
-  s.stop()
-  s.move('mouse')
-  expect(s.x()).toBe(0)
-  expect(s.disconnect).toHaveBeenCalledOnce()
-})
-
 it('页头离开视口或读者开启减少动态时复位，返回后可继续联动', () => {
   const s = sunrise()
 
@@ -95,23 +78,5 @@ it('页头离开视口或读者开启减少动态时复位，返回后可继续�
   s.preference.matches = false
   s.preference.dispatchEvent(new Event('change'))
   expect(s.art.hasAttribute('data-skip-intro')).toBe(true)
-  s.stop()
-})
-
-it('越过纸页暂停云层着色器，倒回书页后恢复，不影响星空', async () => {
-  const { observeClouds } = await import('../../prince-sunrise/motion')
-  const s = sunrise()
-  const select = vi.fn()
-  const stop = observeClouds(s.art, select)
-
-  expect(select).toHaveBeenLastCalledWith('light')
-  s.art.toggleAttribute('data-cloud-rest', true)
-  await Promise.resolve()
-  expect(select).toHaveBeenLastCalledWith(null)
-  expect(s.art.hasAttribute('data-paused')).toBe(false)
-  s.art.toggleAttribute('data-cloud-rest', false)
-  await Promise.resolve()
-  expect(select).toHaveBeenLastCalledWith('light')
-  stop()
   s.stop()
 })

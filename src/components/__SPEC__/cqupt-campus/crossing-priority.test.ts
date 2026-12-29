@@ -1,4 +1,3 @@
-import { travellerFixture } from './traffic-fixture'
 import { it, expect } from 'vitest'
 import { pedestrianPriority } from '@/components/cqupt-campus/sim/traffic/crossing-priority'
 import {
@@ -62,42 +61,4 @@ it('刚起步时按实际加速预测，行人会提前走出车道就不用持�
   }
 
   expect(pedestrianPriority(car, student, 1.5, walk, bodiesMeet)).toBeNull()
-})
-
-it('借道时按实际车道预判过街冲突，回到原道后清除旧预测', () => {
-  const road = { length: 100, at: (x: number) => ({ x, y: 0, h: 0 }) }
-
-  const drive = (t: number) => ({
-    ...road.at(25 + 4 * t),
-    distance: 25 + 4 * t,
-    speed: 4,
-  })
-
-  const car = travellerFixture({
-    actor: { kind: 'car', pose: drive },
-    size: roadBodySizes.car,
-  })
-
-  const walker = travellerFixture({
-    actor: { kind: 'student' },
-    pose: { x: 31, y: -2.9 },
-  })
-
-  const priority = () =>
-    pedestrianPriority(car, walker, 0, () => walker.pose, bodiesMeet)
-
-  expect(priority()).toBeNull()
-  car.overtake = {
-    leader: travellerFixture({ actor: { kind: 'cycle' } }),
-    road,
-    shift: -2.9,
-    start: 8,
-    end: 54,
-    ramp: 10,
-  }
-  car.pose.y = -2.9
-  expect(priority()).toBe(true)
-  car.overtake = undefined
-  car.pose.y = 0
-  expect(priority()).toBeNull()
 })

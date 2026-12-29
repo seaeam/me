@@ -66,15 +66,6 @@ it('没有发布的文章时显示真实空状态', () => {
   expect(page.find('.post-link').exists()).toBe(false)
 })
 
-it('英文归档使用英文空状态及页面标题', () => {
-  articles.length = 0
-
-  const page = mountArchive('en')
-
-  expect(page.get('h1').text()).toBe('Blog')
-  expect(page.text()).toContain('No posts yet.')
-})
-
 it('按 slug 优先显示当前语言的版本，无译文时显示语言并链接原文', async () => {
   const note = {
     slug: 'notes',

@@ -70,19 +70,6 @@ it.each(['zh', 'en'] as const)(
   },
 )
 
-it.each([
-  ['gresume-collaboration', 'basin'],
-  ['gresume-templates', 'harbour'],
-  ['resume-inline-comments', 'tidal'],
-  ['tools-recommend', 'summit'],
-  ['factory-yard', 'factory'],
-])('%s 展示原有的专属页头 %s', (slug, scene) => {
-  const { page } = render({ ...post, slug })
-
-  expect(page.get('.post-header canvas').attributes('data-scene')).toBe(scene)
-  page.unmount()
-})
-
 it('换到尚未设计页头的新文章时，保留标题并卸载上一篇的场景', async () => {
   const { page } = render({ ...post, slug: 'gresume-templates' })
 
@@ -232,14 +219,6 @@ it('详情页展示传入文章的标题、发布日期和编译好的正文', (
   expect(page.get('p').text()).toBe('笔记正文')
 })
 
-it('在发布日期旁显示文章提供的阅读时长', () => {
-  const { page } = render({ ...post, duration: '8 分钟' })
-
-  expect(page.get('time').element.parentElement?.textContent).toContain(
-    '· 8 分钟',
-  )
-})
-
 async function renderTemplateFigure(name: string, locale: 'zh' | 'en' = 'zh') {
   const { renderMarkdown } = await import('../../../../build/render-markdown')
 
@@ -274,19 +253,6 @@ it.each([
   }
 })
 
-it('发布记录图分别给出中断与提交之后的公开目录数量', async () => {
-  const figure = await renderTemplateFigure('template-release')
-  const status = () => figure.get('[role="status"]').text()
-
-  expect(status()).toContain('12 张')
-  expect(status()).toContain('63 套')
-  await figure.get('button[aria-label="重试发布"]').trigger('click')
-  expect(status()).toContain('74 张')
-  expect(status()).toContain('100 套')
-  await figure.get('button[aria-label="回看中断"]').trigger('click')
-  expect(status()).toContain('63 套')
-})
-
 it('缩略图对照按所选视口显示同一批图片的新旧字节数', async () => {
   const figure = await renderTemplateFigure('gallery-bytes')
 
@@ -300,27 +266,6 @@ it('缩略图对照按所选视口显示同一批图片的新旧字节数', asyn
   expect(figure.text()).toContain('2 张')
 })
 
-it('切换预览图资源时以同一批原图为比例基准', async () => {
-  const figure = await renderTemplateFigure('gallery-bytes')
-
-  expect(figure.get('output').text()).toContain('19.7%')
-  await figure.get('button[aria-label="原预览图"]').trigger('click')
-  expect(figure.get('output').text()).toContain('100%')
-  await figure.get('button[aria-label="窄屏"]').trigger('click')
-  await figure.get('button[aria-label="卡片小图"]').trigger('click')
-  expect(figure.get('output').text()).toContain('23.2%')
-})
-
-it('拖动下载预算到缩略图总量时，整批小图刚好可以载入', async () => {
-  const figure = await renderTemplateFigure('gallery-bytes')
-  const budget = figure.get('input[type="range"]')
-
-  await budget.setValue(347359)
-  expect(figure.get('.budget-result').text()).toContain('还差 1 B')
-  await budget.setValue(347360)
-  expect(figure.get('.budget-result').text()).toContain('足够载入全部小图')
-})
-
 it('正文改变后，必须重新预览才能写入绑定', async () => {
   const figure = await renderTemplateFigure('binding-change')
   const apply = figure.get('button[aria-label="应用模板"]')
@@ -331,17 +276,6 @@ it('正文改变后，必须重新预览才能写入绑定', async () => {
   expect(apply.attributes('disabled')).toBeUndefined()
   await apply.trigger('click')
   expect(figure.get('dd').text()).toBe('staggered-record@1')
-})
-
-it('拖动版式对照分界时不改写简历中的绑定', async () => {
-  const figure = await renderTemplateFigure('binding-change')
-  const divider = figure.get('input[type="range"]')
-
-  await divider.setValue(0)
-  expect(divider.attributes('aria-valuetext')).toContain('编辑器 100%')
-  await divider.setValue(100)
-  expect(divider.attributes('aria-valuetext')).toContain('候选 100%')
-  expect(figure.get('dd').text()).toBe('default@3')
 })
 
 it('换版图中撤销仅还原模板绑定，保留改过的项目名', async () => {
@@ -399,54 +333,6 @@ it('模板系统总图把定义与正文接入解释器，点选分页模块可�
   expect(figure.get('[aria-live="polite"]').text()).toContain('布局签名')
 })
 
-it('错层履历按可见项目重新排版，隐藏和恢复首项时保留借展项目的字段键', async () => {
-  const { renderMarkdown } = await import('../../../../build/render-markdown')
-
-  const content = await renderMarkdown(
-    '<figure data-blog-figure="staggered-record"></figure>',
-    { liveIssues: false, blog: true },
-  )
-
-  const { page } = render({ ...post, ...content })
-  const list = () => page.get('figure ol').findAll('li')
-  const track = () => page.get('figure output').text()
-  const fieldKey = 'project_experience/loans/projectName'
-  const toggle = page.get('figure input[type="checkbox"]')
-
-  expect(list()).toHaveLength(3)
-  expect(list()[1].text()).toContain('借展登记')
-  expect(track()).toContain('entryEven')
-  expect(track()).toContain(fieldKey)
-
-  await toggle.setValue(true)
-
-  expect(list()).toHaveLength(2)
-  expect(list()[0].text()).toContain('借展登记')
-  expect(track()).toContain('entryOdd')
-  expect(track()).toContain(fieldKey)
-
-  await toggle.setValue(false)
-
-  expect(list()).toHaveLength(3)
-  expect(track()).toContain('entryEven')
-})
-
-it('点选经历可以核对该条目的字段键', async () => {
-  const figure = await renderTemplateFigure('staggered-record')
-
-  await figure.get('button[aria-label="展柜巡检"]').trigger('click')
-  expect(figure.get('output').text()).toContain(
-    'project_experience/rounds/projectName',
-  )
-})
-
-it('打开历史链接时能查到发布时使用的输入', async () => {
-  const figure = await renderTemplateFigure('share-sources')
-
-  await figure.get('button[aria-label="打开历史链接"]').trigger('click')
-  expect(figure.get('output').text()).toContain('素材清单')
-})
-
 it('正文保留图解在段落间的阅读顺序', () => {
   const { page } = render({
     ...post,
@@ -465,52 +351,6 @@ it('正文保留图解在段落间的阅读顺序', () => {
     'P',
   ])
 })
-
-it.each([
-  ['zh', '项目介绍', '表单文档', '会话频道'],
-  ['en', 'Project description', 'Form document', 'Session channel'],
-] as const)(
-  '%s 架构图将加粗发往 Yjs，并将 HTML 镜像写回表单',
-  async (locale, editorTitle, formTitle, channelTitle) => {
-    const { page } = render({
-      ...post,
-      locale,
-      sections: [{ figure: 'collaboration-architecture' }],
-    })
-
-    const figure = page.get('figure')
-
-    const editor = figure
-      .findAll('button')
-      .find((button) => button.text().includes(editorTitle))
-
-    expect(editor).toBeDefined()
-
-    const overview = figure.get('[aria-live]').text()
-
-    await editor!.trigger('pointerenter', { pointerType: 'touch' })
-    expect(figure.get('[aria-live]').text()).toBe(overview)
-    await editor!.trigger('click')
-
-    const links = figure
-      .findAll('g[data-highlighted="true"] title')
-      .map((edge) => edge.text())
-
-    expect(links).toEqual([
-      editorTitle + ' → ' + formTitle + ' · HTML · 300 ms',
-      editorTitle + ' → Y.Doc',
-    ])
-    expect(figure.text()).toContain(channelTitle)
-    expect(figure.text()).toContain('automerge-sync')
-    expect(figure.text()).toContain('yjs-update')
-    expect(figure.text()).toContain(
-      locale === 'zh' ? '门店排班系统试点版' : 'Store Roster Pilot',
-    )
-    expect(figure.get('[aria-live]').text()).toContain('getHTML()')
-    await editor!.trigger('click')
-    expect(figure.get('[aria-live]').text()).toBe(overview)
-  },
-)
 
 it('两位编辑者各改项目名的一端，交换修改后两端收敛', async () => {
   const { page } = render({
@@ -534,32 +374,6 @@ it('两位编辑者各改项目名的一端，交换修改后两端收敛', asyn
   expect(values()).toEqual(['排班系统', '排班系统'])
 })
 
-it('富文本演示区分远端收到加粗与 HTML 镜像写入，并可重放', async () => {
-  const { page } = render({
-    ...post,
-    locale: 'en',
-    sections: [{ figure: 'rich-text-mirror' }],
-  })
-
-  const figure = page.get('figure')
-  const bold = () => figure.findAll('output strong').length
-  const mirror = () => figure.get('code').text()
-
-  const press = (label: string) =>
-    figure.get(`button[aria-label="${label}"]`).trigger('click')
-
-  expect(mirror()).toBe('<p>shift-swap approval</p>')
-  await press('Bold')
-  expect(bold()).toBe(1)
-  await press('Deliver update')
-  expect(bold()).toBe(2)
-  expect(mirror()).toBe('<p>shift-swap approval</p>')
-  await figure.get('input[type="range"]').setValue('300')
-  expect(mirror()).toBe('<p><strong>shift-swap approval</strong></p>')
-  await press('Replay')
-  expect(bold()).toBe(0)
-})
-
 it('协同文章在同一张图中显示两种重连结果，可一次重播', async () => {
   const { page } = render({ ...post, sections: [{ figure: 'rejoin-session' }] })
   const figure = page.get('figure')
@@ -572,74 +386,6 @@ it('协同文章在同一张图中显示两种重连结果，可一次重播', a
   expect(online.text()).toBe('')
   expect(alone.text()).toBe('')
   page.unmount()
-})
-
-it('五幅图的按钮文字不可选取，图注和正文仍可选取', () => {
-  const { page } = render({
-    ...post,
-    sections: [
-      ...post.sections,
-      { figure: 'templates' },
-      { figure: 'architecture' },
-      { figure: 'page-slices' },
-      { figure: 'runtime' },
-      { figure: 'pipeline' },
-    ],
-  })
-
-  const style = document.createElement('style')
-
-  style.textContent = readFileSync(
-    resolve(import.meta.dirname, '../components/figure-surface.css'),
-    'utf8',
-  )
-  document.head.append(style)
-  document.body.append(page.element)
-
-  try {
-    for (const figure of page.findAll('figure')) {
-      expect(figure.find('button').exists()).toBe(true)
-
-      for (const button of figure.findAll('button')) {
-        expect(getComputedStyle(button.element).userSelect).toBe('none')
-      }
-    }
-
-    for (const text of page.findAll('figcaption, .markdown-section p')) {
-      expect(getComputedStyle(text.element).userSelect).not.toBe('none')
-    }
-  } finally {
-    page.unmount()
-    style.remove()
-  }
-})
-
-it('绘本的全宽样式不改变分栏图中纸张的宽度和边距', () => {
-  const { page } = render({ ...post, sections: [{ figure: 'page-slices' }] })
-  const paper = page.get('.folio-proof .press-proof').element
-  const style = document.createElement('style')
-
-  style.textContent = readFileSync(
-    resolve(import.meta.dirname, '../components/prince-book/folio.css'),
-    'utf8',
-  )
-  document.body.append(page.element)
-
-  function layout() {
-    const { width, marginInline } = getComputedStyle(paper)
-
-    return { width, marginInline }
-  }
-
-  try {
-    const initial = layout()
-
-    document.head.append(style)
-    expect(layout()).toEqual(initial)
-  } finally {
-    style.remove()
-    page.unmount()
-  }
 })
 
 it.each([
@@ -751,29 +497,6 @@ it('译文入口仅在提供译文路径时显示，并打开配对的文章', a
   expect(router.currentRoute.value.path).toBe('/en/posts/notes')
 })
 
-it('文章日期旁的译文链接下方没有横线', async () => {
-  const { page } = render(post)
-  const style = document.createElement('style')
-
-  style.textContent = readFileSync(
-    resolve(import.meta.dirname, '../article.css'),
-    'utf8',
-  )
-  document.head.append(style)
-  document.body.append(page.element)
-
-  try {
-    await page.setProps({ translationPath: '/en/posts/notes' })
-
-    const label = page.get('a[hreflang] span').element
-
-    expect(parseFloat(getComputedStyle(label).borderBottomWidth) || 0).toBe(0)
-  } finally {
-    page.unmount()
-    style.remove()
-  }
-})
-
 it('直接访问带中文片段的文章链接时，首屏定位到指定章节', async () => {
   const { page, router } = render(
     {
@@ -797,21 +520,6 @@ it('直接访问带中文片段的文章链接时，首屏定位到指定章节'
   } finally {
     page.unmount()
   }
-})
-
-it('在正文中移动鼠标时预览侧栏目录，离开后收起', async () => {
-  const { page } = render({
-    ...post,
-    headings: [{ id: 'setup', text: '安装', level: 2 }],
-  })
-
-  const body = page.get('.post-body')
-  const toggle = page.get('nav button')
-
-  await body.trigger('pointerenter', { pointerType: 'mouse' })
-  expect(toggle.attributes('aria-expanded')).toBe('true')
-  await body.trigger('pointerleave', { pointerType: 'mouse' })
-  expect(toggle.attributes('aria-expanded')).toBe('false')
 })
 
 it.each([

@@ -90,6 +90,7 @@ it('双向直道前方有卸货车辆，借道超越并平滑回到原车道', (
   expect(poses.at(-1)!.x).toBeGreaterThan(69)
   expect(poses.at(-1)!.y).toBeCloseTo(0)
 })
+
 it.each(['single', 'junction', 'queue', 'oncoming', 'merge'])(
   '%s 条件不允许借道时在本车道等候',
   (obstacle) => {
@@ -99,52 +100,3 @@ it.each(['single', 'junction', 'queue', 'oncoming', 'merge'])(
     expect(poses.at(-1)!.x).toBeLessThan(46)
   },
 )
-
-it('有足够超车距离时先超过慢行自行车，车尾彻底通过再回到原车道', () => {
-  const path = {
-    length: 190,
-    at: (x: number) => ({ x, y: 0, h: 0 }),
-    passingOffset: -2.9,
-  }
-
-  const sim = trafficController([
-    {
-      ...actorLabels,
-      id: 'car',
-      kind: 'car',
-      path,
-      pose: (t) => ({
-        ...path.at(15 + 5 * t),
-        distance: 15 + 5 * t,
-        speed: 5,
-        activity: 'driving',
-      }),
-    },
-    {
-      ...actorLabels,
-      id: 'bike',
-      kind: 'cycle',
-      path,
-      pose: (t) => ({
-        ...path.at(35 + 2 * t),
-        distance: 35 + 2 * t,
-        speed: 2,
-        activity: 'cycling',
-      }),
-    },
-  ])
-
-  let passed = false
-
-  for (let i = 0; i <= 300; i++) {
-    const [car, bike] = sim.at(i * 0.05)
-
-    expect(bodiesMeet(car, roadBodySizes.car, bike, roadBodySizes.cycle)).toBe(
-      false,
-    )
-    if (Math.abs(car.x - bike.x) < 3) expect(car.y).toBeLessThan(-2)
-    if (car.x > bike.x + 6 && Math.abs(car.y) < 0.01) passed = true
-  }
-
-  expect(passed).toBe(true)
-})

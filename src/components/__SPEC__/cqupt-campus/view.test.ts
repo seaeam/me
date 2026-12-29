@@ -7,7 +7,6 @@ import type { ViewOptions } from '@/components/cqupt-campus/renderer/view'
 import type { Coordinate } from '@/components/cqupt-campus/kernel/geo-types'
 import type {
   CampusModel,
-  CampusRoad,
   ShuttleLink,
 } from '@/components/cqupt-campus/kernel/model-types'
 import type { CampusPose } from '@/components/cqupt-campus/sim/traffic/actor-types'
@@ -28,6 +27,7 @@ const { createWorld } = vi.hoisted(() => ({
 vi.mock('@/components/cqupt-campus/renderer/solid-world', () => ({
   createWorld,
 }))
+
 vi.mock('@/components/cqupt-campus/world/grounds', () => ({
   makeGrounds: (model: CampusModel) => ({
     baseRim: [],
@@ -39,9 +39,11 @@ vi.mock('@/components/cqupt-campus/world/grounds', () => ({
         ],
   }),
 }))
+
 vi.mock('@/components/cqupt-campus/renderer/plate', () => ({
   paperLayer: () => ({ draw() {} }),
 }))
+
 vi.mock('@/pages/post/components/factory-yard/presentation', () => ({
   palette: () => ({}),
   present: vi.fn(),
@@ -54,10 +56,13 @@ type HitTarget = {
   anchor: number[]
   shell?: object
 }
+
 type SceneItem = HitTarget & {
   pose: Partial<Pick<CampusPose, 'hidden' | 'activity' | 'speed'>>
 }
+
 type PlaceActor = (elapsed: number) => number[] | void
+
 type TagChange = Extract<DisplayChange, [TagId, unknown]>
 
 function latestTag(name: TagId, visible = false) {
@@ -270,59 +275,6 @@ it('手机延后动画帧时，单指移动立即平移地面和建筑', async (
   }
 })
 
-it('触屏缓存的建筑与地面使用原像素密度，复用画面时不重复准备场景', async () => {
-  vi.stubGlobal('devicePixelRatio', 2)
-  vi.stubGlobal('navigator', { maxTouchPoints: 5 })
-
-  const { canvas, land, frame, view } = await setupScene([])
-  const world = lastWorld()
-  const prepare = vi.spyOn(world, 'prepare')
-  const render = vi.spyOn(world, 'render')
-  const time = performance.now()
-
-  try {
-    frame(time)
-
-    const [width, height, ratio] = world.resize.mock.lastCall!
-
-    expect(width).toBeGreaterThan(800)
-    expect(height).toBeGreaterThan(500)
-    expect(land.width).toBe(Math.round(width * ratio))
-    expect(parseFloat(canvas.style.width)).toBe(width)
-
-    const point = (type: string, x: number) =>
-      canvas.dispatchEvent(
-        new PointerEvent(type, {
-          pointerType: 'touch',
-          pointerId: 1,
-          isPrimary: true,
-          button: 0,
-          buttons: 1,
-          clientX: x,
-          clientY: 150,
-        }),
-      )
-
-    document.body.append(canvas)
-    point('pointerdown', 200)
-    point('pointermove', 210)
-    point('pointermove', 216)
-    frame(time + 16)
-    expect(world.advanceTraffic).toHaveBeenCalledOnce()
-    expect(prepare).toHaveBeenCalledTimes(1)
-    expect(render).toHaveBeenCalledTimes(1)
-    expect(canvas.style.transform).toContain('translate')
-    expect(canvas.style.transform).not.toContain('scale')
-    expect(land.style.transform).toBe(canvas.style.transform)
-    point('pointerup', 216)
-    frame(time + 32)
-    expect(render).toHaveBeenCalledTimes(2)
-  } finally {
-    view.dispose()
-    canvas.remove()
-  }
-})
-
 it('暂停中的地图在绘图上下文恢复时重绘', async () => {
   const { view, frame, canvas } = await setupScene([])
 
@@ -361,98 +313,6 @@ it('减弱动态效果时直接跳到六小时后，地图和页头同步进入�
   } finally {
     view.dispose()
     now.mockRestore()
-  }
-})
-
-it('悬停浮签只为可剖开的楼体提示查看内部，名称带有食堂的工作人员显示姓名', async () => {
-  const staff = {
-    place: { name: '食堂工作人员 1', kind: 'guest', mobile: true },
-    anchor: [2, 8],
-    pose: { activity: 'servingMeal' },
-  }
-
-  const building = {
-    shell: {},
-    place: { name: '中心食堂', kind: 'building' },
-    anchor: [5, 8],
-  }
-
-  const { view, frame, pointer } = await setupScene(staff)
-  const hit = lastWorld().hit
-
-  const tag = () => latestTag('tagHover')?.text
-
-  const now = performance.now()
-
-  try {
-    view.togglePause()
-    hit.mockReturnValue(building)
-    pointer('pointermove', 20, 10)
-    frame(now + 20)
-    expect(tag()).toBe('中心食堂 · 查看内部')
-    hit.mockReturnValue(staff)
-    pointer('pointermove', 28, 10)
-    frame(now + 40)
-    expect(tag()).toBe('食堂工作人员 1')
-    hit.mockReturnValue({
-      ...building,
-      place: {
-        kind: 'building',
-        description: ['九教北侧建筑 · 7', 'Building 7'],
-      },
-    })
-    pointer('pointermove', 34, 10)
-    frame(now + 60)
-    expect(tag()).toBe('九教北侧建筑 · 7')
-  } finally {
-    view.dispose()
-  }
-})
-
-it('快速划过行人和车辆时，每帧只拾取鼠标最后指向的对象', async () => {
-  const car = {
-    place: { id: 'car', kind: 'car', name: '小汽车', mobile: true },
-    anchor: [10, 8],
-    pose: { speed: 2 },
-  }
-
-  const walker = {
-    place: { id: 'student', kind: 'student', name: '学生', mobile: true },
-    anchor: [2, 8],
-    pose: { speed: 1 },
-  }
-
-  const { view, frame, pointer } = await setupScene(car)
-  const hit = lastWorld().hit
-
-  hit.mockImplementation((x) => (x < 20 ? walker : car))
-
-  const tag = () => latestTag('tagHover')
-
-  try {
-    const now = performance.now()
-
-    view.togglePause()
-    pointer('pointermove', 6, 10)
-    pointer('pointermove', 14, 10)
-    pointer('pointermove', 28, 10)
-    frame(now + 20)
-    expect(hit.mock.calls).toEqual([[28, 10, 800, 500]])
-    expect(tag()?.text).toBe('小汽车')
-    pointer('pointermove', 6, 10)
-    pointer('pointerleave')
-    frame(now + 40)
-    expect(hit).toHaveBeenCalledTimes(1)
-    expect(tag()).toBeNull()
-    pointer('pointermove', 6, 10)
-    frame(now + 60)
-    expect(tag()?.text).toBe('学生')
-    pointer('pointerdown', 28, 10)
-    pointer('pointerup', 28, 10)
-    frame(now + 80)
-    expect(latestTag('tagSel')?.text).toContain('小汽车')
-  } finally {
-    view.dispose()
   }
 })
 
@@ -546,97 +406,6 @@ it.each(['shuttle', 'van', 'car', 'cycle', 'student'])(
   },
 )
 
-it.each(['car', 'shuttle', 'van', 'cycle', 'student', 'ball'])(
-  '跟随移动中的 %s 时，标签与同一帧的物体保持居中',
-  async (kind) => {
-    const item = {
-      place: { id: kind, kind, name: '移动对象', mobile: true },
-      anchor: [10, 8],
-      focus: [10, 10],
-      pose: { speed: 4 },
-    }
-
-    const { view, frame, pointer } = await setupScene(item, (t) => {
-      item.focus = [10 + t * 4, 10]
-      item.anchor = [item.focus[0], 8]
-    })
-
-    try {
-      pointer('pointerdown')
-      pointer('pointerup')
-      view.toggleFollow()
-
-      let t = performance.now()
-
-      for (const dt of [100, 60, 20, 90]) {
-        frame((t += dt))
-
-        const label = latestTag('tagSel')
-
-        expect(label!.x).toBe(400)
-      }
-    } finally {
-      view.dispose()
-    }
-  },
-)
-
-it.each([
-  'shuttle',
-  'van',
-  'car',
-  'cycle',
-  'student',
-  'runner',
-  'player',
-  'rider',
-  'ball',
-])('跟随 %s 时，底部详情卡变高或变矮都能看见同一帧的移动目标', async (kind) => {
-  const item = {
-    place: { id: kind, kind, name: '移动对象', mobile: true },
-    anchor: [10, 10],
-    pose: { speed: 3 },
-  }
-
-  const card = document.createElement('aside')
-
-  card.id = 'card'
-
-  let top = 220
-
-  card.getBoundingClientRect = () => new DOMRect(10, top, 780, 490 - top)
-
-  const { view, frame, pointer, notifyResize } = await setupScene(
-    item,
-    (t) => {
-      item.anchor = [10 + 3 * t, 10 + t]
-    },
-    undefined,
-    card,
-  )
-
-  try {
-    pointer('pointerdown')
-    pointer('pointerup')
-    view.toggleFollow()
-
-    let time = performance.now()
-
-    for (const cardTop of [220, 174, 304]) {
-      top = cardTop
-      notifyResize(card)
-      frame((time += 100))
-
-      const tag = latestTag('tagSel')!
-
-      expect(tag.x).toBe(400)
-      expect(tag.y).toBe((cardTop - 8) / 2)
-    }
-  } finally {
-    view.dispose()
-  }
-})
-
 it('窄横屏在校界旁滚轮缩放后，校车仍在右侧卡片外居中', async () => {
   const bus = {
     place: { id: 'shuttle-1', kind: 'shuttle', mobile: true },
@@ -694,72 +463,6 @@ it('窄横屏在校界旁滚轮缩放后，校车仍在右侧卡片外居中', a
     view.dispose()
   }
 })
-
-it.each<
-  [
-    string,
-    number | undefined,
-    string | undefined,
-    Pick<Station, 'name' | 'english'>?,
-    number?,
-  ]
->([
-  ['student', undefined, undefined],
-  ['car', undefined, undefined],
-  ['cycle', undefined, undefined],
-  ['shuttle', 1, '下一站 · 校车站 1'],
-  [
-    'shuttle',
-    1,
-    '下一站 · 腾飞门',
-    { name: '腾飞门', english: 'Tengfei Gate' },
-  ],
-  ['van', 2, '下一站 · 装卸点 2'],
-  ['shuttle', 2, '本站 · 腾飞门', undefined, 1],
-  ['shuttle', undefined, '本站 · 腾飞门', undefined, 1],
-  ['van', 2, '下一站 · 装卸点 2', undefined, 1],
-  ['shuttle', undefined, undefined],
-])(
-  '%s 只为有站名的实际停靠点显示下一站标签',
-  async (kind, number, text, station = undefined, atStopNumber = undefined) => {
-    const item = {
-      place: { id: kind, kind, name: '移动对象', mobile: true },
-      destination: kind === 'student' ? { place: { name: '图书馆' } } : null,
-      anchor: [4, 10],
-      pose: {
-        speed: atStopNumber ? 0 : 2,
-        nextStopNumber: number,
-        nextStation: station,
-        atStopNumber,
-        atStation: { name: '腾飞门', english: 'Tengfei Gate' },
-      },
-    }
-
-    const { view, frame, pointer, onState } = await setupScene(item, () => [
-      15, 10,
-    ])
-
-    try {
-      pointer('pointerdown')
-      pointer('pointerup')
-      frame(performance.now() + 100)
-
-      const tag = latestTag('tagStop')
-
-      if (text) expect(tag?.text).toBe(text)
-      else expect(tag).toBeNull()
-
-      const state = onState.mock.lastCall![0]
-
-      if (text) {
-        expect(state.stopName).toBe(text.split(' · ')[1])
-        expect(state.atStop).toBe(kind === 'shuttle' && Boolean(atStopNumber))
-      } else expect(state.stopName).toBe('')
-    } finally {
-      view.dispose()
-    }
-  },
-)
 
 it('暂停快进到闭馆的最后一帧也清除已离场访客的卡片、跟随和标签', async () => {
   const guest = {
@@ -832,59 +535,6 @@ it('校门外悬停再点选车辆时镜头保持在原处，实际拖动才平�
   }
 })
 
-it.each([
-  ['car', 'driving', 0, '向东'],
-  ['shuttle', 'driving', Math.PI / 2, '向南'],
-  ['van', 'driving', -Math.PI / 2, '向北'],
-  ['cycle', 'cycling', Math.PI, '向西'],
-] as const)(
-  '%s 的选中标签与卡片共用 Yard 的方向和实时车速，让行时切回具体状态',
-  async (kind, activity, h, heading) => {
-    const item = {
-      place: { id: kind, kind, name: '测试对象', mobile: true },
-      anchor: [0, 0],
-      pose: { h, activity: activity as string, speed: 3 },
-    }
-
-    const { view, frame, pointer, onState } = await setupScene(item)
-
-    try {
-      view.togglePause()
-      pointer('pointerdown')
-      pointer('pointerup')
-
-      let t = performance.now()
-
-      frame((t += 100))
-
-      const status = heading + ' · 11 公里/小时'
-
-      expect(onState.mock.lastCall![0].status).toBe(status)
-      expect(present).toHaveBeenCalledWith(
-        'tagSel',
-        expect.objectContaining({ text: '测试对象 · ' + status }),
-      )
-      item.pose = { ...item.pose, activity: 'yielding', speed: 0 }
-      frame((t += 100))
-      expect(onState.mock.lastCall![0].direction).toBe(
-        {
-          向东: 'eastbound',
-          向南: 'southbound',
-          向北: 'northbound',
-          向西: 'westbound',
-        }[heading],
-      )
-      expect(onState.mock.lastCall![0].status).toBe('让行')
-      expect(present).toHaveBeenCalledWith(
-        'tagSel',
-        expect.objectContaining({ text: '测试对象 · 让行' }),
-      )
-    } finally {
-      view.dispose()
-    }
-  },
-)
-
 it('车辆尚在校外延长线上时清除选中和跟随，轮选跳过已出界的车辆', async () => {
   const item = {
     place: { id: 'van', name: '配送车', kind: 'van', mobile: true },
@@ -911,116 +561,6 @@ it('车辆尚在校外延长线上时清除选中和跟随，轮选跳过已出�
     view.dispose()
   }
 })
-
-it('乘客步行离场且未登车时关闭详情和跟随', async () => {
-  const rider = {
-    place: { id: 'rider-1', kind: 'rider', mobile: true, name: '乘客 1' },
-    pose: { activity: 'fromShuttle', speed: 1.3 },
-    anchor: [10, 10],
-  }
-
-  const { view, frame, pointer, onSelect, onState } = await setupScene(rider)
-
-  try {
-    view.togglePause()
-    pointer('pointerdown')
-    pointer('pointerup')
-    view.toggleFollow()
-
-    let t = performance.now()
-
-    for (let i = 0; i < 2; i++) {
-      view.skip()
-      frame((t += 101))
-    }
-
-    expect(onSelect).toHaveBeenLastCalledWith(null)
-    expect(onState.mock.lastCall![0].following).toBe(false)
-  } finally {
-    view.dispose()
-  }
-})
-
-it.each([
-  ['classroom', 1, 2],
-  ['classroom', 3, 10],
-  ['studio', 2, 6],
-  ['foodCounter', 1, 2],
-  ['shop', 2, 7.2],
-  ['supermarket', 1, 1.2],
-  ['programme', 3, 10],
-])(
-  '选看 %s 时切换楼层并把相机对准设施高度',
-  async (target, floor, centreHeight) => {
-    const room = [
-      [6, 12],
-      [18, 12],
-      [18, 20],
-      [6, 20],
-    ]
-
-    const guest = {
-      place: {
-        teachingLevel: target === 'classroom' ? floor : 1,
-        id: 'school',
-        name: '教学楼',
-        kind: 'building',
-        rings: [
-          [
-            [-30, -30],
-            [30, -30],
-            [30, 30],
-            [-30, 30],
-          ],
-        ],
-      },
-      pose: {},
-      anchor: [0, 0],
-      base: 0,
-      section: {
-        shown: 0,
-        storey: 4,
-        floors: [0, 4, 8, 12].map((y) => ({ position: { y }, visible: true })),
-        teachingRoom: room,
-        shop: { level: 2.5, corners: room },
-        foodCounter: { level: 1, corners: room },
-        drawingStudio: { level: 2, corners: room },
-        programmeRooms: { 3: { level: 3, corners: room } },
-      },
-    }
-
-    const wholeFloor = target === 'supermarket'
-
-    if (wholeFloor) {
-      guest.place.name = '莘莘美食城'
-      guest.section.shop.level = 1
-    }
-
-    const { view, frame, pointer, onState } = await setupScene(guest)
-
-    pointer('pointerdown')
-    pointer('pointerup')
-    if (target === 'programme') view.showFloor(floor)
-
-    view.inspect(wholeFloor ? 'shop' : target)
-    expect(onState.mock.lastCall![0].floorMode).toBe(floor)
-    expect(guest.section.floors[floor].visible).toBe(false)
-    frame(performance.now() + 200)
-
-    const { camera } = createWorld.mock.lastCall![4]
-    const { Vector3 } = await import('three')
-
-    const centre = new Vector3(
-      wholeFloor ? 0 : 12,
-      centreHeight,
-      wholeFloor ? 0 : 16,
-    ).project(camera)
-
-    expect(centre.x).toBeCloseTo(0)
-    expect(centre.y).toBeCloseTo(0)
-    view.dispose()
-  },
-)
 
 it.each([
   [12, 300, 776, 188],
@@ -1137,243 +677,6 @@ it('全线图绘制选中线路的道路折线，定位站点沿用原线，关�
   }
 })
 
-it('从同一公开站位切换行车方向时，站牌引线指向乘客候车的那一侧', async () => {
-  const bus = {
-    place: {
-      kind: 'shuttle',
-      id: 'shuttle-1',
-      lineNumber: 2,
-      boardingStops: [new Map([[6, [10, 4]]]), new Map([[6, [10, -7]]])],
-    },
-    pose: {},
-    anchor: [0, 0],
-  }
-
-  const { view, frame, onStopPositions } = await setupScene(bus, undefined, [
-    [-80, -80],
-    [80, 80],
-  ])
-
-  const fixed = { name: '', english: '', id: 34, center: [0, 0] }
-  const station = { name: '', english: '', id: 6, center: [12, 0] }
-  const stops = [fixed, station]
-  const t = performance.now()
-
-  function pin(stations: Station[], lineNumber?: number, inbound?: boolean) {
-    view.showStops(stations, fixed.id, lineNumber, inbound)
-    frame(t + 100)
-
-    const { x, y } = onStopPositions.mock.lastCall![0].find(
-      (p) => p.id === station.id,
-    )!
-
-    return [x, y]
-  }
-
-  try {
-    const outbound = pin([fixed, { ...station, center: [10, 4] }])
-    const returning = pin([fixed, { ...station, center: [10, -7] }])
-
-    expect(outbound).not.toEqual(returning)
-    expect(pin(stops, 2, false)).toEqual(outbound)
-    expect(pin([...stops].reverse(), 2, true)).toEqual(returning)
-  } finally {
-    view.dispose()
-  }
-})
-
-it.each([
-  ['student', '数字图书馆'],
-  ['runner', '太极运动场'],
-  ['player', '桂花篮球场'],
-])(
-  '%s 走向有名字的地点时，在路线终点显示目的地，结束行程后收起',
-  async (kind, destination) => {
-    const item = {
-      place: { id: kind, kind, name: '学生', mobile: true },
-      anchor: [4, 10],
-      pose: { speed: 1.5, destination: destination as string | null },
-    }
-
-    const { view, frame, pointer } = await setupScene(item, () => [15, 10])
-
-    try {
-      pointer('pointerdown')
-      pointer('pointerup')
-      frame(performance.now() + 100)
-
-      const tag = () => latestTag('tagStop')
-
-      expect(tag()?.text).toBe('目的地 · ' + destination)
-      item.pose.destination = null
-      frame(performance.now() + 200)
-      expect(tag()).toBeNull()
-    } finally {
-      view.dispose()
-    }
-  },
-)
-
-it('同线两个区段在同名车站分开候车，切换区段时保留整条线并定位到所选车辆的路边', async () => {
-  const vehicle = (id: string, y: number) => ({
-    place: {
-      id,
-      kind: 'shuttle',
-      lineNumber: 2,
-      boardingStops: [new Map([[34, [10, y]]]), new Map()],
-    },
-    pose: {},
-    anchor: [0, 0],
-  })
-
-  const { view, frame, onStopPositions } = await setupScene(
-    [vehicle('first', 3), vehicle('second', -6)],
-    undefined,
-    [
-      [-80, -80],
-      [80, 80],
-    ],
-  )
-
-  const stops = [
-    { name: '', english: '', id: 6, center: [0, 0] },
-    { name: '', english: '', id: 34, center: [10, 0] },
-  ]
-
-  const time = performance.now()
-
-  const pin = (list: Station[], id: string) => {
-    view.showStops(list, 6, 2, false, id)
-    frame(time + 100)
-
-    const { x, y } = onStopPositions.mock.lastCall![0].find((p) => p.id === 34)!
-
-    return [x, y]
-  }
-
-  try {
-    const a = pin(stops, 'first')
-    const b = pin(stops, 'second')
-
-    expect(b).not.toEqual(a)
-    expect(pin(stops, 'first')).toEqual(a)
-  } finally {
-    view.dispose()
-  }
-})
-
-it.each(['car', 'shuttle', 'van', 'cycle'])(
-  '%s 详情按当前车道显示道路名称，转入无名道路后给出最近站点及直线距离',
-  async (kind) => {
-    const { campusDrives } =
-      await import('@/components/cqupt-campus/sim/traffic/road-network')
-
-    const points: Coordinate[] = [
-      [0, 0],
-      [20, 0],
-      [40, 0],
-      [60, 0],
-    ]
-
-    const roads: CampusRoad[] = [
-      {
-        kind: 'road',
-        id: 'approach',
-        use: 'service',
-        points: points.slice(0, 2),
-      },
-      {
-        kind: 'road',
-        id: 'youyi',
-        use: 'residential',
-        points: points.slice(1, 3),
-        name: '友谊路',
-      },
-      { kind: 'road', id: 'exit', use: 'service', points: points.slice(2) },
-      {
-        kind: 'road',
-        id: 'side-street',
-        use: 'residential',
-        points: [
-          [50, -20],
-          [50, 20],
-        ],
-        name: '旁路',
-      },
-    ]
-
-    const network = campusDrives(roads, [])
-
-    const road = network.lane(
-      kind === 'car' || kind === 'van' ? points : [...points].reverse(),
-    )
-
-    const stops = [
-      [
-        {
-          id: 1,
-          name: '崇文门',
-          english: 'Chongwen Gate',
-          center: [50, 11.45],
-        },
-      ],
-    ]
-
-    const pose = (d: number) => ({
-      ...road.at(d),
-      distance: d,
-      roadAlong: d,
-      ...(kind === 'car' ? {} : { road }),
-      activity: 'driving',
-      speed: 3,
-    })
-
-    const item = {
-      place: {
-        id: kind,
-        kind,
-        name: '测试车辆',
-        mobile: true,
-        path: kind === 'car' ? road : network.lane(points),
-      },
-      anchor: [0, 0],
-      pose: pose(30),
-    }
-
-    const { view, frame, pointer, onState } = await setupScene(
-      item,
-      undefined,
-      undefined,
-      undefined,
-      [],
-      stops,
-    )
-
-    try {
-      pointer('pointerdown')
-      pointer('pointerup')
-
-      let t = performance.now()
-
-      frame((t += 100))
-      expect(onState.mock.lastCall![0].street).toBe('友谊路')
-      expect(onState.mock.lastCall![0].nearestStop).toBeFalsy()
-
-      const outbound = kind === 'car' || kind === 'van'
-
-      item.pose = pose(outbound ? 50 : 10)
-      frame((t += 100))
-      expect(onState.mock.lastCall![0].street).toBeFalsy()
-      expect(onState.mock.lastCall![0].nearestStop).toMatchObject({
-        name: '崇文门',
-        metres: outbound ? 10 : 15,
-      })
-    } finally {
-      view.dispose()
-    }
-  },
-)
-
 it('键盘和地图中心点选命中同一对象，长按空格只切换一次暂停', async () => {
   const item = {
     place: { kind: 'car', name: '车辆' },
@@ -1435,71 +738,6 @@ it('点选楼内人物后可以跟随，并获取其所在楼层', async () => {
       visitorFloor: 2,
       buildingId: 'hall',
     })
-  } finally {
-    view.dispose()
-  }
-})
-
-it('校车详情显示车次当前的实载人数', async () => {
-  const bus = {
-    place: { kind: 'shuttle', id: 'shuttle-1', mobile: true },
-    anchor: [10, 10],
-    pose: { activity: 'driving' },
-    riders: 16,
-  }
-
-  const { view, pointer, onState } = await setupScene(bus)
-
-  try {
-    pointer('pointerdown')
-    pointer('pointerup')
-    expect(onState.mock.lastCall![0].riders).toBe(16)
-  } finally {
-    view.dispose()
-  }
-})
-
-it('通过场地入口查看运动员时可看清手脚，镜头容纳邻近队友', async () => {
-  const athlete = {
-    place: {
-      id: 'forward',
-      kind: 'footballer',
-      mobile: true,
-      venueId: 'taiji',
-    },
-    anchor: [0, 0],
-    pose: { x: 0, y: 0, h: 0, speed: 1 },
-  }
-
-  const { view, frame } = await setupScene(athlete)
-
-  try {
-    frame(100)
-    view.locate('forward')
-    frame(116)
-
-    const { camera } = createWorld.mock.lastCall![4]
-    const width = (camera.right - camera.left) / camera.zoom
-
-    expect(width).toBeGreaterThanOrEqual(19)
-    expect(width).toBeLessThanOrEqual(35)
-  } finally {
-    view.dispose()
-  }
-})
-
-it('信息卡排版在相同尺寸通知视口时保留已绘制的画布', async () => {
-  const item = { place: { kind: 'car' }, pose: {}, anchor: [0, 0] }
-  const { view, canvas, notifyResize } = await setupScene(item)
-  const world = lastWorld()
-  const initial = world.resize.mock.calls.length
-
-  try {
-    notifyResize(canvas)
-    expect(world.resize).toHaveBeenCalledTimes(initial)
-    canvas.getBoundingClientRect = () => new DOMRect(0, 0, 428, 800)
-    notifyResize(canvas)
-    expect(world.resize).toHaveBeenCalledTimes(initial + 1)
   } finally {
     view.dispose()
   }

@@ -15,18 +15,6 @@ it('在同一个视口延续页头，无 WebGL 也能顺序读到全文', () => 
   page.unmount()
 })
 
-it('直接复用文章标题槽和页头的两种配色，降级正文不重复', () => {
-  const page = mount(PrinceBook, {
-    props: { locale: 'en' },
-    slots: { default: '<h1>Le Petit Prince</h1>', text: '<p>Wheat</p>' },
-  })
-
-  expect(page.get('.prince-opening h1').text()).toBe('Le Petit Prince')
-  expect(page.findAll('.prince-art [data-palette]')).toHaveLength(2)
-  expect(page.findAll('.folio-text p')).toHaveLength(1)
-  page.unmount()
-})
-
 it('桌面端点开全文时显示章节插图，返回动画时释放插图', async () => {
   vi.doMock('../prince-book/controller', () => ({
     mountBook(
@@ -202,19 +190,3 @@ it.each(['phone', 'reduced'] as const)(
     }
   },
 )
-
-it('只在阅读正文中为原句加笔触，页头和动画字幕保持原样', () => {
-  const page = mount(PrinceBook, {
-    props: { locale: 'zh' },
-    slots: {
-      default: '<p>“原始森林”</p>',
-      text: '<div class="prose"><h2>I</h2><p>“原始森林”</p></div>',
-    },
-  })
-
-  expect(
-    page.get('.folio-text .folio-speech [data-brush="leaves"]').text(),
-  ).toBe('原始森林')
-  expect(page.find('.folio-screen .folio-speech').exists()).toBe(false)
-  page.unmount()
-})

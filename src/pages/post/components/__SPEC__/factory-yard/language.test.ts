@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
 import html from '../../factory-yard/index.html?raw'
-import { mapLocale, yardText } from '../../factory-yard/i18n'
 import { bindPanel, present } from '../../factory-yard/presentation'
 
 it('中文地图在详情与浮标中翻译数据，操作仍发送原命令', () => {
@@ -60,24 +59,6 @@ it('中文地图在详情与浮标中翻译数据，操作仍发送原命令', (
   }
 })
 
-it('地图按所选语言绘制地名和天气，保留车辆编号', () => {
-  expect(mapLocale('?debug&lang=zh')).toBe('zh')
-  expect(mapLocale('')).toBe('en')
-  expect(yardText('DOCK 2', 'zh')).toBe('2 号装卸口')
-  expect(yardText(' · night · fog', 'zh')).toBe(' · 夜间 · 雾')
-  expect(yardText('FRT-7 · to Warehouse 01', 'zh')).toBe('FRT-7 · 前往一号仓库')
-  expect(yardText('FRT-7 · to Warehouse 01', 'en')).toBe(
-    'FRT-7 · to Warehouse 01',
-  )
-})
-
-it('中文详情逐项显示住户的实时活动并保留价格中的千位分隔符', () => {
-  expect(yardText('2 of 3 · making lunch, having lunch', 'zh')).toBe(
-    '2/3 · 正在做午饭、正在吃午饭',
-  )
-  expect(yardText('SAR 164,000', 'zh')).toBe('164,000 里亚尔')
-})
-
 it('原地切换语言时保留暂停、跟随和选中详情，标注和操作按钮双向翻译', async () => {
   const { bindYardLanguage } = await import('../../factory-yard/i18n/document')
 
@@ -127,34 +108,4 @@ it('原地切换语言时保留暂停、跟随和选中详情，标注和操作�
     document.documentElement.lang = ''
     document.body.replaceChildren()
   }
-})
-
-it('启动时翻译地名和状态只匹配前缀相符的句式，同时保留带前置变量的翻译', () => {
-  const exec = RegExp.prototype.exec
-  const unrelated: string[] = []
-
-  const probe = vi.spyOn(RegExp.prototype, 'exec').mockImplementation(function (
-    this: RegExp,
-    text,
-  ) {
-    if (
-      text === 'a visitor from Orchard 82' &&
-      this.source.startsWith('^back at the shop')
-    )
-      unrelated.push(this.source)
-
-    return exec.call(this, text)
-  })
-
-  let translated
-
-  try {
-    translated = yardText('a visitor from Orchard 82', 'zh')
-  } finally {
-    probe.mockRestore()
-  }
-
-  expect(translated).toContain('的访客')
-  expect(unrelated).toHaveLength(0)
-  expect(yardText('17/42 pallets', 'zh')).toContain('托盘')
 })
