@@ -89,7 +89,7 @@ export async function githubRequest(
   path: string,
   token?: string,
   signal = AbortSignal.timeout(5000),
-) {
+): Promise<Response> {
   const response = await fetch(`https://api.github.com/repos/${path}`, {
     headers: {
       Accept: 'application/vnd.github+json',
@@ -99,6 +99,9 @@ export async function githubRequest(
     redirect: 'error',
   })
 
+  // 凭据失效时，公开 issue 仍可匿名读取。两次请求共用原有的超时。
+  if (token && response.status === 401)
+    return githubRequest(path, undefined, signal)
   if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`)
 
   return response

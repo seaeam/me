@@ -55,6 +55,27 @@ describe('GitHub 列表接口', () => {
   })
 
   it.each([
+    ['匿名请求被拒', undefined, 401, 1],
+    ['带凭据请求被限流', 'test-token', 429, 1],
+    ['凭据和匿名请求均被拒', 'test-token', 401, 2],
+  ] as const)(
+    '%s时保留错误，最多匿名重试一次',
+    async (_reason, token, status, attempts) => {
+      const request = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(new Response(null, { status }))
+        .mockResolvedValueOnce(new Response(null, { status }))
+
+      vi.stubGlobal('fetch', request)
+
+      await expect(fetchGitHubIssuePage(repository, 1, token)).rejects.toThrow(
+        `GitHub HTTP ${status}`,
+      )
+      expect(request).toHaveBeenCalledTimes(attempts)
+    },
+  )
+
+  it.each([
     ['缺少 state', { number: 7, title: '修复分页' }],
     ['未知 state', { ...gitHubRow, state: 'unknown' }],
     ['PR 字段类型错误', { ...gitHubRow, pull_request: 'yes' }],
