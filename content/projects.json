@@ -7,6 +7,13 @@
     "url": "https://github.com/506-FETL/resume"
   },
   {
+    "name": "CatCursor",
+    "group": "Desktop",
+    "description": "追着鼠标跑的小猫，点一下就伸爪",
+    "icon": "/media/projects/catcursor.png",
+    "url": "https://github.com/seaeam/CatCursor"
+  },
+  {
     "name": "one-question-per-day",
     "group": "Platforms",
     "description": "前端每日一题练习平台",
